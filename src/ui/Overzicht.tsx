@@ -110,17 +110,17 @@ function Regel(props: {
             <small>ZI</small><span>{r.zi}</span><i aria-hidden>⧉</i>
           </button>
         ) : <span class="kopieer leeg"><small>ZI</small><span>—</span></span>}
-        {r.totaal !== undefined ? (
-          <button class="kopieer totaal" onClick={() => props.onKopieer(String(r.totaal), `Aantal ${r.totaal}`)} aria-label={`Totaal ${r.totaal} kopiëren`}>
-            <small>stuks</small><span>{r.totaal}</span><i aria-hidden>⧉</i>
-          </button>
-        ) : <span class="kopieer leeg"><small>stuks</small><span>?</span></span>}
-        <button class="kopieer doosjes" onClick={() => props.onKopieer(String(r.vol), `${r.vol} volle doosjes`)} aria-label={`${r.vol} volle doosjes kopiëren`}>
-          <small>vol</small><span>{r.vol}</span><i aria-hidden>⧉</i>
+        <button class="kopieer doosjes" onClick={() => props.onKopieer(String(r.vol), `${r.vol} volle verpakkingen`)} aria-label={`${r.vol} volle verpakkingen kopiëren`}>
+          <small>verp.</small><span>{r.vol}</span><i aria-hidden>⧉</i>
+        </button>
+        <button class={`kopieer los ${r.open.teTellen ? 'onvolledig' : ''}`} onClick={() => props.onKopieer(String(r.stuksAangebroken), `${r.stuksAangebroken} losse stuks`)} aria-label={`${r.stuksAangebroken} losse stuks kopiëren`}>
+          <small>los</small><span>{r.stuksAangebroken}{r.open.teTellen ? '+?' : ''}</span><i aria-hidden>⧉</i>
         </button>
       </div>
       <p class="regel-uitleg muted klein">
-        {r.vol} vol{r.verpakking ? ` × ${r.verpakking}` : ''}{r.aangebroken ? ` + ${r.aangebroken} aangebroken (${r.stuksAangebroken} st.)` : ''}
+        {r.vol} {r.vol === 1 ? 'volle verpakking' : 'volle verpakkingen'}
+        {r.aangebroken ? ` + ${r.stuksAangebroken} los uit ${r.aangebroken} aangebroken` : ''}
+        {r.totaal !== undefined && r.verpakking ? ` (= ${r.totaal} stuks)` : ''}
         {r.rvg ? ` · RVG ${r.rvg}` : ''} · {r.vakken.join(', ')}
         {r.vroegsteVervaldatum && <> · <span class={`verval verval-${vs}`}>exp {formatExpiry(r.vroegsteVervaldatum, true)}</span></>}
       </p>

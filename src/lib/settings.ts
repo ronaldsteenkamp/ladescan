@@ -46,19 +46,24 @@ export const STANDAARD: Instellingen = {
   geluid: true,
   trillen: true,
   exportScheiding: ';',
-  exportKolommen: ['zi', 'rvg', 'naam', 'vol', 'aangebroken', 'totaal', 'vervaldatum'],
+  exportKolommen: ['zi', 'rvg', 'naam', 'vol', 'stuks_aangebroken', 'vervaldatum', 'open'],
   eanCooldownMs: 2500,
   apiVerzoeken: 0,
 };
 
 const KEY = 'ladescan.instellingen';
+const OUDE_KOLOMMEN = 'zi,rvg,naam,vol,aangebroken,totaal,vervaldatum';
 type Listener = (s: Instellingen) => void;
 const listeners = new Set<Listener>();
 
 function load(): Instellingen {
   try {
     const raw = globalThis.localStorage?.getItem(KEY);
-    return raw ? { ...STANDAARD, ...JSON.parse(raw) } : { ...STANDAARD };
+    if (!raw) return { ...STANDAARD };
+    const s: Instellingen = { ...STANDAARD, ...JSON.parse(raw) };
+    // oude standaardkolommen (totaal in stuks) → Pharmacom-invoer: volle verpakkingen + losse stuks
+    if (s.exportKolommen.join() === OUDE_KOLOMMEN) s.exportKolommen = [...STANDAARD.exportKolommen];
+    return s;
   } catch {
     return { ...STANDAARD };
   }

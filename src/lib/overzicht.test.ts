@@ -37,7 +37,8 @@ describe('overzicht per ZI', () => {
   });
   it('markeert open punten', () => {
     const b = r.find((x) => x.zi === '22222222')!;
-    expect(b.open).toMatchObject({ onbekend: 1, geenVerpakking: true });
+    expect(b.open).toMatchObject({ onbekend: 1 });
+    expect(b.aantalOpen).toBe(1);
     expect(b.totaal).toBeUndefined();
     expect(r.find((x) => x.sleutel === 'gtin:X')!.open.geenZi).toBe(true);
     const ibu = r.find((x) => x.naam === 'Ibuprofen')!;
@@ -55,10 +56,10 @@ describe('overzicht per ZI', () => {
     expect(v.find((x) => x.zi === '11111111')).toMatchObject({ pharmacom: 80, verschil: -8 });
   });
   it('CSV met scheidingsteken en aanhalingstekens', () => {
-    const csv = overzichtCsv(r, ['zi', 'naam', 'totaal'], ';');
-    expect(csv.split('\r\n')[0]).toBe('ZI-nummer;Naam;Totaal stuks');
-    expect(csv).toContain('22222222;"Paracetamol; 500 mg";');
-    expect(csv).toContain('11111111;Omeprazol 20mg 30 caps;72');
+    const csv = overzichtCsv(r, ['zi', 'naam', 'vol', 'stuks_aangebroken'], ';');
+    expect(csv.split('\r\n')[0]).toBe('ZI-nummer;Naam;Volle verpakkingen;Losse stuks');
+    expect(csv).toContain('22222222;"Paracetamol; 500 mg";1;0');
+    expect(csv).toContain('11111111;Omeprazol 20mg 30 caps;2;12');
     const detail = doosjesCsv(dozen, P, V, ',');
     expect(detail.split('\r\n')).toHaveLength(dozen.length + 2);
   });

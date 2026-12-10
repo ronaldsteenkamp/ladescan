@@ -17,8 +17,6 @@ export interface OpenPunten {
   zonderCode: number;
   /** product zonder ZI-nummer */
   geenZi: boolean;
-  /** verpakkingsgrootte onbekend: totaal in stuks niet te berekenen */
-  geenVerpakking: boolean;
 }
 
 export interface ProductRegel {
@@ -29,11 +27,11 @@ export interface ProductRegel {
   verpakking?: number;
   gtins: string[];
   dozen: Doos[];
-  /** doosjes die als vol tellen (incl. nog niet beoordeeld en twijfel) */
+  /** volle verpakkingen (incl. nog niet beoordeeld en twijfel) — zo gaat het Pharmacom in */
   vol: number;
   /** aangebroken doosjes */
   aangebroken: number;
-  /** getelde stuks in aangebroken doosjes */
+  /** losse stuks: getelde stuks in aangebroken doosjes — zo gaat het Pharmacom in */
   stuksAangebroken: number;
   /** totaal in stuks (vol × verpakking + getelde stuks), als dat te berekenen is */
   totaal?: number;
@@ -86,7 +84,6 @@ export function maakOverzicht(
       teTellen: aangebrokenD.filter((d) => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel').length,
       zonderCode: ds.filter((d) => d.soort === 'zonder_code').length,
       geenZi: !p?.zi,
-      geenVerpakking: vol > 0 && !verpakking,
     };
     const totaal = vol > 0 && !verpakking ? undefined : vol * (verpakking ?? 0) + stuks;
     const exp = ds.map((d) => d.expiry).filter((e): e is string => !!e).sort()[0];
@@ -107,7 +104,7 @@ export function maakOverzicht(
       vroegsteVervaldatum: exp,
       vakken: [...new Set(ds.map((d) => d.vakId))].sort((a, b) => (vakNaam.get(a)?.volgorde ?? 0) - (vakNaam.get(b)?.volgorde ?? 0)).map((id) => vakNaam.get(id)?.naam ?? '?'),
       open,
-      aantalOpen: open.onbekend + open.twijfel + open.teTellen + open.zonderCode + (open.geenZi ? 1 : 0) + (open.geenVerpakking ? 1 : 0),
+      aantalOpen: open.onbekend + open.twijfel + open.teTellen + open.zonderCode + (open.geenZi ? 1 : 0),
       verwerkt: v,
       gewijzigd: !!v && (v.vol !== vol || v.stuks !== stuks),
     });
@@ -126,7 +123,6 @@ export function openTekst(o: OpenPunten): string[] {
   if (o.onbekend) t.push(`${o.onbekend} niet beoordeeld`);
   if (o.zonderCode) t.push(`${o.zonderCode} zonder code`);
   if (o.geenZi) t.push('geen ZI-nummer');
-  if (o.geenVerpakking) t.push('verpakkingsgrootte onbekend');
   return t;
 }
 
@@ -147,10 +143,10 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'naam', titel: 'Naam', waarde: (r) => r.naam },
   { id: 'gtin', titel: 'GTIN', waarde: (r) => r.gtins.join(' ') },
   { id: 'verpakking', titel: 'Verpakking', waarde: (r) => r.verpakking },
-  { id: 'vol', titel: 'Volle doosjes', waarde: (r) => r.vol },
+  { id: 'vol', titel: 'Volle verpakkingen', waarde: (r) => r.vol },
   { id: 'aangebroken', titel: 'Aangebroken doosjes', waarde: (r) => r.aangebroken },
-  { id: 'stuks_aangebroken', titel: 'Stuks in aangebroken', waarde: (r) => r.stuksAangebroken },
-  { id: 'totaal', titel: 'Totaal stuks', waarde: (r) => r.totaal },
+  { id: 'stuks_aangebroken', titel: 'Losse stuks', waarde: (r) => r.stuksAangebroken },
+  { id: 'totaal', titel: 'Totaal stuks (informatief)', waarde: (r) => r.totaal },
   { id: 'vervaldatum', titel: 'Vroegste vervaldatum', waarde: (r) => (r.vroegsteVervaldatum ? formatExpiry(r.vroegsteVervaldatum, true) : undefined) },
   { id: 'vakken', titel: 'Vakken', waarde: (r) => r.vakken.join(', ') },
   { id: 'open', titel: 'Open punten', waarde: (r) => openTekst(r.open).join(', ') },

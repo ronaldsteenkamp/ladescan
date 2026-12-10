@@ -40,11 +40,12 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
   dan wordt de foto met het juiste aantal lokaal bewaard (voor fase 2).
 - **Testpagina strips** `#/test-strips`: upload een stripfoto, vul eventueel het werkelijke aantal in en zie of de AI het goed telde.
 - **Overzicht per product** (tab Telling → *Overzicht per product*): één regel per ZI-nummer (GTIN's met hetzelfde ZI samen),
-  met volle doosjes, aangebroken doosjes en getelde stuks, het totaal in stuks (vol × verpakking + geteld),
-  de vroegste vervaldatum en de vakken. Tik op het **ZI-nummer**, het **totaal** of het aantal **volle doosjes** om het te
-  kopiëren en in Pharmacom te plakken; vink de regel daarna af als **verwerkt**. Verandert de telling daarna nog,
+  zoals je het in Pharmacom invult: **volle verpakkingen** en **losse stuks** (de getelde stuks uit aangebroken doosjes;
+  Pharmacom telt die op). Daarnaast de vroegste vervaldatum, de vakken en ter informatie het totaal in stuks.
+  Tik op het **ZI-nummer**, **verp.** of **los** om het te kopiëren en in Pharmacom te plakken
+  (staat er `+?`, dan zijn nog niet alle aangebroken doosjes geteld); vink de regel daarna af als **verwerkt**. Verandert de telling daarna nog,
   dan komt de regel terug met "gewijzigd na verwerken". Filters: *Te verwerken*, *Open punten*, *Alles*, plus zoeken.
-  Open punten: te tellen, twijfel, niet beoordeeld, zonder code, geen ZI-nummer, verpakkingsgrootte onbekend.
+  Open punten: te tellen, twijfel, niet beoordeeld, zonder code, geen ZI-nummer.
 - **Export**: overzicht of alle doosjes als CSV (met BOM, zodat Excel ë en – goed leest), *Kopiëren voor Excel* (tabs)
   en *Delen* op de telefoon. Scheidingsteken en kolommen kies je bij Instellingen → Export.
 - **Fase 2 (voorbereid)**: vergelijken met een Pharmacom-voorraadstand (kolommen *Pharmacom* en *Verschil*;
