@@ -16,12 +16,17 @@ export interface ProductEdit extends Partial<Product> {
   bijgewerkt: number;
 }
 
+/** Stand van een productregel op het moment dat die als verwerkt is afgevinkt */
+export interface VerwerktStand { op: number; vol: number; stuks: number }
+
 export interface Telling {
   id: string;
   naam: string;
   gemaakt: number;
   /** Fase 2: id van een geïmporteerde Pharmacom-voorraadstand om mee te vergelijken */
   voorraadImportId?: string;
+  /** per productregel (sleutel): verwerkt in Pharmacom, met de stand op dat moment */
+  verwerkt?: Record<string, VerwerktStand>;
 }
 
 export interface Vak {

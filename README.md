@@ -39,6 +39,17 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
   Zonder AI vul je het aantal met de hand in. Wijkt jouw aantal af van de AI en staat *trainingsdata* aan,
   dan wordt de foto met het juiste aantal lokaal bewaard (voor fase 2).
 - **Testpagina strips** `#/test-strips`: upload een stripfoto, vul eventueel het werkelijke aantal in en zie of de AI het goed telde.
+- **Overzicht per product** (tab Telling → *Overzicht per product*): één regel per ZI-nummer (GTIN's met hetzelfde ZI samen),
+  met volle doosjes, aangebroken doosjes en getelde stuks, het totaal in stuks (vol × verpakking + geteld),
+  de vroegste vervaldatum en de vakken. Tik op het **ZI-nummer**, het **totaal** of het aantal **volle doosjes** om het te
+  kopiëren en in Pharmacom te plakken; vink de regel daarna af als **verwerkt**. Verandert de telling daarna nog,
+  dan komt de regel terug met "gewijzigd na verwerken". Filters: *Te verwerken*, *Open punten*, *Alles*, plus zoeken.
+  Open punten: te tellen, twijfel, niet beoordeeld, zonder code, geen ZI-nummer, verpakkingsgrootte onbekend.
+- **Export**: overzicht of alle doosjes als CSV (met BOM, zodat Excel ë en – goed leest), *Kopiëren voor Excel* (tabs)
+  en *Delen* op de telefoon. Scheidingsteken en kolommen kies je bij Instellingen → Export.
+- **Fase 2 (voorbereid)**: vergelijken met een Pharmacom-voorraadstand (kolommen *Pharmacom* en *Verschil*;
+  `vergelijkMetVoorraad` in `src/lib/overzicht.ts`) en trainingsdata van correcties. Het importeren van de
+  Pharmacom-stand zelf is nog niet gebouwd.
 - **Installeren**: Instellingen → *App installeren* (Android/Chrome), of op iPhone via Safari → Deel → *Zet op beginscherm*.
 - **Testpagina** `#/test-vak`: upload een bestaande foto (vak of vaklabel) en zie nummers, kaders, oordelen en de ruwe JSON.
   Er wordt niets in je telling opgeslagen.

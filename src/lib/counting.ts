@@ -144,3 +144,15 @@ export async function dozenInTelling(tellingId: string): Promise<Doos[]> {
   const all = await (await getDb()).getAllFromIndex('dozen', 'telling', tellingId);
   return all.sort((a, b) => b.gescand - a.gescand);
 }
+
+/** Productregel afvinken als verwerkt in Pharmacom (of het vinkje weghalen). */
+export async function zetVerwerkt(tellingId: string, sleutel: string, stand: import('./types').VerwerktStand | undefined): Promise<void> {
+  const db = await getDb();
+  const t = await db.get('tellingen', tellingId);
+  if (!t) return;
+  const verwerkt = { ...(t.verwerkt ?? {}) };
+  if (stand) verwerkt[sleutel] = stand;
+  else delete verwerkt[sleutel];
+  await db.put('tellingen', { ...t, verwerkt });
+  dataChanged();
+}

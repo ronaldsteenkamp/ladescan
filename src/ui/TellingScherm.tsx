@@ -6,6 +6,7 @@ import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
 import { DoosRegel, ProductFormulier } from './product';
 import { Controleren } from './Controleren';
+import { Overzicht } from './Overzicht';
 
 export function TellingScherm(props: { naarScan: () => void }) {
   const inst = useInstellingen();
@@ -18,6 +19,7 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const [open, setOpen] = useState<string>();
   const [edit, setEdit] = useState<ProductInfo>();
   const verval = useVerval();
+  const [weergave, setWeergave] = useState<'overzicht' | 'vakken'>('overzicht');
 
   async function nieuw() {
     const t = await nieuweTelling(vandaagNaam());
@@ -32,6 +34,9 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const productVan = (d: Doos): ProductInfo | undefined =>
     d.gtin ? producten.get(d.gtin) ?? { gtin: d.gtin, naam: `Onbekend (GTIN ${d.gtin})`, onbekend: true, handmatig: false } : undefined;
 
+  const metOnbekend = new Map(producten);
+  for (const d of dozen) if (d.gtin && !metOnbekend.has(d.gtin)) metOnbekend.set(d.gtin, productVan(d)!);
+
   return (
     <div class="page">
       <div class="kop-rij">
@@ -43,9 +48,19 @@ export function TellingScherm(props: { naarScan: () => void }) {
           ` · ${dozen.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length} met vervaldatumwaarschuwing`}
       </p>
 
+      {telling && (
+        <div class="weergave" role="tablist">
+          <button role="tab" aria-selected={weergave === 'overzicht'} class={weergave === 'overzicht' ? 'actief' : ''} onClick={() => setWeergave('overzicht')}>Overzicht per product</button>
+          <button role="tab" aria-selected={weergave === 'vakken'} class={weergave === 'vakken' ? 'actief' : ''} onClick={() => setWeergave('vakken')}>Per vak</button>
+        </div>
+      )}
       <Controleren dozen={dozen} vakken={vk} productVan={productVan} />
 
-      <ul class="vak-lijst">
+      {telling && weergave === 'overzicht' && (
+        <Overzicht telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onProduct={setEdit} />
+      )}
+
+      {weergave === 'vakken' && <ul class="vak-lijst">
         {vk.map((v) => {
           const inVak = dozen.filter((d) => d.vakId === v.id);
           const waarsch = inVak.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length;
@@ -70,7 +85,7 @@ export function TellingScherm(props: { naarScan: () => void }) {
             </li>
           );
         })}
-      </ul>
+      </ul>}
 
       <h2>Alle tellingen</h2>
       <ul class="keuze-lijst">

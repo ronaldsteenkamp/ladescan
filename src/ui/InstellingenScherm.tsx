@@ -4,6 +4,7 @@ import { termijnTekst } from '../lib/expiry';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
 import { useQuery } from './common';
 import { Installeer } from './Installeer';
+import { KOLOMMEN } from '../lib/overzicht';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
 
 export function InstellingenScherm() {
@@ -43,6 +44,25 @@ export function InstellingenScherm() {
         <input type="number" min={0} step={0.5} value={s.eanCooldownMs / 1000}
           onInput={(e) => setInstellingen({ eanCooldownMs: Math.max(0, Number(e.currentTarget.value) * 1000) })} />
       </label>
+
+      <h2>Export</h2>
+      <label>Scheidingsteken
+        <select value={s.exportScheiding} onChange={(e) => setInstellingen({ exportScheiding: e.currentTarget.value as ';' | ',' | '	' })}>
+          <option value=";">puntkomma ; (Nederlandse Excel)</option>
+          <option value=",">komma ,</option>
+          <option value={'	'}>tab</option>
+        </select>
+      </label>
+      <fieldset class="kolommen">
+        <legend>Kolommen in het overzicht</legend>
+        {KOLOMMEN.map((k) => (
+          <label key={k.id} class="vink">
+            <input type="checkbox" checked={s.exportKolommen.includes(k.id)}
+              onChange={(e) => setInstellingen({ exportKolommen: e.currentTarget.checked ? KOLOMMEN.map((x) => x.id).filter((id) => id === k.id || s.exportKolommen.includes(id)) : s.exportKolommen.filter((id) => id !== k.id) })} />
+            {k.titel}{k.id === 'pharmacom' || k.id === 'verschil' ? ' (fase 2)' : ''}
+          </label>
+        ))}
+      </fieldset>
 
       <h2>Beeldherkenning (AI)</h2>
       <p class="muted klein">Herkent aangebroken doosjes (elastiekje) en doosjes zonder leesbare code. Zonder Worker blijft scannen en tellen gewoon werken. Zie de README voor het opzetten van de Worker.</p>

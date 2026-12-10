@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { doosjesCsv, maakOverzicht, overzichtCsv, vergelijkMetVoorraad, verwerktStand } from './overzicht';
+import type { ProductInfo } from './products';
+import type { Doos, Vak } from './types';
+
+let n = 0;
+const doos = (p: Partial<Doos>): Doos => ({ id: `d${++n}`, tellingId: 't', vakId: 'v1', soort: 'gs1', status: 'vol', telStatus: 'niet_nodig', gescand: n, ...p });
+const prod = (p: Partial<ProductInfo>): ProductInfo => ({ gtin: '0', naam: '', onbekend: false, handmatig: false, ...p });
+const P = new Map<string, ProductInfo>([
+  ['A1', prod({ gtin: 'A1', naam: 'Omeprazol 20mg 30 caps', zi: '11111111', rvg: '123', verpakking: 30 })],
+  ['A2', prod({ gtin: 'A2', naam: 'Omeprazol 20mg 30 caps', zi: '11111111', rvg: '123', verpakking: 30 })],
+  ['B', prod({ gtin: 'B', naam: 'Paracetamol; 500 mg', zi: '22222222' })],
+  ['X', prod({ gtin: 'X', naam: 'Onbekend (GTIN X)', onbekend: true })],
+]);
+const V: Vak[] = [{ id: 'v1', tellingId: 't', naam: 'Lade A – vak 1', volgorde: 1, gemaakt: 0 }, { id: 'v2', tellingId: 't', naam: 'Lade A – vak 2', volgorde: 2, gemaakt: 0 }];
+
+describe('overzicht per ZI', () => {
+  const dozen = [
+    doos({ gtin: 'A1', expiry: '2027-05-31' }),
+    doos({ gtin: 'A2', vakId: 'v2', expiry: '2026-12-31' }),
+    doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 12 }),
+    doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'wachtrij' }),
+    doos({ gtin: 'B', status: 'onbekend' }),
+    doos({ gtin: 'X' }),
+    doos({ soort: 'zonder_code', gelezen: { naam: 'Ibuprofen', rvg: '999' } }),
+  ];
+  const r = maakOverzicht(dozen, P, V);
+  const ome = r.find((x) => x.zi === '11111111')!;
+
+  it('voegt GTINs met hetzelfde ZI samen', () => {
+    expect(ome.gtins.sort()).toEqual(['A1', 'A2']);
+    expect(ome.vakken).toEqual(['Lade A – vak 1', 'Lade A – vak 2']);
+  });
+  it('rekent vol, aangebroken en totaal in stuks', () => {
+    expect(ome).toMatchObject({ vol: 2, aangebroken: 2, stuksAangebroken: 12, totaal: 72, vroegsteVervaldatum: '2026-12-31' });
+    expect(ome.open.teTellen).toBe(1);
+  });
+  it('markeert open punten', () => {
+    const b = r.find((x) => x.zi === '22222222')!;
+    expect(b.open).toMatchObject({ onbekend: 1, geenVerpakking: true });
+    expect(b.totaal).toBeUndefined();
+    expect(r.find((x) => x.sleutel === 'gtin:X')!.open.geenZi).toBe(true);
+    const ibu = r.find((x) => x.naam === 'Ibuprofen')!;
+    expect(ibu).toMatchObject({ rvg: '999' });
+    expect(ibu.open.zonderCode).toBe(1);
+  });
+  it('verwerkt-vinkje ziet latere wijzigingen', () => {
+    const stand = verwerktStand(ome);
+    expect(maakOverzicht(dozen, P, V, { [ome.sleutel]: stand }).find((x) => x.zi === '11111111')!.gewijzigd).toBe(false);
+    const meer = [...dozen, doos({ gtin: 'A1' })];
+    expect(maakOverzicht(meer, P, V, { [ome.sleutel]: stand }).find((x) => x.zi === '11111111')!.gewijzigd).toBe(true);
+  });
+  it('fase 2: verschil met Pharmacom', () => {
+    const v = vergelijkMetVoorraad(r, [{ importId: 'i', zi: '11111111', aantal: 80 }]);
+    expect(v.find((x) => x.zi === '11111111')).toMatchObject({ pharmacom: 80, verschil: -8 });
+  });
+  it('CSV met scheidingsteken en aanhalingstekens', () => {
+    const csv = overzichtCsv(r, ['zi', 'naam', 'totaal'], ';');
+    expect(csv.split('\r\n')[0]).toBe('ZI-nummer;Naam;Totaal stuks');
+    expect(csv).toContain('22222222;"Paracetamol; 500 mg";');
+    expect(csv).toContain('11111111;Omeprazol 20mg 30 caps;72');
+    const detail = doosjesCsv(dozen, P, V, ',');
+    expect(detail.split('\r\n')).toHaveLength(dozen.length + 2);
+  });
+});
