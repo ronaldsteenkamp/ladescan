@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Doos, Foto, Product, ProductEdit, Telling, TrainingVoorbeeld, Vak, VoorraadRegel } from './types';
+import type { AiTaak, Doos, Foto, Product, ProductEdit, Telling, TrainingVoorbeeld, Vak, VoorraadRegel } from './types';
 
 interface LadescanDB extends DBSchema {
   producten: { key: string; value: Product; indexes: { zi: string; rvg: string } };
@@ -17,7 +17,7 @@ interface LadescanDB extends DBSchema {
   /** Fase 2 */
   training: { key: string; value: TrainingVoorbeeld; indexes: { taak: string } };
   /** Wachtrij voor AI-analyses die offline zijn gemaakt (stap 3) */
-  aiWachtrij: { key: string; value: { id: string; gemaakt: number; soort: string; payload: unknown } };
+  aiWachtrij: { key: string; value: AiTaak };
 }
 
 let dbPromise: Promise<IDBPDatabase<LadescanDB>> | undefined;

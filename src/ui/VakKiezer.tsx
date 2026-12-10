@@ -11,7 +11,7 @@ export function volgendeNaam(laatste?: string): string {
   return m ? `${m[1]}${Number(m[2]) + 1}${m[3]}` : `${laatste} 2`;
 }
 
-export function VakKiezer(props: { tellingId: string; onSluit: () => void }) {
+export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLabelScan?: () => void }) {
   const inst = useInstellingen();
   const lijst = useQuery(() => vakken(props.tellingId), [props.tellingId], [] as Vak[]);
   const [naam, setNaam] = useState<string>();
@@ -28,6 +28,9 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void }) {
 
   return (
     <Sheet titel="Vak kiezen" onSluit={props.onSluit}>
+      {props.onLabelScan && (
+        <button class="knop-tweede label-knop" onClick={props.onLabelScan}>🏷 Vaklabel scannen (voorkant van het vak)</button>
+      )}
       <form class="nieuw-vak" onSubmit={maak}>
         <label>Nieuw vak
           <input value={voorstel} onInput={(e) => setNaam(e.currentTarget.value)} onFocus={(e) => e.currentTarget.select()} />

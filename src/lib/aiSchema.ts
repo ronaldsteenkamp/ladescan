@@ -1,0 +1,116 @@
+/**
+ * JSON-vormen van de AI-antwoorden. Gedeeld door de Worker (structured output + validatie)
+ * en de app (nogmaals valideren voordat iets wordt opgeslagen).
+ */
+import { z } from 'zod';
+
+export type Taak = 'vak' | 'strips' | 'label';
+
+// ---- Vakfoto ---------------------------------------------------------------
+
+export const DoosMetNummer = z.object({
+  nr: z.number().int(),
+  elastiek: z.boolean(),
+  zekerheid: z.number(),
+});
+
+export const DoosZonderCode = z.object({
+  /** [x, y, breedte, hoogte] in procenten van de afbeelding, linksboven = 0,0 */
+  box: z.array(z.number()),
+  naam: z.string(),
+  sterkte: z.string(),
+  verpakking: z.string(),
+  rvg: z.string(),
+  elastiek: z.boolean(),
+  zekerheid: z.number(),
+});
+
+export const VakAntwoord = z.object({
+  doosjes_met_nummer: z.array(DoosMetNummer),
+  doosjes_zonder_code: z.array(DoosZonderCode),
+  opmerking: z.string(),
+});
+export type VakAntwoord = z.infer<typeof VakAntwoord>;
+export type DoosZonderCodeT = z.infer<typeof DoosZonderCode>;
+
+// ---- Strips tellen (stap 4) ---------------------------------------------------
+
+export const StripsAntwoord = z.object({
+  strips: z.array(z.object({ totaal_kuipjes: z.number().int(), gevuld: z.number().int() })),
+  los: z.number().int(),
+  totaal_gevuld: z.number().int(),
+  zekerheid: z.number(),
+  opmerking: z.string(),
+});
+export type StripsAntwoord = z.infer<typeof StripsAntwoord>;
+
+// ---- Vaklabel (voorkant van het vak) -------------------------------------------
+
+export const LabelAntwoord = z.object({
+  /** vakaanduiding zoals op het label, bijv. "F3" of "Lade F – vak 3"; leeg als er geen is */
+  vak: z.string(),
+  /** productnaam op het label, als die er staat */
+  product: z.string(),
+  /** alle leesbare tekst op het label */
+  tekst: z.string(),
+  zekerheid: z.number(),
+});
+export type LabelAntwoord = z.infer<typeof LabelAntwoord>;
+
+export const SCHEMAS = { vak: VakAntwoord, strips: StripsAntwoord, label: LabelAntwoord } as const;
+
+// ---- Context die de app meestuurt -------------------------------------------------
+
+export interface VakContext { nummers: { nr: number; naam?: string }[] }
+export interface StripsContext { naam?: string; verpakking?: number }
+export type Context = VakContext | StripsContext | Record<string, never>;
+
+export interface AnalyseVraag {
+  taak: Taak;
+  /** JPEG als base64 (zonder data:-voorvoegsel) */
+  beeld: string;
+  context?: Context;
+}
+
+export type AnalyseAntwoord =
+  | { ok: true; taak: Taak; antwoord: unknown; model: string; pogingen: number; gebruik?: { input_tokens: number; output_tokens: number } }
+  | { ok: false; fout: string; code?: string };
+
+// ---- Inhoudelijke controle (bovenop het schema) ------------------------------------
+
+const zeker = (z: number) => Number.isFinite(z) && z >= 0 && z <= 1;
+
+/** Geeft een lijst met problemen; leeg = geldig. */
+export function controleer(taak: Taak, data: unknown, context?: Context): string[] {
+  const fouten: string[] = [];
+  const r = SCHEMAS[taak].safeParse(data);
+  if (!r.success) return r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+
+  if (taak === 'vak') {
+    const v = r.data as VakAntwoord;
+    const verwacht = new Set(((context as VakContext | undefined)?.nummers ?? []).map((n) => n.nr));
+    const gezien = new Set<number>();
+    for (const d of v.doosjes_met_nummer) {
+      if (verwacht.size && !verwacht.has(d.nr)) fouten.push(`nummer ${d.nr} bestaat niet`);
+      if (gezien.has(d.nr)) fouten.push(`nummer ${d.nr} staat er dubbel in`);
+      gezien.add(d.nr);
+      if (!zeker(d.zekerheid)) fouten.push(`zekerheid van nummer ${d.nr} ligt niet tussen 0 en 1`);
+    }
+    v.doosjes_zonder_code.forEach((d, i) => {
+      if (d.box.length !== 4 || d.box.some((n) => !Number.isFinite(n) || n < -1 || n > 101)) fouten.push(`box ${i} is geen [x, y, b, h] in procenten`);
+      else if (d.box[2] <= 0 || d.box[3] <= 0) fouten.push(`box ${i} heeft geen afmeting`);
+      if (!zeker(d.zekerheid)) fouten.push(`zekerheid van box ${i} ligt niet tussen 0 en 1`);
+    });
+  } else if (taak === 'strips') {
+    const s = r.data as StripsAntwoord;
+    if (!zeker(s.zekerheid)) fouten.push('zekerheid ligt niet tussen 0 en 1');
+    if (s.los < 0) fouten.push('los is negatief');
+    s.strips.forEach((st, i) => {
+      if (st.totaal_kuipjes <= 0 || st.gevuld < 0 || st.gevuld > st.totaal_kuipjes) fouten.push(`strip ${i}: gevuld/totaal klopt niet`);
+    });
+  } else {
+    const l = r.data as LabelAntwoord;
+    if (!zeker(l.zekerheid)) fouten.push('zekerheid ligt niet tussen 0 en 1');
+  }
+  return fouten;
+}

@@ -1,6 +1,6 @@
 import { dataChanged, getDb, uid } from './db';
 import { boxKey, type Gs1Data } from './gs1';
-import type { Doos, Telling, Vak } from './types';
+import type { Doos, DoosStatus, Telling, Vak } from './types';
 
 export async function nieuweTelling(naam: string): Promise<Telling> {
   const t: Telling = { id: uid(), naam, gemaakt: Date.now() };
@@ -71,14 +71,14 @@ export type ScanUitkomst =
   | { soort: 'ander_vak'; doos: Doos; vak?: Vak }
   | { soort: 'bevestig_ean'; data: Gs1Data };
 
-function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string): Doos {
+function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: DoosStatus = 'nieuw'): Doos {
   const d: Doos = {
     id: uid(),
     tellingId,
     vakId,
     soort: data.serial ? 'gs1' : 'ean',
     gtin: data.gtin,
-    status: 'nieuw',
+    status,
     telStatus: 'niet_nodig',
     gescand: Date.now(),
     raw: data.raw,
@@ -93,7 +93,7 @@ function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string): Doos {
  * Verwerkt een gelezen code. Een doosje (GTIN+SN) telt binnen een telling maar één keer.
  * Codes zonder serienummer vragen eerst om bevestiging ("+1?").
  */
-export async function registreerScan(data: Gs1Data, tellingId: string, vakId: string): Promise<ScanUitkomst> {
+export async function registreerScan(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<ScanUitkomst> {
   const sleutel = boxKey(data);
   if (!sleutel) return { soort: 'bevestig_ean', data };
   const db = await getDb();
@@ -102,15 +102,15 @@ export async function registreerScan(data: Gs1Data, tellingId: string, vakId: st
     if (bestaand.vakId === vakId) return { soort: 'al_gescand', doos: bestaand };
     return { soort: 'ander_vak', doos: bestaand, vak: await db.get('vakken', bestaand.vakId) };
   }
-  const doos = nieuweDoos(data, tellingId, vakId);
+  const doos = nieuweDoos(data, tellingId, vakId, startStatus);
   await db.put('dozen', doos);
   dataChanged();
   return { soort: 'nieuw', doos };
 }
 
 /** Voegt een doosje zonder serienummer toe na bevestiging. */
-export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string): Promise<Doos> {
-  const doos = nieuweDoos(data, tellingId, vakId);
+export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<Doos> {
+  const doos = nieuweDoos(data, tellingId, vakId, startStatus);
   await (await getDb()).put('dozen', doos);
   dataChanged();
   return doos;

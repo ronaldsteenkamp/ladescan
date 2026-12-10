@@ -16,6 +16,9 @@ export interface Detectie {
 
 export type ScannerKeuze = 'auto' | 'zxing' | 'native';
 
+/** Formaten die op vaklabels kunnen staan */
+export const LABEL_FORMATEN = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF'];
+
 interface NativeDetector {
   detect(src: CanvasImageSource): Promise<{ rawValue: string; format: string; cornerPoints: Punt[] }[]>;
 }
@@ -67,11 +70,11 @@ export class Scanner {
   }
 
   /** Leest met zxing uit een ImageData. */
-  leesZxing(image: ImageData): Promise<Detectie[]> {
+  leesZxing(image: ImageData, formats?: string[]): Promise<Detectie[]> {
     const id = ++this.volgnr;
     return new Promise((resolve) => {
       this.wachtend.set(id, (a) => resolve(a.resultaten));
-      const vraag: WorkerVraag = { id, image };
+      const vraag: WorkerVraag = { id, image, formats };
       this.zxingWorker().postMessage(vraag, [image.data.buffer]);
     });
   }
@@ -101,12 +104,12 @@ export class Scanner {
   }
 
   /** Leest codes uit een stilstaand beeld (foto, bestand). */
-  async leesBeeld(bron: ImageBitmap | HTMLImageElement | HTMLCanvasElement): Promise<Detectie[]> {
+  async leesBeeld(bron: ImageBitmap | HTMLImageElement | HTMLCanvasElement, formats?: string[]): Promise<Detectie[]> {
     const w = 'naturalWidth' in bron ? bron.naturalWidth : bron.width;
     const h = 'naturalHeight' in bron ? bron.naturalHeight : bron.height;
     this.canvas.width = w; this.canvas.height = h;
     this.ctx.drawImage(bron, 0, 0, w, h);
-    return this.leesZxing(this.ctx.getImageData(0, 0, w, h));
+    return this.leesZxing(this.ctx.getImageData(0, 0, w, h), formats);
   }
 
   stop(): void {

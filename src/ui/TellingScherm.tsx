@@ -5,6 +5,7 @@ import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
 import { DoosRegel, ProductFormulier } from './product';
+import { Controleren } from './Controleren';
 
 export function TellingScherm(props: { naarScan: () => void }) {
   const inst = useInstellingen();
@@ -41,6 +42,8 @@ export function TellingScherm(props: { naarScan: () => void }) {
         {dozen.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length > 0 &&
           ` · ${dozen.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length} met vervaldatumwaarschuwing`}
       </p>
+
+      <Controleren dozen={dozen} vakken={vk} productVan={productVan} />
 
       <ul class="vak-lijst">
         {vk.map((v) => {

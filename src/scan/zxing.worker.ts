@@ -12,6 +12,8 @@ prepareZXingModule({
 export interface WorkerVraag {
   id: number;
   image: ImageData;
+  /** standaard: DataMatrix + EAN/UPC; voor vaklabels ook QR en Code 128 enz. */
+  formats?: string[];
 }
 
 export interface WorkerAntwoord {
@@ -21,10 +23,10 @@ export interface WorkerAntwoord {
 }
 
 self.onmessage = async (e: MessageEvent<WorkerVraag>) => {
-  const { id, image } = e.data;
+  const { id, image, formats } = e.data;
   try {
     const res = await readBarcodes(image, {
-      formats: ['DataMatrix', 'EAN13', 'EAN8', 'UPCA'],
+      formats: (formats ?? ['DataMatrix', 'EAN13', 'EAN8', 'UPCA']) as never,
       tryHarder: true,
       tryRotate: true,
       tryInvert: false,

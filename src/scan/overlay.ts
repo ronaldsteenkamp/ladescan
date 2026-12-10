@@ -3,7 +3,7 @@ import type { VervalStatus } from '../lib/expiry';
 import type { DoosStatus } from '../lib/types';
 import type { Punt } from './scanner';
 
-export const STATUSKLEUR: Record<DoosStatus | 'ean' | 'genegeerd', string> = {
+export const STATUSKLEUR: Record<DoosStatus | 'ean' | 'genegeerd' | 'zonder_code', string> = {
   nieuw: '#19c3e6',
   vol: '#1d9a50',
   aangebroken: '#8a3ffc',
@@ -11,6 +11,7 @@ export const STATUSKLEUR: Record<DoosStatus | 'ean' | 'genegeerd', string> = {
   onbekend: '#c9d1d1',
   ean: '#ffffff',
   genegeerd: '#7c8585',
+  zonder_code: '#ff7a00',
 };
 
 export const VERVALKLEUR: Partial<Record<VervalStatus, string>> = {
@@ -20,7 +21,7 @@ export const VERVALKLEUR: Partial<Record<VervalStatus, string>> = {
 
 export interface OverlayItem {
   hoeken: Punt[];
-  status: DoosStatus | 'ean' | 'genegeerd';
+  status: DoosStatus | 'ean' | 'genegeerd' | 'zonder_code';
   verval?: VervalStatus;
   label?: string;
 }
@@ -62,11 +63,11 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
     const kleur = STATUSKLEUR[it.status];
     // binnenste kader: vol/aangebroken-status
     ctx.lineJoin = 'round';
-    ctx.setLineDash(it.status === 'ean' ? [8, 6] : []);
-    ctx.lineWidth = 4;
+    ctx.setLineDash(it.status === 'ean' ? [8, 6] : it.status === 'zonder_code' ? [14, 8] : []);
+    ctx.lineWidth = it.status === 'zonder_code' ? 6 : 4;
     ctx.strokeStyle = kleur;
     ctx.fillStyle = kleur + '33';
-    pad(ctx, pts, 4);
+    pad(ctx, pts, it.status === 'zonder_code' ? 0 : 4);
     ctx.fill();
     ctx.stroke();
     // buitenste rand: vervaldatumwaarschuwing
@@ -80,15 +81,16 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
     }
     // badge rechtsboven
     const rb = pts[1];
-    const tekst = vk ? '!' : it.label;
+    const tekst = it.status === 'zonder_code' ? '⟲' : vk ? '!' : it.label;
     if (tekst) {
       ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.arc(rb.x + 10, rb.y - 10, 13, 0, Math.PI * 2);
+      const groot = it.status === 'zonder_code';
+      ctx.arc(rb.x + 10, rb.y - 10, groot ? 20 : 13, 0, Math.PI * 2);
       ctx.fillStyle = vk ?? kleur;
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.font = groot ? 'bold 26px system-ui, sans-serif' : 'bold 16px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tekst, rb.x + 10, rb.y - 9);

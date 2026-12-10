@@ -12,6 +12,11 @@ import { tekenOverlay, type OverlayItem } from '../scan/overlay';
 import { Scanner, type Detectie } from '../scan/scanner';
 import { Sheet, useQuery, vandaagNaam } from './common';
 import { DoosRegel, ProductFormulier } from './product';
+import { aiStaat } from '../lib/ai';
+import { Bewegingsmeter, maakFoto, middelpunt, pasToe, schatAfbeelding, type Afbeelding, type Punt } from '../lib/beeld';
+import { analyseerVakfoto, vervangZonderCode, type VakfotoResultaat } from '../lib/vakfoto';
+import { FotoBekijker } from './FotoBekijker';
+import { herkenVaklabel } from '../lib/vaklabel';
 import { VakKiezer } from './VakKiezer';
 
 interface Banner { id: number; soort: 'verlopen' | 'binnenkort'; naam: string; lot?: string; expiry?: string }
@@ -22,6 +27,12 @@ const ZICHTBAAR_MS = 450;
 /** Zo lang moet een EAN uit beeld zijn geweest voordat hij opnieuw "+1?" mag vragen */
 const EAN_WEG_MS = 800;
 let bannerNr = 0;
+/** gemiddeld pixelverschil (0–255) waaronder het beeld als stil geldt */
+const STIL = 5;
+/** zo veel verschil met de vakfoto en de omdraai-kaders verdwijnen uit de live overlay */
+const ANDER_BEELD = 14;
+
+interface LaatsteFoto { res: VakfotoResultaat; afb: Afbeelding; ref?: Uint8ClampedArray }
 
 export function ScanScherm() {
   const inst = useInstellingen();
@@ -37,6 +48,12 @@ export function ScanScherm() {
   const [vakKiezen, setVakKiezen] = useState(false);
   const [productEdit, setProductEdit] = useState<ProductInfo>();
   const [flits, setFlits] = useState(0);
+  const [foto, setFoto] = useState<LaatsteFoto>();
+  const [fotoBezig, setFotoBezig] = useState(false);
+  const [fotoMelding, setFotoMelding] = useState<string>();
+  const [bekijk, setBekijk] = useState(false);
+  const [labelModus, setLabelModus] = useState(false);
+  const [labelBezig, setLabelBezig] = useState(false);
 
   const tellingId = inst.actieveTellingId;
   const vakId = inst.actiefVakId;
@@ -80,13 +97,31 @@ export function ScanScherm() {
     dozen: new Map<string, Doos>(),
     productCache: new Map<string, ProductInfo>(),
     parseCache: new Map<string, ReturnType<typeof parseCode>>(),
+    // vakfoto
+    meter: new Bewegingsmeter(),
+    stilSinds: undefined as number | undefined,
+    laatsteFoto: 0,
+    geanalyseerd: new Set<string>(),
+    fotoBezig: false,
+    nuFoto: false,
+    foto: undefined as LaatsteFoto | undefined,
+    cam: undefined as Camera | undefined,
+    labelModus: false,
+    scanner: undefined as Scanner | undefined,
   });
-  st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit;
+  st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
+  st.current.labelModus = labelModus;
 
   useEffect(() => onDataChanged(() => st.current.productCache.clear()), []);
   // Nieuw vak: opnieuw beoordelen wat er in beeld is
-  useEffect(() => { st.current.bekend.clear(); }, [vakId]);
+  useEffect(() => {
+    st.current.bekend.clear();
+    st.current.geanalyseerd.clear();
+    st.current.foto = undefined;
+    setFoto(undefined);
+    setFotoMelding(undefined);
+  }, [vakId]);
 
   async function product(gtin: string): Promise<ProductInfo> {
     const c = st.current.productCache.get(gtin);
@@ -109,13 +144,23 @@ export function ScanScherm() {
     return false;
   }
 
-  async function verwerkGs1(data: Gs1Data, sleutel: string) {
+  /** Positie (procent) in de laatste vakfoto van een code die nu in beeld is, als het beeld nog ongeveer gelijk is. */
+  function puntInFoto(hoeken: Punt[]): Punt | undefined {
+    const f = st.current.foto;
+    if (!f?.ref || st.current.meter.verschilMet(f.ref) > ANDER_BEELD) return undefined;
+    const m = middelpunt(hoeken);
+    return { x: ((m.x - f.afb.tx) / f.afb.sx / f.res.breedte) * 100, y: ((m.y - f.afb.ty) / f.afb.sy / f.res.hoogte) * 100 };
+  }
+
+  const startStatus = () => (aiStaat() === 'geen_instelling' ? 'onbekend' : 'nieuw') as 'onbekend' | 'nieuw';
+
+  async function verwerkGs1(data: Gs1Data, sleutel: string, hoeken: Punt[]) {
     const s = st.current;
     const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
     if (!tid || !vid) return;
     s.bezig.add(sleutel);
     try {
-      const u = await registreerScan(data, tid, vid);
+      const u = await registreerScan(data, tid, vid, startStatus());
       if (u.soort === 'bevestig_ean') return;
       if (u.soort === 'nieuw') {
         s.bekend.set(sleutel, u.doos.id);
@@ -123,6 +168,9 @@ export function ScanScherm() {
         const p = await product(data.gtin);
         if (!waarschuw(data, p)) signaal('nieuw');
         setFlits((f) => f + 1);
+        // Omgedraaid doosje? Dan vervangt deze code het "zonder code"-doosje
+        const weg = await vervangZonderCode(vid, p, puntInFoto(hoeken));
+        if (weg) setFotoMelding(`Omgedraaid doosje herkend: ${p.naam}`);
       } else if (u.soort === 'al_gescand') {
         s.bekend.set(sleutel, u.doos.id);
       } else if (u.soort === 'ander_vak') {
@@ -143,6 +191,7 @@ export function ScanScherm() {
 
   function verwerk(dets: Detectie[]) {
     const s = st.current;
+    if (s.labelModus) return;
     const nu = performance.now();
     const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
     for (const det of dets) {
@@ -155,7 +204,7 @@ export function ScanScherm() {
       if (sleutel) {
         const id = s.bekend.get(sleutel);
         const doos = id && id !== 'negeer' ? s.dozen.get(id) : undefined;
-        if (!id && !s.bezig.has(sleutel)) void verwerkGs1(data, sleutel);
+        if (!id && !s.bezig.has(sleutel)) void verwerkGs1(data, sleutel, det.hoeken);
         item = {
           hoeken: det.hoeken,
           status: id === 'negeer' ? 'genegeerd' : (doos?.status ?? 'nieuw'),
@@ -180,6 +229,61 @@ export function ScanScherm() {
     }
   }
 
+  /** Maakt automatisch een vakfoto als het beeld ~1 s stil is en er nieuwe codes in beeld zijn. */
+  function bewaakStilstand() {
+    const s = st.current;
+    const video = videoRef.current;
+    if (!video) return;
+    const nu = performance.now();
+    const verschil = s.meter.meet(video);
+    if (verschil < STIL) s.stilSinds ??= nu;
+    else s.stilSinds = undefined;
+    if (s.fotoBezig || s.dialoogOpen) return;
+    if (!getInstellingen().actiefVakId) return;
+    if (aiStaat() === 'geen_instelling' && !getInstellingen().fotosBewaren && !s.nuFoto) return;
+    const zichtbaar = s.detecties.filter((x) => nu - x.t < 600 && s.parseCache.get(x.det.text)?.ok).map((x) => x.det.text);
+    const nieuw = zichtbaar.some((t) => !s.geanalyseerd.has(t));
+    const stil = s.stilSinds !== undefined && nu - s.stilSinds >= 1000;
+    if (s.nuFoto || (nieuw && stil && nu - s.laatsteFoto > 2500)) {
+      s.nuFoto = false;
+      void neemVakfoto(zichtbaar);
+    }
+  }
+
+  async function neemVakfoto(zichtbaar: string[]) {
+    const s = st.current;
+    const video = videoRef.current;
+    const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
+    if (!video || !s.scanner || !tid || !vid) return;
+    s.fotoBezig = true;
+    setFotoBezig(true);
+    zichtbaar.forEach((t) => s.geanalyseerd.add(t));
+    const ref = s.meter.momentopname();
+    const videoDets = s.detecties.map((x) => x.det);
+    try {
+      const bm = await maakFoto(video, s.cam?.track);
+      const res = await analyseerVakfoto(bm, s.scanner, { tellingId: tid, vakId: vid });
+      res.codes.forEach((c) => s.geanalyseerd.add(c.text));
+      const paren = res.codes.flatMap((c) => {
+        const v = videoDets.find((d) => d.text === c.text);
+        return v ? [{ foto: middelpunt(c.hoeken), video: middelpunt(v.hoeken) }] : [];
+      });
+      const afb = schatAfbeelding(paren, { w: res.breedte, h: res.hoogte }, { w: video.videoWidth, h: video.videoHeight });
+      const lf: LaatsteFoto = { res, afb, ref };
+      s.foto = lf;
+      setFoto(lf);
+      setFotoMelding(res.melding);
+      if (res.zonderCode.length && getInstellingen().omdraaien) signaal('vraag');
+    } catch (e) {
+      console.error(e);
+      setFotoMelding(`Vakfoto mislukt: ${(e as Error).message}`);
+    } finally {
+      s.fotoBezig = false;
+      s.laatsteFoto = performance.now();
+      setFotoBezig(false);
+    }
+  }
+
   // Camera starten/stoppen
   useEffect(() => {
     let cam: Camera | undefined;
@@ -194,6 +298,8 @@ export function ScanScherm() {
         setCamera(cam);
         setCamFout(undefined);
         scanner = await Scanner.maak(getInstellingen().scanner);
+        st.current.cam = cam;
+        st.current.scanner = scanner;
         setScannerNaam(scanner.naam);
         void lus();
         teken();
@@ -204,7 +310,7 @@ export function ScanScherm() {
     async function lus() {
       while (!stop && scanner && videoRef.current) {
         const t0 = performance.now();
-        try { verwerk(await scanner.lees(videoRef.current)); } catch (e) { console.error(e); }
+        try { verwerk(await scanner.lees(videoRef.current)); bewaakStilstand(); } catch (e) { console.error(e); }
         const rust = 90 - (performance.now() - t0);
         if (rust > 0) await new Promise((r) => setTimeout(r, rust));
       }
@@ -216,15 +322,26 @@ export function ScanScherm() {
       s.detecties = s.detecties.filter((x) => nu - x.t < ZICHTBAAR_MS);
       // status kan intussen veranderd zijn
       for (const x of s.detecties) {
-        if (x.item.status === 'nieuw') {
-          const r = s.parseCache.get(x.det.text);
-          const sl = r?.ok ? boxKey(r.data) : undefined;
-          const id = sl ? s.bekend.get(sl) : undefined;
-          const d = id ? s.dozen.get(id) : undefined;
-          if (d) x.item.status = d.status;
+        if (x.item.status === 'ean' || x.item.status === 'genegeerd') continue;
+        const r = s.parseCache.get(x.det.text);
+        const sl = r?.ok ? boxKey(r.data) : undefined;
+        const id = sl ? s.bekend.get(sl) : undefined;
+        const d = id ? s.dozen.get(id) : undefined;
+        if (d) x.item.status = d.status;
+      }
+      const items = s.detecties.map((x) => x.item);
+      // Doosjes zonder code uit de laatste vakfoto, zolang het beeld ongeveer hetzelfde is
+      const f = s.foto;
+      if (f?.ref && getInstellingen().omdraaien && s.meter.verschilMet(f.ref) <= ANDER_BEELD) {
+        const open = new Set([...s.dozen.values()].filter((d) => d.soort === 'zonder_code').map((d) => d.id));
+        for (const z of f.res.zonderCode) {
+          if (z.doosId && !open.has(z.doosId)) continue; // al omgedraaid en gescand
+          const [x, y, b, h] = z.box.map((v, i) => (v / 100) * (i % 2 === 0 ? f.res.breedte : f.res.hoogte));
+          const hoeken = [{ x, y }, { x: x + b, y }, { x: x + b, y: y + h }, { x, y: y + h }].map((q) => pasToe(f.afb, q));
+          items.push({ hoeken, status: 'zonder_code' });
         }
       }
-      if (canvasRef.current && videoRef.current) tekenOverlay(canvasRef.current, videoRef.current, s.detecties.map((x) => x.item));
+      if (canvasRef.current && videoRef.current) tekenOverlay(canvasRef.current, videoRef.current, items);
       raf = requestAnimationFrame(teken);
     }
     const zichtbaarheid = () => {
@@ -259,7 +376,7 @@ export function ScanScherm() {
     st.current.ean.set(v.data.gtin, { tot: Date.now() + getInstellingen().eanCooldownMs, gezien: performance.now(), weg: false });
     const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
     if (ja && tid && vid) {
-      await voegEanToe(v.data, tid, vid);
+      await voegEanToe(v.data, tid, vid, startStatus());
       if (!waarschuw(v.data, v.product)) signaal('nieuw');
       setFlits((f) => f + 1);
     }
@@ -277,12 +394,39 @@ export function ScanScherm() {
     }
   }
 
+  async function legLabelVast() {
+    const s = st.current;
+    const video = videoRef.current;
+    const tid = getInstellingen().actieveTellingId;
+    if (!video || !s.scanner || !tid) return;
+    setLabelBezig(true);
+    try {
+      const bm = await maakFoto(video, s.cam?.track);
+      const u = await herkenVaklabel(bm, s.scanner, tid);
+      if (u.ok) {
+        setInstellingen({ actiefVakId: u.vak.id });
+        signaal('nieuw');
+        setFotoMelding(`${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst gelezen door AI'})`);
+        setLabelModus(false);
+      } else {
+        signaal('fout');
+        setFotoMelding(u.fout);
+      }
+    } catch (e) {
+      setFotoMelding(`Vaklabel mislukt: ${(e as Error).message}`);
+    } finally {
+      setLabelBezig(false);
+    }
+  }
+
   async function zaklamp() {
     if (!camera) return;
     if (await camera.zetZaklamp(!zaklampAan)) setZaklampAan(!zaklampAan);
   }
 
   const aantalWaarvanZonderSn = vakDozen.filter((d) => d.soort === 'ean').length;
+  const zonderCodeOpen = vakDozen.filter((d) => d.soort === 'zonder_code').length;
+  const statusVan = (id?: string) => vakDozen.find((d) => d.id === id)?.status;
 
   return (
     <div class="scan-scherm">
@@ -321,6 +465,32 @@ export function ScanScherm() {
             <button class="knop-tweede" onClick={() => beantwoordEan(false)}>Nee</button>
           </div>
         )}
+        <button class={`vakfoto-knop ${fotoBezig ? 'bezig' : ''}`} onClick={() => { st.current.nuFoto = true; }} disabled={fotoBezig || !vakId} aria-label="Vakfoto maken">
+          {fotoBezig ? '…' : '📷'}
+        </button>
+        {fotoBezig && <div class="foto-bezig" role="status">Vakfoto wordt geanalyseerd…</div>}
+        {inst.omdraaien && zonderCodeOpen > 0 && (
+          <button class="banner banner-omdraaien" onClick={() => foto && setBekijk(true)}>
+            <strong>⟲ {zonderCodeOpen} {zonderCodeOpen === 1 ? 'doosje' : 'doosjes'} zonder leesbare code</strong>
+            <span>Draai {zonderCodeOpen === 1 ? 'het' : 'ze'} om zodat de code naar boven wijst{foto ? ' · tik voor de foto' : ''}</span>
+          </button>
+        )}
+        {labelModus && (
+          <div class="label-modus">
+            <div class="label-kader" aria-hidden />
+            <p>Richt op het label aan de voorkant van het vak</p>
+            <div class="knoppen-rij">
+              <button class="knop-groot" onClick={legLabelVast} disabled={labelBezig}>{labelBezig ? 'Label lezen…' : 'Label vastleggen'}</button>
+              <button class="knop-tweede" onClick={() => setLabelModus(false)}>Annuleren</button>
+            </div>
+          </div>
+        )}
+        {fotoMelding && <button class="foto-melding" onClick={() => setFotoMelding(undefined)}>{fotoMelding}</button>}
+        {foto && !fotoBezig && (
+          <button class="foto-duim" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
+            <span>{foto.res.codes.length} codes{foto.res.aiStatus === 'klaar' ? ' · AI ✓' : foto.res.aiStatus === 'wacht' ? ' · AI wacht' : ''}</span>
+          </button>
+        )}
         {scannerNaam && <small class="scanner-naam">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</small>}
       </div>
 
@@ -347,8 +517,19 @@ export function ScanScherm() {
           </div>
         </Sheet>
       )}
-      {vakKiezen && tellingId && <VakKiezer tellingId={tellingId} onSluit={() => setVakKiezen(false)} />}
+      {vakKiezen && tellingId && <VakKiezer tellingId={tellingId} onSluit={() => setVakKiezen(false)} onLabelScan={() => { setVakKiezen(false); setLabelModus(true); }} />}
       {productEdit && <ProductFormulier product={productEdit} onKlaar={() => setProductEdit(undefined)} />}
+      {bekijk && foto && (
+        <FotoBekijker
+          titel="Laatste vakfoto"
+          blob={foto.res.beeld}
+          nummers={foto.res.codes.map((c) => { const m = middelpunt(c.hoeken); return { nr: c.nr, x: (m.x / foto.res.breedte) * 100, y: (m.y / foto.res.hoogte) * 100, status: statusVan(c.doosId), tekst: c.naam }; })}
+          kaders={foto.res.zonderCode.filter((z) => !z.doosId || vakDozen.some((d) => d.id === z.doosId)).map((z) => ({ box: z.box, label: z.naam, elastiek: z.elastiek }))}
+          onSluit={() => setBekijk(false)}
+        >
+          {foto.res.melding && <p class="muted">{foto.res.melding}</p>}
+        </FotoBekijker>
+      )}
     </div>
   );
 }

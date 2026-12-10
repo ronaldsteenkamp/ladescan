@@ -30,6 +30,8 @@ export interface Vak {
   naam: string;
   volgorde: number;
   gemaakt: number;
+  /** inhoud van de code of tekst op het vaklabel (voorkant van het vak) */
+  label?: string;
 }
 
 /** vol/aangebroken-status van een doosje */
@@ -52,6 +54,12 @@ export interface Doos {
   sleutel?: string;
   status: DoosStatus;
   statusZekerheid?: number;
+  /** laatste oordeel van de AI over het elastiekje */
+  elastiek?: boolean;
+  /** status is met de hand gezet; de AI overschrijft die niet meer */
+  handmatig?: boolean;
+  /** zonder-code: positie [x, y, b, h] in procenten van de vakfoto */
+  box?: number[];
   /** getelde resterende stuks (aangebroken doosjes) */
   aantal?: number;
   telStatus: TelStatus;
@@ -67,8 +75,31 @@ export interface Foto {
   tellingId: string;
   vakId: string;
   gemaakt: number;
-  soort: 'vak' | 'strips';
+  soort: 'vak' | 'strips' | 'label';
   blob: Blob;
+  breedte?: number;
+  hoogte?: number;
+  /** genummerde codes op de foto, positie in procenten */
+  nummers?: { nr: number; doosId?: string; x: number; y: number }[];
+  /** AI-antwoord (vak: VakAntwoord) */
+  analyse?: unknown;
+  aiStatus?: 'wacht' | 'klaar' | 'fout' | 'geen_ai';
+  aiFout?: string;
+}
+
+/** Vakfoto die nog naar de AI moet (offline gemaakt of tijdelijke fout) */
+export interface AiTaak {
+  id: string;
+  gemaakt: number;
+  soort: 'vak';
+  fotoId: string;
+  tellingId: string;
+  vakId: string;
+  /** geannoteerde JPEG zoals die naar de Worker gaat */
+  beeld: Blob;
+  context: { nummers: { nr: number; naam?: string }[] };
+  nrNaarDoos: Record<number, string>;
+  pogingen: number;
 }
 
 /** Fase 2: geïmporteerde voorraadstand uit Pharmacom (per ZI-nummer) */

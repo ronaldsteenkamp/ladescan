@@ -45,5 +45,7 @@ export default defineConfig(({ command, mode }) => ({
   worker: { format: 'es' },
   test: {
     environment: 'node',
+    // De Worker heeft eigen afhankelijkheden en tests: `cd worker && npm test`
+    include: ['src/**/*.test.ts'],
   },
 }));

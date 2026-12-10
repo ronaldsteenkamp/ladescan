@@ -1,11 +1,19 @@
+import { useState } from 'preact/hooks';
+import { testVerbinding } from '../lib/ai';
 import { termijnTekst } from '../lib/expiry';
+import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
+import { useQuery } from './common';
+import { Installeer } from './Installeer';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
 
 export function InstellingenScherm() {
   const s = useInstellingen();
+  const [test, setTest] = useState<string>();
+  const wachtrij = useQuery(wachtrijLengte, [], 0);
   return (
     <div class="page formulier">
       <h1>Instellingen</h1>
+      <Installeer />
 
       <h2>Vervaldatum</h2>
       <label>Waarschuwen als een doosje verloopt binnen
@@ -37,13 +45,21 @@ export function InstellingenScherm() {
       </label>
 
       <h2>Beeldherkenning (AI)</h2>
-      <p class="muted klein">Wordt actief in stap 3. Zonder Worker blijft scannen en tellen gewoon werken.</p>
+      <p class="muted klein">Herkent aangebroken doosjes (elastiekje) en doosjes zonder leesbare code. Zonder Worker blijft scannen en tellen gewoon werken. Zie de README voor het opzetten van de Worker.</p>
       <label>Worker-adres
         <input type="url" placeholder="https://ladescan.<naam>.workers.dev" value={s.workerUrl} onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })} />
       </label>
       <label>Toegangstoken
         <input type="password" autocomplete="off" value={s.token} onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })} />
       </label>
+      <div class="knoppen-rij">
+        <button class="knop-klein" onClick={async () => { setTest('Bezig…'); setTest(await testVerbinding()); }}>Verbinding testen</button>
+        <a class="knop-klein" href="#/test-vak" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Testpagina vakfoto</a>
+      </div>
+      {test && <p class="klein">{test}</p>}
+      {wachtrij > 0 && (
+        <p class="klein">{wachtrij} vakfoto's wachten op analyse. <button class="knop-klein" onClick={() => void verwerkWachtrij()}>Nu versturen</button></p>
+      )}
       <label>Zekerheidsdrempel ({Math.round(s.drempel * 100)}%)
         <input type="range" min={0.3} max={0.95} step={0.05} value={s.drempel} onInput={(e) => setInstellingen({ drempel: Number(e.currentTarget.value) })} />
       </label>

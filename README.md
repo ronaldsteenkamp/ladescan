@@ -20,6 +20,20 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
 - **Productgegevens** uit CSV: ZI-nummer en RVG-nummer staan direct bij elk gescand doosje.
   Onbekende GTIN aanvullen wordt onthouden.
 - **Offline**: na het eerste bezoek werkt de app zonder internet; alles staat lokaal (IndexedDB).
+- **Vakfoto (AI)**: staat het beeld ~1 seconde stil en zijn er nieuwe codes, dan maakt de app een scherpe foto
+  (of tik op 📷). Elke gelezen code krijgt een geel nummer; de AI beoordeelt per nummer of er een elastiekje om zit
+  (aangebroken → komt in de tel-wachtrij), en zoekt doosjes zónder leesbare code.
+  Onder de zekerheidsdrempel wordt het *twijfel*; bij meerdere foto's telt het zekerste oordeel; een handmatige keuze blijft staan.
+- **Omdraaien**: doosjes zonder leesbare code krijgen live een oranje gestippeld kader met ⟲ en een banner
+  "draai ze om". Scan je daarna de code, dan vervangt die het doosje (zelfde product, liefst op dezelfde plek).
+- **Controleren** (tab Telling): twijfel- en zonder-code-doosjes met foto en knoppen Vol / Aangebroken / Verwijderen.
+- **Vaklabel scannen** (Vak kiezen → 🏷): een foto van de voorkant van het vak kiest het vak, of maakt het aan.
+  Staat er een code op het label (QR, Code 128, DataMatrix, EAN), dan telt die; anders leest de AI de tekst.
+- **Zonder AI** werkt alles door: status "aangebroken: onbekend", en de controle op verkeerd liggende doosjes vervalt (met melding).
+  Offline gemaakte vakfoto's gaan in een wachtrij en worden verstuurd zodra er weer verbinding is.
+- **Installeren**: Instellingen → *App installeren* (Android/Chrome), of op iPhone via Safari → Deel → *Zet op beginscherm*.
+- **Testpagina** `#/test-vak`: upload een bestaande foto (vak of vaklabel) en zie nummers, kaders, oordelen en de ruwe JSON.
+  Er wordt niets in je telling opgeslagen.
 
 ## Ontwikkelen
 
@@ -74,6 +88,37 @@ ZI-nummer, RVG-nummer, HPK en verpakkingshoeveelheid. Sla op als CSV.
 
 Elke push naar `main` bouwt en publiceert via GitHub Actions naar GitHub Pages (`.github/workflows/deploy.yml`).
 De app is een statische site; de API-sleutel voor de beeldherkenning komt alleen in de Cloudflare Worker (stap 3), nooit in de frontend.
+
+## Beeldherkenning: de Cloudflare Worker
+
+De app praat nooit rechtstreeks met de Anthropic API. De Worker in `worker/` is de enige plek waar de API-sleutel staat
+(als *secret*). De app stuurt alleen foto's van laden en strips, met een gedeeld toegangstoken; de Worker beperkt het
+aantal verzoeken per minuut en controleert het JSON-antwoord (bij ongeldige JSON één keer opnieuw).
+
+```powershell
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put TOEGANGSTOKEN
+npm run deploy
+```
+
+Kies voor `TOEGANGSTOKEN` een lange willekeurige tekst. Vul daarna in de app bij **Instellingen → Beeldherkenning**
+het Worker-adres (`https://ladescan.<jouw-naam>.workers.dev`) en hetzelfde token in, en tik op *Verbinding testen*.
+
+Instellingen in `worker/wrangler.toml` (`[vars]`):
+
+| Variabele | Betekenis |
+|---|---|
+| `MODEL` | Claude-model, standaard `claude-sonnet-5-5` |
+| `EFFORT` | leeg = standaard, of `low`/`medium`/`high` |
+| `FALLBACK` | `default` = bij overbelasting automatisch een ander model |
+| `TOEGESTANE_HERKOMST` | komma-gescheiden lijst van adressen die de Worker mogen aanroepen (de Pages-site en localhost) |
+| `MAX_PER_MINUUT` | verzoeken per minuut (ook in `[[ratelimits]]`) |
+
+Lokaal testen: `npm run dev` in `worker/` met de secrets in `worker/.dev.vars` (staat in .gitignore).
+Tests: `cd worker && npm test`.
 
 ## Privacy
 

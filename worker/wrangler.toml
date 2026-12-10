@@ -1,0 +1,22 @@
+name = "ladescan"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Model en instellingen (geen geheimen). Aanpassen en opnieuw `npm run deploy`.
+MODEL = "claude-sonnet-5-5"
+EFFORT = ""
+FALLBACK = "default"
+TOEGESTANE_HERKOMST = "https://ronaldsteenkamp.github.io,http://localhost:5184,https://localhost:5184"
+MAX_PER_MINUUT = "20"
+
+# Geheimen (niet hier invullen!):
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put TOEGANGSTOKEN
+
+# Limiet per minuut over alle Cloudflare-locaties heen (aanbevolen).
+[[ratelimits]]
+name = "LIMIET"
+namespace_id = "4711"
+simple = { limit = 20, period = 60 }

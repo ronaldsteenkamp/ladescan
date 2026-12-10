@@ -4,8 +4,9 @@ import { ProductenScherm } from './ui/ProductenScherm';
 import { ScanScherm } from './ui/ScanScherm';
 import { TellingScherm } from './ui/TellingScherm';
 import { Gs1Proef } from './ui/Gs1Proef';
+import { TestVak } from './ui/TestVak';
 
-type Tab = 'scan' | 'telling' | 'producten' | 'instellingen' | 'gs1';
+type Tab = 'scan' | 'telling' | 'producten' | 'instellingen' | 'gs1' | 'test-vak';
 const TABS: { id: Tab; label: string; icoon: string }[] = [
   { id: 'scan', label: 'Scannen', icoon: '▣' },
   { id: 'telling', label: 'Telling', icoon: '☰' },
@@ -15,7 +16,7 @@ const TABS: { id: Tab; label: string; icoon: string }[] = [
 
 function uitHash(): Tab {
   const h = location.hash.replace('#/', '') as Tab;
-  return ['scan', 'telling', 'producten', 'instellingen', 'gs1'].includes(h) ? h : 'scan';
+  return ['scan', 'telling', 'producten', 'instellingen', 'gs1', 'test-vak'].includes(h) ? h : 'scan';
 }
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
         {tab === 'producten' && <ProductenScherm />}
         {tab === 'instellingen' && <InstellingenScherm />}
         {tab === 'gs1' && <Gs1Proef />}
+        {tab === 'test-vak' && <TestVak />}
       </main>
       <nav class="tabbalk">
         {TABS.map((t) => (
