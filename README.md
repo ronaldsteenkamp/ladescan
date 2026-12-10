@@ -41,7 +41,8 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
 - **Testpagina strips** `#/test-strips`: upload een stripfoto, vul eventueel het werkelijke aantal in en zie of de AI het goed telde.
 - **Overzicht per product** (tab Telling → *Overzicht per product*): één regel per ZI-nummer (GTIN's met hetzelfde ZI samen),
   zoals je het in Pharmacom invult: **volle verpakkingen** en **losse stuks** (de getelde stuks uit aangebroken doosjes;
-  Pharmacom telt die op). Daarnaast de vroegste vervaldatum, de vakken en ter informatie het totaal in stuks.
+  Pharmacom telt die op). Vormen de losse stuks samen een volle verpakking of meer, dan worden die omgerekend
+  (2 vol + 40 los bij verpakking 30 → 3 verpakkingen + 10 los). Daarnaast de vroegste vervaldatum, de vakken en ter informatie het totaal in stuks.
   Tik op het **ZI-nummer**, **verp.** of **los** om het te kopiëren en in Pharmacom te plakken
   (staat er `+?`, dan zijn nog niet alle aangebroken doosjes geteld); vink de regel daarna af als **verwerkt**. Verandert de telling daarna nog,
   dan komt de regel terug met "gewijzigd na verwerken". Filters: *Te verwerken*, *Open punten*, *Alles*, plus zoeken.

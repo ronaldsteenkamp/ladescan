@@ -110,16 +110,17 @@ function Regel(props: {
             <small>ZI</small><span>{r.zi}</span><i aria-hidden>⧉</i>
           </button>
         ) : <span class="kopieer leeg"><small>ZI</small><span>—</span></span>}
-        <button class="kopieer doosjes" onClick={() => props.onKopieer(String(r.vol), `${r.vol} volle verpakkingen`)} aria-label={`${r.vol} volle verpakkingen kopiëren`}>
-          <small>verp.</small><span>{r.vol}</span><i aria-hidden>⧉</i>
+        <button class="kopieer doosjes" onClick={() => props.onKopieer(String(r.invoerVerp), `${r.invoerVerp} volle verpakkingen`)} aria-label={`${r.invoerVerp} volle verpakkingen kopiëren`}>
+          <small>verp.</small><span>{r.invoerVerp}</span><i aria-hidden>⧉</i>
         </button>
-        <button class={`kopieer los ${r.open.teTellen ? 'onvolledig' : ''}`} onClick={() => props.onKopieer(String(r.stuksAangebroken), `${r.stuksAangebroken} losse stuks`)} aria-label={`${r.stuksAangebroken} losse stuks kopiëren`}>
-          <small>los</small><span>{r.stuksAangebroken}{r.open.teTellen ? '+?' : ''}</span><i aria-hidden>⧉</i>
+        <button class={`kopieer los ${r.open.teTellen ? 'onvolledig' : ''}`} onClick={() => props.onKopieer(String(r.invoerLos), `${r.invoerLos} losse stuks`)} aria-label={`${r.invoerLos} losse stuks kopiëren`}>
+          <small>los</small><span>{r.invoerLos}{r.open.teTellen ? '+?' : ''}</span><i aria-hidden>⧉</i>
         </button>
       </div>
       <p class="regel-uitleg muted klein">
         {r.vol} {r.vol === 1 ? 'volle verpakking' : 'volle verpakkingen'}
         {r.aangebroken ? ` + ${r.stuksAangebroken} los uit ${r.aangebroken} aangebroken` : ''}
+        {r.invoerVerp !== r.vol ? ` → omgerekend ${r.invoerVerp} verp. + ${r.invoerLos} los` : ''}
         {r.totaal !== undefined && r.verpakking ? ` (= ${r.totaal} stuks)` : ''}
         {r.rvg ? ` · RVG ${r.rvg}` : ''} · {r.vakken.join(', ')}
         {r.vroegsteVervaldatum && <> · <span class={`verval verval-${vs}`}>exp {formatExpiry(r.vroegsteVervaldatum, true)}</span></>}

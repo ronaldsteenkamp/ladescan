@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doosjesCsv, maakOverzicht, overzichtCsv, vergelijkMetVoorraad, verwerktStand } from './overzicht';
+import { doosjesCsv, maakOverzicht, pharmacomInvoer, overzichtCsv, vergelijkMetVoorraad, verwerktStand } from './overzicht';
 import type { ProductInfo } from './products';
 import type { Doos, Vak } from './types';
 
@@ -50,6 +50,14 @@ describe('overzicht per ZI', () => {
     expect(maakOverzicht(dozen, P, V, { [ome.sleutel]: stand }).find((x) => x.zi === '11111111')!.gewijzigd).toBe(false);
     const meer = [...dozen, doos({ gtin: 'A1' })];
     expect(maakOverzicht(meer, P, V, { [ome.sleutel]: stand }).find((x) => x.zi === '11111111')!.gewijzigd).toBe(true);
+  });
+  it('losse stuks van een volle verpakking of meer worden omgerekend', () => {
+    expect(pharmacomInvoer(2, 40, 30)).toEqual({ verp: 3, los: 10 });
+    expect(pharmacomInvoer(0, 60, 30)).toEqual({ verp: 2, los: 0 });
+    expect(pharmacomInvoer(1, 29, 30)).toEqual({ verp: 1, los: 29 });
+    expect(pharmacomInvoer(1, 40)).toEqual({ verp: 1, los: 40 });
+    const twee = maakOverzicht([doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 }), doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 })], P, V)[0];
+    expect(twee).toMatchObject({ vol: 0, stuksAangebroken: 40, invoerVerp: 1, invoerLos: 10, totaal: 40 });
   });
   it('fase 2: verschil met Pharmacom', () => {
     const v = vergelijkMetVoorraad(r, [{ importId: 'i', zi: '11111111', aantal: 80 }]);

@@ -33,6 +33,10 @@ export interface ProductRegel {
   aangebroken: number;
   /** losse stuks: getelde stuks in aangebroken doosjes — zo gaat het Pharmacom in */
   stuksAangebroken: number;
+  /** voor Pharmacom: volle verpakkingen, inclusief losse stuks die samen een volle verpakking vormen */
+  invoerVerp: number;
+  /** voor Pharmacom: losse stuks die overblijven (minder dan één verpakking, als de grootte bekend is) */
+  invoerLos: number;
   /** totaal in stuks (vol × verpakking + getelde stuks), als dat te berekenen is */
   totaal?: number;
   vroegsteVervaldatum?: string;
@@ -86,6 +90,7 @@ export function maakOverzicht(
       geenZi: !p?.zi,
     };
     const totaal = vol > 0 && !verpakking ? undefined : vol * (verpakking ?? 0) + stuks;
+    const { verp: invoerVerp, los: invoerLos } = pharmacomInvoer(vol, stuks, verpakking);
     const exp = ds.map((d) => d.expiry).filter((e): e is string => !!e).sort()[0];
     const naam = p && !p.onbekend ? p.naam : ds.find((d) => d.gelezen?.naam)?.gelezen?.naam ?? p?.naam ?? 'Onbekend product';
     const v = verwerkt[sleutel];
@@ -100,6 +105,8 @@ export function maakOverzicht(
       vol,
       aangebroken: aangebrokenD.length,
       stuksAangebroken: stuks,
+      invoerVerp,
+      invoerLos,
       totaal,
       vroegsteVervaldatum: exp,
       vakken: [...new Set(ds.map((d) => d.vakId))].sort((a, b) => (vakNaam.get(a)?.volgorde ?? 0) - (vakNaam.get(b)?.volgorde ?? 0)).map((id) => vakNaam.get(id)?.naam ?? '?'),
@@ -110,6 +117,12 @@ export function maakOverzicht(
     });
   }
   return regels.sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+}
+
+/** Losse stuks omrekenen: elke volle verpakking aan losse stuks telt als extra verpakking. */
+export function pharmacomInvoer(vol: number, los: number, verpakking?: number): { verp: number; los: number } {
+  if (!verpakking || verpakking <= 0) return { verp: vol, los };
+  return { verp: vol + Math.floor(los / verpakking), los: los % verpakking };
 }
 
 export function verwerktStand(r: ProductRegel): VerwerktStand {
@@ -143,9 +156,10 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'naam', titel: 'Naam', waarde: (r) => r.naam },
   { id: 'gtin', titel: 'GTIN', waarde: (r) => r.gtins.join(' ') },
   { id: 'verpakking', titel: 'Verpakking', waarde: (r) => r.verpakking },
-  { id: 'vol', titel: 'Volle verpakkingen', waarde: (r) => r.vol },
+  { id: 'vol', titel: 'Volle verpakkingen', waarde: (r) => r.invoerVerp },
+  { id: 'vol_doosjes', titel: 'Volle doosjes (geteld)', waarde: (r) => r.vol },
   { id: 'aangebroken', titel: 'Aangebroken doosjes', waarde: (r) => r.aangebroken },
-  { id: 'stuks_aangebroken', titel: 'Losse stuks', waarde: (r) => r.stuksAangebroken },
+  { id: 'stuks_aangebroken', titel: 'Losse stuks', waarde: (r) => r.invoerLos },
   { id: 'totaal', titel: 'Totaal stuks (informatief)', waarde: (r) => r.totaal },
   { id: 'vervaldatum', titel: 'Vroegste vervaldatum', waarde: (r) => (r.vroegsteVervaldatum ? formatExpiry(r.vroegsteVervaldatum, true) : undefined) },
   { id: 'vakken', titel: 'Vakken', waarde: (r) => r.vakken.join(', ') },
