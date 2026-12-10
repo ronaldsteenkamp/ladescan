@@ -1,0 +1,58 @@
+import { termijnTekst } from '../lib/expiry';
+import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
+
+export function InstellingenScherm() {
+  const s = useInstellingen();
+  return (
+    <div class="page formulier">
+      <h1>Instellingen</h1>
+
+      <h2>Vervaldatum</h2>
+      <label>Waarschuwen als een doosje verloopt binnen
+        <div class="rij">
+          <input type="number" min={0} inputMode="numeric" value={s.termijnWaarde}
+            onInput={(e) => { const n = Number(e.currentTarget.value); if (n >= 0) setInstellingen({ termijnWaarde: n }); }} />
+          <select value={s.termijnEenheid} onChange={(e) => setInstellingen({ termijnEenheid: e.currentTarget.value as TermijnEenheid })}>
+            <option value="dagen">dagen</option>
+            <option value="weken">weken</option>
+            <option value="maanden">maanden</option>
+          </select>
+        </div>
+      </label>
+      <p class="muted klein">Nu: {termijnTekst(s.termijnWaarde, s.termijnEenheid)}. Alles wordt direct opnieuw berekend.</p>
+
+      <h2>Scannen</h2>
+      <label>Scanner
+        <select value={s.scanner} onChange={(e) => setInstellingen({ scanner: e.currentTarget.value as typeof s.scanner })}>
+          <option value="auto">Automatisch (systeemscanner als die DataMatrix kan, anders zxing)</option>
+          <option value="zxing">Altijd zxing</option>
+          <option value="native">Systeemscanner (BarcodeDetector)</option>
+        </select>
+      </label>
+      <label class="vink"><input type="checkbox" checked={s.geluid} onChange={(e) => setInstellingen({ geluid: e.currentTarget.checked })} /> Piep bij scannen</label>
+      <label class="vink"><input type="checkbox" checked={s.trillen} onChange={(e) => setInstellingen({ trillen: e.currentTarget.checked })} /> Trillen (niet op iPhone)</label>
+      <label>Wachttijd na “+1?” voor dezelfde EAN (seconden)
+        <input type="number" min={0} step={0.5} value={s.eanCooldownMs / 1000}
+          onInput={(e) => setInstellingen({ eanCooldownMs: Math.max(0, Number(e.currentTarget.value) * 1000) })} />
+      </label>
+
+      <h2>Beeldherkenning (AI)</h2>
+      <p class="muted klein">Wordt actief in stap 3. Zonder Worker blijft scannen en tellen gewoon werken.</p>
+      <label>Worker-adres
+        <input type="url" placeholder="https://ladescan.<naam>.workers.dev" value={s.workerUrl} onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })} />
+      </label>
+      <label>Toegangstoken
+        <input type="password" autocomplete="off" value={s.token} onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })} />
+      </label>
+      <label>Zekerheidsdrempel ({Math.round(s.drempel * 100)}%)
+        <input type="range" min={0.3} max={0.95} step={0.05} value={s.drempel} onInput={(e) => setInstellingen({ drempel: Number(e.currentTarget.value) })} />
+      </label>
+      <label class="vink"><input type="checkbox" checked={s.omdraaien} onChange={(e) => setInstellingen({ omdraaien: e.currentTarget.checked })} /> Om omdraaien vragen bij doosjes zonder leesbare code</label>
+      <label class="vink"><input type="checkbox" checked={s.fotosBewaren} onChange={(e) => setInstellingen({ fotosBewaren: e.currentTarget.checked })} /> Vakfoto's lokaal bewaren</label>
+      <label class="vink"><input type="checkbox" checked={s.trainingsdata} onChange={(e) => setInstellingen({ trainingsdata: e.currentTarget.checked })} /> Gecorrigeerde foto's bewaren als trainingsdata (fase 2)</label>
+      <p>API-verzoeken: <strong>{s.apiVerzoeken}</strong> <button class="knop-klein" onClick={() => setInstellingen({ apiVerzoeken: 0 })}>Op nul</button></p>
+
+      <p class="muted klein">Ladescan · alle tellingen staan alleen op dit toestel.</p>
+    </div>
+  );
+}

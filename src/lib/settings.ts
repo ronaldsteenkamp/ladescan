@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'preact/hooks';
+
+export type TermijnEenheid = 'dagen' | 'weken' | 'maanden';
+
+export interface Instellingen {
+  /** Vervaldatumwaarschuwing */
+  termijnWaarde: number;
+  termijnEenheid: TermijnEenheid;
+  /** Zekerheidsdrempel voor AI-oordelen (0–1) */
+  drempel: number;
+  /** Om omdraaien vragen bij doosjes zonder leesbare code */
+  omdraaien: boolean;
+  /** Vakfoto's lokaal bewaren */
+  fotosBewaren: boolean;
+  /** Fase 2: gecorrigeerde foto's bewaren als trainingsdata */
+  trainingsdata: boolean;
+  /** Worker-adres en gedeeld toegangstoken */
+  workerUrl: string;
+  token: string;
+  /** Scanner: automatisch kiezen, of geforceerd */
+  scanner: 'auto' | 'zxing' | 'native';
+  geluid: boolean;
+  trillen: boolean;
+  /** Export samenvatting */
+  exportScheiding: ';' | ',' | '\t';
+  exportKolommen: string[];
+  /** Pauze (ms) na een EAN-bevestiging voordat dezelfde EAN opnieuw "+1?" vraagt */
+  eanCooldownMs: number;
+  /** Teller van API-verzoeken */
+  apiVerzoeken: number;
+  /** Actieve telling en vak */
+  actieveTellingId?: string;
+  actiefVakId?: string;
+}
+
+export const STANDAARD: Instellingen = {
+  termijnWaarde: 3,
+  termijnEenheid: 'maanden',
+  drempel: 0.7,
+  omdraaien: true,
+  fotosBewaren: true,
+  trainingsdata: false,
+  workerUrl: '',
+  token: '',
+  scanner: 'auto',
+  geluid: true,
+  trillen: true,
+  exportScheiding: ';',
+  exportKolommen: ['zi', 'rvg', 'naam', 'vol', 'aangebroken', 'totaal', 'vervaldatum'],
+  eanCooldownMs: 2500,
+  apiVerzoeken: 0,
+};
+
+const KEY = 'ladescan.instellingen';
+type Listener = (s: Instellingen) => void;
+const listeners = new Set<Listener>();
+
+function load(): Instellingen {
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY);
+    return raw ? { ...STANDAARD, ...JSON.parse(raw) } : { ...STANDAARD };
+  } catch {
+    return { ...STANDAARD };
+  }
+}
+
+let current = load();
+
+export function getInstellingen(): Instellingen {
+  return current;
+}
+
+export function setInstellingen(patch: Partial<Instellingen>): void {
+  current = { ...current, ...patch };
+  try {
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(current));
+  } catch {
+    /* opslag vol of niet beschikbaar */
+  }
+  for (const fn of listeners) fn(current);
+}
+
+export function useInstellingen(): Instellingen {
+  const [s, set] = useState(current);
+  useEffect(() => {
+    listeners.add(set);
+    return () => void listeners.delete(set);
+  }, []);
+  return s;
+}

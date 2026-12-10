@@ -5,18 +5,28 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev:telefoon": "vite --host --mode telefoon",
+    "build": "tsc -p . && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "icons": "pwa-assets-generator",
+    "testbeeld": "node scripts/maak-testbeeld.mjs"
   },
   "dependencies": {
-    "preact": "^11.3.0"
+    "idb": "^8.0.4",
+    "preact": "^11.3.0",
+    "zxing-wasm": "^3.1.8"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "homepage": "https://ronaldsteenkamp.github.io/ladescan/"
 }

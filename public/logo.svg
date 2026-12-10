@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f4d4f"/>
+  <!-- lade -->
+  <rect x="72" y="150" width="368" height="250" rx="22" fill="#e7efe9"/>
+  <rect x="72" y="150" width="368" height="44" rx="14" fill="#c9d8d0"/>
+  <rect x="216" y="164" width="80" height="16" rx="8" fill="#0f4d4f"/>
+  <!-- doosjes met DataMatrix-blokjes -->
+  <g fill="#0f4d4f">
+    <rect x="104" y="222" width="92" height="148" rx="8" fill="#ffffff" stroke="#0f4d4f" stroke-width="6"/>
+    <rect x="210" y="222" width="92" height="148" rx="8" fill="#ffffff" stroke="#0f4d4f" stroke-width="6"/>
+    <rect x="316" y="222" width="92" height="148" rx="8" fill="#ffffff" stroke="#0f4d4f" stroke-width="6"/>
+    <path d="M126 246h12v12h-12zM150 246h12v12h-12zM126 270h12v12h-12zM138 258h12v12h-12zM162 270h12v12h-12zM126 282h48v8h-48z"/>
+    <path d="M232 246h12v12h-12zM256 258h12v12h-12zM244 270h12v12h-12zM268 246h12v12h-12zM232 282h48v8h-48z"/>
+    <path d="M338 246h12v12h-12zM350 258h12v12h-12zM374 246h12v12h-12zM362 270h12v12h-12zM338 282h48v8h-48z"/>
+  </g>
+  <!-- scanlijn -->
+  <rect x="60" y="306" width="392" height="10" rx="5" fill="#19c3e6"/>
+  <!-- elastiekje om het middelste doosje -->
+  <rect x="204" y="330" width="104" height="10" rx="5" fill="#8a3ffc"/>
+</svg>
