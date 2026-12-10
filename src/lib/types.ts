@@ -62,6 +62,14 @@ export interface Doos {
   box?: number[];
   /** getelde resterende stuks (aangebroken doosjes) */
   aantal?: number;
+  /** zekerheid van de AI-telling (0–1) */
+  aantalZekerheid?: number;
+  /** wat de AI telde, als de gebruiker het aantal heeft aangepast (trainingsdata) */
+  aantalAi?: number;
+  /** aantal is met de hand ingevuld of bevestigd */
+  aantalHandmatig?: boolean;
+  /** opmerking of waarschuwing bij de telling */
+  telOpmerking?: string;
   telStatus: TelStatus;
   gescand: number;
   raw?: string;

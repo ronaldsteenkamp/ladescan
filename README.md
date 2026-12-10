@@ -31,6 +31,14 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
   Staat er een code op het label (QR, Code 128, DataMatrix, EAN), dan telt die; anders leest de AI de tekst.
 - **Zonder AI** werkt alles door: status "aangebroken: onbekend", en de controle op verkeerd liggende doosjes vervalt (met melding).
   Offline gemaakte vakfoto's gaan in een wachtrij en worden verstuurd zodra er weer verbinding is.
+- **Strips tellen** (tab Tellen): aangebroken doosjes staan in een tel-lijst. Leg de strips uit één doosje plat neer en
+  maak een foto (of kies een foto); de AI telt per strip de gevulde kuipjes plus losse tabletten. De app rekent zelf na
+  en zet het op *twijfel* bij lage zekerheid, een totaal dat niet optelt of meer dan een volle verpakking.
+  Je bevestigt of corrigeert het aantal met − / +; *Opslaan en volgende* gaat door naar het volgende doosje.
+  Ook: *Niet te tellen*, *Toch vol*, en doosjes met status onbekend met de hand op vol/aangebroken zetten.
+  Zonder AI vul je het aantal met de hand in. Wijkt jouw aantal af van de AI en staat *trainingsdata* aan,
+  dan wordt de foto met het juiste aantal lokaal bewaard (voor fase 2).
+- **Testpagina strips** `#/test-strips`: upload een stripfoto, vul eventueel het werkelijke aantal in en zie of de AI het goed telde.
 - **Installeren**: Instellingen → *App installeren* (Android/Chrome), of op iPhone via Safari → Deel → *Zet op beginscherm*.
 - **Testpagina** `#/test-vak`: upload een bestaande foto (vak of vaklabel) en zie nummers, kaders, oordelen en de ruwe JSON.
   Er wordt niets in je telling opgeslagen.

@@ -55,6 +55,7 @@ export function InstellingenScherm() {
       <div class="knoppen-rij">
         <button class="knop-klein" onClick={async () => { setTest('Bezig…'); setTest(await testVerbinding()); }}>Verbinding testen</button>
         <a class="knop-klein" href="#/test-vak" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Testpagina vakfoto</a>
+        <a class="knop-klein" href="#/test-strips" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Testpagina strips</a>
       </div>
       {test && <p class="klein">{test}</p>}
       {wachtrij > 0 && (
