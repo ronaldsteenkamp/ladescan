@@ -83,7 +83,7 @@ export async function herkenVaklabel(bron: ImageBitmap, scanner: Scanner, tellin
     const a = r.antwoord as LabelAntwoord;
     const lade = normLadeBereik(a.lade);
     if (lade) {
-      const nr = /^d{1,3}$/.test(a.vak.trim()) ? Number(a.vak.trim()) : undefined;
+      const nr = /^\d{1,3}$/.test(a.vak.trim()) ? Number(a.vak.trim()) : undefined;
       const k = await kiesOfMaakLadeVak(tellingId, lade, nr);
       return { ok: true, ...k, bron: 'ai', tekst: `Lade ${lade}`, lade };
     }
