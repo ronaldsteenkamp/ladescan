@@ -9,7 +9,9 @@ function vak(ctx: VakContext): string {
   const lijst = ctx.nummers.length
     ? ctx.nummers.map((n) => `- ${n.nr}${n.naam ? `: ${n.naam}` : ''}`).join('\n')
     : '(geen genummerde doosjes)';
-  return `Dit is een foto van één vak in een apotheeklade, van bovenaf of schuin gefotografeerd.
+  return `Dit is een foto van een geopende apotheeklade (of een deel ervan), van bovenaf of schuin gefotografeerd. Er kunnen meerdere vakken in beeld zijn.
+Kijk alleen naar de geopende lade die het grootste deel van de foto vult; tel niets in dichte laden of kasten eromheen.
+Doosjes liggen vaak plat of op hun kant, zodat je de opdruk op de zijkant ziet (naam, sterkte, fabrikant, aantal) in plaats van de code.
 Bij elke DataMatrix-code die de app kon lezen, is een nummer getekend in een geel rondje met zwarte rand. De genummerde doosjes zijn:
 ${lijst}
 
@@ -18,11 +20,17 @@ Opdracht a) Aangebroken doosjes herken je aan een elastiekje (rubberen band) dat
 - zekerheid: 0–1, hoe zeker je oordeel is (laag als het elastiek verborgen kan zitten of het doosje slecht te zien is).
 Let op: het nummer staat op de plek van de code; beoordeel het doosje waar die code op zit.
 
-Opdracht b) Zoek alle doosjes in het vak die GEEN nummer hebben (bijvoorbeeld verkeerd om, op hun kant, of met een onleesbare code). Geef ze in "doosjes_zonder_code" met:
+Opdracht b) Geef ALLE andere doosjes in de geopende lade (zonder geel nummer) in "doosjes_zonder_code", elk doosje apart, ook als er meerdere gelijke naast of op elkaar liggen. Per doosje:
 - box: [x, y, breedte, hoogte] in procenten (0–100) van de hele afbeelding, x en y van de linkerbovenhoek;
-- naam, sterkte, verpakking (bijv. "90 tabletten"), rvg (alleen het nummer, bijv. "50165"): wat je op de doos kunt lezen, anders een lege tekst;
-- elastiek: true/false; zekerheid: 0–1 dat dit echt een apart doosje zonder nummer is.
+- naam: productnaam zoals op de doos, mét fabrikant (bijv. "Enalaprilmaleaat Sandoz", "Enalaprilmaleaat Teva", "Enalaprilmaleaat/Hydrochloorthiazide Mylan");
+- sterkte (bijv. "10 mg" of "20/12,5 mg"), verpakking (bijv. "90 tabletten"), rvg (alleen het nummer, bijv. "128178"): wat je op de doos kunt lezen; lees ook gedraaide of omgekeerde tekst; anders een lege tekst;
+- product_zekerheid: 0–1, hoe zeker naam, sterkte en verpakking kloppen (laag als je moet gokken, bijvoorbeeld bij een blanco of afgedekte kant);
+- elastiek: true als er een elastiekje om dit doosje zit, anders false; zekerheid: 0–1 dat dit echt een apart doosje is.
 Tel geen doosjes die al een nummer hebben, geen doosjes die grotendeels buiten beeld vallen, en geen losse papiertjes of bijsluiters.
+
+Opdracht c) Laden hebben op de voorkant (bij de handgreep) een strookje met letters dat aangeeft van waar tot waar in het alfabet de lade loopt, bijvoorbeeld "A – C" of "E M T R".
+- lade_label: die letters, als ze zichtbaar zijn op de voorkant van de GEOPENDE lade zelf; schrijf losse letters aaneen ("EMTR") en een bereik als "van–tot"; anders een lege tekst.
+- andere_ladelabels: letters die je ziet op andere (dichte) laden in beeld, bijvoorbeeld de lade erboven; anders een lege lijst.
 
 Zet in "opmerking" kort iets als het beeld onscherp, te donker of onvolledig is; anders een lege tekst.`;
 }
@@ -37,7 +45,8 @@ zekerheid: 0–1 voor het totaal. Zet in "opmerking" kort wat er lastig was (str
 }
 
 const LABEL = `Dit is een foto van de voorkant van een apotheeklade, of van het label van een vak in een lade.
-Op de voorkant van een lade staan meestal een paar letters die aangeven van waar tot waar in het alfabet de lade loopt (bijvoorbeeld "A – C" of "Ab t/m Am").
+Op de voorkant van een lade (bij de handgreep) staat meestal een strookje met letters dat aangeeft van waar tot waar in het alfabet de lade loopt (bijvoorbeeld "A – C", "Ab t/m Am" of losse letters als "E M T R").
+Staan er meerdere laden in beeld, neem dan de lade die het meest vooraan en in het midden van de foto staat.
 Geef in "lade" dat letterbereik als "van–tot" (bijvoorbeeld "A–C"), of één letter(combinatie) als er maar één staat; laat leeg als er geen letters voor de lade staan.
 Lees verder het label. Geef in "vak" de vakaanduiding zoals die op het label staat (bijvoorbeeld "F3", "Lade F vak 3" of een locatiecode); laat leeg als er geen vakaanduiding staat.
 Geef in "product" de productnaam als die op het label staat, anders een lege tekst. Geef in "tekst" alle leesbare tekst van het label, regels gescheiden door " / ".

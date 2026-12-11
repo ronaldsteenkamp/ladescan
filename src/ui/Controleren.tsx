@@ -12,12 +12,13 @@ import { TweeTikKnop, useQuery } from './common';
 import { I, Kop, Leeg, Sectie, StatusIcoon, StatusLabel } from './ds';
 import { FotoBekijker } from './FotoBekijker';
 import { TelSheet } from './TelScherm';
+import { moetOmdraaien } from '../lib/vakanalyse';
 
 /** Aantal doosjes waar een mens iets mee moet: badge op het tabblad. */
 export function aantalTeControleren(dozen: Doos[]): number {
   const l = telLijst(dozen);
   const ids = new Set([...l.teTellen, ...l.twijfel, ...l.onbeoordeeld].map((d) => d.id));
-  for (const d of dozen) if (d.status === 'twijfel' || d.soort === 'zonder_code') ids.add(d.id);
+  for (const d of dozen) if (d.status === 'twijfel' || moetOmdraaien(d)) ids.add(d.id);
   return ids.size;
 }
 
@@ -38,9 +39,9 @@ export function ControlerenScherm() {
   const vakNaam = (d: Doos) => vk.find((v) => v.id === d.vakId)?.naam ?? '';
   const volgorde = [...l.teTellen, ...l.twijfel];
   const openDoos = dozen.find((d) => d.id === open);
-  const twijfel = dozen.filter((d) => d.status === 'twijfel' && d.soort !== 'zonder_code');
-  const zonderCode = dozen.filter((d) => d.soort === 'zonder_code');
-  const onbeoordeeld = l.onbeoordeeld.filter((d) => d.soort !== 'zonder_code');
+  const twijfel = dozen.filter((d) => d.status === 'twijfel' && !moetOmdraaien(d));
+  const zonderCode = dozen.filter(moetOmdraaien);
+  const onbeoordeeld = l.onbeoordeeld.filter((d) => !moetOmdraaien(d));
   const beoordelen = [...twijfel, ...onbeoordeeld];
 
   async function toon(d: Doos) {

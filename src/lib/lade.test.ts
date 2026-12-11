@@ -6,8 +6,8 @@ const vak = (naam: string, gemaakt: number): Vak => ({ id: naam, tellingId: 't',
 
 describe('letterbereik op de lade', () => {
   it.each([
-    ['A - C', 'A–C'], ['a–c', 'A–C'], ['Ab t/m Am', 'Ab–Am'], ['F', 'F'], ['B tot D', 'B–D'],
-    ['Lade K-M', 'K–M'], ['A/B', 'A–B'], ['ab tot en met ap', 'Ab–Ap'],
+    ['A - C', 'A–C'], ['a–c', 'A–C'], ['Ab t/m Am', 'AB–AM'], ['F', 'F'], ['B tot D', 'B–D'],
+    ['Lade K-M', 'K–M'], ['A/B', 'A–B'], ['ab tot en met ap', 'AB–AP'], ['E M T R', 'EMTR'], ['EMTR', 'EMTR'], ['E N A L - E N T A', 'ENAL–ENTA'],
   ])('%s → %s', (in_, uit) => expect(normLadeBereik(in_)).toBe(uit));
   it('geen letters', () => {
     expect(normLadeBereik('')).toBeUndefined();

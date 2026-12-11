@@ -78,6 +78,8 @@ export interface Doos {
   telStatus: TelStatus;
   gescand: number;
   raw?: string;
+  /** zonder-code: product herkend aan de opdruk (naam, sterkte, verpakking); hoeft niet omgedraaid */
+  herkendAanOpdruk?: boolean;
   /** zonder-code: wat de AI van de doos las */
   gelezen?: { naam?: string; sterkte?: string; verpakking?: string; rvg?: string };
   fotoIds?: string[];

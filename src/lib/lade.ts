@@ -6,18 +6,20 @@ import type { Vak } from './types';
 
 const SCHEIDING = /\s*(?:[-–—~/]|t\s*\/\s*m|tm|tot(?:\s+en\s+met)?|to|t\.?m\.?)\s*/i;
 
-function hoofdletter(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+/** Losse letters met spaties ertussen ("E M T R", zoals op een ladestrookje) aaneen schrijven. */
+function aaneen(deel: string): string {
+  const stukken = deel.split(/\s+/);
+  return stukken.every((s) => /^\p{L}$/u.test(s)) ? stukken.join('') : deel;
 }
 
-/** "a - c" → "A–C", "Ab t/m Am" → "Ab–Am", "F" → "F". Geen letters: undefined. */
+/** "a - c" → "A–C", "Ab t/m Am" → "AB–AM", "E M T R" → "EMTR". Geen letters: undefined. */
 export function normLadeBereik(invoer?: string): string | undefined {
   const s = (invoer ?? '').trim().replace(/^lade\s+/i, '');
   if (!s) return undefined;
-  const delen = s.split(SCHEIDING).map((d) => d.trim()).filter(Boolean);
+  const delen = s.split(SCHEIDING).map((d) => aaneen(d.trim())).filter(Boolean);
   if (delen.length === 0 || delen.length > 2) return undefined;
-  if (!delen.every((d) => /^\p{L}{1,4}$/u.test(d))) return undefined;
-  return delen.map(hoofdletter).join('–');
+  if (!delen.every((d) => /^\p{L}{1,6}$/u.test(d))) return undefined;
+  return delen.map((d) => d.toUpperCase()).join('–');
 }
 
 export function vakNaam(lade: string, nr: number): string {

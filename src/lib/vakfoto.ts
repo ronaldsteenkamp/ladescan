@@ -11,6 +11,7 @@ import { boxKey, parseCode } from './gs1';
 import { alleProducten, getProduct, type ProductInfo } from './products';
 import { getInstellingen } from './settings';
 import type { AiTaak, Doos, Foto } from './types';
+import { leesVakNaam, normLadeBereik, vakNaam } from './lade';
 import { kiesTeVervangen, matchProduct, nieuweZonderCode, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
 import type { Detectie, Scanner } from '../scan/scanner';
 
@@ -22,6 +23,8 @@ export interface ZonderCodeWeergave {
   elastiek: boolean;
   zekerheid: number;
   doosId?: string;
+  /** naam van het product als het aan de opdruk is herkend (dan hoeft het niet omgedraaid) */
+  herkend?: string;
 }
 
 export interface VakfotoResultaat {
@@ -104,6 +107,36 @@ async function markeerOnbekend(ids: (string | undefined)[]): Promise<void> {
   dataChanged();
 }
 
+/** Doosjes zonder code voor de weergave, met het product als dat aan de opdruk is herkend. */
+export function zonderCodeWeergave(a: VakAntwoord, producten: ProductInfo[], drempel: number): ZonderCodeWeergave[] {
+  return a.doosjes_zonder_code.map((z) => {
+    const p = z.product_zekerheid >= drempel ? matchProduct(z, producten) : undefined;
+    return { box: z.box, naam: p?.naam ?? (z.naam || 'onbekend product'), elastiek: z.elastiek, zekerheid: z.zekerheid, herkend: p?.naam };
+  });
+}
+
+/**
+ * Ladeletters uit de vakfoto: heeft het vak nog geen lade-/vaklabel, dan krijgt het de naam "Lade EMTR – vak N".
+ * Geeft de ladenaam terug als die is toegepast.
+ */
+export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise<string | undefined> {
+  const lade = normLadeBereik(ladeLabel);
+  if (!lade) return undefined;
+  const db = await getDb();
+  const v = await db.get('vakken', vakId);
+  if (!v || v.label) return undefined;
+  const nr = leesVakNaam(v.naam)?.nr ?? 1;
+  let naam = vakNaam(lade, nr);
+  const alle = await db.getAllFromIndex('vakken', 'telling', v.tellingId);
+  if (alle.some((x) => x.id !== v.id && x.naam === naam)) {
+    const hoogste = Math.max(0, ...alle.map((x) => leesVakNaam(x.naam)).filter((x) => x?.lade === lade).map((x) => x!.nr));
+    naam = vakNaam(lade, hoogste + 1);
+  }
+  await db.put('vakken', { ...v, naam, label: `lade:${lade}` });
+  dataChanged();
+  return lade;
+}
+
 /** Verwerkt een (gecontroleerd) AI-antwoord: elastiek per nummer en doosjes zonder code. */
 export async function pasAnalyseToe(
   a: VakAntwoord,
@@ -121,9 +154,9 @@ export async function pasAnalyseToe(
     await db.put('dozen', { ...d, ...(patch ?? {}), fotoIds });
   }
 
-  const weergave: ZonderCodeWeergave[] = a.doosjes_zonder_code.map((z) => ({ box: z.box, naam: z.naam || 'onbekend product', elastiek: z.elastiek, zekerheid: z.zekerheid }));
+  const producten = [...(await alleProducten()).values()];
+  const weergave = zonderCodeWeergave(a, producten, drempel);
   if (opties.tellingId && opties.vakId && a.doosjes_zonder_code.length) {
-    const producten = [...(await alleProducten()).values()];
     const perGtin = new Map(producten.map((p) => [p.gtin, p]));
     const sleutelVan = (d: Doos) => zonderCodeSleutel(d, d.gtin ? perGtin.get(d.gtin)?.zi : undefined);
     const vondsten: ZonderCodeVondst[] = a.doosjes_zonder_code.map((item) => {
@@ -147,6 +180,7 @@ export async function pasAnalyseToe(
         telStatus: status === 'aangebroken' ? 'wachtrij' : 'niet_nodig',
         gescand: Date.now(),
         box: v.item.box,
+        herkendAanOpdruk: !!v.product && v.item.product_zekerheid >= drempel,
         gelezen: { naam: v.item.naam, sterkte: v.item.sterkte, verpakking: v.item.verpakking, rvg: v.item.rvg },
         fotoIds: opties.fotoId ? [opties.fotoId] : [],
       };
@@ -251,9 +285,11 @@ export async function analyseerVakfoto(
     const antwoord = r.antwoord as VakAntwoord;
     const zonderCode = opslaan
       ? await pasAnalyseToe(antwoord, nrNaarDoos, { tellingId: opties.tellingId, vakId: opties.vakId, fotoId })
-      : antwoord.doosjes_zonder_code.map((z) => ({ box: z.box, naam: z.naam || 'onbekend product', elastiek: z.elastiek, zekerheid: z.zekerheid }));
+      : zonderCodeWeergave(antwoord, [...(await alleProducten()).values()], getInstellingen().drempel);
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
-    return { ...basis, fotoId, zonderCode, aiStatus: 'klaar', antwoord, pogingen: r.pogingen, duurMs: performance.now() - t0 };
+    const lade = opslaan ? await noemVakNaarLade(opties.vakId!, antwoord.lade_label) : normLadeBereik(antwoord.lade_label);
+    const ladeMelding = lade ? `Ladeletters gelezen: ${lade}${opslaan ? ` (vak heet nu Lade ${lade})` : ''}` : undefined;
+    return { ...basis, fotoId, zonderCode, aiStatus: 'klaar', antwoord, pogingen: r.pogingen, melding: ladeMelding, duurMs: performance.now() - t0 };
   } catch (e) {
     if (e instanceof TijdelijkeFout) return zetInWachtrij(e.message + '.');
     throw e;
@@ -276,6 +312,7 @@ export async function verwerkWachtrij(): Promise<number> {
         if (r.ok) {
           const antwoord = r.antwoord as VakAntwoord;
           await pasAnalyseToe(antwoord, t.nrNaarDoos, { tellingId: t.tellingId, vakId: t.vakId, fotoId: t.fotoId || undefined });
+          await noemVakNaarLade(t.vakId, antwoord.lade_label);
           if (f) await db.put('fotos', { ...f, aiStatus: 'klaar', analyse: antwoord });
         } else if (f) {
           await db.put('fotos', { ...f, aiStatus: 'fout', aiFout: r.fout });

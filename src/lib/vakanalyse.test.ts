@@ -57,7 +57,7 @@ describe('zonder-code koppelen', () => {
 });
 
 describe('zonder-code ontdubbelen', () => {
-  const item = { box: [0, 0, 10, 10], naam: 'X', sterkte: '', verpakking: '', rvg: '1', elastiek: false, zekerheid: 0.8 };
+  const item = { box: [0, 0, 10, 10], naam: 'X', sterkte: '', verpakking: '', rvg: '1', elastiek: false, zekerheid: 0.8, product_zekerheid: 0.8 };
   const v = (sleutel: string): ZonderCodeVondst => ({ item, sleutel });
   const sleutelVan = (d: Doos) => zonderCodeSleutel(d);
 
@@ -92,7 +92,7 @@ describe('omgedraaid doosje vervangen', () => {
 
 describe('antwoord controleren', () => {
   it('box moet 4 getallen in procenten zijn', () => {
-    const a = { doosjes_met_nummer: [], doosjes_zonder_code: [{ box: [1, 2, 3], naam: '', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.5 }], opmerking: '' };
+    const a = { doosjes_met_nummer: [], doosjes_zonder_code: [{ box: [1, 2, 3], naam: '', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.5, product_zekerheid: 0.5 }], lade_label: '', andere_ladelabels: [], opmerking: '' };
     expect(controleer('vak', a).length).toBe(1);
   });
   it('strips: gevuld niet meer dan totaal', () => {

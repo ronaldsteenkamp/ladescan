@@ -24,7 +24,13 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
   (of tik op 📷). Elke gelezen code krijgt een geel nummer; de AI beoordeelt per nummer of er een elastiekje om zit
   (aangebroken → komt in de tel-wachtrij), en zoekt doosjes zónder leesbare code.
   Onder de zekerheidsdrempel wordt het *twijfel*; bij meerdere foto's telt het zekerste oordeel; een handmatige keuze blijft staan.
-- **Omdraaien**: doosjes zonder leesbare code krijgen live een oranje gestippeld kader met ⟲ en een banner
+- **Ladefoto's met doosjes op hun kant**: ook als er geen code leesbaar is, maakt de app bij stilstaand beeld een
+  vakfoto (een hele lade mag in één foto). De AI leest per doosje de opdruk (naam met fabrikant, sterkte, aantal, RVG);
+  past dat bij precies één product uit je productbestand, en is de AI zeker genoeg, dan telt het doosje gewoon mee
+  ("herkend aan opdruk") en hoef je het niet om te draaien. Elastiekjes worden ook hier herkend.
+  Staan de ladeletters van de geopende lade in beeld, dan krijgt het vak die naam (bijv. "Lade EMTR – vak 1");
+  letters op andere laden in beeld worden genegeerd.
+- **Omdraaien** (alleen als het doosje niet aan de opdruk te herkennen is): doosjes zonder leesbare code krijgen live een oranje gestippeld kader met ⟲ en een banner
   "draai ze om". Scan je daarna de code, dan vervangt die het doosje (zelfde product, liefst op dezelfde plek).
 - **Controleren** (tab Telling): twijfel- en zonder-code-doosjes met foto en knoppen Vol / Aangebroken / Verwijderen.
 - **Lade fotograferen** (Vak kiezen → *Lade of vaklabel fotograferen*): de letters op de voorkant van de lade

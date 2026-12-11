@@ -10,7 +10,9 @@ const env: Env = {
 const BEELD = 'A'.repeat(200);
 const goedVak = {
   doosjes_met_nummer: [{ nr: 1, elastiek: true, zekerheid: 0.9 }, { nr: 2, elastiek: false, zekerheid: 0.6 }],
-  doosjes_zonder_code: [{ box: [10, 20, 15, 30], naam: 'Ferrofumaraat Auro', sterkte: '200 mg', verpakking: '90 tabletten', rvg: '50165', elastiek: false, zekerheid: 0.8 }],
+  doosjes_zonder_code: [{ box: [10, 20, 15, 30], naam: 'Ferrofumaraat Auro', sterkte: '200 mg', verpakking: '90 tabletten', rvg: '50165', elastiek: false, zekerheid: 0.8, product_zekerheid: 0.9 }],
+  lade_label: 'EMTR',
+  andere_ladelabels: [],
   opmerking: '',
 };
 const ctx = { nummers: [{ nr: 1 }, { nr: 2 }] };

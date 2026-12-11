@@ -136,3 +136,8 @@ export function kiesTeVervangen(open: Doos[], product: ProductInfo, puntPct?: { 
   }
   return [...zelfde].sort((a, b) => a.gescand - b.gescand)[0];
 }
+
+/** Doosje zonder leesbare code dat ook niet aan de opdruk is herkend: omdraaien en de code scannen. */
+export function moetOmdraaien(d: Pick<Doos, 'soort' | 'herkendAanOpdruk'>): boolean {
+  return d.soort === 'zonder_code' && !d.herkendAanOpdruk;
+}

@@ -6,6 +6,7 @@ import { bewaarProductEdit, type ProductInfo } from '../lib/products';
 import type { Doos } from '../lib/types';
 import { Sheet, TweeTikKnop, useVerval } from './common';
 import { I, StatusLabel, Verval } from './ds';
+import { moetOmdraaien } from '../lib/vakanalyse';
 
 /** Formulier om een onbekend product aan te vullen of verpakkingsgrootte te corrigeren. */
 export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: string; onKlaar: () => void }) {
@@ -45,7 +46,7 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
 
 /** Status van één doosje als tekst of label. */
 export function DoosStatusTekst({ d }: { d: Doos }) {
-  if (d.soort === 'zonder_code') return <StatusLabel s="zonder_code" />;
+  if (moetOmdraaien(d)) return <StatusLabel s="zonder_code" />;
   if (d.status === 'twijfel') return <StatusLabel s="twijfel">twijfel</StatusLabel>;
   if (d.status === 'aangebroken') {
     const n = d.telStatus === 'geteld' || d.telStatus === 'twijfel' ? d.aantal : undefined;
@@ -80,7 +81,7 @@ export function DoosRegel(props: { doos: Doos; product?: ProductInfo; vakNaam?: 
         <span class="doos-status"><DoosStatusTekst d={d} /></span>
         {wis}
         <span class="doos-sn">
-          <span class="mono">{d.serial ? `SN ${d.serial}` : d.soort === 'ean' ? 'zonder serienummer' : d.soort === 'zonder_code' ? 'geen code gelezen' : ''}</span>
+          <span class="mono">{d.serial ? `SN ${d.serial}` : d.soort === 'ean' ? 'zonder serienummer' : d.soort === 'zonder_code' ? (d.herkendAanOpdruk ? 'herkend aan opdruk' : 'geen code gelezen') : ''}</span>
           {props.vakNaam ? ` · ${props.vakNaam}` : ''}
         </span>
       </li>
@@ -101,8 +102,8 @@ export function DoosRegel(props: { doos: Doos; product?: ProductInfo; vakNaam?: 
         <Verval expiry={d.expiry} status={vs} />
       </div>
       <div class="doos-onder">
-        <span class="mono doos-codes">{codes || (d.soort === 'zonder_code' ? 'geen code gelezen' : '—')}{props.vakNaam ? ` · ${props.vakNaam}` : ''}</span>
-        {(d.soort === 'zonder_code' || d.status === 'aangebroken' || d.status === 'twijfel') && <DoosStatusTekst d={d} />}
+        <span class="mono doos-codes">{codes || (d.soort === 'zonder_code' ? (d.herkendAanOpdruk ? 'herkend aan opdruk' : 'geen code gelezen') : '—')}{props.vakNaam ? ` · ${props.vakNaam}` : ''}</span>
+        {(moetOmdraaien(d) || d.status === 'aangebroken' || d.status === 'twijfel') && <DoosStatusTekst d={d} />}
       </div>
       {wis}
     </li>

@@ -5,6 +5,7 @@
 import { formatExpiry } from './gs1';
 import type { ProductInfo } from './products';
 import type { Doos, Vak, VerwerktStand, VoorraadRegel } from './types';
+import { moetOmdraaien } from './vakanalyse';
 
 export interface OpenPunten {
   /** vol/aangebroken nog niet beoordeeld (geen AI of AI wacht) */
@@ -86,7 +87,7 @@ export function maakOverzicht(
       onbekend: ds.filter((d) => d.status === 'nieuw' || d.status === 'onbekend').length,
       twijfel: ds.filter((d) => d.status === 'twijfel').length,
       teTellen: aangebrokenD.filter((d) => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel').length,
-      zonderCode: ds.filter((d) => d.soort === 'zonder_code').length,
+      zonderCode: ds.filter(moetOmdraaien).length,
       geenZi: !p?.zi,
     };
     const totaal = vol > 0 && !verpakking ? undefined : vol * (verpakking ?? 0) + stuks;

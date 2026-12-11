@@ -20,6 +20,7 @@ import { herkenVaklabel } from '../lib/vaklabel';
 import { VakKiezer } from './VakKiezer';
 import { Ban, Camera as CameraIc, CameraOff, ChevronDown, ChevronUp, Clock, Flashlight, Info, RotateCcw } from 'lucide-preact';
 import { I } from './ds';
+import { moetOmdraaien } from '../lib/vakanalyse';
 
 interface Banner { id: number; soort: 'verlopen' | 'binnenkort'; naam: string; lot?: string; expiry?: string }
 interface EanVraag { data: Gs1Data; product: ProductInfo }
@@ -248,7 +249,10 @@ export function ScanScherm() {
     const zichtbaar = s.detecties.filter((x) => nu - x.t < 600 && s.parseCache.get(x.det.text)?.ok).map((x) => x.det.text);
     const nieuw = zichtbaar.some((t) => !s.geanalyseerd.has(t));
     const stil = s.stilSinds !== undefined && nu - s.stilSinds >= 1000;
-    if (s.nuFoto || (nieuw && stil && nu - s.laatsteFoto > 2500)) {
+    // Ook zonder leesbare codes (doosjes op hun kant): een foto als het beeld anders is dan de vorige vakfoto
+    const nieuwBeeld = aiStaat() === 'aan' && (!s.foto?.ref || s.meter.verschilMet(s.foto.ref) > ANDER_BEELD);
+    const zonderCodes = nieuwBeeld && s.stilSinds !== undefined && nu - s.stilSinds >= 1500 && nu - s.laatsteFoto > 4000;
+    if (s.nuFoto || (nieuw && stil && nu - s.laatsteFoto > 2500) || zonderCodes) {
       s.nuFoto = false;
       void neemVakfoto(zichtbaar);
     }
@@ -277,7 +281,7 @@ export function ScanScherm() {
       s.foto = lf;
       setFoto(lf);
       setFotoMelding(res.melding);
-      if (res.zonderCode.length && getInstellingen().omdraaien) signaal('vraag');
+      if (res.zonderCode.some((z) => !z.herkend) && getInstellingen().omdraaien) signaal('vraag');
     } catch (e) {
       console.error(e);
       setFotoMelding(`Vakfoto mislukt: ${(e as Error).message}. Probeer het opnieuw.`);
@@ -337,12 +341,14 @@ export function ScanScherm() {
       // Doosjes zonder code uit de laatste vakfoto, zolang het beeld ongeveer hetzelfde is
       const f = s.foto;
       if (f?.ref && getInstellingen().omdraaien && s.meter.verschilMet(f.ref) <= ANDER_BEELD) {
-        const open = new Set([...s.dozen.values()].filter((d) => d.soort === 'zonder_code').map((d) => d.id));
         for (const z of f.res.zonderCode) {
-          if (z.doosId && !open.has(z.doosId)) continue; // al omgedraaid en gescand
+          const d = z.doosId ? s.dozen.get(z.doosId) : undefined;
+          if (z.doosId && !d) continue; // al omgedraaid en gescand, of verwijderd
           const [x, y, b, h] = z.box.map((v, i) => (v / 100) * (i % 2 === 0 ? f.res.breedte : f.res.hoogte));
           const hoeken = [{ x, y }, { x: x + b, y }, { x: x + b, y: y + h }, { x, y: y + h }].map((q) => pasToe(f.afb, q));
-          items.push({ hoeken, status: 'zonder_code' });
+          // aan de opdruk herkend: kader in de statuskleur; anders: omdraaien
+          const herkend = d ? !moetOmdraaien(d) : !!z.herkend;
+          items.push({ hoeken, status: herkend ? (d?.status ?? 'nieuw') : 'zonder_code' });
         }
       }
       if (canvasRef.current && videoRef.current) tekenOverlay(canvasRef.current, videoRef.current, items);
@@ -431,7 +437,7 @@ export function ScanScherm() {
   }
 
   const aantalWaarvanZonderSn = vakDozen.filter((d) => d.soort === 'ean').length;
-  const zonderCodeOpen = vakDozen.filter((d) => d.soort === 'zonder_code').length;
+  const zonderCodeOpen = vakDozen.filter(moetOmdraaien).length;
   const statusVan = (id?: string) => vakDozen.find((d) => d.id === id)?.status;
 
   const aangebroken = vakDozen.filter((d) => d.status === 'aangebroken').length;

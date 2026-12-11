@@ -23,11 +23,17 @@ export const DoosZonderCode = z.object({
   rvg: z.string(),
   elastiek: z.boolean(),
   zekerheid: z.number(),
+  /** 0–1: hoe zeker naam, sterkte en verpakking goed van de opdruk zijn gelezen */
+  product_zekerheid: z.number(),
 });
 
 export const VakAntwoord = z.object({
   doosjes_met_nummer: z.array(DoosMetNummer),
   doosjes_zonder_code: z.array(DoosZonderCode),
+  /** letters op de voorkant van de geopende lade zelf (bijv. "A–C" of "EMTR"); leeg als niet zichtbaar */
+  lade_label: z.string(),
+  /** letters op andere (dichte) laden in beeld */
+  andere_ladelabels: z.array(z.string()),
   opmerking: z.string(),
 });
 export type VakAntwoord = z.infer<typeof VakAntwoord>;
@@ -102,6 +108,7 @@ export function controleer(taak: Taak, data: unknown, context?: Context): string
       if (d.box.length !== 4 || d.box.some((n) => !Number.isFinite(n) || n < -1 || n > 101)) fouten.push(`box ${i} is geen [x, y, b, h] in procenten`);
       else if (d.box[2] <= 0 || d.box[3] <= 0) fouten.push(`box ${i} heeft geen afmeting`);
       if (!zeker(d.zekerheid)) fouten.push(`zekerheid van box ${i} ligt niet tussen 0 en 1`);
+      if (!zeker(d.product_zekerheid)) fouten.push(`product_zekerheid van box ${i} ligt niet tussen 0 en 1`);
     });
   } else if (taak === 'strips') {
     const s = r.data as StripsAntwoord;
