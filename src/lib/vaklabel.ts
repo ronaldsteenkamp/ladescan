@@ -64,7 +64,7 @@ export async function herkenVaklabel(bron: ImageBitmap, scanner: Scanner, tellin
     const k = await kiesOfMaakVak(tellingId, sleutel, naam);
     return { ok: true, ...k, bron: 'code', tekst: naam };
   }
-  if (aiStaat() !== 'aan') return { ok: false, fout: 'Geen code op het label gevonden, en de beeldherkenning is niet beschikbaar om de tekst te lezen.' };
+  if (aiStaat() !== 'aan') return { ok: false, fout: 'Geen code op het label gevonden. Kies het vak met de hand; de analyse staat uit.' };
   try {
     const r = await vraagAnalyse('label', await verkleind(beeld, 1600, 0.85));
     if (!r.ok) return { ok: false, fout: `Label niet gelezen: ${r.fout}` };

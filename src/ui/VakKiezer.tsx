@@ -2,7 +2,9 @@ import { useState } from 'preact/hooks';
 import { nieuwVak, vakken } from '../lib/counting';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Vak } from '../lib/types';
+import { Check, Tag } from 'lucide-preact';
 import { Sheet, useQuery } from './common';
+import { I, Sectie } from './ds';
 
 /** Stelt een volgende vaknaam voor: "Lade F – vak 3" → "Lade F – vak 4". */
 export function volgendeNaam(laatste?: string): string {
@@ -28,25 +30,26 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
 
   return (
     <Sheet titel="Vak kiezen" onSluit={props.onSluit}>
-      {props.onLabelScan && (
-        <button class="knop-tweede label-knop" onClick={props.onLabelScan}>🏷 Vaklabel scannen (voorkant van het vak)</button>
-      )}
       <form class="nieuw-vak" onSubmit={maak}>
-        <label>Nieuw vak
-          <input value={voorstel} onInput={(e) => setNaam(e.currentTarget.value)} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-        <button class="knop-groot" type="submit">Begin met dit vak</button>
+        <label class="veld" for="nieuw-vak">Nieuw vak</label>
+        <div class="veld-met-knop">
+          <input id="nieuw-vak" value={voorstel} onInput={(e) => setNaam(e.currentTarget.value)} onFocus={(e) => e.currentTarget.select()} />
+          <button class="knop" type="submit">Beginnen</button>
+        </div>
       </form>
+      {props.onLabelScan && (
+        <button type="button" class="rij rij-tik rij-actie los" onClick={props.onLabelScan}><I als={Tag} maat={18} /> Vaklabel scannen</button>
+      )}
       {lijst.length > 0 && (
-        <ul class="keuze-lijst">
+        <Sectie titel="Vakken in deze telling">
           {[...lijst].reverse().map((v) => (
-            <li key={v.id}>
-              <button class={v.id === inst.actiefVakId ? 'actief' : ''} onClick={() => { setInstellingen({ actiefVakId: v.id }); props.onSluit(); }}>
-                {v.naam}
-              </button>
-            </li>
+            <button key={v.id} type="button" class={`rij rij-tik ${v.id === inst.actiefVakId ? 'gekozen' : ''}`} aria-current={v.id === inst.actiefVakId ? 'true' : undefined}
+              onClick={() => { setInstellingen({ actiefVakId: v.id }); props.onSluit(); }}>
+              <span class="rij-tekst"><span class="rij-label">{v.naam}</span></span>
+              {v.id === inst.actiefVakId && <I als={Check} maat={18} class="tekst-accent" />}
+            </button>
           ))}
-        </ul>
+        </Sectie>
       )}
     </Sheet>
   );

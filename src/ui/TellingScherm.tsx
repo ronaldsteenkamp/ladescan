@@ -1,13 +1,15 @@
 import { useState } from 'preact/hooks';
+import { ChevronDown, Pencil, Plus } from 'lucide-preact';
 import { dozenInTelling, hernoemTelling, hernoemVak, nieuweTelling, tellingen, vakken, verwijderTelling, verwijderVak } from '../lib/counting';
 import { alleProducten, type ProductInfo } from '../lib/products';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
+import { I, Kop, Leeg, Sectie, Segment, StatusIcoon } from './ds';
 import { DoosRegel, ProductFormulier } from './product';
-import { Controleren } from './Controleren';
-import { Overzicht } from './Overzicht';
+import { ExportSheet, Overzicht } from './Overzicht';
 
+/** Tab "Overzicht": de actieve telling per product of per vak, en alle tellingen. */
 export function TellingScherm(props: { naarScan: () => void }) {
   const inst = useInstellingen();
   const lijst = useQuery(tellingen, [], [] as Telling[]);
@@ -18,6 +20,7 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const producten = useQuery(alleProducten, [], new Map<string, ProductInfo>());
   const [open, setOpen] = useState<string>();
   const [edit, setEdit] = useState<ProductInfo>();
+  const [exporteren, setExporteren] = useState(false);
   const verval = useVerval();
   const [weergave, setWeergave] = useState<'overzicht' | 'vakken'>('overzicht');
 
@@ -37,68 +40,100 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const metOnbekend = new Map(producten);
   for (const d of dozen) if (d.gtin && !metOnbekend.has(d.gtin)) metOnbekend.set(d.gtin, productVan(d)!);
 
+  const waarschuwing = (ds: Doos[]) => ds.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length;
+  const nVerlopen = dozen.filter((d) => verval(d.expiry) === 'verlopen').length;
+  const nBinnenkort = dozen.filter((d) => verval(d.expiry) === 'binnenkort').length;
+  const meta = (
+    <span class="getallen">
+      {vk.length} {vk.length === 1 ? 'vak' : 'vakken'} · {dozen.length} doosjes
+      {nVerlopen > 0 && <> · <span class="tekst-verlopen">{nVerlopen} verlopen</span></>}
+      {nBinnenkort > 0 && <> · <span class="tekst-binnenkort">{nBinnenkort} bijna verlopen</span></>}
+    </span>
+  );
+
   return (
-    <div class="page">
-      <div class="kop-rij">
-        <h1>{telling?.naam ?? 'Telling'}</h1>
-        {telling && <button class="knop-klein" onClick={() => hernoem(telling.naam, (n) => hernoemTelling(telling.id, n))}>Naam</button>}
-      </div>
-      <p class="muted">{vk.length} vakken · {dozen.length} doosjes
-        {dozen.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length > 0 &&
-          ` · ${dozen.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length} met vervaldatumwaarschuwing`}
-      </p>
+    <div class={`page ${telling && dozen.length ? 'met-actiebalk' : ''}`}>
+      <Kop
+        titel={telling?.naam ?? 'Overzicht'}
+        meta={telling ? meta : undefined}
+        actie={telling && (
+          <button class="knop-icoon" onClick={() => hernoem(telling.naam, (n) => hernoemTelling(telling.id, n))} aria-label="Naam van de telling wijzigen">
+            <I als={Pencil} maat={18} />
+          </button>
+        )}
+      />
+
+      {!telling && <Leeg actie={<button class="knop" onClick={nieuw}>Telling beginnen</button>}>Er is geen actieve telling.</Leeg>}
 
       {telling && (
-        <div class="weergave" role="tablist">
-          <button role="tab" aria-selected={weergave === 'overzicht'} class={weergave === 'overzicht' ? 'actief' : ''} onClick={() => setWeergave('overzicht')}>Overzicht per product</button>
-          <button role="tab" aria-selected={weergave === 'vakken'} class={weergave === 'vakken' ? 'actief' : ''} onClick={() => setWeergave('vakken')}>Per vak</button>
-        </div>
+        <Segment label="Weergave" class="segment-breed" waarde={weergave} onKies={setWeergave}
+          opties={[['overzicht', 'Per product'], ['vakken', 'Per vak']]} />
       )}
-      <Controleren dozen={dozen} vakken={vk} productVan={productVan} />
 
       {telling && weergave === 'overzicht' && (
         <Overzicht telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onProduct={setEdit} />
       )}
 
-      {weergave === 'vakken' && <ul class="vak-lijst">
-        {vk.map((v) => {
-          const inVak = dozen.filter((d) => d.vakId === v.id);
-          const waarsch = inVak.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length;
-          return (
-            <li key={v.id} class={v.id === inst.actiefVakId ? 'actief' : ''}>
-              <button class="vak-regel" onClick={() => setOpen(open === v.id ? undefined : v.id)} aria-expanded={open === v.id}>
-                <span>{v.naam}</span>
-                <span class="muted">{inVak.length} {waarsch > 0 && <span class="verval verval-binnenkort">⚠ {waarsch}</span>}</span>
-              </button>
-              {open === v.id && (
-                <div class="vak-inhoud">
-                  <div class="knoppen-rij">
-                    <button class="knop-klein" onClick={() => { setInstellingen({ actiefVakId: v.id }); props.naarScan(); }}>Verder scannen</button>
-                    <button class="knop-klein" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>Naam</button>
-                    <TweeTikKnop label="Vak verwijderen" bevestig={`${inVak.length} doosjes weg?`} onBevestig={() => verwijderVak(v.id)} />
-                  </div>
-                  <ul class="doos-lijst">
-                    {inVak.map((d) => <DoosRegel key={d.id} doos={d} product={productVan(d)} onProduct={() => setEdit(productVan(d))} />)}
-                  </ul>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>}
+      {telling && weergave === 'vakken' && (
+        vk.length === 0
+          ? <Leeg actie={<button class="knop-tweede" onClick={props.naarScan}>Naar scannen</button>}>Nog geen vakken in deze telling.</Leeg>
+          : (
+            <ul class="vak-lijst">
+              {vk.map((v) => {
+                const inVak = dozen.filter((d) => d.vakId === v.id);
+                const w = waarschuwing(inVak);
+                const isOpen = open === v.id;
+                return (
+                  <li key={v.id} class={`vak ${v.id === inst.actiefVakId ? 'actief' : ''} ${isOpen ? 'open' : ''}`}>
+                    <button type="button" class="vak-rij" onClick={() => setOpen(isOpen ? undefined : v.id)} aria-expanded={isOpen}>
+                      <span class="vak-naam">
+                        {v.naam}
+                        {v.id === inst.actiefVakId && <span class="vak-actief">actief</span>}
+                      </span>
+                      {w > 0 && <span class="vak-waarsch"><StatusIcoon s="binnenkort" titel={`${w} met vervaldatumwaarschuwing`} /><span class="mono">{w}</span></span>}
+                      <span class="aantal-n">{inVak.length}</span>
+                      <I als={ChevronDown} maat={16} class={`prod-pijl ${isOpen ? 'draai' : ''}`} />
+                    </button>
+                    {isOpen && (
+                      <div class="vak-inhoud">
+                        <div class="knoppen knoppen-tekst">
+                          <button class="knop-tekst" onClick={() => { setInstellingen({ actiefVakId: v.id }); props.naarScan(); }}>Verder scannen</button>
+                          <button class="knop-tekst" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>Naam wijzigen</button>
+                          <TweeTikKnop class="knop-tekst gevaar" label="Vak verwijderen" bevestig={`${inVak.length} doosjes wissen`} onBevestig={() => verwijderVak(v.id)} />
+                        </div>
+                        <ul class="doos-lijst">
+                          {inVak.map((d) => <DoosRegel key={d.id} doos={d} product={productVan(d)} onProduct={() => setEdit(productVan(d))} />)}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )
+      )}
 
-      <h2>Alle tellingen</h2>
-      <ul class="keuze-lijst">
-        {lijst.map((t) => (
-          <li key={t.id} class="telling-regel">
-            <button class={t.id === tid ? 'actief' : ''} onClick={() => setInstellingen({ actieveTellingId: t.id, actiefVakId: undefined })}>
-              {t.naam} <small class="muted">{new Date(t.gemaakt).toLocaleDateString('nl-NL')}</small>
-            </button>
-            <TweeTikKnop label="Wissen" bevestig="Hele telling wissen?" onBevestig={() => verwijderTelling(t.id)} />
-          </li>
-        ))}
-      </ul>
-      <button class="knop-groot" onClick={nieuw}>Nieuwe telling</button>
+      {lijst.length > 0 && (
+        <Sectie titel="Tellingen" class="tellingen">
+          {lijst.map((t) => (
+            <div key={t.id} class={`rij telling-rij ${t.id === tid ? 'actief' : ''}`}>
+              <button type="button" class="rij-tekst telling-kies" onClick={() => setInstellingen({ actieveTellingId: t.id, actiefVakId: undefined })} aria-current={t.id === tid ? 'true' : undefined}>
+                <span class="rij-label">{t.naam}</span>
+                <span class="rij-sub mono">{new Date(t.gemaakt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })}{t.id === tid ? ' · actief' : ''}</span>
+              </button>
+              <TweeTikKnop class="knop-tekst gevaar" label="Wissen" bevestig="Hele telling wissen" onBevestig={() => verwijderTelling(t.id)} />
+            </div>
+          ))}
+          <button type="button" class="rij rij-tik rij-actie" onClick={nieuw}><I als={Plus} maat={18} /> Nieuwe telling</button>
+        </Sectie>
+      )}
+
+      {telling && dozen.length > 0 && (
+        <div class="actiebalk">
+          <button class="knop" onClick={() => setExporteren(true)}>Exporteren</button>
+        </div>
+      )}
+      {exporteren && telling && <ExportSheet telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onSluit={() => setExporteren(false)} />}
       {edit && <ProductFormulier product={edit} onKlaar={() => setEdit(undefined)} />}
     </div>
   );

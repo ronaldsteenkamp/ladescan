@@ -18,6 +18,8 @@ import { analyseerVakfoto, vervangZonderCode, type VakfotoResultaat } from '../l
 import { FotoBekijker } from './FotoBekijker';
 import { herkenVaklabel } from '../lib/vaklabel';
 import { VakKiezer } from './VakKiezer';
+import { Ban, Camera as CameraIc, CameraOff, ChevronDown, ChevronUp, Clock, Flashlight, Info, RotateCcw } from 'lucide-preact';
+import { I } from './ds';
 
 interface Banner { id: number; soort: 'verlopen' | 'binnenkort'; naam: string; lot?: string; expiry?: string }
 interface EanVraag { data: Gs1Data; product: ProductInfo }
@@ -54,6 +56,7 @@ export function ScanScherm() {
   const [bekijk, setBekijk] = useState(false);
   const [labelModus, setLabelModus] = useState(false);
   const [labelBezig, setLabelBezig] = useState(false);
+  const [paneelOpen, setPaneelOpen] = useState(false);
 
   const tellingId = inst.actieveTellingId;
   const vakId = inst.actiefVakId;
@@ -209,6 +212,7 @@ export function ScanScherm() {
           hoeken: det.hoeken,
           status: id === 'negeer' ? 'genegeerd' : (doos?.status ?? 'nieuw'),
           verval: vervalStatus(data.expiry, termijn),
+          label: data.expiry ? formatExpiry(data.expiry) : undefined,
         };
       } else {
         // Opnieuw vragen pas na de wachttijd én als de code even uit beeld is geweest
@@ -276,7 +280,7 @@ export function ScanScherm() {
       if (res.zonderCode.length && getInstellingen().omdraaien) signaal('vraag');
     } catch (e) {
       console.error(e);
-      setFotoMelding(`Vakfoto mislukt: ${(e as Error).message}`);
+      setFotoMelding(`Vakfoto mislukt: ${(e as Error).message}. Probeer het opnieuw.`);
     } finally {
       s.fotoBezig = false;
       s.laatsteFoto = performance.now();
@@ -406,7 +410,7 @@ export function ScanScherm() {
       if (u.ok) {
         setInstellingen({ actiefVakId: u.vak.id });
         signaal('nieuw');
-        setFotoMelding(`${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst gelezen door AI'})`);
+        setFotoMelding(`${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`);
         setLabelModus(false);
       } else {
         signaal('fout');
@@ -428,92 +432,129 @@ export function ScanScherm() {
   const zonderCodeOpen = vakDozen.filter((d) => d.soort === 'zonder_code').length;
   const statusVan = (id?: string) => vakDozen.find((d) => d.id === id)?.status;
 
+  const aangebroken = vakDozen.filter((d) => d.status === 'aangebroken').length;
+  const verwijderBanner = (id: number) => setBanners((oud) => oud.filter((x) => x.id !== id));
+
   return (
-    <div class="scan-scherm">
+    <div class="scan thema-donker">
       <div class="camera-vak">
         <video ref={videoRef} class="camera" playsInline muted />
         <canvas ref={canvasRef} class="overlay" />
-        <button class="vak-knop" onClick={() => setVakKiezen(true)}>
-          <span class="vak-naam">{vak?.naam ?? 'Kies een vak'}</span> <span aria-hidden>▾</span>
-        </button>
-        <div class={`teller ${flits ? 'flits' : ''}`} key={flits} aria-live="polite">
-          <strong>{vakDozen.length}</strong>
-          <small>{vakDozen.length === 1 ? 'doosje' : 'doosjes'}</small>
-        </div>
-        {camera?.zaklamp && (
-          <button class={`zaklamp ${zaklampAan ? 'aan' : ''}`} onClick={zaklamp} aria-label="Zaklamp" aria-pressed={zaklampAan}>
-            🔦
+
+        <div class="scan-boven">
+        <div class="scan-kop">
+          <button class="scan-vak" onClick={() => setVakKiezen(true)} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
+            <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
+            <I als={ChevronDown} maat={18} />
           </button>
-        )}
-        {camFout && <div class="camera-fout">{camFout}</div>}
-        <div class="banners" aria-live="assertive">
+          <p class={`scan-teller ${flits ? 'flits' : ''}`} key={flits} aria-live="polite">
+            <strong>{vakDozen.length}</strong> {vakDozen.length === 1 ? 'doosje' : 'doosjes'}
+            {aangebroken > 0 && <> · {aangebroken} aangebroken</>}
+            {zonderCodeOpen > 0 && <> · {zonderCodeOpen} zonder code</>}
+            {fotoBezig && <span class="scan-analyse" role="status"> · Analyseren…</span>}
+          </p>
+          {fotoBezig && <span class="voortgang" aria-hidden />}
+        </div>
+
+        <div class="meldingen" aria-live="assertive">
           {banners.map((b) => (
-            <button key={b.id} class={`banner banner-${b.soort}`} onClick={() => setBanners((oud) => oud.filter((x) => x.id !== b.id))}>
-              <strong>{b.soort === 'verlopen' ? '⛔ Verlopen' : '⚠ Verloopt binnenkort'}</strong>
-              <span>{b.naam}</span>
-              <span>Lot {b.lot ?? '—'} · exp {formatExpiry(b.expiry, true)}</span>
+            <button key={b.id} class={`balk balk-${b.soort}`} onClick={() => verwijderBanner(b.id)}
+              title={`Lot ${b.lot ?? '—'} · ${formatExpiry(b.expiry, true)}`}>
+              <I als={b.soort === 'verlopen' ? Ban : Clock} maat={18} />
+              <strong>{b.soort === 'verlopen' ? 'Verlopen' : 'Bijna verlopen'} <span class="mono">{formatExpiry(b.expiry)}</span></strong>
+              <span class="balk-naam">{b.naam}</span>
             </button>
           ))}
+          {inst.omdraaien && zonderCodeOpen > 0 && (
+            <button class="balk balk-zonder_code" onClick={() => foto && setBekijk(true)}>
+              <I als={RotateCcw} maat={18} />
+              <strong>Omdraaien</strong>
+              <span class="balk-naam">{zonderCodeOpen} {zonderCodeOpen === 1 ? 'doosje' : 'doosjes'} zonder leesbare code{foto ? ' · foto' : ''}</span>
+            </button>
+          )}
+          {fotoMelding && (
+            <button class="balk balk-info" onClick={() => setFotoMelding(undefined)} aria-label={`${fotoMelding}. Sluiten`}>
+              <I als={Info} maat={18} />
+              <span class="balk-naam balk-vrij">{fotoMelding}</span>
+            </button>
+          )}
         </div>
-        {eanVraag && (
-          <div class="ean-vraag" role="dialog" aria-label="Doosje zonder serienummer">
-            <div>
-              <strong>+1?</strong> {eanVraag.product.naam}
-              <small>Zonder serienummer: elk doosje apart in beeld brengen en bevestigen</small>
-            </div>
-            <button class="knop-groot" onClick={() => beantwoordEan(true)}>+1</button>
-            <button class="knop-tweede" onClick={() => beantwoordEan(false)}>Nee</button>
-          </div>
-        )}
-        <button class={`vakfoto-knop ${fotoBezig ? 'bezig' : ''}`} onClick={() => { st.current.nuFoto = true; }} disabled={fotoBezig || !vakId} aria-label="Vakfoto maken">
-          {fotoBezig ? '…' : '📷'}
-        </button>
-        {fotoBezig && <div class="foto-bezig" role="status">Vakfoto wordt geanalyseerd…</div>}
-        {inst.omdraaien && zonderCodeOpen > 0 && (
-          <button class="banner banner-omdraaien" onClick={() => foto && setBekijk(true)}>
-            <strong>⟲ {zonderCodeOpen} {zonderCodeOpen === 1 ? 'doosje' : 'doosjes'} zonder leesbare code</strong>
-            <span>Draai {zonderCodeOpen === 1 ? 'het' : 'ze'} om zodat de code naar boven wijst{foto ? ' · tik voor de foto' : ''}</span>
-          </button>
-        )}
+
+        </div>
+
+        {camFout && <div class="camera-fout" role="alert"><I als={CameraOff} /><p>{camFout}</p></div>}
+
         {labelModus && (
           <div class="label-modus">
-            <div class="label-kader" aria-hidden />
+            <div class="label-kader" aria-hidden><i /><i /><i /><i /></div>
             <p>Richt op het label aan de voorkant van het vak</p>
-            <div class="knoppen-rij">
-              <button class="knop-groot" onClick={legLabelVast} disabled={labelBezig}>{labelBezig ? 'Label lezen…' : 'Label vastleggen'}</button>
+            <div class="knoppen">
+              <button class="knop" onClick={legLabelVast} disabled={labelBezig}>{labelBezig ? 'Label lezen…' : 'Label vastleggen'}</button>
               <button class="knop-tweede" onClick={() => setLabelModus(false)}>Annuleren</button>
             </div>
           </div>
         )}
-        {fotoMelding && <button class="foto-melding" onClick={() => setFotoMelding(undefined)}>{fotoMelding}</button>}
-        {foto && !fotoBezig && (
-          <button class="foto-duim" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
-            <span>{foto.res.codes.length} codes{foto.res.aiStatus === 'klaar' ? ' · AI ✓' : foto.res.aiStatus === 'wacht' ? ' · AI wacht' : ''}</span>
-          </button>
+
+        {eanVraag && (
+          <div class="ean-vraag" role="dialog" aria-label="Doosje zonder serienummer">
+            <div class="ean-tekst">
+              <span class="ean-titel">Zonder serienummer. Tellen?</span>
+              <strong>{eanVraag.product.naam}</strong>
+              <span class="ean-uitleg">Breng elk doosje apart in beeld en bevestig.</span>
+            </div>
+            <div class="knoppen">
+              <button class="knop-tweede" onClick={() => beantwoordEan(false)}>Niet tellen</button>
+              <button class="knop" onClick={() => beantwoordEan(true)}><span class="mono">+1</span></button>
+            </div>
+          </div>
         )}
-        {scannerNaam && <small class="scanner-naam">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</small>}
+
+        <div class="scan-bediening">
+          <button class={`scan-knop ${fotoBezig ? 'bezig' : ''}`} onClick={() => { st.current.nuFoto = true; }} disabled={fotoBezig || !vakId} aria-label="Vakfoto maken">
+            <I als={CameraIc} />
+          </button>
+          {foto && !fotoBezig ? (
+            <button class="scan-duim" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
+              Vakfoto · <span class="mono">{foto.res.codes.length}</span> codes{foto.res.aiStatus === 'wacht' ? ' · wacht op verbinding' : ''}
+            </button>
+          ) : <span class="scan-duim-ruimte">{scannerNaam && <span class="mono">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</span>}</span>}
+          {camera?.zaklamp ? (
+            <button class={`scan-knop ${zaklampAan ? 'aan' : ''}`} onClick={zaklamp} aria-label="Zaklamp" aria-pressed={zaklampAan}>
+              <I als={Flashlight} />
+            </button>
+          ) : <span class="scan-knop-ruimte" />}
+        </div>
       </div>
 
-      <section class="laatst">
-        <h2>
-          Laatst gescand
-          {aantalWaarvanZonderSn > 0 && <small class="muted"> · waarvan {aantalWaarvanZonderSn} zonder SN</small>}
-        </h2>
-        {vakDozen.length === 0 && <p class="muted">Richt de camera op de codes in het vak. Meerdere codes tegelijk mag.</p>}
-        <ul class="doos-lijst">
-          {vakDozen.slice(0, 12).map((d) => (
-            <DoosRegel key={d.id} doos={d} product={d.gtin ? producten.get(d.gtin) : undefined}
-              onProduct={() => d.gtin && producten.get(d.gtin) && setProductEdit(producten.get(d.gtin))} />
-          ))}
-        </ul>
+      <section class={`paneel ${paneelOpen ? 'open' : ''}`} aria-label="Laatst gescand">
+        <button class="paneel-greep" onClick={() => setPaneelOpen(!paneelOpen)} aria-expanded={paneelOpen}>
+          <span class="paneel-titel">Laatst gescand</span>
+          <span class="mono paneel-n">{vakDozen.length}{aantalWaarvanZonderSn > 0 ? ` · ${aantalWaarvanZonderSn} zonder SN` : ''}</span>
+          <I als={ChevronUp} maat={18} class={paneelOpen ? 'draai' : ''} />
+        </button>
+        {paneelOpen && (
+          <div class="paneel-inhoud">
+            {vakDozen.length === 0
+              ? <p class="hint">Richt de camera op de codes in het vak. Meerdere codes tegelijk mag.</p>
+              : (
+                <ul class="doos-lijst">
+                  {vakDozen.slice(0, 12).map((d) => (
+                    <DoosRegel key={d.id} doos={d} product={d.gtin ? producten.get(d.gtin) : undefined}
+                      onProduct={() => d.gtin && producten.get(d.gtin) && setProductEdit(producten.get(d.gtin))} />
+                  ))}
+                </ul>
+              )}
+          </div>
+        )}
       </section>
 
       {anderVak && (
         <Sheet titel="Al gescand in ander vak" onSluit={() => kiesAnderVak(false)}>
-          <p><strong>{anderVak.product.naam}</strong><br />SN {anderVak.doos.serial} staat al in <strong>{anderVak.vak?.naam ?? 'een ander vak'}</strong>.</p>
-          <div class="knoppen-rij">
-            <button class="knop-groot" onClick={() => kiesAnderVak(true)}>Verplaatsen naar {vak?.naam ?? 'dit vak'}</button>
+          <p class="sheet-tekst"><strong>{anderVak.product.naam}</strong><br />
+            <span class="mono">SN {anderVak.doos.serial}</span> staat al in <strong>{anderVak.vak?.naam ?? 'een ander vak'}</strong>.</p>
+          <div class="knoppen">
             <button class="knop-tweede" onClick={() => kiesAnderVak(false)}>Negeren</button>
+            <button class="knop" onClick={() => kiesAnderVak(true)}>Naar {vak?.naam ?? 'dit vak'}</button>
           </div>
         </Sheet>
       )}
@@ -527,7 +568,7 @@ export function ScanScherm() {
           kaders={foto.res.zonderCode.filter((z) => !z.doosId || vakDozen.some((d) => d.id === z.doosId)).map((z) => ({ box: z.box, label: z.naam, elastiek: z.elastiek }))}
           onSluit={() => setBekijk(false)}
         >
-          {foto.res.melding && <p class="muted">{foto.res.melding}</p>}
+          {foto.res.melding && <p class="hint">{foto.res.melding}</p>}
         </FotoBekijker>
       )}
     </div>

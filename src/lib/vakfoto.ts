@@ -225,7 +225,7 @@ export async function analyseerVakfoto(
   if (opties.metAi === false || staat === 'geen_instelling') {
     await markeerOnbekend(codes.map((c) => c.doosId));
     await zetFoto({ aiStatus: 'geen_ai' });
-    return { ...basis, fotoId, aiStatus: 'geen_ai', melding: 'Beeldherkenning staat uit: aangebroken onbekend, en de controle op verkeerd liggende doosjes vervalt.', duurMs: performance.now() - t0 };
+    return { ...basis, fotoId, aiStatus: 'geen_ai', melding: 'Analyse staat uit: vol of aangebroken is onbekend en verkeerd liggende doosjes worden niet gezocht.', duurMs: performance.now() - t0 };
   }
 
   const zetInWachtrij = async (reden: string): Promise<VakfotoResultaat> => {
@@ -237,7 +237,7 @@ export async function analyseerVakfoto(
       };
       await (await getDb()).put('aiWachtrij', taak);
     }
-    return { ...basis, fotoId, aiStatus: 'wacht', melding: `${reden} De foto wordt later geanalyseerd; tot dan is aangebroken onbekend en vervalt de controle op verkeerd liggende doosjes.`, duurMs: performance.now() - t0 };
+    return { ...basis, fotoId, aiStatus: 'wacht', melding: `${reden} De analyse wordt verstuurd zodra je weer online bent.`, duurMs: performance.now() - t0 };
   };
 
   if (staat === 'offline') return zetInWachtrij('Geen verbinding.');

@@ -16,7 +16,7 @@ export function beoordeelStrips(a: StripsAntwoord, drempel: number, verpakking?:
   const w: string[] = [];
   const somStrips = a.strips.reduce((s, x) => s + x.gevuld, 0);
   const aantal = somStrips + a.los;
-  if (aantal !== a.totaal_gevuld) w.push(`De AI gaf ${a.totaal_gevuld} als totaal, maar de strips tellen op tot ${aantal}; ${aantal} aangehouden.`);
+  if (aantal !== a.totaal_gevuld) w.push(`De analyse gaf ${a.totaal_gevuld} als totaal, maar de strips tellen op tot ${aantal}; ${aantal} aangehouden.`);
   if (a.strips.length === 0 && a.los === 0) w.push('Geen strips of tabletten gezien.');
   const groottes = new Set(a.strips.map((s) => s.totaal_kuipjes));
   if (groottes.size > 1) w.push(`Strips van verschillende grootte (${[...groottes].join(', ')} kuipjes); controleer of er geen strip half in beeld ligt.`);

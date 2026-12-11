@@ -1,0 +1,146 @@
+/*
+ * Ladescan — design tokens.
+ * Eén bron voor kleur, type, ruimte, afronding en beweging. Componenten gebruiken alleen deze variabelen.
+ * Licht is de standaard; donker volgt het systeem, of wordt geforceerd met .thema-donker (scanscherm, stijlgids).
+ */
+
+
+:root {
+  /* ---- Typografie ---- */
+  --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  /* schaal 12 / 13 / 14 / 16 / 20 / 28 — in rem, zodat grotere systeemtekst meeschaalt */
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  --t-14: 0.875rem;
+  --t-16: 1rem;
+  --t-20: 1.25rem;
+  --t-28: 1.75rem;
+  --regel: 1.4;
+  --regel-strak: 1.2;
+
+  /* ---- Ruimte: 4 px-raster ---- */
+  --r-1: 4px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-4: 16px;
+  --r-5: 20px;
+  --r-6: 24px;
+  --r-8: 32px;
+  --rand: 16px;          /* zijmarge van een scherm */
+  --raak: 44px;          /* minimaal aanraakdoel */
+  --knop-h: 48px;
+  --tab-h: 56px;
+
+  /* ---- Afronding ---- */
+  --rond-s: 4px;
+  --rond: 6px;
+  --rond-l: 8px;
+
+  /* ---- Beweging ---- */
+  --duur: 160ms;
+  --duur-kort: 120ms;
+  --uit: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* ---- Kleur: licht ---- */
+:root,
+.thema-licht {
+  color-scheme: light;
+  --papier: #f7f6f3;         /* achtergrond */
+  --vlak: #fcfbf9;           /* rijen, velden, sheets */
+  --vlak-2: #efede8;         /* ingedrukt, segment-achtergrond */
+  --tekst: #1c1c1a;
+  --tekst-2: #5c5b56;        /* metadata (7:1 op papier) */
+  --tekst-3: #75736c;        /* hints, iconen (4.6:1) */
+  --lijn: #e2e0da;
+  --lijn-sterk: #c9c6bd;
+
+  --accent: #0f5e5a;
+  --accent-druk: #0b4a47;
+  --op-accent: #f7f6f3;
+  --accent-zacht: #e2edeb;
+  --accent-tekst: #0f5e5a;
+
+  --verlopen: #b42318;
+  --verlopen-zacht: #f9e8e6;
+  --binnenkort: #b54708;
+  --binnenkort-zacht: #fbeee2;
+  --aangebroken: #3e5c76;
+  --aangebroken-zacht: #e6ecf1;
+  --twijfel: #e0b23c;        /* okergeel vlak */
+  --op-twijfel: #2b2000;     /* donkere tekst op oker */
+  --twijfel-tekst: #7a5600;  /* okertekst op papier */
+  --zonder-code: #6b6a64;
+
+  --sluier: rgba(28, 28, 26, 0.42);
+  --schaduw-sheet: 0 -1px 0 var(--lijn), 0 -8px 24px rgba(28, 28, 26, 0.08);
+}
+
+/* ---- Kleur: donker (zelfde tokens) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not(.thema-licht) {
+    color-scheme: dark;
+    --papier: #151514;
+    --vlak: #1d1d1b;
+    --vlak-2: #272724;
+    --tekst: #ecebe6;
+    --tekst-2: #a9a79f;
+    --tekst-3: #8c8a83;
+    --lijn: #2c2b28;
+    --lijn-sterk: #403f3a;
+    --accent: #5fb3aa;
+    --accent-druk: #4c9f96;
+    --op-accent: #0c1d1c;
+    --accent-zacht: #1b2e2c;
+    --accent-tekst: #7cc4bc;
+    --verlopen: #f0857a;
+    --verlopen-zacht: #3a1c19;
+    --binnenkort: #f0a45c;
+    --binnenkort-zacht: #36250f;
+    --aangebroken: #93b2cc;
+    --aangebroken-zacht: #1f2a34;
+    --twijfel: #e3b74a;
+    --op-twijfel: #231a00;
+    --twijfel-tekst: #e3b74a;
+    --zonder-code: #a3a19a;
+    --sluier: rgba(0, 0, 0, 0.6);
+    --schaduw-sheet: 0 -1px 0 var(--lijn);
+  }
+}
+.thema-donker {
+  color-scheme: dark;
+  --papier: #151514;
+  --vlak: #1d1d1b;
+  --vlak-2: #272724;
+  --tekst: #ecebe6;
+  --tekst-2: #a9a79f;
+  --tekst-3: #8c8a83;
+  --lijn: #2c2b28;
+  --lijn-sterk: #403f3a;
+  --accent: #5fb3aa;
+  --accent-druk: #4c9f96;
+  --op-accent: #0c1d1c;
+  --accent-zacht: #1b2e2c;
+  --accent-tekst: #7cc4bc;
+  --verlopen: #f0857a;
+  --verlopen-zacht: #3a1c19;
+  --binnenkort: #f0a45c;
+  --binnenkort-zacht: #36250f;
+  --aangebroken: #93b2cc;
+  --aangebroken-zacht: #1f2a34;
+  --twijfel: #e3b74a;
+  --op-twijfel: #231a00;
+  --twijfel-tekst: #e3b74a;
+  --zonder-code: #a3a19a;
+  --sluier: rgba(0, 0, 0, 0.6);
+  --schaduw-sheet: 0 -1px 0 var(--lijn);
+}
+
+/* Camera-interface: altijd grafiet, halfdoorzichtig over het beeld */
+:root {
+  --grafiet: rgba(21, 21, 20, 0.78);
+  --grafiet-vol: #151514;
+  --op-grafiet: #ecebe6;
+  --op-grafiet-2: #b4b2aa;
+}

@@ -14,10 +14,10 @@ export function aiStaat(): AiStaat {
 
 export function aiStaatTekst(st: AiStaat): string {
   return st === 'geen_instelling'
-    ? 'Beeldherkenning staat uit (geen Worker of token ingesteld)'
+    ? 'Analyse staat uit (geen Worker of token ingesteld)'
     : st === 'offline'
-      ? 'Geen verbinding: foto\'s worden later geanalyseerd'
-      : 'Beeldherkenning staat aan';
+      ? 'Geen verbinding. De analyse wordt verstuurd zodra je weer online bent.'
+      : 'Analyse staat aan';
 }
 
 /** Fout waarbij het zin heeft het later opnieuw te proberen (offline, time-out, limiet). */

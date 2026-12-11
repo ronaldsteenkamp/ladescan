@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
-import { STATUSKLEUR } from '../scan/overlay';
 import type { DoosStatus } from '../lib/types';
 import { Sheet } from './common';
+import { StatusIcoon } from './ds';
 
 export interface FotoNummer { nr: number; x: number; y: number; status?: DoosStatus; tekst?: string }
 export interface FotoKader { box: number[]; label: string; elastiek?: boolean; zekerheid?: number }
 
-/** Foto met daarop de nummers (gekleurd naar status) en de doosjes zonder code (oranje gestippeld). */
+/** Foto met daarop de genummerde codes (ring in statuskleur) en de doosjes zonder code (gestippeld kader). */
 export function FotoMetKaders(props: { blob: Blob; nummers: FotoNummer[]; kaders: FotoKader[] }) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -18,12 +18,10 @@ export function FotoMetKaders(props: { blob: Blob; nummers: FotoNummer[]; kaders
     <div class="foto-kaders">
       {url && <img src={url} alt="Vakfoto" />}
       {props.nummers.map((n) => (
-        <span key={n.nr} class="foto-nr" title={n.tekst}
-          style={{ left: `${n.x}%`, top: `${n.y}%`, borderColor: n.status ? STATUSKLEUR[n.status] : '#fff' }} />
+        <span key={n.nr} class={`foto-nr fs-${n.status ?? 'geen'}`} title={n.tekst} style={{ left: `${n.x}%`, top: `${n.y}%` }} />
       ))}
       {props.kaders.map((k, i) => (
         <div key={i} class="foto-zonder-code" style={{ left: `${k.box[0]}%`, top: `${k.box[1]}%`, width: `${k.box[2]}%`, height: `${k.box[3]}%` }}>
-          <span class="omdraai-icoon" aria-hidden>⟲</span>
           <span class="foto-kader-label">{k.label}{k.elastiek ? ' · elastiek' : ''}</span>
         </div>
       ))}
@@ -36,10 +34,10 @@ export function FotoBekijker(props: { titel: string; blob: Blob; nummers: FotoNu
     <Sheet titel={props.titel} onSluit={props.onSluit}>
       <FotoMetKaders blob={props.blob} nummers={props.nummers} kaders={props.kaders} />
       <p class="legenda">
-        <span style={{ color: STATUSKLEUR.vol }}>● vol</span>
-        <span style={{ color: STATUSKLEUR.aangebroken }}>● aangebroken</span>
-        <span style={{ color: '#a88400' }}>● twijfel</span>
-        <span style={{ color: '#ff7a00' }}>⟲ zonder code</span>
+        <span><span class="legenda-ring fs-vol" />vol</span>
+        <span><StatusIcoon s="aangebroken" maat={14} />aangebroken</span>
+        <span><StatusIcoon s="twijfel" maat={14} />twijfel</span>
+        <span><StatusIcoon s="zonder_code" maat={14} />zonder code</span>
       </p>
       {props.children}
     </Sheet>

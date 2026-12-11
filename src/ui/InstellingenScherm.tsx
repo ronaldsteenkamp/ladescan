@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
 import { testVerbinding } from '../lib/ai';
 import { termijnTekst } from '../lib/expiry';
+import { aantalProducten } from '../lib/products';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
 import { useQuery } from './common';
+import { Rij, Schakelaar, Sectie, Segment } from './ds';
 import { Installeer } from './Installeer';
 import { KOLOMMEN } from '../lib/overzicht';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
@@ -11,85 +13,113 @@ export function InstellingenScherm() {
   const s = useInstellingen();
   const [test, setTest] = useState<string>();
   const wachtrij = useQuery(wachtrijLengte, [], 0);
+  const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
+
   return (
-    <div class="page formulier">
-      <h1>Instellingen</h1>
+    <div class="page instellingen">
+      <header class="kop">
+        <div class="kop-rij"><h1>Instellingen</h1></div>
+      </header>
+
       <Installeer />
 
-      <h2>Vervaldatum</h2>
-      <label>Waarschuwen als een doosje verloopt binnen
-        <div class="rij">
-          <input type="number" min={0} inputMode="numeric" value={s.termijnWaarde}
+      <Sectie titel="Vervaldatum" voet={<>Nu: {termijnTekst(s.termijnWaarde, s.termijnEenheid)}. Alles wordt direct opnieuw berekend.</>}>
+        <Rij label="Waarschuwen binnen" for="termijn">
+          <input id="termijn" class="getal-veld mono" type="number" min={0} inputMode="numeric" value={s.termijnWaarde}
             onInput={(e) => { const n = Number(e.currentTarget.value); if (n >= 0) setInstellingen({ termijnWaarde: n }); }} />
-          <select value={s.termijnEenheid} onChange={(e) => setInstellingen({ termijnEenheid: e.currentTarget.value as TermijnEenheid })}>
-            <option value="dagen">dagen</option>
-            <option value="weken">weken</option>
-            <option value="maanden">maanden</option>
-          </select>
+        </Rij>
+        <div class="rij rij-vol">
+          <Segment label="Eenheid" class="segment-breed" waarde={s.termijnEenheid} onKies={(w: TermijnEenheid) => setInstellingen({ termijnEenheid: w })}
+            opties={[['dagen', 'Dagen'], ['weken', 'Weken'], ['maanden', 'Maanden']]} />
         </div>
-      </label>
-      <p class="muted klein">Nu: {termijnTekst(s.termijnWaarde, s.termijnEenheid)}. Alles wordt direct opnieuw berekend.</p>
+      </Sectie>
 
-      <h2>Scannen</h2>
-      <label>Scanner
-        <select value={s.scanner} onChange={(e) => setInstellingen({ scanner: e.currentTarget.value as typeof s.scanner })}>
-          <option value="auto">Automatisch (systeemscanner als die DataMatrix kan, anders zxing)</option>
-          <option value="zxing">Altijd zxing</option>
-          <option value="native">Systeemscanner (BarcodeDetector)</option>
-        </select>
-      </label>
-      <label class="vink"><input type="checkbox" checked={s.geluid} onChange={(e) => setInstellingen({ geluid: e.currentTarget.checked })} /> Piep bij scannen</label>
-      <label class="vink"><input type="checkbox" checked={s.trillen} onChange={(e) => setInstellingen({ trillen: e.currentTarget.checked })} /> Trillen (niet op iPhone)</label>
-      <label>Wachttijd na “+1?” voor dezelfde EAN (seconden)
-        <input type="number" min={0} step={0.5} value={s.eanCooldownMs / 1000}
-          onInput={(e) => setInstellingen({ eanCooldownMs: Math.max(0, Number(e.currentTarget.value) * 1000) })} />
-      </label>
+      <Sectie titel="Scannen">
+        <Rij label="Geluid bij scannen" sub="Kort tikje per doosje, drie tonen bij verlopen">
+          <Schakelaar label="Geluid bij scannen" aan={s.geluid} onWissel={(v) => setInstellingen({ geluid: v })} />
+        </Rij>
+        <Rij label="Trillen" sub="Niet op iPhone">
+          <Schakelaar label="Trillen" aan={s.trillen} onWissel={(v) => setInstellingen({ trillen: v })} />
+        </Rij>
+        <Rij label="Scanner" sub="Automatisch: systeemscanner als die DataMatrix leest, anders zxing" for="scanner">
+          <select id="scanner" class="select-kort" value={s.scanner} onChange={(e) => setInstellingen({ scanner: e.currentTarget.value as typeof s.scanner })}>
+            <option value="auto">Automatisch</option>
+            <option value="zxing">Altijd zxing</option>
+            <option value="native">Systeemscanner</option>
+          </select>
+        </Rij>
+        <Rij label="Wachttijd na “+1?”" sub="Seconden voordat dezelfde EAN opnieuw vraagt" for="ean-wacht">
+          <input id="ean-wacht" class="getal-veld mono" type="number" min={0} step={0.5} value={s.eanCooldownMs / 1000}
+            onInput={(e) => setInstellingen({ eanCooldownMs: Math.max(0, Number(e.currentTarget.value) * 1000) })} />
+        </Rij>
+      </Sectie>
 
-      <h2>Export</h2>
-      <label>Scheidingsteken
-        <select value={s.exportScheiding} onChange={(e) => setInstellingen({ exportScheiding: e.currentTarget.value as ';' | ',' | '	' })}>
-          <option value=";">puntkomma ; (Nederlandse Excel)</option>
-          <option value=",">komma ,</option>
-          <option value={'	'}>tab</option>
-        </select>
-      </label>
-      <fieldset class="kolommen">
-        <legend>Kolommen in het overzicht</legend>
+      <Sectie titel="Productbestand">
+        <Rij label="Producten" sub={<span class="getallen">{aantal.import} uit import · {aantal.handmatig} handmatig</span>} href="#/producten" />
+      </Sectie>
+
+      <Sectie titel="Export">
+        <Rij label="Scheidingsteken" for="scheiding">
+          <select id="scheiding" class="select-kort" value={s.exportScheiding} onChange={(e) => setInstellingen({ exportScheiding: e.currentTarget.value as ';' | ',' | '	' })}>
+            <option value=";">puntkomma ;</option>
+            <option value=",">komma ,</option>
+            <option value={'	'}>tab</option>
+          </select>
+        </Rij>
+      </Sectie>
+      <Sectie titel="Kolommen in het overzicht" voet="Puntkomma past bij Nederlandse Excel.">
         {KOLOMMEN.map((k) => (
-          <label key={k.id} class="vink">
-            <input type="checkbox" checked={s.exportKolommen.includes(k.id)}
-              onChange={(e) => setInstellingen({ exportKolommen: e.currentTarget.checked ? KOLOMMEN.map((x) => x.id).filter((id) => id === k.id || s.exportKolommen.includes(id)) : s.exportKolommen.filter((id) => id !== k.id) })} />
-            {k.titel}{k.id === 'pharmacom' || k.id === 'verschil' ? ' (fase 2)' : ''}
-          </label>
+          <Rij key={k.id} label={k.titel} sub={k.id === 'pharmacom' || k.id === 'verschil' ? 'Fase 2' : undefined}>
+            <Schakelaar label={k.titel} aan={s.exportKolommen.includes(k.id)}
+              onWissel={(aan) => setInstellingen({ exportKolommen: aan ? KOLOMMEN.map((x) => x.id).filter((id) => id === k.id || s.exportKolommen.includes(id)) : s.exportKolommen.filter((id) => id !== k.id) })} />
+          </Rij>
         ))}
-      </fieldset>
+      </Sectie>
 
-      <h2>Beeldherkenning (AI)</h2>
-      <p class="muted klein">Herkent aangebroken doosjes (elastiekje) en doosjes zonder leesbare code. Zonder Worker blijft scannen en tellen gewoon werken. Zie de README voor het opzetten van de Worker.</p>
-      <label>Worker-adres
-        <input type="url" placeholder="https://ladescan.<naam>.workers.dev" value={s.workerUrl} onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })} />
-      </label>
-      <label>Toegangstoken
-        <input type="password" autocomplete="off" value={s.token} onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })} />
-      </label>
-      <div class="knoppen-rij">
-        <button class="knop-klein" onClick={async () => { setTest('Bezig…'); setTest(await testVerbinding()); }}>Verbinding testen</button>
-        <a class="knop-klein" href="#/test-vak" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Testpagina vakfoto</a>
-        <a class="knop-klein" href="#/test-strips" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Testpagina strips</a>
-      </div>
-      {test && <p class="klein">{test}</p>}
-      {wachtrij > 0 && (
-        <p class="klein">{wachtrij} vakfoto's wachten op analyse. <button class="knop-klein" onClick={() => void verwerkWachtrij()}>Nu versturen</button></p>
-      )}
-      <label>Zekerheidsdrempel ({Math.round(s.drempel * 100)}%)
-        <input type="range" min={0.3} max={0.95} step={0.05} value={s.drempel} onInput={(e) => setInstellingen({ drempel: Number(e.currentTarget.value) })} />
-      </label>
-      <label class="vink"><input type="checkbox" checked={s.omdraaien} onChange={(e) => setInstellingen({ omdraaien: e.currentTarget.checked })} /> Om omdraaien vragen bij doosjes zonder leesbare code</label>
-      <label class="vink"><input type="checkbox" checked={s.fotosBewaren} onChange={(e) => setInstellingen({ fotosBewaren: e.currentTarget.checked })} /> Vakfoto's lokaal bewaren</label>
-      <label class="vink"><input type="checkbox" checked={s.trainingsdata} onChange={(e) => setInstellingen({ trainingsdata: e.currentTarget.checked })} /> Gecorrigeerde foto's bewaren als trainingsdata (fase 2)</label>
-      <p>API-verzoeken: <strong>{s.apiVerzoeken}</strong> <button class="knop-klein" onClick={() => setInstellingen({ apiVerzoeken: 0 })}>Op nul</button></p>
+      <Sectie titel="Analyse" voet="Herkent aangebroken doosjes (elastiekje) en doosjes zonder leesbare code. Zonder Worker werkt scannen en tellen gewoon; zie de README.">
+        <Rij label="Worker-adres" for="worker" stapel>
+          <input id="worker" class="mono" type="url" placeholder="https://ladescan.<naam>.workers.dev" value={s.workerUrl} onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })} />
+        </Rij>
+        <Rij label="Toegangstoken" for="token" stapel>
+          <input id="token" class="mono" type="password" autocomplete="off" value={s.token} onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })} />
+        </Rij>
+        <Rij label="Verbinding testen" sub={test} onKlik={async () => { setTest('Bezig…'); setTest(await testVerbinding()); }} />
+        {wachtrij > 0 && (
+          <Rij label="Wachtende vakfoto's" sub="Worden verstuurd zodra er verbinding is" onKlik={() => void verwerkWachtrij()}>
+            <span class="mono">{wachtrij}</span>
+          </Rij>
+        )}
+        <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Controleren" for="drempel" stapel>
+          <span class="bereik">
+            <input id="drempel" type="range" min={0.3} max={0.95} step={0.05} value={s.drempel} onInput={(e) => setInstellingen({ drempel: Number(e.currentTarget.value) })} />
+            <span class="mono">{Math.round(s.drempel * 100)}%</span>
+          </span>
+        </Rij>
+        <Rij label="Om omdraaien vragen" sub="Bij doosjes zonder leesbare code">
+          <Schakelaar label="Om omdraaien vragen" aan={s.omdraaien} onWissel={(v) => setInstellingen({ omdraaien: v })} />
+        </Rij>
+        <Rij label="Vakfoto's bewaren" sub="Alleen op dit toestel">
+          <Schakelaar label="Vakfoto's bewaren" aan={s.fotosBewaren} onWissel={(v) => setInstellingen({ fotosBewaren: v })} />
+        </Rij>
+        <Rij label="Correcties bewaren als trainingsdata" sub="Fase 2">
+          <Schakelaar label="Correcties bewaren als trainingsdata" aan={s.trainingsdata} onWissel={(v) => setInstellingen({ trainingsdata: v })} />
+        </Rij>
+        <Rij label="Verzoeken verstuurd" sub="Tik om op nul te zetten" onKlik={() => setInstellingen({ apiVerzoeken: 0 })}>
+          <span class="mono">{s.apiVerzoeken}</span>
+        </Rij>
+      </Sectie>
 
-      <p class="muted klein">Ladescan · alle tellingen staan alleen op dit toestel.</p>
+      <Sectie titel="Testen">
+        <Rij label="Vakfoto" href="#/test-vak" />
+        <Rij label="Strips" href="#/test-strips" />
+        <Rij label="GS1-code ontleden" href="#/gs1" />
+        <Rij label="Stijlgids" href="#/stijlgids" />
+      </Sectie>
+
+      <footer class="colofon">
+        <span class="woordmerk">Ladescan</span>
+        <span class="mono">Alle tellingen staan alleen op dit toestel.</span>
+      </footer>
     </div>
   );
 }

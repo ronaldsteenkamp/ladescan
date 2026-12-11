@@ -1,10 +1,11 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { X } from 'lucide-preact';
 import { onDataChanged } from '../lib/db';
 import { vervalStatus, type VervalStatus } from '../lib/expiry';
-import { formatExpiry } from '../lib/gs1';
 import { useInstellingen } from '../lib/settings';
 import type { Doos } from '../lib/types';
+import { I, Verval } from './ds';
 
 /** Asynchrone query die opnieuw draait als de data verandert. */
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], start: T): T {
@@ -26,29 +27,31 @@ export function useVerval(): (expiry?: string) => VervalStatus {
   return (expiry) => vervalStatus(expiry, { waarde: s.termijnWaarde, eenheid: s.termijnEenheid });
 }
 
-export function Sheet(props: { titel: string; onSluit: () => void; children: ComponentChildren }) {
+export function Sheet(props: { titel: string; onSluit: () => void; children: ComponentChildren; sub?: ComponentChildren }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && props.onSluit();
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [props.onSluit]);
   return (
     <div class="sheet-achter" onClick={(e) => e.target === e.currentTarget && props.onSluit()}>
-      <div class="sheet" role="dialog" aria-label={props.titel}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={props.titel}>
         <div class="sheet-kop">
-          <h2>{props.titel}</h2>
-          <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten">✕</button>
+          <div class="sheet-titel">
+            <h2>{props.titel}</h2>
+            {props.sub && <p class="sheet-sub">{props.sub}</p>}
+          </div>
+          <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten"><I als={X} /></button>
         </div>
-        {props.children}
+        <div class="sheet-inhoud">{props.children}</div>
       </div>
     </div>
   );
 }
 
+/** @deprecated gebruik Verval uit ./ds */
 export function VervalLabel({ expiry, status }: { expiry?: string; status: VervalStatus }) {
-  const tekst = { verlopen: 'verlopen', binnenkort: 'verloopt binnenkort', ok: '', onbekend: 'vervaldatum onbekend' }[status];
-  return (
-    <span class={`verval verval-${status}`} title={tekst}>
-      {status === 'onbekend' ? '?' : formatExpiry(expiry)}
-      {status === 'verlopen' && ' ⛔'}
-      {status === 'binnenkort' && ' ⚠'}
-    </span>
-  );
+  return <Verval expiry={expiry} status={status} />;
 }
 
 export const STATUSTEKST: Record<Doos['status'], string> = {
@@ -56,11 +59,11 @@ export const STATUSTEKST: Record<Doos['status'], string> = {
   vol: 'vol',
   aangebroken: 'aangebroken',
   twijfel: 'twijfel',
-  onbekend: 'aangebroken: onbekend',
+  onbekend: 'niet beoordeeld',
 };
 
 /** Knop die eerst om bevestiging vraagt (twee keer tikken). */
-export function TweeTikKnop(props: { label: string; bevestig: string; onBevestig: () => void; class?: string }) {
+export function TweeTikKnop(props: { label: ComponentChildren; bevestig: string; onBevestig: () => void; class?: string; aria?: string }) {
   const [vraag, setVraag] = useState(false);
   useEffect(() => {
     if (!vraag) return;
@@ -69,8 +72,10 @@ export function TweeTikKnop(props: { label: string; bevestig: string; onBevestig
   }, [vraag]);
   return (
     <button
-      class={`${props.class ?? 'knop-klein'} ${vraag ? 'gevaar' : ''}`}
-      onClick={() => (vraag ? (setVraag(false), props.onBevestig()) : setVraag(true))}
+      type="button"
+      class={`${props.class ?? 'knop-tekst'} ${vraag ? 'bevestig' : ''}`}
+      aria-label={vraag ? props.bevestig : props.aria}
+      onClick={(e) => { e.stopPropagation(); if (vraag) { setVraag(false); props.onBevestig(); } else setVraag(true); }}
     >
       {vraag ? props.bevestig : props.label}
     </button>

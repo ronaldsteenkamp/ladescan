@@ -1,17 +1,47 @@
 import { useState } from 'preact/hooks';
-import { verwijderDoos } from '../lib/counting';
+import { ChevronDown, ChevronRight, Image, Trash2 } from 'lucide-preact';
+import { aiStaat } from '../lib/ai';
+import { dozenInTelling, vakken, verwijderDoos } from '../lib/counting';
 import { getDb } from '../lib/db';
-import type { ProductInfo } from '../lib/products';
+import { alleProducten, type ProductInfo } from '../lib/products';
+import { useInstellingen } from '../lib/settings';
+import { telLijst } from '../lib/strips';
 import type { Doos, Foto, Vak } from '../lib/types';
 import { zetHandmatig } from '../lib/vakfoto';
-import { STATUSTEKST } from './common';
+import { TweeTikKnop, useQuery } from './common';
+import { I, Kop, Leeg, Sectie, StatusIcoon, StatusLabel } from './ds';
 import { FotoBekijker } from './FotoBekijker';
+import { TelSheet } from './TelScherm';
 
-/** Doosjes waar een mens naar moet kijken: twijfel over het elastiekje, of geen leesbare code. */
-export function Controleren(props: { dozen: Doos[]; vakken: Vak[]; productVan: (d: Doos) => ProductInfo | undefined }) {
-  const lijst = props.dozen.filter((d) => d.status === 'twijfel' || d.soort === 'zonder_code');
+/** Aantal doosjes waar een mens iets mee moet: badge op het tabblad. */
+export function aantalTeControleren(dozen: Doos[]): number {
+  const l = telLijst(dozen);
+  const ids = new Set([...l.teTellen, ...l.twijfel, ...l.onbeoordeeld].map((d) => d.id));
+  for (const d of dozen) if (d.status === 'twijfel' || d.soort === 'zonder_code') ids.add(d.id);
+  return ids.size;
+}
+
+/** Tab "Controleren": aangebroken doosjes tellen, twijfel beoordelen, doosjes zonder code nalopen. */
+export function ControlerenScherm() {
+  const inst = useInstellingen();
+  const tid = inst.actieveTellingId;
+  const dozen = useQuery(() => (tid ? dozenInTelling(tid) : Promise.resolve([])), [tid], [] as Doos[]);
+  const vk = useQuery(() => (tid ? vakken(tid) : Promise.resolve([])), [tid], [] as Vak[]);
+  const producten = useQuery(alleProducten, [], new Map<string, ProductInfo>());
+  const [open, setOpen] = useState<string>();
+  const [toonGeteld, setToonGeteld] = useState(false);
   const [foto, setFoto] = useState<{ foto: Foto; doos: Doos }>();
-  if (!lijst.length) return null;
+  const l = telLijst(dozen);
+
+  const product = (d: Doos) => (d.gtin ? producten.get(d.gtin) : undefined);
+  const naam = (d: Doos) => product(d)?.naam ?? d.gelezen?.naam ?? (d.gtin ? `Onbekend (GTIN ${d.gtin})` : 'Onbekend product');
+  const vakNaam = (d: Doos) => vk.find((v) => v.id === d.vakId)?.naam ?? '';
+  const volgorde = [...l.teTellen, ...l.twijfel];
+  const openDoos = dozen.find((d) => d.id === open);
+  const twijfel = dozen.filter((d) => d.status === 'twijfel' && d.soort !== 'zonder_code');
+  const zonderCode = dozen.filter((d) => d.soort === 'zonder_code');
+  const onbeoordeeld = l.onbeoordeeld.filter((d) => d.soort !== 'zonder_code');
+  const beoordelen = [...twijfel, ...onbeoordeeld];
 
   async function toon(d: Doos) {
     const id = d.fotoIds?.[d.fotoIds.length - 1];
@@ -19,32 +49,161 @@ export function Controleren(props: { dozen: Doos[]; vakken: Vak[]; productVan: (
     if (f) setFoto({ foto: f, doos: d });
   }
 
-  const naam = (d: Doos) => props.productVan(d)?.naam ?? (d.gelezen?.naam || 'Onbekend product');
+  if (!tid) {
+    return (
+      <div class="page">
+        <Kop titel="Controleren" />
+        <Leeg actie={<a class="knop-tweede" href="#/scan">Naar scannen</a>}>Er is nog geen telling. Begin met scannen.</Leeg>
+      </div>
+    );
+  }
+
+  const meta = [
+    l.teTellen.length && `${l.teTellen.length} te tellen`,
+    l.twijfel.length + twijfel.length && `${l.twijfel.length + twijfel.length} twijfel`,
+    zonderCode.length && `${zonderCode.length} zonder code`,
+    onbeoordeeld.length && `${onbeoordeeld.length} niet beoordeeld`,
+  ].filter(Boolean).join(' · ');
+
+  const sub = (d: Doos, extra?: string) => (
+    <span class="lijst-sub">
+      {vakNaam(d)}
+      {d.lot && <> · lot <span class="mono">{d.lot}</span></>}
+      {extra && <> · {extra}</>}
+    </span>
+  );
+
+  const beoordeel = (d: Doos) => (
+    <div class="lijst-acties">
+      <div class="keuze" role="group" aria-label={`${naam(d)}: vol of aangebroken`}>
+        <button type="button" onClick={() => void zetHandmatig(d.id, 'vol')}>Vol</button>
+        <button type="button" onClick={() => void zetHandmatig(d.id, 'aangebroken')}>Aangebroken</button>
+      </div>
+      {d.fotoIds?.length ? <button type="button" class="knop-icoon" onClick={() => void toon(d)} aria-label="Foto bekijken"><I als={Image} /></button> : null}
+      <TweeTikKnop class="knop-icoon" aria="Doosje verwijderen" label={<I als={Trash2} maat={18} />} bevestig="Wissen" onBevestig={() => void verwijderDoos(d.id)} />
+    </div>
+  );
+
+  const niets = volgorde.length === 0 && beoordelen.length === 0 && zonderCode.length === 0;
+
   return (
-    <section class="controleren">
-      <h2>Controleren ({lijst.length})</h2>
-      <p class="muted klein">Twijfel over het elastiekje, of een doosje zonder leesbare code. Kies wat klopt; je keuze blijft staan.</p>
-      <ul class="doos-lijst">
-        {lijst.map((d) => (
-          <li key={d.id} class={`doos-regel status-${d.status}`}>
-            <div class="doos-hoofd">
-              <strong>{d.soort === 'zonder_code' ? '⟲ ' : ''}{naam(d)}</strong>
-              <span class="muted klein">{props.vakken.find((v) => v.id === d.vakId)?.naam}</span>
+    <div class={`page ${volgorde.length ? 'met-actiebalk' : ''}`}>
+      <Kop titel="Controleren" meta={meta || `${dozen.length} doosjes, niets open`} />
+
+      {niets && (
+        <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>
+      )}
+
+      {volgorde.length > 0 && (
+        <Sectie titel={<>Tellen <span class="sectie-n">{volgorde.length}</span></>}
+          voet={aiStaat() !== 'aan' ? 'Analyse staat uit: vul de aantallen met de hand in.' : 'Leg de strips plat en maak een foto; het aantal wordt geteld.'}>
+          <ul class="lijst">
+            {l.teTellen.map((d) => (
+              <li key={d.id}>
+                <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
+                  <span class="lijst-hoofd">
+                    <span class="lijst-naam"><StatusIcoon s="aangebroken" />{naam(d)}</span>
+                    {sub(d, product(d)?.verpakking ? `verpakking ${product(d)!.verpakking}` : '')}
+                    {d.telOpmerking && <span class="lijst-let">{d.telOpmerking}</span>}
+                  </span>
+                  <span class="lijst-rechts"><I als={ChevronRight} maat={18} class="tekst-3" /></span>
+                </button>
+              </li>
+            ))}
+            {l.twijfel.map((d) => (
+              <li key={d.id}>
+                <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
+                  <span class="lijst-hoofd">
+                    <span class="lijst-naam"><StatusIcoon s="twijfel" />{naam(d)}</span>
+                    {sub(d)}
+                    <span><StatusLabel s="twijfel">lage zekerheid</StatusLabel></span>
+                  </span>
+                  <span class="lijst-rechts"><span class="aantal-n">{d.aantal ?? '—'}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sectie>
+      )}
+
+      {beoordelen.length > 0 && (
+        <Sectie titel={<>Vol of aangebroken <span class="sectie-n">{beoordelen.length}</span></>}
+          voet="Je keuze blijft staan, ook als de analyse later iets anders zegt.">
+          <ul class="lijst">
+            {beoordelen.map((d) => (
+              <li key={d.id} class="lijst-blok">
+                <span class="lijst-hoofd">
+                  <span class="lijst-naam">{d.status === 'twijfel' && <StatusIcoon s="twijfel" />}{naam(d)}</span>
+                  {sub(d)}
+                  {d.status === 'twijfel' && <span><StatusLabel s="twijfel">{d.statusZekerheid !== undefined && !d.handmatig ? 'lage zekerheid' : 'twijfel'}</StatusLabel></span>}
+                </span>
+                {beoordeel(d)}
+              </li>
+            ))}
+          </ul>
+        </Sectie>
+      )}
+
+      {zonderCode.length > 0 && (
+        <Sectie titel={<>Zonder leesbare code <span class="sectie-n">{zonderCode.length}</span></>}
+          voet="Draai het doosje om en scan de code; die vervangt dan dit doosje.">
+          <ul class="lijst">
+            {zonderCode.map((d) => (
+              <li key={d.id} class="lijst-blok">
+                <span class="lijst-hoofd">
+                  <span class="lijst-naam"><StatusIcoon s="zonder_code" />{naam(d)}</span>
+                  {sub(d, d.gelezen?.rvg ? `RVG ${d.gelezen.rvg}` : '')}
+                </span>
+                {beoordeel(d)}
+              </li>
+            ))}
+          </ul>
+        </Sectie>
+      )}
+
+      {l.geteld.length > 0 && (
+        <section class="sectie">
+          <button type="button" class="sectie-kop sectie-kop-knop" onClick={() => setToonGeteld(!toonGeteld)} aria-expanded={toonGeteld}>
+            Geteld <span class="sectie-n">{l.geteld.length}</span>
+            <I als={ChevronDown} maat={18} class={toonGeteld ? 'draai' : ''} />
+          </button>
+          {toonGeteld && (
+            <div class="sectie-lijst uitklap">
+              <ul class="lijst">
+                {l.geteld.map((d) => (
+                  <li key={d.id}>
+                    <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
+                      <span class="lijst-hoofd"><span class="lijst-naam">{naam(d)}</span>{sub(d)}</span>
+                      <span class="lijst-rechts">
+                        {d.telStatus === 'niet_te_tellen' ? <span class="tekst-2">n.v.t.</span> : <span class="aantal-n">{d.aantal}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div class="doos-details">
-              <span class={`status-tekst s-${d.status}`}>{STATUSTEKST[d.status]}</span>
-              {d.statusZekerheid !== undefined && !d.handmatig && <span>{Math.round(d.statusZekerheid * 100)}% zeker</span>}
-              {d.soort === 'zonder_code' && <span>geen code gelezen – omdraaien en scannen vervangt dit doosje</span>}
-            </div>
-            <div class="knoppen-rij">
-              {d.fotoIds?.length ? <button class="knop-klein" onClick={() => void toon(d)}>Foto</button> : null}
-              <button class="knop-klein" onClick={() => void zetHandmatig(d.id, 'vol')}>Vol</button>
-              <button class="knop-klein" onClick={() => void zetHandmatig(d.id, 'aangebroken')}>Aangebroken</button>
-              <button class="knop-klein" onClick={() => void verwijderDoos(d.id)}>Verwijderen</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+          )}
+        </section>
+      )}
+
+      {volgorde.length > 0 && (
+        <div class="actiebalk">
+          <button class="knop" onClick={() => setOpen(volgorde[0].id)}>Tellen starten</button>
+        </div>
+      )}
+
+      {openDoos && (
+        <TelSheet
+          key={openDoos.id}
+          doos={openDoos}
+          naam={naam(openDoos)}
+          vak={vakNaam(openDoos)}
+          verpakking={product(openDoos)?.verpakking}
+          volgende={volgorde.find((d) => d.id !== openDoos.id)}
+          onVolgende={(id) => setOpen(id)}
+          onSluit={() => setOpen(undefined)}
+        />
+      )}
       {foto && (
         <FotoBekijker
           titel={naam(foto.doos)}
@@ -54,6 +213,6 @@ export function Controleren(props: { dozen: Doos[]; vakken: Vak[]; productVan: (
           onSluit={() => setFoto(undefined)}
         />
       )}
-    </section>
+    </div>
   );
 }

@@ -47,7 +47,7 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
     await zetFoto({ aiStatus: 'geen_ai' });
     return klaar({
       aiStatus: 'geen_ai',
-      melding: staat === 'offline' ? 'Geen verbinding: vul het aantal met de hand in, of probeer het later opnieuw.' : 'Beeldherkenning staat uit: vul het aantal met de hand in.',
+      melding: staat === 'offline' ? 'Geen verbinding. Vul het aantal met de hand in, of probeer het later opnieuw.' : 'Analyse staat uit. Vul het aantal met de hand in.',
     });
   }
   try {

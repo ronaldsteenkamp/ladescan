@@ -59,15 +59,15 @@ export function TestVak() {
       <p class="muted">Upload een bestaande foto om de herkenning te beoordelen. Er wordt niets opgeslagen in je telling.</p>
       <p><span class={`ai-pil ${staat === 'aan' ? 'aan' : ''}`}>{aiStaatTekst(staat)}</span> · API-verzoeken: {inst.apiVerzoeken}</p>
       <div class="knoppen-rij">
-        <label class="vink"><input type="radio" name="taak" checked={taak === 'vak'} onChange={() => setTaak('vak')} /> Vakfoto (elastiek + zonder code)</label>
-        <label class="vink"><input type="radio" name="taak" checked={taak === 'label'} onChange={() => setTaak('label')} /> Vaklabel (voorkant)</label>
+        <label class="vink-rij"><input type="radio" name="taak" checked={taak === 'vak'} onChange={() => setTaak('vak')} /> Vakfoto (elastiek + zonder code)</label>
+        <label class="vink-rij"><input type="radio" name="taak" checked={taak === 'label'} onChange={() => setTaak('label')} /> Vaklabel (voorkant)</label>
       </div>
-      <label class="vink"><input type="checkbox" checked={metAi} onChange={(e) => setMetAi(e.currentTarget.checked)} /> Naar de AI sturen (kost een API-verzoek)</label>
-      <label class="knop-groot bestand-knop">
+      <label class="vink-rij"><input type="checkbox" checked={metAi} onChange={(e) => setMetAi(e.currentTarget.checked)} /> Laten analyseren (kost een API-verzoek)</label>
+      <label class="knop bestand-knop">
         Foto kiezen
         <input type="file" accept="image/*" onChange={kies} hidden />
       </label>
-      {bezig && <p>Bezig… (codes lezen{metAi && staat === 'aan' ? ', AI-analyse' : ''})</p>}
+      {bezig && <p>Bezig… (codes lezen{metAi && staat === 'aan' ? ', analyse' : ''})</p>}
       {fout && <p class="fout">{fout}</p>}
 
       {res && (

@@ -1,12 +1,15 @@
 import { useState } from 'preact/hooks';
+import { Search } from 'lucide-preact';
 import { analyseer, decodeer, maakProducten, VELDEN, type CsvAnalyse, type ImportResultaat, type Koppeling, type Veld } from '../lib/csv';
 import { dozenInTelling } from '../lib/counting';
 import { aantalProducten, alleProducten, getProduct, importeerProducten, type ProductInfo } from '../lib/products';
 import { useInstellingen } from '../lib/settings';
 import { TweeTikKnop, useQuery } from './common';
+import { I, Kop, Melding, Rij, Schakelaar, Sectie } from './ds';
 import { ProductFormulier } from './product';
 import { wisProducten } from '../lib/products';
 
+/** Productbestand (onder Instellingen): CSV importeren, onbekende producten aanvullen, zoeken. */
 export function ProductenScherm() {
   const inst = useInstellingen();
   const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
@@ -55,76 +58,82 @@ export function ProductenScherm() {
   const klaar = koppeling.gtin !== undefined && koppeling.naam !== undefined;
 
   return (
-    <div class="page">
-      <h1>Producten</h1>
-      <p class="muted">{aantal.import} producten uit import · {aantal.handmatig} handmatig aangevuld</p>
-
-      <label class="knop-groot bestand-knop">
-        CSV importeren
-        <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={kiesBestand} hidden />
-      </label>
-      <p class="muted klein">Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, verpakkingsgrootte. Alleen GTIN en naam zijn verplicht.</p>
+    <div class="page met-actiebalk">
+      <Kop terug={{ href: '#/instellingen', tekst: 'Instellingen' }} titel="Productbestand"
+        meta={<span class="getallen">{aantal.import} uit import · {aantal.handmatig} handmatig aangevuld</span>} />
 
       {analyse && (
-        <section class="kaart">
-          <h2>{analyse.bestand}</h2>
-          <p class="muted">{analyse.regels.length} regels · scheidingsteken “{analyse.scheiding === '\t' ? 'tab' : analyse.scheiding}”
-            {!analyse.heeftKop && ' · geen kopregel gevonden'}</p>
-          <div class="koppel-tabel">
-            {VELDEN.map(({ veld, label, verplicht }) => (
-              <label key={veld}>
-                {label}{verplicht && ' *'}
-                <select value={koppeling[veld] ?? ''} onChange={(e) => {
-                  const v = e.currentTarget.value;
-                  setKoppeling({ ...koppeling, [veld]: v === '' ? undefined : Number(v) } as Record<Veld, number>);
-                }}>
-                  <option value="">— niet gebruiken —</option>
-                  {analyse.kop.map((k, i) => <option key={i} value={i}>{k} {analyse.regels[0]?.[i] ? `(bijv. ${analyse.regels[0][i].slice(0, 24)})` : ''}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-          <label class="vink"><input type="checkbox" checked={vervangen} onChange={(e) => setVervangen(e.currentTarget.checked)} /> Bestaande productlijst vervangen</label>
-          <button class="knop-groot" disabled={!klaar} onClick={importeer}>Importeren</button>
-          {!klaar && <p class="fout">Koppel minstens GTIN en productnaam.</p>}
-        </section>
+        <Sectie titel={<span class="mono">{analyse.bestand}</span>}
+          voet={<>{analyse.regels.length} regels · scheidingsteken {analyse.scheiding === '\t' ? 'tab' : `“${analyse.scheiding}”`}{!analyse.heeftKop && ' · geen kopregel gevonden'}</>}>
+          {VELDEN.map(({ veld, label, verplicht }) => (
+            <Rij key={veld} label={`${label}${verplicht ? ' *' : ''}`} for={`k-${veld}`} stapel>
+              <select id={`k-${veld}`} value={koppeling[veld] ?? ''} onChange={(e) => {
+                const v = e.currentTarget.value;
+                setKoppeling({ ...koppeling, [veld]: v === '' ? undefined : Number(v) } as Record<Veld, number>);
+              }}>
+                <option value="">niet gebruiken</option>
+                {analyse.kop.map((k, i) => <option key={i} value={i}>{k} {analyse.regels[0]?.[i] ? `(bijv. ${analyse.regels[0][i].slice(0, 24)})` : ''}</option>)}
+              </select>
+            </Rij>
+          ))}
+          <Rij label="Bestaande lijst vervangen">
+            <Schakelaar label="Bestaande lijst vervangen" aan={vervangen} onWissel={setVervangen} />
+          </Rij>
+        </Sectie>
       )}
+      {analyse && !klaar && <Melding soort="fout">Koppel minstens GTIN en productnaam.</Melding>}
 
       {resultaat && (
-        <section class="kaart">
-          <h2>Import klaar</h2>
-          <p>{resultaat.producten.length} producten ingelezen uit {resultaat.bestand}.</p>
+        <Melding soort="info" role="status">
+          <strong>{resultaat.producten.length} producten ingelezen</strong> uit <span class="mono">{resultaat.bestand}</span>.
           {resultaat.overgeslagen.length > 0 && (
-            <details>
+            <details class="uitklap-tekst">
               <summary>{resultaat.overgeslagen.length} {resultaat.overgeslagen.length === 1 ? 'regel' : 'regels'} overgeslagen</summary>
-              <ul class="klein">{resultaat.overgeslagen.slice(0, 100).map((o) => <li key={o.regel}>Regel {o.regel}: {o.reden}</li>)}</ul>
+              <ul class="hint">{resultaat.overgeslagen.slice(0, 100).map((o) => <li key={o.regel}>Regel {o.regel}: {o.reden}</li>)}</ul>
             </details>
           )}
-        </section>
+        </Melding>
       )}
 
       {onbekend.length > 0 && (
-        <section class="kaart">
-          <h2>Onbekend in deze telling ({onbekend.length})</h2>
-          <ul class="keuze-lijst">
-            {onbekend.map((p) => <li key={p.gtin}><button onClick={() => setEdit(p)}>GTIN {p.gtin} — aanvullen</button></li>)}
-          </ul>
-        </section>
+        <Sectie titel={<>Onbekend in deze telling <span class="sectie-n">{onbekend.length}</span></>} voet="Vul naam, ZI-nummer en verpakkingsgrootte aan; dat wordt onthouden.">
+          {onbekend.map((p) => <Rij key={p.gtin} label={<span class="mono">GTIN {p.gtin}</span>} sub="Aanvullen" onKlik={() => setEdit(p)} />)}
+        </Sectie>
       )}
 
-      <h2>Zoeken</h2>
-      <input class="zoek" type="search" placeholder="Naam, ZI, RVG of GTIN" value={zoek} onInput={(e) => setZoek(e.currentTarget.value)} />
-      <ul class="keuze-lijst">
+      <Sectie titel="Zoeken">
+        <div class="rij rij-vol">
+          <label class="zoekveld zoekveld-plat">
+            <I als={Search} maat={18} />
+            <input type="search" placeholder="Naam, ZI, RVG of GTIN" aria-label="Zoeken op naam, ZI, RVG of GTIN" value={zoek} onInput={(e) => setZoek(e.currentTarget.value)} />
+          </label>
+        </div>
         {gevonden.map((p) => (
-          <li key={p.gtin}>
-            <button onClick={() => setEdit(p)}>
-              {p.naam}<br /><small class="muted">ZI {p.zi ?? '—'} · RVG {p.rvg ?? '—'} · {p.verpakking ? `${p.verpakking} st` : 'grootte onbekend'} · {p.gtin}</small>
-            </button>
-          </li>
+          <Rij key={p.gtin} label={p.naam} onKlik={() => setEdit(p)}
+            sub={<span class="mono">ZI {p.zi ?? '—'} · RVG {p.rvg ?? '—'} · {p.gtin}</span>}>
+            <span class="mono">{p.verpakking ? `${p.verpakking} st` : '—'}</span>
+          </Rij>
         ))}
-      </ul>
+        {zoek.trim().length >= 2 && gevonden.length === 0 && <div class="rij"><span class="rij-sub">Geen producten gevonden.</span></div>}
+      </Sectie>
 
-      {aantal.import > 0 && <TweeTikKnop class="knop-tweede" label="Productlijst wissen" bevestig="Zeker? (handmatige gegevens blijven)" onBevestig={wisProducten} />}
+      {aantal.import > 0 && (
+        <div class="knoppen knoppen-tekst">
+          <TweeTikKnop class="knop-tekst gevaar" label="Productlijst wissen" bevestig="Wissen (handmatige gegevens blijven)" onBevestig={wisProducten} />
+        </div>
+      )}
+
+      <div class="actiebalk">
+        {analyse
+          ? <button class="knop" disabled={!klaar} onClick={importeer}>Producten importeren</button>
+          : (
+            <label class="knop bestand-knop">
+              CSV kiezen
+              <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={kiesBestand} hidden />
+            </label>
+          )}
+      </div>
+      <p class="hint pagina-hint">Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, verpakkingsgrootte. Alleen GTIN en naam zijn verplicht.</p>
       {edit && <ProductFormulier product={edit} onKlaar={() => setEdit(undefined)} />}
     </div>
   );

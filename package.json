@@ -14,7 +14,10 @@
     "testbeeld": "node scripts/maak-testbeeld.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "idb": "^8.0.4",
+    "lucide-preact": "^1.89.0",
     "preact": "^11.3.0",
     "zod": "^4.6.7",
     "zxing-wasm": "^3.1.8"
@@ -24,6 +27,7 @@
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "fake-indexeddb": "^6.2.9",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
