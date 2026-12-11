@@ -8,6 +8,7 @@ import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
 import type { LabelAntwoord } from './aiSchema';
 import { verkleind } from './beeld';
 import { nieuwVak, vakken } from './counting';
+import { normLadeBereik, vakVoorLade } from './lade';
 import { dataChanged, getDb } from './db';
 import { parseCode } from './gs1';
 import { getProduct } from './products';
@@ -16,7 +17,7 @@ import { LABEL_FORMATEN, type Scanner } from '../scan/scanner';
 import { werkbeeld } from './vakfoto';
 
 export type LabelUitkomst =
-  | { ok: true; vak: Vak; nieuw: boolean; bron: 'code' | 'ai'; tekst: string }
+  | { ok: true; vak: Vak; nieuw: boolean; bron: 'code' | 'ai'; tekst: string; lade?: string }
   | { ok: false; fout: string };
 
 export function normLabel(s: string): string {
@@ -53,6 +54,17 @@ export async function uitCode(tekst: string): Promise<{ sleutel: string; naam: s
   return { sleutel: `code:${schoon}`, naam: schoon.length <= 40 ? schoon : `${schoon.slice(0, 37)}…` };
 }
 
+/** Foto van de ladevoorkant: verder in het laatste vak van die lade, of "Lade A–C – vak 1" aanmaken. */
+export async function kiesOfMaakLadeVak(tellingId: string, lade: string, vakNr?: number): Promise<{ vak: Vak; nieuw: boolean }> {
+  const k = vakVoorLade(await vakken(tellingId), lade, vakNr);
+  if (k.bestaand) return { vak: k.bestaand, nieuw: false };
+  const v = await nieuwVak(tellingId, k.naam);
+  const metLabel = { ...v, label: `lade:${lade}` };
+  await (await getDb()).put('vakken', metLabel);
+  dataChanged();
+  return { vak: metLabel, nieuw: true };
+}
+
 export async function herkenVaklabel(bron: ImageBitmap, scanner: Scanner, tellingId: string): Promise<LabelUitkomst> {
   const beeld = await werkbeeld(bron);
   const codes = await scanner.leesBeeld(beeld, LABEL_FORMATEN);
@@ -69,6 +81,12 @@ export async function herkenVaklabel(bron: ImageBitmap, scanner: Scanner, tellin
     const r = await vraagAnalyse('label', await verkleind(beeld, 1600, 0.85));
     if (!r.ok) return { ok: false, fout: `Label niet gelezen: ${r.fout}` };
     const a = r.antwoord as LabelAntwoord;
+    const lade = normLadeBereik(a.lade);
+    if (lade) {
+      const nr = /^d{1,3}$/.test(a.vak.trim()) ? Number(a.vak.trim()) : undefined;
+      const k = await kiesOfMaakLadeVak(tellingId, lade, nr);
+      return { ok: true, ...k, bron: 'ai', tekst: `Lade ${lade}`, lade };
+    }
     const naam = (a.vak || a.product).trim();
     if (!naam) return { ok: false, fout: 'Geen vakaanduiding of productnaam op het label gevonden.' };
     const k = await kiesOfMaakVak(tellingId, `tekst:${normLabel(naam)}`, naam);

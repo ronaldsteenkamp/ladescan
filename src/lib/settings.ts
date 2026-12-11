@@ -19,6 +19,8 @@ export interface Instellingen {
   token: string;
   /** Scanner: automatisch kiezen, of geforceerd */
   scanner: 'auto' | 'zxing' | 'native';
+  /** deviceId van de gekozen camera; leeg = automatisch (achtercamera) */
+  camera: string;
   geluid: boolean;
   trillen: boolean;
   /** Export samenvatting */
@@ -43,6 +45,7 @@ export const STANDAARD: Instellingen = {
   workerUrl: '',
   token: '',
   scanner: 'auto',
+  camera: '',
   geluid: true,
   trillen: true,
   exportScheiding: ';',

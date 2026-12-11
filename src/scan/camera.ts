@@ -1,3 +1,5 @@
+import { getInstellingen } from '../lib/settings';
+
 /** Achtercamera starten, zaklamp en (later) foto's in hoge resolutie. */
 
 export interface Camera {
@@ -19,19 +21,27 @@ export function cameraFoutTekst(err: unknown): string {
 
 export async function startCamera(video: HTMLVideoElement): Promise<Camera> {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('geen getUserMedia'), { name: 'NotFoundError' });
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
-    },
-  });
-  const track = stream.getVideoTracks()[0];
-  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean; focusMode?: string[] };
-  if (caps.focusMode?.includes('continuous')) {
-    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {});
+  // 4:3 = het hele sensorbeeld; 16:9 snijdt boven en onder af en lijkt daardoor ingezoomd
+  const basis: MediaTrackConstraints = { width: { ideal: 1920 }, aspectRatio: { ideal: 4 / 3 } };
+  const gekozen = getInstellingen().camera;
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: gekozen ? { ...basis, deviceId: { exact: gekozen } } : { ...basis, facingMode: { ideal: 'environment' } },
+    });
+  } catch (e) {
+    if (!gekozen) throw e;
+    // gekozen camera bestaat niet meer: terug naar automatisch
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...basis, facingMode: { ideal: 'environment' } } });
   }
+  const track = stream.getVideoTracks()[0];
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean; focusMode?: string[]; zoom?: { min: number; max: number } };
+  const extra: MediaTrackConstraintSet[] = [];
+  if (caps.focusMode?.includes('continuous')) extra.push({ focusMode: 'continuous' } as MediaTrackConstraintSet);
+  // volledig uitgezoomd (op sommige toestellen < 1 = groothoeklens)
+  if (caps.zoom && typeof caps.zoom.min === 'number') extra.push({ zoom: caps.zoom.min } as MediaTrackConstraintSet);
+  for (const x of extra) await track.applyConstraints({ advanced: [x] }).catch(() => {});
   video.srcObject = stream;
   video.setAttribute('playsinline', '');
   video.muted = true;
@@ -54,4 +64,11 @@ export async function startCamera(video: HTMLVideoElement): Promise<Camera> {
       }
     },
   };
+}
+
+/** Camera's aan de achterkant (namen zijn pas zichtbaar na toestemming voor de camera). */
+export async function cameraLijst(): Promise<{ id: string; naam: string }[]> {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const lijst = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  return lijst.map((d, i) => ({ id: d.deviceId, naam: d.label || `Camera ${i + 1}` }));
 }

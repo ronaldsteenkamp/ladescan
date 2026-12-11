@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { nieuwVak, vakken } from '../lib/counting';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Vak } from '../lib/types';
+import { leesVakNaam, vakNaam } from '../lib/lade';
 import { Check, Tag } from 'lucide-preact';
 import { Sheet, useQuery } from './common';
 import { I, Sectie } from './ds';
@@ -17,7 +18,11 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
   const inst = useInstellingen();
   const lijst = useQuery(() => vakken(props.tellingId), [props.tellingId], [] as Vak[]);
   const [naam, setNaam] = useState<string>();
-  const voorstel = naam ?? volgendeNaam(lijst[lijst.length - 1]?.naam);
+  // verder nummeren vanaf het vak waar je nu bent (bijv. na een foto van de ladevoorkant)
+  const huidig = lijst.find((v) => v.id === inst.actiefVakId) ?? lijst[lijst.length - 1];
+  const ladeInfo = huidig ? leesVakNaam(huidig.naam) : undefined;
+  const hoogsteNr = ladeInfo ? Math.max(...lijst.map((v) => leesVakNaam(v.naam)).filter((x) => x?.lade === ladeInfo.lade).map((x) => x!.nr)) : 0;
+  const voorstel = naam ?? (ladeInfo ? vakNaam(ladeInfo.lade, hoogsteNr + 1) : volgendeNaam(huidig?.naam));
 
   async function maak(e: Event) {
     e.preventDefault();
@@ -38,7 +43,7 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
         </div>
       </form>
       {props.onLabelScan && (
-        <button type="button" class="rij rij-tik rij-actie los" onClick={props.onLabelScan}><I als={Tag} maat={18} /> Vaklabel scannen</button>
+        <button type="button" class="rij rij-tik rij-actie los" onClick={props.onLabelScan}><I als={Tag} maat={18} /> Lade of vaklabel fotograferen</button>
       )}
       {lijst.length > 0 && (
         <Sectie titel="Vakken in deze telling">

@@ -27,7 +27,12 @@ Live: https://ronaldsteenkamp.github.io/ladescan/
 - **Omdraaien**: doosjes zonder leesbare code krijgen live een oranje gestippeld kader met ⟲ en een banner
   "draai ze om". Scan je daarna de code, dan vervangt die het doosje (zelfde product, liefst op dezelfde plek).
 - **Controleren** (tab Telling): twijfel- en zonder-code-doosjes met foto en knoppen Vol / Aangebroken / Verwijderen.
-- **Vaklabel scannen** (Vak kiezen → 🏷): een foto van de voorkant van het vak kiest het vak, of maakt het aan.
+- **Lade fotograferen** (Vak kiezen → *Lade of vaklabel fotograferen*): de letters op de voorkant van de lade
+  (van waar tot waar in het alfabet, bijv. "A – C") worden de ladenaam. Je gaat verder in het laatste vak van die lade,
+  of de app maakt "Lade A–C – vak 1" aan; het volgende nieuwe vak wordt dan "Lade A–C – vak 2" enzovoort.
+- **Camera**: volledig uitgezoomd (kleinste zoomstand, hele 4:3-sensorbeeld, niets weggesneden). Bij Instellingen →
+  Camera kun je een andere achtercamera kiezen, bijvoorbeeld de groothoek.
+- **Vaklabel**: een foto van de voorkant van het vak kiest het vak, of maakt het aan.
   Staat er een code op het label (QR, Code 128, DataMatrix, EAN), dan telt die; anders leest de AI de tekst.
 - **Zonder AI** werkt alles door: status "aangebroken: onbekend", en de controle op verkeerd liggende doosjes vervalt (met melding).
   Offline gemaakte vakfoto's gaan in een wachtrij en worden verstuurd zodra er weer verbinding is.

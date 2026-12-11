@@ -36,8 +36,10 @@ Losse tabletten of capsules die buiten een strip liggen, tel je apart bij "los".
 zekerheid: 0–1 voor het totaal. Zet in "opmerking" kort wat er lastig was (strips over elkaar, reflectie, onscherp), anders een lege tekst.`;
 }
 
-const LABEL = `Dit is een foto van de voorkant (het label) van een vak in een apotheeklade.
-Lees het label. Geef in "vak" de vakaanduiding zoals die op het label staat (bijvoorbeeld "F3", "Lade F vak 3" of een locatiecode); laat leeg als er geen vakaanduiding staat.
+const LABEL = `Dit is een foto van de voorkant van een apotheeklade, of van het label van een vak in een lade.
+Op de voorkant van een lade staan meestal een paar letters die aangeven van waar tot waar in het alfabet de lade loopt (bijvoorbeeld "A – C" of "Ab t/m Am").
+Geef in "lade" dat letterbereik als "van–tot" (bijvoorbeeld "A–C"), of één letter(combinatie) als er maar één staat; laat leeg als er geen letters voor de lade staan.
+Lees verder het label. Geef in "vak" de vakaanduiding zoals die op het label staat (bijvoorbeeld "F3", "Lade F vak 3" of een locatiecode); laat leeg als er geen vakaanduiding staat.
 Geef in "product" de productnaam als die op het label staat, anders een lege tekst. Geef in "tekst" alle leesbare tekst van het label, regels gescheiden door " / ".
 zekerheid: 0–1 voor de vakaanduiding.`;
 

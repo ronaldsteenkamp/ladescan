@@ -40,8 +40,16 @@ export interface OverlayItem {
 }
 
 /** Zet beeldcoördinaten om naar schermcoördinaten voor object-fit: cover. */
+/** Zet beeldcoördinaten om naar schermcoördinaten voor object-fit: contain (hele beeld zichtbaar). */
+export function containTransform(vw: number, vh: number, cw: number, ch: number) {
+  return beeldNaarScherm(vw, vh, cw, ch, Math.min(cw / vw, ch / vh));
+}
+
 export function coverTransform(vw: number, vh: number, cw: number, ch: number) {
-  const schaal = Math.max(cw / vw, ch / vh);
+  return beeldNaarScherm(vw, vh, cw, ch, Math.max(cw / vw, ch / vh));
+}
+
+function beeldNaarScherm(vw: number, vh: number, cw: number, ch: number, schaal: number) {
   const dx = (cw - vw * schaal) / 2;
   const dy = (ch - vh * schaal) / 2;
   return (p: Punt): Punt => ({ x: p.x * schaal + dx, y: p.y * schaal + dy });
@@ -106,7 +114,7 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
   if (!video.videoWidth) return;
-  const map = coverTransform(video.videoWidth, video.videoHeight, cw, ch);
+  const map = containTransform(video.videoWidth, video.videoHeight, cw, ch);
 
   for (const it of items) {
     const pts = uitzetten(it.hoeken.map(map), it.status === 'zonder_code' ? 0 : 6);

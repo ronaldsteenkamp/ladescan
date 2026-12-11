@@ -420,7 +420,7 @@ h2.sectie-kop { margin-top: var(--r-6); }
 
 /* tellen */
 .strips-camera { position: relative; background: #000; border-radius: var(--rond); overflow: hidden; aspect-ratio: 4 / 3; margin-top: var(--r-2); }
-.strips-camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.strips-camera video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .cam-fout { position: absolute; inset: 0; color: var(--op-grafiet); padding: var(--r-4); display: grid; place-items: center; text-align: center; font-size: var(--t-14); }
 .strips-weergave img { width: 100%; border-radius: var(--rond); display: block; }
 .strips-totaal { display: flex; align-items: baseline; gap: var(--r-2); margin: var(--r-3) 0 var(--r-2); flex-wrap: wrap; }
@@ -491,7 +491,7 @@ h2.sectie-kop { margin-top: var(--r-6); }
 .scherm-scan .inhoud { background: #000; }
 .camera-vak { position: absolute; inset: 0; }
 .camera, .overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
-.camera { object-fit: cover; }
+.camera { object-fit: contain; }
 .overlay { pointer-events: none; }
 
 .scan-boven { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; flex-direction: column; pointer-events: none; }

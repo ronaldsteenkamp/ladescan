@@ -364,7 +364,7 @@ export function ScanScherm() {
       document.removeEventListener('visibilitychange', zichtbaarheid);
       document.removeEventListener('pointerdown', ontgrendel);
     };
-  }, [inst.scanner]);
+  }, [inst.scanner, inst.camera]);
 
   // EAN-vraag verdwijnt vanzelf na 6 s (= niet tellen)
   useEffect(() => {
@@ -410,7 +410,9 @@ export function ScanScherm() {
       if (u.ok) {
         setInstellingen({ actiefVakId: u.vak.id });
         signaal('nieuw');
-        setFotoMelding(`${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`);
+        setFotoMelding(u.lade
+          ? `Lade ${u.lade}: ${u.nieuw ? 'nieuw vak' : 'verder in'} ${u.vak.naam}`
+          : `${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`);
         setLabelModus(false);
       } else {
         signaal('fout');
@@ -487,7 +489,7 @@ export function ScanScherm() {
         {labelModus && (
           <div class="label-modus">
             <div class="label-kader" aria-hidden><i /><i /><i /><i /></div>
-            <p>Richt op het label aan de voorkant van het vak</p>
+            <p>Richt op de letters op de voorkant van de lade, of op het vaklabel</p>
             <div class="knoppen">
               <button class="knop" onClick={legLabelVast} disabled={labelBezig}>{labelBezig ? 'Label lezen…' : 'Label vastleggen'}</button>
               <button class="knop-tweede" onClick={() => setLabelModus(false)}>Annuleren</button>

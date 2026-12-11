@@ -6,11 +6,13 @@ import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
 import { useQuery } from './common';
 import { Rij, Schakelaar, Sectie, Segment } from './ds';
 import { Installeer } from './Installeer';
+import { cameraLijst } from '../scan/camera';
 import { KOLOMMEN } from '../lib/overzicht';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
 
 export function InstellingenScherm() {
   const s = useInstellingen();
+  const cameras = useQuery(cameraLijst, [], [] as { id: string; naam: string }[]);
   const [test, setTest] = useState<string>();
   const wachtrij = useQuery(wachtrijLengte, [], 0);
   const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
@@ -46,6 +48,12 @@ export function InstellingenScherm() {
             <option value="auto">Automatisch</option>
             <option value="zxing">Altijd zxing</option>
             <option value="native">Systeemscanner</option>
+          </select>
+        </Rij>
+        <Rij label="Camera" sub="Automatisch = achtercamera, volledig uitgezoomd. Kies hier eventueel de groothoekcamera." for="camera">
+          <select id="camera" class="select-kort" value={s.camera} onChange={(e) => setInstellingen({ camera: e.currentTarget.value })}>
+            <option value="">Automatisch</option>
+            {cameras.map((c) => <option key={c.id} value={c.id}>{c.naam}</option>)}
           </select>
         </Rij>
         <Rij label="Wachttijd na “+1?”" sub="Seconden voordat dezelfde EAN opnieuw vraagt" for="ean-wacht">

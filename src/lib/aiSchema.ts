@@ -47,6 +47,8 @@ export type StripsAntwoord = z.infer<typeof StripsAntwoord>;
 // ---- Vaklabel (voorkant van het vak) -------------------------------------------
 
 export const LabelAntwoord = z.object({
+  /** letterbereik op de voorkant van de lade, bijv. "A–C" of "Ab–Am"; leeg als er geen is */
+  lade: z.string(),
   /** vakaanduiding zoals op het label, bijv. "F3" of "Lade F – vak 3"; leeg als er geen is */
   vak: z.string(),
   /** productnaam op het label, als die er staat */

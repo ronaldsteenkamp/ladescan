@@ -3,6 +3,7 @@ import { aiStaat, aiStaatTekst, TijdelijkeFout, vraagAnalyse } from '../lib/ai';
 import type { LabelAntwoord } from '../lib/aiSchema';
 import { middelpunt, verkleind } from '../lib/beeld';
 import { parseCode } from '../lib/gs1';
+import { normLadeBereik } from '../lib/lade';
 import { useInstellingen } from '../lib/settings';
 import { analyseerVakfoto, werkbeeld, type VakfotoResultaat } from '../lib/vakfoto';
 import { oordeelNaarStatus } from '../lib/vakanalyse';
@@ -60,7 +61,7 @@ export function TestVak() {
       <p><span class={`ai-pil ${staat === 'aan' ? 'aan' : ''}`}>{aiStaatTekst(staat)}</span> · API-verzoeken: {inst.apiVerzoeken}</p>
       <div class="knoppen-rij">
         <label class="vink-rij"><input type="radio" name="taak" checked={taak === 'vak'} onChange={() => setTaak('vak')} /> Vakfoto (elastiek + zonder code)</label>
-        <label class="vink-rij"><input type="radio" name="taak" checked={taak === 'label'} onChange={() => setTaak('label')} /> Vaklabel (voorkant)</label>
+        <label class="vink-rij"><input type="radio" name="taak" checked={taak === 'label'} onChange={() => setTaak('label')} /> Ladevoorkant / vaklabel</label>
       </div>
       <label class="vink-rij"><input type="checkbox" checked={metAi} onChange={(e) => setMetAi(e.currentTarget.checked)} /> Laten analyseren (kost een API-verzoek)</label>
       <label class="knop bestand-knop">
@@ -140,6 +141,7 @@ export function TestVak() {
           <p>Codes: {label.codes.length ? label.codes.join(', ') : 'geen'}</p>
           {label.antwoord && (
             <dl class="fields">
+              <dt>Lade</dt><dd>{label.antwoord.lade || '—'}{normLadeBereik(label.antwoord.lade) ? ` → ladenaam "Lade ${normLadeBereik(label.antwoord.lade)}"` : ''}</dd>
               <dt>Vak</dt><dd>{label.antwoord.vak || '—'}</dd>
               <dt>Product</dt><dd>{label.antwoord.product || '—'}</dd>
               <dt>Tekst</dt><dd>{label.antwoord.tekst || '—'}</dd>
