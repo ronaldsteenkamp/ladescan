@@ -31,22 +31,33 @@ export function ProductenScherm() {
   const [zoek, setZoek] = useState('');
   const [edit, setEdit] = useState<ProductInfo>();
 
-  const onbekend = useQuery(async () => {
-    if (!inst.actieveTellingId) return [];
-    const gtins = new Set((await dozenInTelling(inst.actieveTellingId)).map((d) => d.gtin).filter(Boolean) as string[]);
-    const out: ProductInfo[] = [];
-    for (const g of gtins) { const p = await getProduct(g); if (p.onbekend) out.push(p); }
-    return out;
-  }, [inst.actieveTellingId], [] as ProductInfo[]);
+  const onbekend = useQuery(
+    async () => {
+      if (!inst.actieveTellingId) return [];
+      const gtins = new Set((await dozenInTelling(inst.actieveTellingId)).map((d) => d.gtin).filter(Boolean) as string[]);
+      const out: ProductInfo[] = [];
+      for (const g of gtins) {
+        const p = await getProduct(g);
+        if (p.onbekend) out.push(p);
+      }
+      return out;
+    },
+    [inst.actieveTellingId],
+    [] as ProductInfo[],
+  );
 
-  const gevonden = useQuery(async () => {
-    const q = zoek.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const alle = await alleProducten();
-    return [...alle.values()].filter((p) =>
-      p.naam.toLowerCase().includes(q) || p.zi?.includes(q) || p.rvg?.toLowerCase().includes(q) || p.gtin.includes(q),
-    ).slice(0, 50);
-  }, [zoek], [] as ProductInfo[]);
+  const gevonden = useQuery(
+    async () => {
+      const q = zoek.trim().toLowerCase();
+      if (q.length < 2) return [];
+      const alle = await alleProducten();
+      return [...alle.values()]
+        .filter((p) => p.naam.toLowerCase().includes(q) || p.zi?.includes(q) || p.rvg?.toLowerCase().includes(q) || p.gtin.includes(q))
+        .slice(0, 50);
+    },
+    [zoek],
+    [] as ProductInfo[],
+  );
 
   async function kiesBestand(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -88,20 +99,42 @@ export function ProductenScherm() {
 
   return (
     <div class="page met-actiebalk">
-      <Kop terug={{ href: '#/instellingen', tekst: 'Instellingen' }} titel="Productbestand"
-        meta={<span class="getallen">{aantal.import} uit import · {aantal.handmatig} handmatig aangevuld</span>} />
+      <Kop
+        terug={{ href: '#/instellingen', tekst: 'Instellingen' }}
+        titel="Productbestand"
+        meta={
+          <span class="getallen">
+            {aantal.import} uit import · {aantal.handmatig} handmatig aangevuld
+          </span>
+        }
+      />
 
       {analyse && (
-        <Sectie titel={<span class="mono">{analyse.bestand}</span>}
-          voet={<>{analyse.regels} regels · scheidingsteken {analyse.scheiding === '\t' ? 'tab' : `“${analyse.scheiding}”`}{!analyse.heeftKop && ' · geen kopregel gevonden'}</>}>
+        <Sectie
+          titel={<span class="mono">{analyse.bestand}</span>}
+          voet={
+            <>
+              {analyse.regels} regels · scheidingsteken {analyse.scheiding === '\t' ? 'tab' : `“${analyse.scheiding}”`}
+              {!analyse.heeftKop && ' · geen kopregel gevonden'}
+            </>
+          }
+        >
           {VELDEN.map(({ veld, label, verplicht }) => (
             <Rij key={veld} label={`${label}${verplicht ? ' *' : ''}`} for={`k-${veld}`} stapel>
-              <select id={`k-${veld}`} value={koppeling[veld] ?? ''} onChange={(e) => {
-                const v = e.currentTarget.value;
-                setKoppeling({ ...koppeling, [veld]: v === '' ? undefined : Number(v) } as Record<Veld, number>);
-              }}>
+              <select
+                id={`k-${veld}`}
+                value={koppeling[veld] ?? ''}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  setKoppeling({ ...koppeling, [veld]: v === '' ? undefined : Number(v) } as Record<Veld, number>);
+                }}
+              >
                 <option value="">niet gebruiken</option>
-                {analyse.kop.map((k, i) => <option key={i} value={i}>{k} {analyse.eerste[0]?.[i] ? `(bijv. ${analyse.eerste[0][i].slice(0, 24)})` : ''}</option>)}
+                {analyse.kop.map((k, i) => (
+                  <option key={i} value={i}>
+                    {k} {analyse.eerste[0]?.[i] ? `(bijv. ${analyse.eerste[0][i].slice(0, 24)})` : ''}
+                  </option>
+                ))}
               </select>
             </Rij>
           ))}
@@ -115,25 +148,51 @@ export function ProductenScherm() {
       {voortgang && (
         <Melding soort="info" role="status">
           {voortgang.fase}
-          {voortgang.totaal > 0 && <> <span class="mono">{voortgang.klaar} / {voortgang.totaal}</span></>}
-          <progress class="import-voortgang" max={voortgang.totaal || undefined} value={voortgang.totaal ? voortgang.klaar : undefined} aria-label="Voortgang van de import" />
+          {voortgang.totaal > 0 && (
+            <>
+              {' '}
+              <span class="mono">
+                {voortgang.klaar} / {voortgang.totaal}
+              </span>
+            </>
+          )}
+          <progress
+            class="import-voortgang"
+            max={voortgang.totaal || undefined}
+            value={voortgang.totaal ? voortgang.klaar : undefined}
+            aria-label="Voortgang van de import"
+          />
         </Melding>
       )}
 
       {resultaat && <ImportRapportWeergave rapport={resultaat} />}
 
       {conflicten.length > 0 && (
-        <Sectie titel={<>Taxe wijkt af van je aanvulling <span class="sectie-n">{conflicten.length}</span></>}
-          voet="Je hebt deze producten zelf aangevuld, maar de import heeft nu andere gegevens. Kies per product welke gegevens gelden.">
+        <Sectie
+          titel={
+            <>
+              Taxe wijkt af van je aanvulling <span class="sectie-n">{conflicten.length}</span>
+            </>
+          }
+          voet="Je hebt deze producten zelf aangevuld, maar de import heeft nu andere gegevens. Kies per product welke gegevens gelden."
+        >
           {conflicten.slice(0, 50).map((c) => (
             <div key={c.gtin} class="rij rij-stapel conflict">
               <span class="rij-label mono">GTIN {c.gtin}</span>
               <ul class="hint conflict-velden">
-                {c.velden.map((v) => <li key={v.veld}>{VELDNAAM[v.veld]}: jij <strong>{String(v.handmatig)}</strong> · import <strong>{String(v.import)}</strong></li>)}
+                {c.velden.map((v) => (
+                  <li key={v.veld}>
+                    {VELDNAAM[v.veld]}: jij <strong>{String(v.handmatig)}</strong> · import <strong>{String(v.import)}</strong>
+                  </li>
+                ))}
               </ul>
               <div class="knoppen knoppen-tekst">
-                <button class="knop-tekst" onClick={() => losConflictOp(c.gtin, 'import')}>Import gebruiken</button>
-                <button class="knop-tekst" onClick={() => losConflictOp(c.gtin, 'handmatig')}>Mijn gegevens houden</button>
+                <button class="knop-tekst" onClick={() => losConflictOp(c.gtin, 'import')}>
+                  Import gebruiken
+                </button>
+                <button class="knop-tekst" onClick={() => losConflictOp(c.gtin, 'handmatig')}>
+                  Mijn gegevens houden
+                </button>
               </div>
             </div>
           ))}
@@ -141,8 +200,17 @@ export function ProductenScherm() {
       )}
 
       {onbekend.length > 0 && (
-        <Sectie titel={<>Onbekend in deze telling <span class="sectie-n">{onbekend.length}</span></>} voet="Vul naam, ZI-nummer en verpakkingsgrootte aan; dat wordt onthouden.">
-          {onbekend.map((p) => <Rij key={p.gtin} label={<span class="mono">GTIN {p.gtin}</span>} sub="Aanvullen" onKlik={() => setEdit(p)} />)}
+        <Sectie
+          titel={
+            <>
+              Onbekend in deze telling <span class="sectie-n">{onbekend.length}</span>
+            </>
+          }
+          voet="Vul naam, ZI-nummer en verpakkingsgrootte aan; dat wordt onthouden."
+        >
+          {onbekend.map((p) => (
+            <Rij key={p.gtin} label={<span class="mono">GTIN {p.gtin}</span>} sub="Aanvullen" onKlik={() => setEdit(p)} />
+          ))}
         </Sectie>
       )}
 
@@ -150,35 +218,62 @@ export function ProductenScherm() {
         <div class="rij rij-vol">
           <label class="zoekveld zoekveld-plat">
             <I als={Search} maat={18} />
-            <input type="search" placeholder="Naam, ZI, RVG of GTIN" aria-label="Zoeken op naam, ZI, RVG of GTIN" value={zoek} onInput={(e) => setZoek(e.currentTarget.value)} />
+            <input
+              type="search"
+              placeholder="Naam, ZI, RVG of GTIN"
+              aria-label="Zoeken op naam, ZI, RVG of GTIN"
+              value={zoek}
+              onInput={(e) => setZoek(e.currentTarget.value)}
+            />
           </label>
         </div>
         {gevonden.map((p) => (
-          <Rij key={p.gtin} label={p.naam} onKlik={() => setEdit(p)}
-            sub={<span class="mono">ZI {p.zi ?? '—'} · RVG {p.rvg ?? '—'} · {p.gtin}</span>}>
+          <Rij
+            key={p.gtin}
+            label={p.naam}
+            onKlik={() => setEdit(p)}
+            sub={
+              <span class="mono">
+                ZI {p.zi ?? '—'} · RVG {p.rvg ?? '—'} · {p.gtin}
+              </span>
+            }
+          >
             <span class="mono">{p.verpakking ? `${p.verpakking} ${p.eenheid && p.eenheid !== 'stuks' ? p.eenheid : 'st'}` : '—'}</span>
           </Rij>
         ))}
-        {zoek.trim().length >= 2 && gevonden.length === 0 && <div class="rij"><span class="rij-sub">Geen producten gevonden.</span></div>}
+        {zoek.trim().length >= 2 && gevonden.length === 0 && (
+          <div class="rij">
+            <span class="rij-sub">Geen producten gevonden.</span>
+          </div>
+        )}
       </Sectie>
 
       {aantal.import > 0 && (
         <div class="knoppen knoppen-tekst">
-          <TweeTikKnop class="knop-tekst gevaar" label="Productlijst wissen" bevestig="Wissen (handmatige gegevens blijven)" onBevestig={wisProducten} />
+          <TweeTikKnop
+            class="knop-tekst gevaar"
+            label="Productlijst wissen"
+            bevestig="Wissen (handmatige gegevens blijven)"
+            onBevestig={wisProducten}
+          />
         </div>
       )}
 
       <div class="actiebalk">
-        {analyse
-          ? <button class="knop" disabled={!klaar || !!voortgang} onClick={importeer}>{voortgang ? 'Bezig…' : 'Producten importeren'}</button>
-          : (
-            <label class={`knop bestand-knop ${voortgang ? 'uit' : ''}`}>
-              CSV kiezen
-              <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={kiesBestand} disabled={!!voortgang} hidden />
-            </label>
-          )}
+        {analyse ? (
+          <button class="knop" disabled={!klaar || !!voortgang} onClick={importeer}>
+            {voortgang ? 'Bezig…' : 'Producten importeren'}
+          </button>
+        ) : (
+          <label class={`knop bestand-knop ${voortgang ? 'uit' : ''}`}>
+            CSV kiezen
+            <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={kiesBestand} disabled={!!voortgang} hidden />
+          </label>
+        )}
       </div>
-      <p class="hint pagina-hint">Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, verpakkingsgrootte, eenheid. Alleen GTIN en naam zijn verplicht.</p>
+      <p class="hint pagina-hint">
+        Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, verpakkingsgrootte, eenheid. Alleen GTIN en naam zijn verplicht.
+      </p>
       {edit && <ProductFormulier product={edit} onKlaar={() => setEdit(undefined)} />}
     </div>
   );

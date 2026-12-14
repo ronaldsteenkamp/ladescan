@@ -11,7 +11,14 @@ beforeEach(resetDbForTests);
 async function importeer(lijst: Product[], vervangen = true) {
   const db = await getDb();
   const v = vergelijkImport(await db.getAll('producten'), lijst);
-  const rapport = maakRapport({ profiel: 'csv', bestand: 't.csv', regels: lijst.length, resultaat: { producten: lijst, overgeslagen: [] }, vergelijking: v, vervangen });
+  const rapport = maakRapport({
+    profiel: 'csv',
+    bestand: 't.csv',
+    regels: lijst.length,
+    resultaat: { producten: lijst, overgeslagen: [] },
+    vergelijking: v,
+    vervangen,
+  });
   return schrijfImport(v, rapport, { vervangen });
 }
 
@@ -21,9 +28,21 @@ describe('import wegschrijven', () => {
     const stappen: number[] = [];
     const db = await getDb();
     const v = vergelijkImport([], veel);
-    const r = await schrijfImport(v, maakRapport({ profiel: 'csv', bestand: 'v.csv', regels: 4500, resultaat: { producten: veel, overgeslagen: [] }, vergelijking: v, vervangen: true }), {
-      vervangen: true, onVoortgang: (k) => stappen.push(k),
-    });
+    const r = await schrijfImport(
+      v,
+      maakRapport({
+        profiel: 'csv',
+        bestand: 'v.csv',
+        regels: 4500,
+        resultaat: { producten: veel, overgeslagen: [] },
+        vergelijking: v,
+        vervangen: true,
+      }),
+      {
+        vervangen: true,
+        onVoortgang: (k) => stappen.push(k),
+      },
+    );
     expect(await db.count('producten')).toBe(4500);
     expect(stappen).toEqual([2000, 4000, 4500]);
     expect(r.volledig).toBe(true);

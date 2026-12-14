@@ -9,8 +9,22 @@ const env: Env = {
 };
 const BEELD = 'A'.repeat(200);
 const goedVak = {
-  doosjes_met_nummer: [{ nr: 1, elastiek: true, zekerheid: 0.9 }, { nr: 2, elastiek: false, zekerheid: 0.6 }],
-  doosjes_zonder_code: [{ box: [10, 20, 15, 30], naam: 'Ferrofumaraat Auro', sterkte: '200 mg', verpakking: '90 tabletten', rvg: '50165', elastiek: false, zekerheid: 0.8, product_zekerheid: 0.9 }],
+  doosjes_met_nummer: [
+    { nr: 1, elastiek: true, zekerheid: 0.9 },
+    { nr: 2, elastiek: false, zekerheid: 0.6 },
+  ],
+  doosjes_zonder_code: [
+    {
+      box: [10, 20, 15, 30],
+      naam: 'Ferrofumaraat Auro',
+      sterkte: '200 mg',
+      verpakking: '90 tabletten',
+      rvg: '50165',
+      elastiek: false,
+      zekerheid: 0.8,
+      product_zekerheid: 0.9,
+    },
+  ],
   lade_label: 'EMTR',
   andere_ladelabels: [],
   opmerking: '',
@@ -50,7 +64,10 @@ describe('analyseer', () => {
   it('inhoudelijk ongeldig (nummer bestaat niet): na twee pogingen fout', async () => {
     let n = 0;
     const slecht = { ...goedVak, doosjes_met_nummer: [{ nr: 7, elastiek: true, zekerheid: 0.9 }] };
-    const r = await analyseer(env, { taak: 'vak', beeld: BEELD, context: ctx }, async () => { n++; return { data: slecht, model: 'm' }; });
+    const r = await analyseer(env, { taak: 'vak', beeld: BEELD, context: ctx }, async () => {
+      n++;
+      return { data: slecht, model: 'm' };
+    });
     expect(n).toBe(2);
     expect(r).toMatchObject({ ok: false, code: 'ongeldig' });
   });
@@ -76,7 +93,11 @@ describe('HTTP', () => {
   });
 
   it('beantwoordt preflight met CORS-headers', async () => {
-    const r = await verwerk(new Request('https://w.example/analyse', { method: 'OPTIONS', headers: { Origin: 'https://ronaldsteenkamp.github.io' } }), env, ok);
+    const r = await verwerk(
+      new Request('https://w.example/analyse', { method: 'OPTIONS', headers: { Origin: 'https://ronaldsteenkamp.github.io' } }),
+      env,
+      ok,
+    );
     expect(r.status).toBe(204);
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://ronaldsteenkamp.github.io');
   });
@@ -89,7 +110,8 @@ describe('HTTP', () => {
 
   it('beperkt het aantal verzoeken per minuut', async () => {
     const statussen: number[] = [];
-    for (let i = 0; i < 5; i++) statussen.push((await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '5.5.5.5' }), env, ok)).status);
+    for (let i = 0; i < 5; i++)
+      statussen.push((await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '5.5.5.5' }), env, ok)).status);
     expect(statussen).toEqual([200, 200, 200, 429, 429]);
   });
 

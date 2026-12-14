@@ -6,7 +6,11 @@
 export const EAN_WEG_MS = 800;
 
 /** Per EAN (GTIN zonder serienummer): tot wanneer niet vragen, wanneer laatst gezien, en of hij sindsdien uit beeld is geweest */
-export interface EanStand { tot: number; gezien: number; weg: boolean }
+export interface EanStand {
+  tot: number;
+  gezien: number;
+  weg: boolean;
+}
 
 /**
  * Moet voor deze EAN nu "+1?" worden gevraagd? Werkt `stand` bij (gezien/weg).

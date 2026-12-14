@@ -122,9 +122,16 @@ export function installeerFoutafhandeling(doel: Pick<Window, 'addEventListener'>
     meldFout(huidigeActie, ev.reason);
   });
   const c = globalThis.console;
-  const origFout = c.error.bind(c), origWaarsch = c.warn.bind(c);
-  c.error = (...args: unknown[]) => { logRegel('fout', args.map(foutTekst).join(' ')); origFout(...args); };
-  c.warn = (...args: unknown[]) => { logRegel('waarschuwing', args.map(foutTekst).join(' ')); origWaarsch(...args); };
+  const origFout = c.error.bind(c),
+    origWaarsch = c.warn.bind(c);
+  c.error = (...args: unknown[]) => {
+    logRegel('fout', args.map(foutTekst).join(' '));
+    origFout(...args);
+  };
+  c.warn = (...args: unknown[]) => {
+    logRegel('waarschuwing', args.map(foutTekst).join(' '));
+    origWaarsch(...args);
+  };
 }
 
 export function onFoutMelding(f: (m: FoutMelding) => void): () => void {

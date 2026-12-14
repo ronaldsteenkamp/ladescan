@@ -25,13 +25,17 @@ export function Installeer(props: { compact?: boolean }) {
             <>
               <li>Open deze pagina in Safari.</li>
               <li>Tik op de deelknop onderin.</li>
-              <li>Kies <strong>Zet op beginscherm</strong> en tik op <strong>Voeg toe</strong>.</li>
+              <li>
+                Kies <strong>Zet op beginscherm</strong> en tik op <strong>Voeg toe</strong>.
+              </li>
             </>
           ) : (
             <>
               <li>Open deze pagina in Chrome, Edge of Samsung Internet.</li>
               <li>Tik op het menu rechtsboven.</li>
-              <li>Kies <strong>App installeren</strong> of <strong>Toevoegen aan startscherm</strong>.</li>
+              <li>
+                Kies <strong>App installeren</strong> of <strong>Toevoegen aan startscherm</strong>.
+              </li>
             </>
           )}
         </ol>

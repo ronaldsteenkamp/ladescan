@@ -10,7 +10,9 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { controleer, SCHEMAS, type AnalyseAntwoord, type AnalyseVraag, type Context, type Taak } from '../../src/lib/aiSchema';
 import { maakPrompt, SYSTEEM } from './prompts';
 
-interface RateLimiter { limit(opts: { key: string }): Promise<{ success: boolean }> }
+interface RateLimiter {
+  limit(opts: { key: string }): Promise<{ success: boolean }>;
+}
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -42,12 +44,15 @@ function gelijk(a: string, b: string): boolean {
 }
 
 function herkomsten(env: Env): string[] {
-  return (env.TOEGESTANE_HERKOMST ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return (env.TOEGESTANE_HERKOMST ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function corsHeaders(env: Env, origin: string | null): Record<string, string> {
   const lijst = herkomsten(env);
-  const toegestaan = origin && (lijst.length === 0 || lijst.includes(origin)) ? origin : lijst[0] ?? '*';
+  const toegestaan = origin && (lijst.length === 0 || lijst.includes(origin)) ? origin : (lijst[0] ?? '*');
   return {
     'Access-Control-Allow-Origin': toegestaan,
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
@@ -68,7 +73,10 @@ async function binnenLimiet(env: Env, sleutel: string): Promise<boolean> {
   const max = Number(env.MAX_PER_MINUUT ?? '20');
   const minuut = Math.floor(Date.now() / 60_000);
   const t = tellers.get(sleutel);
-  if (!t || t.minuut !== minuut) { tellers.set(sleutel, { minuut, aantal: 1 }); return true; }
+  if (!t || t.minuut !== minuut) {
+    tellers.set(sleutel, { minuut, aantal: 1 });
+    return true;
+  }
   t.aantal++;
   return t.aantal <= max;
 }
@@ -78,7 +86,11 @@ async function binnenLimiet(env: Env, sleutel: string): Promise<boolean> {
 export class OngeldigAntwoord extends Error {}
 export class Geweigerd extends Error {}
 
-export interface ModelUitkomst { data: unknown; model: string; gebruik?: { input_tokens: number; output_tokens: number } }
+export interface ModelUitkomst {
+  data: unknown;
+  model: string;
+  gebruik?: { input_tokens: number; output_tokens: number };
+}
 export type ModelAanroep = (env: Env, taak: Taak, beeld: string, context?: Context) => Promise<ModelUitkomst>;
 
 export const roepClaude: ModelAanroep = async (env, taak, beeld, context) => {
@@ -130,7 +142,10 @@ export async function analyseer(env: Env, vraag: AnalyseVraag, aanroep: ModelAan
       }
       laatsteFout = `Ongeldig antwoord: ${fouten.slice(0, 5).join('; ')}`;
     } catch (e) {
-      if (e instanceof OngeldigAntwoord) { laatsteFout = e.message; continue; }
+      if (e instanceof OngeldigAntwoord) {
+        laatsteFout = e.message;
+        continue;
+      }
       if (e instanceof Geweigerd) return { ok: false, fout: e.message, code: 'geweigerd' };
       throw e;
     }
@@ -146,10 +161,12 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
   const lijst = herkomsten(env);
-  if (origin && lijst.length && !lijst.includes(origin)) return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
+  if (origin && lijst.length && !lijst.includes(origin))
+    return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!env.TOEGANGSTOKEN || !gelijk(token, env.TOEGANGSTOKEN)) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
+  if (!env.TOEGANGSTOKEN || !gelijk(token, env.TOEGANGSTOKEN))
+    return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
 
   const url = new URL(req.url);
   if (req.method === 'GET' && url.pathname === '/status') {
@@ -167,7 +184,8 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
     return json({ ok: false, fout: 'Verzoek is geen JSON', code: 'verzoek' }, 400, cors);
   }
   if (!TAKEN.includes(vraag?.taak)) return json({ ok: false, fout: 'Onbekende taak', code: 'verzoek' }, 400, cors);
-  if (typeof vraag.beeld !== 'string' || vraag.beeld.length < 100) return json({ ok: false, fout: 'Geen foto meegestuurd', code: 'verzoek' }, 400, cors);
+  if (typeof vraag.beeld !== 'string' || vraag.beeld.length < 100)
+    return json({ ok: false, fout: 'Geen foto meegestuurd', code: 'verzoek' }, 400, cors);
   if (vraag.beeld.length > MAX_BEELD_TEKENS) return json({ ok: false, fout: 'Foto is te groot', code: 'verzoek' }, 413, cors);
   if (!env.ANTHROPIC_API_KEY) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
 
@@ -175,10 +193,13 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
     const r = await analyseer(env, vraag, aanroep);
     return json(r, r.ok ? 200 : 422, cors);
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return json({ ok: false, fout: 'Claude API: limiet bereikt', code: 'api_limiet' }, 429, cors);
-    if (e instanceof Anthropic.AuthenticationError) return json({ ok: false, fout: 'Claude API: API-sleutel ongeldig', code: 'sleutel' }, 502, cors);
+    if (e instanceof Anthropic.RateLimitError)
+      return json({ ok: false, fout: 'Claude API: limiet bereikt', code: 'api_limiet' }, 429, cors);
+    if (e instanceof Anthropic.AuthenticationError)
+      return json({ ok: false, fout: 'Claude API: API-sleutel ongeldig', code: 'sleutel' }, 502, cors);
     if (e instanceof Anthropic.BadRequestError) return json({ ok: false, fout: `Claude API: ${e.message}`, code: 'api' }, 502, cors);
-    if (e instanceof Anthropic.APIError) return json({ ok: false, fout: `Claude API-fout ${e.status ?? ''}`.trim(), code: 'api' }, 502, cors);
+    if (e instanceof Anthropic.APIError)
+      return json({ ok: false, fout: `Claude API-fout ${e.status ?? ''}`.trim(), code: 'api' }, 502, cors);
     return json({ ok: false, fout: 'Onverwachte fout in de Worker', code: 'intern' }, 500, cors);
   }
 }

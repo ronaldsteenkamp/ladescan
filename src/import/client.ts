@@ -56,7 +56,10 @@ export class ImportSessie {
     return a.voorbeeld;
   }
 
-  async importeer(koppeling: Koppeling, opties: { vervangen: boolean; profiel?: string; onVoortgang?: (klaar: number, totaal: number) => void }): Promise<ImportRapport> {
+  async importeer(
+    koppeling: Koppeling,
+    opties: { vervangen: boolean; profiel?: string; onVoortgang?: (klaar: number, totaal: number) => void },
+  ): Promise<ImportRapport> {
     const oud = await (await getDb()).getAll('producten');
     const a = await this.vraag({ soort: 'maak', koppeling, oud, vervangen: opties.vervangen, profiel: opties.profiel ?? 'csv' });
     if (a.soort === 'fout') throw new Error(a.fout);

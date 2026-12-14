@@ -26,7 +26,9 @@ async function magVakWijzigen(vakId: string): Promise<void> {
 }
 
 export async function rondTellingAf(id: string): Promise<void> {
-  await wijzigTelling(id, (t) => (t.afgerond ? t : { ...t, afgerond: Date.now(), historie: [...(t.historie ?? []), { op: Date.now(), actie: 'afgerond' }] }));
+  await wijzigTelling(id, (t) =>
+    t.afgerond ? t : { ...t, afgerond: Date.now(), historie: [...(t.historie ?? []), { op: Date.now(), actie: 'afgerond' }] },
+  );
 }
 
 export async function heropenTelling(id: string): Promise<void> {
@@ -128,7 +130,10 @@ function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: Doo
     gescand: Date.now(),
     raw: data.raw,
   };
-  if (data.serial) { d.serial = data.serial; d.sleutel = boxKey(data); }
+  if (data.serial) {
+    d.serial = data.serial;
+    d.sleutel = boxKey(data);
+  }
   if (data.lot) d.lot = data.lot;
   if (data.expiry) d.expiry = data.expiry;
   return d;
@@ -142,7 +147,12 @@ function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: Doo
  * readwrite-transacties na elkaar uit, dus ook als de live-scanner en de vakfoto dezelfde code
  * tegelijk aanbieden, ontstaat er maar één doosje.
  */
-export async function registreerScan(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<ScanUitkomst> {
+export async function registreerScan(
+  data: Gs1Data,
+  tellingId: string,
+  vakId: string,
+  startStatus: DoosStatus = 'nieuw',
+): Promise<ScanUitkomst> {
   const sleutel = boxKey(data);
   if (!sleutel) return { soort: 'bevestig_ean', data };
   const db = await getDb();
@@ -155,9 +165,10 @@ export async function registreerScan(data: Gs1Data, tellingId: string, vakId: st
   const bestaand = await tx.objectStore('dozen').index('sleutel').get([tellingId, sleutel]);
   let uit: ScanUitkomst;
   if (bestaand) {
-    uit = bestaand.vakId === vakId
-      ? { soort: 'al_gescand', doos: bestaand }
-      : { soort: 'ander_vak', doos: bestaand, vak: await tx.objectStore('vakken').get(bestaand.vakId) };
+    uit =
+      bestaand.vakId === vakId
+        ? { soort: 'al_gescand', doos: bestaand }
+        : { soort: 'ander_vak', doos: bestaand, vak: await tx.objectStore('vakken').get(bestaand.vakId) };
   } else {
     const doos = nieuweDoos(data, tellingId, vakId, startStatus);
     await tx.objectStore('dozen').put(doos);
@@ -183,7 +194,11 @@ export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string
  * een verwijderd doosje komt nooit terug.
  * `controleerAfgerond`: weigeren bij een afgeronde telling (gebruikersacties; AI-antwoorden mogen wel).
  */
-export async function wijzigDoos(doosId: string, f: (d: Doos) => Doos | undefined, opties: { controleerAfgerond?: boolean } = {}): Promise<Doos | undefined> {
+export async function wijzigDoos(
+  doosId: string,
+  f: (d: Doos) => Doos | undefined,
+  opties: { controleerAfgerond?: boolean } = {},
+): Promise<Doos | undefined> {
   const db = await getDb();
   const tx = db.transaction(['dozen', 'tellingen'], 'readwrite');
   const d = await tx.objectStore('dozen').get(doosId);

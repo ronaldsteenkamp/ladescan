@@ -3,8 +3,6 @@
 import { writeBarcode } from 'zxing-wasm/writer';
 import { writeFileSync } from 'node:fs';
 
-const GS = '\u001d';
-
 /** Zint-SVG schalen naar w×h en de XML-kop weghalen. */
 function schoon(svg, w, h) {
   return svg

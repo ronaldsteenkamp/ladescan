@@ -1,8 +1,13 @@
 import { Component, type ComponentChildren } from 'preact';
 import { meldFout } from '../lib/fouten';
 
-interface Props { scherm: string; children: ComponentChildren }
-interface State { fout?: Error }
+interface Props {
+  scherm: string;
+  children: ComponentChildren;
+}
+interface State {
+  fout?: Error;
+}
 
 /**
  * Error boundary rond een scherm: één fout in een scherm maakt niet de hele app wit.
@@ -30,11 +35,17 @@ export class Foutgrens extends Component<Props, State> {
       <div class="page">
         <div class="melding melding-fout" role="alert">
           <div class="melding-tekst">
-            <p><strong>Er ging iets mis bij het scherm {this.props.scherm}.</strong> Je telling is bewaard.</p>
+            <p>
+              <strong>Er ging iets mis bij het scherm {this.props.scherm}.</strong> Je telling is bewaard.
+            </p>
             <p class="hint">De fout staat in Instellingen → Diagnose.</p>
             <div class="knoppen">
-              <button class="knop" onClick={() => this.setState({ fout: undefined })}>Opnieuw proberen</button>
-              <button class="knop-tweede" onClick={() => location.reload()}>App herladen</button>
+              <button class="knop" onClick={() => this.setState({ fout: undefined })}>
+                Opnieuw proberen
+              </button>
+              <button class="knop-tweede" onClick={() => location.reload()}>
+                App herladen
+              </button>
             </div>
           </div>
         </div>

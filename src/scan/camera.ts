@@ -15,7 +15,8 @@ export function cameraFoutTekst(err: unknown): string {
   if (!window.isSecureContext) return 'De camera werkt alleen via HTTPS. Open de app via een https-adres.';
   if (naam === 'NotAllowedError') return 'Geen toestemming voor de camera. Sta cameratoegang toe in de browserinstellingen.';
   if (naam === 'NotFoundError' || naam === 'OverconstrainedError') return 'Geen (achter)camera gevonden.';
-  if (naam === 'NotReadableError' || naam === 'AbortError') return 'De camera is in gebruik door een andere app. Sluit die app en tik op Opnieuw proberen.';
+  if (naam === 'NotReadableError' || naam === 'AbortError')
+    return 'De camera is in gebruik door een andere app. Sluit die app en tik op Opnieuw proberen.';
   if (naam === 'CameraGestopt') return 'De camera is gestopt (scherm vergrendeld of een andere app nam hem over). Tik op Opnieuw proberen.';
   return `Camera kon niet starten (${naam ?? String(err)}).`;
 }
@@ -27,7 +28,8 @@ export function cameraFoutTekst(err: unknown): string {
 export class SchermAan {
   private lock?: { release(): Promise<void>; released?: boolean };
   async aan(): Promise<boolean> {
-    const wl = (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void>; released?: boolean }> } }).wakeLock;
+    const wl = (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void>; released?: boolean }> } })
+      .wakeLock;
     if (!wl || document.hidden) return false;
     if (this.lock && !this.lock.released) return true;
     try {
@@ -63,8 +65,14 @@ export async function startCamera(video: HTMLVideoElement, opGestopt?: () => voi
   const track = stream.getVideoTracks()[0];
   // track stopt buiten onze schuld (andere app, systeem): melden zodat het scherm "opnieuw proberen" kan tonen
   let zelfGestopt = false;
-  track.addEventListener('ended', () => { if (!zelfGestopt) opGestopt?.(); });
-  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean; focusMode?: string[]; zoom?: { min: number; max: number } };
+  track.addEventListener('ended', () => {
+    if (!zelfGestopt) opGestopt?.();
+  });
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
+    torch?: boolean;
+    focusMode?: string[];
+    zoom?: { min: number; max: number };
+  };
   const extra: MediaTrackConstraintSet[] = [];
   if (caps.focusMode?.includes('continuous')) extra.push({ focusMode: 'continuous' } as MediaTrackConstraintSet);
   // volledig uitgezoomd (op sommige toestellen < 1 = groothoeklens)

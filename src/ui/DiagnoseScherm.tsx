@@ -37,42 +37,98 @@ export function DiagnoseScherm() {
 
   return (
     <div class="page">
-      <Kop terug={{ href: '#/instellingen', tekst: 'Instellingen' }} titel="Diagnose" meta="Voor het melden van problemen. Bevat geen foto’s en geen token." />
+      <Kop
+        terug={{ href: '#/instellingen', tekst: 'Instellingen' }}
+        titel="Diagnose"
+        meta="Voor het melden van problemen. Bevat geen foto’s en geen token."
+      />
       {melding && <Melding role="status">{melding}</Melding>}
 
       <Sectie titel="App en toestel">
-        <Rij label="Versie"><span class="mono">{APP_VERSIE}</span></Rij>
-        <Rij label="Build"><span class="mono">{BUILD_DATUM ? tijd(Date.parse(BUILD_DATUM)) : '—'}</span></Rij>
-        <Rij label="Database"><span class="mono">v{DB_VERSIE}</span></Rij>
+        <Rij label="Versie">
+          <span class="mono">{APP_VERSIE}</span>
+        </Rij>
+        <Rij label="Build">
+          <span class="mono">{BUILD_DATUM ? tijd(Date.parse(BUILD_DATUM)) : '—'}</span>
+        </Rij>
+        <Rij label="Database">
+          <span class="mono">v{DB_VERSIE}</span>
+        </Rij>
         <Rij label="Browser" sub={<span class="mono diag-ua">{globalThis.navigator?.userAgent}</span>} />
       </Sectie>
 
-      <Sectie titel={<>AI-wachtrij <span class="sectie-n">{wachtrij.length}</span></>} voet="Vakfoto’s die nog naar de analyse moeten. Na 6 mislukte pogingen stopt het opnieuw proberen.">
-        {wachtrij.length === 0 && <div class="rij"><span class="rij-sub">Leeg.</span></div>}
+      <Sectie
+        titel={
+          <>
+            AI-wachtrij <span class="sectie-n">{wachtrij.length}</span>
+          </>
+        }
+        voet="Vakfoto’s die nog naar de analyse moeten. Na 6 mislukte pogingen stopt het opnieuw proberen."
+      >
+        {wachtrij.length === 0 && (
+          <div class="rij">
+            <span class="rij-sub">Leeg.</span>
+          </div>
+        )}
         {wachtrij.map((w) => (
           <div key={w.id} class="rij rij-stapel">
-            <span class="rij-label">{tijd(w.gemaakt)} · <span class="mono">{mb(w.bytes)}</span> · {w.status === 'mislukt' ? <span class="tekst-verlopen">mislukt</span> : 'wacht'}</span>
+            <span class="rij-label">
+              {tijd(w.gemaakt)} · <span class="mono">{mb(w.bytes)}</span> ·{' '}
+              {w.status === 'mislukt' ? <span class="tekst-verlopen">mislukt</span> : 'wacht'}
+            </span>
             <span class="rij-sub">
               {w.pogingen} {w.pogingen === 1 ? 'poging' : 'pogingen'}
               {w.volgendePoging ? ` · volgende om ${new Date(w.volgendePoging).toLocaleTimeString('nl-NL')}` : ''}
               {w.laatsteFout ? ` · ${w.laatsteFout}` : ''}
             </span>
             <div class="knoppen knoppen-tekst">
-              <button class="knop-tekst" onClick={async () => { await probeerOpnieuw(w.id); await verwerkWachtrij(); }}>Nu opnieuw</button>
-              <TweeTikKnop class="knop-tekst gevaar" label="Verwijderen" bevestig="Foto niet analyseren" onBevestig={() => verwijderUitWachtrij(w.id)} />
+              <button
+                class="knop-tekst"
+                onClick={async () => {
+                  await probeerOpnieuw(w.id);
+                  await verwerkWachtrij();
+                }}
+              >
+                Nu opnieuw
+              </button>
+              <TweeTikKnop
+                class="knop-tekst gevaar"
+                label="Verwijderen"
+                bevestig="Foto niet analyseren"
+                onBevestig={() => verwijderUitWachtrij(w.id)}
+              />
             </div>
           </div>
         ))}
       </Sectie>
 
-      <Sectie titel={<>Logboek <span class="sectie-n">{log.length}</span></>} voet="Laatste 500 regels, alleen op dit toestel.">
+      <Sectie
+        titel={
+          <>
+            Logboek <span class="sectie-n">{log.length}</span>
+          </>
+        }
+        voet="Laatste 500 regels, alleen op dit toestel."
+      >
         <div class="rij rij-vol">
-          <pre class="logboek mono" tabIndex={0} aria-label="Logboek">{log.length ? logAlsTekst([...log].reverse()) : 'Geen meldingen.'}</pre>
+          <pre class="logboek mono" tabIndex={0} aria-label="Logboek">
+            {log.length ? logAlsTekst([...log].reverse()) : 'Geen meldingen.'}
+          </pre>
         </div>
       </Sectie>
       <div class="knoppen">
-        <button class="knop" onClick={kopieerAlles}>Kopiëren</button>
-        <TweeTikKnop class="knop-tweede" label="Logboek wissen" bevestig="Echt wissen" onBevestig={() => { wisLog(); setLog([]); }} />
+        <button class="knop" onClick={kopieerAlles}>
+          Kopiëren
+        </button>
+        <TweeTikKnop
+          class="knop-tweede"
+          label="Logboek wissen"
+          bevestig="Echt wissen"
+          onBevestig={() => {
+            wisLog();
+            setLog([]);
+          }}
+        />
       </div>
     </div>
   );

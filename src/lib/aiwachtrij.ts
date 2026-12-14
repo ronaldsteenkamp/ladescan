@@ -110,7 +110,15 @@ export async function wachtrijItems(): Promise<WachtrijItem[]> {
   const lijst = await (await getDb()).getAll('aiWachtrij');
   return lijst
     .sort((a, b) => a.gemaakt - b.gemaakt)
-    .map((t) => ({ id: t.id, gemaakt: t.gemaakt, pogingen: t.pogingen, status: t.status ?? 'wacht', volgendePoging: t.volgendePoging, laatsteFout: t.laatsteFout, bytes: t.beeld.size }));
+    .map((t) => ({
+      id: t.id,
+      gemaakt: t.gemaakt,
+      pogingen: t.pogingen,
+      status: t.status ?? 'wacht',
+      volgendePoging: t.volgendePoging,
+      laatsteFout: t.laatsteFout,
+      bytes: t.beeld.size,
+    }));
 }
 
 /** Mislukt item opnieuw laten proberen (teller op nul). */

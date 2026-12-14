@@ -17,7 +17,10 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], start: T): T 
     const run = () => void fnRef.current().then((r) => actief && set(r));
     run();
     const off = onDataChanged(run);
-    return () => { actief = false; off(); };
+    return () => {
+      actief = false;
+      off();
+    };
   }, deps);
   return v;
 }
@@ -41,7 +44,9 @@ export function Sheet(props: { titel: string; onSluit: () => void; children: Com
             <h2>{props.titel}</h2>
             {props.sub && <p class="sheet-sub">{props.sub}</p>}
           </div>
-          <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten"><I als={X} /></button>
+          <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten">
+            <I als={X} />
+          </button>
         </div>
         <div class="sheet-inhoud">{props.children}</div>
       </div>
@@ -75,7 +80,13 @@ export function TweeTikKnop(props: { label: ComponentChildren; bevestig: string;
       type="button"
       class={`${props.class ?? 'knop-tekst'} ${vraag ? 'bevestig' : ''}`}
       aria-label={vraag ? props.bevestig : props.aria}
-      onClick={(e) => { e.stopPropagation(); if (vraag) { setVraag(false); props.onBevestig(); } else setVraag(true); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (vraag) {
+          setVraag(false);
+          props.onBevestig();
+        } else setVraag(true);
+      }}
     >
       {vraag ? props.bevestig : props.label}
     </button>

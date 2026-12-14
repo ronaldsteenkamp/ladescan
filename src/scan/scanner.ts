@@ -6,7 +6,10 @@
 import { parseCode } from '../lib/gs1';
 import type { WorkerAntwoord, WorkerVraag } from './zxing.worker';
 
-export interface Punt { x: number; y: number }
+export interface Punt {
+  x: number;
+  y: number;
+}
 export interface Detectie {
   text: string;
   format: string;
@@ -84,7 +87,10 @@ export class Scanner {
     console.error(fout.message);
     this.worker?.terminate();
     this.worker = undefined;
-    for (const w of this.wachtend.values()) { clearTimeout(w.timer); w.fout(fout); }
+    for (const w of this.wachtend.values()) {
+      clearTimeout(w.timer);
+      w.fout(fout);
+    }
     this.wachtend.clear();
   }
 
@@ -100,7 +106,8 @@ export class Scanner {
   }
 
   private grijpBeeld(video: HTMLVideoElement): ImageData | undefined {
-    const w = video.videoWidth, h = video.videoHeight;
+    const w = video.videoWidth,
+      h = video.videoHeight;
     if (!w || !h) return undefined;
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
@@ -127,7 +134,8 @@ export class Scanner {
   async leesBeeld(bron: ImageBitmap | HTMLImageElement | HTMLCanvasElement, formats?: string[]): Promise<Detectie[]> {
     const w = 'naturalWidth' in bron ? bron.naturalWidth : bron.width;
     const h = 'naturalHeight' in bron ? bron.naturalHeight : bron.height;
-    this.canvas.width = w; this.canvas.height = h;
+    this.canvas.width = w;
+    this.canvas.height = h;
     this.ctx.drawImage(bron, 0, 0, w, h);
     return this.leesZxing(this.ctx.getImageData(0, 0, w, h), formats);
   }

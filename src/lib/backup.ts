@@ -63,23 +63,30 @@ const ProductEditS = z.looseObject({
   eenheid: z.enum(['stuks', 'ml', 'g']).optional(),
 });
 
-export const BackupSchema = z.object({
-  formaat: z.literal(BACKUP_FORMAAT),
-  versie: z.literal(BACKUP_VERSIE),
-  gemaakt: getal,
-  appVersie: z.string(),
-  dbVersie: z.number().int(),
-  instellingen: z.record(z.string(), z.unknown()),
-  tellingen: z.array(TellingS),
-  vakken: z.array(VakS),
-  dozen: z.array(DoosS),
-  productEdits: z.array(ProductEditS),
-}).superRefine((b, ctx) => {
-  const tellingIds = new Set(b.tellingen.map((t) => t.id));
-  const vakIds = new Set(b.vakken.map((v) => v.id));
-  b.vakken.forEach((v, i) => { if (!tellingIds.has(v.tellingId)) ctx.addIssue({ code: 'custom', path: ['vakken', i], message: 'vak hoort bij een onbekende telling' }); });
-  b.dozen.forEach((d, i) => { if (!vakIds.has(d.vakId)) ctx.addIssue({ code: 'custom', path: ['dozen', i], message: 'doosje hoort bij een onbekend vak' }); });
-});
+export const BackupSchema = z
+  .object({
+    formaat: z.literal(BACKUP_FORMAAT),
+    versie: z.literal(BACKUP_VERSIE),
+    gemaakt: getal,
+    appVersie: z.string(),
+    dbVersie: z.number().int(),
+    instellingen: z.record(z.string(), z.unknown()),
+    tellingen: z.array(TellingS),
+    vakken: z.array(VakS),
+    dozen: z.array(DoosS),
+    productEdits: z.array(ProductEditS),
+  })
+  .superRefine((b, ctx) => {
+    const tellingIds = new Set(b.tellingen.map((t) => t.id));
+    const vakIds = new Set(b.vakken.map((v) => v.id));
+    b.vakken.forEach((v, i) => {
+      if (!tellingIds.has(v.tellingId))
+        ctx.addIssue({ code: 'custom', path: ['vakken', i], message: 'vak hoort bij een onbekende telling' });
+    });
+    b.dozen.forEach((d, i) => {
+      if (!vakIds.has(d.vakId)) ctx.addIssue({ code: 'custom', path: ['dozen', i], message: 'doosje hoort bij een onbekend vak' });
+    });
+  });
 
 export interface Backup {
   formaat: typeof BACKUP_FORMAAT;
@@ -148,7 +155,8 @@ export function leesBackup(tekst: string): BackupLezen {
     return { ok: false, fout: 'Dit is geen geldig back-upbestand (geen JSON).' };
   }
   if ((json as { formaat?: unknown })?.formaat !== BACKUP_FORMAAT) return { ok: false, fout: 'Dit is geen back-up van Ladescan.' };
-  if ((json as { versie?: unknown }).versie !== BACKUP_VERSIE) return { ok: false, fout: 'Deze back-up is gemaakt met een nieuwere versie van Ladescan. Werk de app eerst bij.' };
+  if ((json as { versie?: unknown }).versie !== BACKUP_VERSIE)
+    return { ok: false, fout: 'Deze back-up is gemaakt met een nieuwere versie van Ladescan. Werk de app eerst bij.' };
   const r = BackupSchema.safeParse(json);
   if (!r.success) {
     const i = r.error.issues[0];
@@ -173,7 +181,9 @@ export async function voorbeeld(b: Backup): Promise<BackupVoorbeeld> {
   return {
     gemaakt: b.gemaakt,
     appVersie: b.appVersie,
-    tellingen: b.tellingen.map((t) => ({ naam: t.naam, gemaakt: t.gemaakt, doosjes: perTelling.get(t.id) ?? 0, afgerond: !!t.afgerond })).sort((x, y) => y.gemaakt - x.gemaakt),
+    tellingen: b.tellingen
+      .map((t) => ({ naam: t.naam, gemaakt: t.gemaakt, doosjes: perTelling.get(t.id) ?? 0, afgerond: !!t.afgerond }))
+      .sort((x, y) => y.gemaakt - x.gemaakt),
     productEdits: b.productEdits.length,
     huidig: { tellingen: await db.count('tellingen'), doosjes: await db.count('dozen'), productEdits: await db.count('productEdits') },
   };
@@ -188,9 +198,15 @@ export async function zetBackupTerug(b: Backup): Promise<void> {
   const db = await getDb();
   const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'fotos', 'aiWachtrij'], 'readwrite');
   const tellingIds = new Set(b.tellingen.map((t) => t.id));
-  await Promise.all([tx.objectStore('tellingen').clear(), tx.objectStore('vakken').clear(), tx.objectStore('dozen').clear(), tx.objectStore('productEdits').clear()]);
+  await Promise.all([
+    tx.objectStore('tellingen').clear(),
+    tx.objectStore('vakken').clear(),
+    tx.objectStore('dozen').clear(),
+    tx.objectStore('productEdits').clear(),
+  ]);
   for (const f of await tx.objectStore('fotos').getAll()) if (!tellingIds.has(f.tellingId)) void tx.objectStore('fotos').delete(f.id);
-  for (const t of await tx.objectStore('aiWachtrij').getAll()) if (!tellingIds.has(t.tellingId)) void tx.objectStore('aiWachtrij').delete(t.id);
+  for (const t of await tx.objectStore('aiWachtrij').getAll())
+    if (!tellingIds.has(t.tellingId)) void tx.objectStore('aiWachtrij').delete(t.id);
   for (const t of b.tellingen) void tx.objectStore('tellingen').put(t);
   for (const v of b.vakken) void tx.objectStore('vakken').put(v);
   for (const d of b.dozen) void tx.objectStore('dozen').put(d);
@@ -204,7 +220,10 @@ export async function zetBackupTerug(b: Backup): Promise<void> {
     (patch as Record<string, unknown>)[k] = inst[k];
   }
   const actief = getInstellingen().actieveTellingId;
-  setInstellingen({ ...patch, ...(actief && tellingIds.has(actief) ? {} : { actieveTellingId: b.tellingen[0]?.id, actiefVakId: undefined }) });
+  setInstellingen({
+    ...patch,
+    ...(actief && tellingIds.has(actief) ? {} : { actieveTellingId: b.tellingen[0]?.id, actiefVakId: undefined }),
+  });
   dataChanged();
 }
 

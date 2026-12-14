@@ -51,7 +51,11 @@ export interface ImportRapport {
 }
 
 /** Stand van een productregel op het moment dat die als verwerkt is afgevinkt */
-export interface VerwerktStand { op: number; vol: number; stuks: number }
+export interface VerwerktStand {
+  op: number;
+  vol: number;
+  stuks: number;
+}
 
 export interface Telling {
   id: string;

@@ -8,7 +8,10 @@ export interface MetaWaarden {
   /** tijdstip van de laatste back-up-export */
   laatsteBackup: number;
 }
-export interface MetaRecord { sleutel: keyof MetaWaarden; waarde: unknown }
+export interface MetaRecord {
+  sleutel: keyof MetaWaarden;
+  waarde: unknown;
+}
 
 export interface LadescanDB extends DBSchema {
   producten: { key: string; value: Product; indexes: { zi: string; rvg: string } };

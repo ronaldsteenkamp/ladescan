@@ -1,6 +1,17 @@
 import { useState } from 'preact/hooks';
 import { ChevronDown, Pencil, Plus } from 'lucide-preact';
-import { dozenInTelling, hernoemTelling, hernoemVak, heropenTelling, nieuweTelling, rondTellingAf, tellingen, vakken, verwijderTelling, verwijderVak } from '../lib/counting';
+import {
+  dozenInTelling,
+  hernoemTelling,
+  hernoemVak,
+  heropenTelling,
+  nieuweTelling,
+  rondTellingAf,
+  tellingen,
+  vakken,
+  verwijderTelling,
+  verwijderVak,
+} from '../lib/counting';
 import { backupNodig } from '../lib/backup';
 import { wachtrijLengte } from '../lib/aiwachtrij';
 import { alleProducten, type ProductInfo } from '../lib/products';
@@ -40,7 +51,7 @@ export function TellingScherm(props: { naarScan: () => void }) {
   }
 
   const productVan = (d: Doos): ProductInfo | undefined =>
-    d.gtin ? producten.get(d.gtin) ?? { gtin: d.gtin, naam: `Onbekend (GTIN ${d.gtin})`, onbekend: true, handmatig: false } : undefined;
+    d.gtin ? (producten.get(d.gtin) ?? { gtin: d.gtin, naam: `Onbekend (GTIN ${d.gtin})`, onbekend: true, handmatig: false }) : undefined;
 
   const metOnbekend = new Map(producten);
   for (const d of dozen) if (d.gtin && !metOnbekend.has(d.gtin)) metOnbekend.set(d.gtin, productVan(d)!);
@@ -51,8 +62,18 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const meta = (
     <span class="getallen">
       {vk.length} {vk.length === 1 ? 'vak' : 'vakken'} · {dozen.length} doosjes
-      {nVerlopen > 0 && <> · <span class="tekst-verlopen">{nVerlopen} verlopen</span></>}
-      {nBinnenkort > 0 && <> · <span class="tekst-binnenkort">{nBinnenkort} bijna verlopen</span></>}
+      {nVerlopen > 0 && (
+        <>
+          {' '}
+          · <span class="tekst-verlopen">{nVerlopen} verlopen</span>
+        </>
+      )}
+      {nBinnenkort > 0 && (
+        <>
+          {' '}
+          · <span class="tekst-binnenkort">{nBinnenkort} bijna verlopen</span>
+        </>
+      )}
     </span>
   );
 
@@ -61,23 +82,55 @@ export function TellingScherm(props: { naarScan: () => void }) {
       <Kop
         titel={telling?.naam ?? 'Overzicht'}
         meta={telling ? meta : undefined}
-        actie={telling && (
-          <button class="knop-icoon" onClick={() => hernoem(telling.naam, (n) => hernoemTelling(telling.id, n))} aria-label="Naam van de telling wijzigen">
-            <I als={Pencil} maat={18} />
-          </button>
-        )}
+        actie={
+          telling && (
+            <button
+              class="knop-icoon"
+              onClick={() => hernoem(telling.naam, (n) => hernoemTelling(telling.id, n))}
+              aria-label="Naam van de telling wijzigen"
+            >
+              <I als={Pencil} maat={18} />
+            </button>
+          )
+        }
       />
 
-      {!telling && <Leeg actie={<button class="knop" onClick={nieuw}>Telling beginnen</button>}>Er is geen actieve telling.</Leeg>}
+      {!telling && (
+        <Leeg
+          actie={
+            <button class="knop" onClick={nieuw}>
+              Telling beginnen
+            </button>
+          }
+        >
+          Er is geen actieve telling.
+        </Leeg>
+      )}
 
       {telling && (
         <div class="telling-status">
-          {afgerond
-            ? <>
-                <span class="hint">Afgerond op {new Date(telling.afgerond!).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · alleen-lezen</span>
-                <TweeTikKnop class="knop-tekst" label="Heropenen" bevestig="Telling heropenen" onBevestig={() => heropenTelling(telling.id)} />
-              </>
-            : dozen.length > 0 && <TweeTikKnop class="knop-tekst" label="Telling afronden" bevestig={wachtrij > 0 ? `Afronden (${wachtrij} foto’s wachten nog op analyse)` : 'Afronden: alleen-lezen'} onBevestig={() => rondTellingAf(telling.id)} />}
+          {afgerond ? (
+            <>
+              <span class="hint">
+                Afgerond op {new Date(telling.afgerond!).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · alleen-lezen
+              </span>
+              <TweeTikKnop
+                class="knop-tekst"
+                label="Heropenen"
+                bevestig="Telling heropenen"
+                onBevestig={() => heropenTelling(telling.id)}
+              />
+            </>
+          ) : (
+            dozen.length > 0 && (
+              <TweeTikKnop
+                class="knop-tekst"
+                label="Telling afronden"
+                bevestig={wachtrij > 0 ? `Afronden (${wachtrij} foto’s wachten nog op analyse)` : 'Afronden: alleen-lezen'}
+                onBevestig={() => rondTellingAf(telling.id)}
+              />
+            )
+          )}
         </div>
       )}
       {backup.nodig && (
@@ -87,76 +140,133 @@ export function TellingScherm(props: { naarScan: () => void }) {
       )}
 
       {telling && (
-        <Segment label="Weergave" class="segment-breed" waarde={weergave} onKies={setWeergave}
-          opties={[['overzicht', 'Per product'], ['vakken', 'Per vak']]} />
+        <Segment
+          label="Weergave"
+          class="segment-breed"
+          waarde={weergave}
+          onKies={setWeergave}
+          opties={[
+            ['overzicht', 'Per product'],
+            ['vakken', 'Per vak'],
+          ]}
+        />
       )}
 
       {telling && weergave === 'overzicht' && (
         <Overzicht telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onProduct={setEdit} />
       )}
 
-      {telling && weergave === 'vakken' && (
-        vk.length === 0
-          ? <Leeg actie={<button class="knop-tweede" onClick={props.naarScan}>Naar scannen</button>}>Nog geen vakken in deze telling.</Leeg>
-          : (
-            <ul class="vak-lijst">
-              {vk.map((v) => {
-                const inVak = dozen.filter((d) => d.vakId === v.id);
-                const w = waarschuwing(inVak);
-                const isOpen = open === v.id;
-                return (
-                  <li key={v.id} class={`vak ${v.id === inst.actiefVakId ? 'actief' : ''} ${isOpen ? 'open' : ''}`}>
-                    <button type="button" class="vak-rij" onClick={() => setOpen(isOpen ? undefined : v.id)} aria-expanded={isOpen}>
-                      <span class="vak-naam">
-                        {v.naam}
-                        {v.id === inst.actiefVakId && <span class="vak-actief">actief</span>}
+      {telling &&
+        weergave === 'vakken' &&
+        (vk.length === 0 ? (
+          <Leeg
+            actie={
+              <button class="knop-tweede" onClick={props.naarScan}>
+                Naar scannen
+              </button>
+            }
+          >
+            Nog geen vakken in deze telling.
+          </Leeg>
+        ) : (
+          <ul class="vak-lijst">
+            {vk.map((v) => {
+              const inVak = dozen.filter((d) => d.vakId === v.id);
+              const w = waarschuwing(inVak);
+              const isOpen = open === v.id;
+              return (
+                <li key={v.id} class={`vak ${v.id === inst.actiefVakId ? 'actief' : ''} ${isOpen ? 'open' : ''}`}>
+                  <button type="button" class="vak-rij" onClick={() => setOpen(isOpen ? undefined : v.id)} aria-expanded={isOpen}>
+                    <span class="vak-naam">
+                      {v.naam}
+                      {v.id === inst.actiefVakId && <span class="vak-actief">actief</span>}
+                    </span>
+                    {w > 0 && (
+                      <span class="vak-waarsch">
+                        <StatusIcoon s="binnenkort" titel={`${w} met vervaldatumwaarschuwing`} />
+                        <span class="mono">{w}</span>
                       </span>
-                      {w > 0 && <span class="vak-waarsch"><StatusIcoon s="binnenkort" titel={`${w} met vervaldatumwaarschuwing`} /><span class="mono">{w}</span></span>}
-                      <span class="aantal-n">{inVak.length}</span>
-                      <I als={ChevronDown} maat={16} class={`prod-pijl ${isOpen ? 'draai' : ''}`} />
-                    </button>
-                    {isOpen && (
-                      <div class="vak-inhoud">
-                        {!afgerond && (
-                          <div class="knoppen knoppen-tekst">
-                            <button class="knop-tekst" onClick={() => { setInstellingen({ actiefVakId: v.id }); props.naarScan(); }}>Verder scannen</button>
-                            <button class="knop-tekst" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>Naam wijzigen</button>
-                            <TweeTikKnop class="knop-tekst gevaar" label="Vak verwijderen" bevestig={`${inVak.length} doosjes wissen`} onBevestig={() => verwijderVak(v.id)} />
-                          </div>
-                        )}
-                        <ul class="doos-lijst">
-                          {inVak.map((d) => <DoosRegel key={d.id} doos={d} product={productVan(d)} onProduct={() => setEdit(productVan(d))} />)}
-                        </ul>
-                      </div>
                     )}
-                  </li>
-                );
-              })}
-            </ul>
-          )
-      )}
+                    <span class="aantal-n">{inVak.length}</span>
+                    <I als={ChevronDown} maat={16} class={`prod-pijl ${isOpen ? 'draai' : ''}`} />
+                  </button>
+                  {isOpen && (
+                    <div class="vak-inhoud">
+                      {!afgerond && (
+                        <div class="knoppen knoppen-tekst">
+                          <button
+                            class="knop-tekst"
+                            onClick={() => {
+                              setInstellingen({ actiefVakId: v.id });
+                              props.naarScan();
+                            }}
+                          >
+                            Verder scannen
+                          </button>
+                          <button class="knop-tekst" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>
+                            Naam wijzigen
+                          </button>
+                          <TweeTikKnop
+                            class="knop-tekst gevaar"
+                            label="Vak verwijderen"
+                            bevestig={`${inVak.length} doosjes wissen`}
+                            onBevestig={() => verwijderVak(v.id)}
+                          />
+                        </div>
+                      )}
+                      <ul class="doos-lijst">
+                        {inVak.map((d) => (
+                          <DoosRegel key={d.id} doos={d} product={productVan(d)} onProduct={() => setEdit(productVan(d))} />
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ))}
 
       {lijst.length > 0 && (
         <Sectie titel="Tellingen" class="tellingen">
           {lijst.map((t) => (
             <div key={t.id} class={`rij telling-rij ${t.id === tid ? 'actief' : ''}`}>
-              <button type="button" class="rij-tekst telling-kies" onClick={() => setInstellingen({ actieveTellingId: t.id, actiefVakId: undefined })} aria-current={t.id === tid ? 'true' : undefined}>
+              <button
+                type="button"
+                class="rij-tekst telling-kies"
+                onClick={() => setInstellingen({ actieveTellingId: t.id, actiefVakId: undefined })}
+                aria-current={t.id === tid ? 'true' : undefined}
+              >
                 <span class="rij-label">{t.naam}</span>
-                <span class="rij-sub mono">{new Date(t.gemaakt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })}{t.id === tid ? ' · actief' : ''}</span>
+                <span class="rij-sub mono">
+                  {new Date(t.gemaakt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                  {t.id === tid ? ' · actief' : ''}
+                </span>
               </button>
-              <TweeTikKnop class="knop-tekst gevaar" label="Wissen" bevestig="Hele telling wissen" onBevestig={() => verwijderTelling(t.id)} />
+              <TweeTikKnop
+                class="knop-tekst gevaar"
+                label="Wissen"
+                bevestig="Hele telling wissen"
+                onBevestig={() => verwijderTelling(t.id)}
+              />
             </div>
           ))}
-          <button type="button" class="rij rij-tik rij-actie" onClick={nieuw}><I als={Plus} maat={18} /> Nieuwe telling</button>
+          <button type="button" class="rij rij-tik rij-actie" onClick={nieuw}>
+            <I als={Plus} maat={18} /> Nieuwe telling
+          </button>
         </Sectie>
       )}
 
       {telling && dozen.length > 0 && (
         <div class="actiebalk">
-          <button class="knop" onClick={() => setExporteren(true)}>Exporteren</button>
+          <button class="knop" onClick={() => setExporteren(true)}>
+            Exporteren
+          </button>
         </div>
       )}
-      {exporteren && telling && <ExportSheet telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onSluit={() => setExporteren(false)} />}
+      {exporteren && telling && (
+        <ExportSheet telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onSluit={() => setExporteren(false)} />
+      )}
       {edit && <ProductFormulier product={edit} onKlaar={() => setEdit(undefined)} />}
     </div>
   );

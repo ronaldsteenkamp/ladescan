@@ -20,9 +20,29 @@ describe('opruimen', () => {
     await db.put('fotos', { id: 'b', tellingId: lopend.id, vakId: 'v', gemaakt: nu - 100 * DAG, soort: 'vak', blob: blob(200) });
     await db.put('fotos', { id: 'c', tellingId: lopend.id, vakId: 'v', gemaakt: nu, soort: 'vak', blob: blob(400) });
     await db.put('fotos', { id: 'w', tellingId: oud.id, vakId: 'v', gemaakt: 0, soort: 'vak', blob: blob(800) });
-    await db.put('aiWachtrij', { id: 't', gemaakt: 0, soort: 'vak', fotoId: 'w', tellingId: oud.id, vakId: 'v', beeld: blob(10), context: { nummers: [] }, nrNaarDoos: {}, pogingen: 0 });
+    await db.put('aiWachtrij', {
+      id: 't',
+      gemaakt: 0,
+      soort: 'vak',
+      fotoId: 'w',
+      tellingId: oud.id,
+      vakId: 'v',
+      beeld: blob(10),
+      context: { nummers: [] },
+      nrNaarDoos: {},
+      pogingen: 0,
+    });
     await db.put('training', { id: 'tr', taak: 'kuipjes', gemaakt: 0, blob: blob(50), antwoord: {} });
-    const doos: Doos = { id: 'd', tellingId: oud.id, vakId: 'v', soort: 'gs1', status: 'vol', telStatus: 'niet_nodig', gescand: 0, fotoIds: ['a', 'c'] };
+    const doos: Doos = {
+      id: 'd',
+      tellingId: oud.id,
+      vakId: 'v',
+      soort: 'gs1',
+      status: 'vol',
+      telStatus: 'niet_nodig',
+      gescand: 0,
+      fotoIds: ['a', 'c'],
+    };
     await db.put('dozen', doos);
 
     expect(await fotoGebruik()).toMatchObject({ fotos: { aantal: 4, bytes: 1500 }, training: { aantal: 1, bytes: 50 } });
@@ -39,7 +59,11 @@ describe('opruimen', () => {
   });
 
   it('niets geselecteerd: leeg plan', async () => {
-    expect(await maakOpruimPlan({ afgerondeTellingen: false, ouderDanDagen: 0, training: false })).toEqual({ fotoIds: [], trainingIds: [], bytes: 0 });
+    expect(await maakOpruimPlan({ afgerondeTellingen: false, ouderDanDagen: 0, training: false })).toEqual({
+      fotoIds: [],
+      trainingIds: [],
+      bytes: 0,
+    });
   });
 
   it('mb', () => {

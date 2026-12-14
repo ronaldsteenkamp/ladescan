@@ -7,13 +7,23 @@ vi.mock('./ai', async (orig) => {
   return { ...echt, aiStaat: () => 'aan', vraagAnalyse: (...a: unknown[]) => vraag(...a) };
 });
 
-const { MAX_POGINGEN, WACHTRIJ_MAX, verwerkWachtrij, wachttijd, zetInWachtrij, wachtrijItems, probeerOpnieuw } = await import('./aiwachtrij');
+const { MAX_POGINGEN, WACHTRIJ_MAX, verwerkWachtrij, wachttijd, zetInWachtrij, wachtrijItems, probeerOpnieuw } =
+  await import('./aiwachtrij');
 const { TijdelijkeFout } = await import('./ai');
 const { getDb, resetDbForTests } = await import('./db');
 import type { AiTaak } from './types';
 
 const taak = (id: string, gemaakt = 0): AiTaak => ({
-  id, gemaakt, soort: 'vak', fotoId: '', tellingId: 't', vakId: 'v', beeld: new Blob(['x']), context: { nummers: [] }, nrNaarDoos: {}, pogingen: 0,
+  id,
+  gemaakt,
+  soort: 'vak',
+  fotoId: '',
+  tellingId: 't',
+  vakId: 'v',
+  beeld: new Blob(['x']),
+  context: { nummers: [] },
+  nrNaarDoos: {},
+  pogingen: 0,
 });
 const leeg = { doosjes_met_nummer: [], doosjes_zonder_code: [], lade_label: '', andere_ladelabels: [], opmerking: '' };
 
@@ -52,7 +62,10 @@ describe('AI-wachtrij', () => {
     await zetInWachtrij(taak('a'));
     vraag.mockRejectedValue(new TijdelijkeFout('time-out'));
     let nu = 0;
-    for (let i = 0; i < MAX_POGINGEN; i++) { await verwerkWachtrij(nu); nu += 60 * 60_000; }
+    for (let i = 0; i < MAX_POGINGEN; i++) {
+      await verwerkWachtrij(nu);
+      nu += 60 * 60_000;
+    }
     expect((await wachtrijItems())[0]).toMatchObject({ status: 'mislukt', pogingen: MAX_POGINGEN });
     vraag.mockClear();
     await verwerkWachtrij(nu);
@@ -66,7 +79,9 @@ describe('AI-wachtrij', () => {
   it('blijvende fout bij één item: dat item mislukt, de rest gaat door', async () => {
     await zetInWachtrij(taak('a', 1));
     await zetInWachtrij(taak('b', 2));
-    vraag.mockRejectedValueOnce(new Error('kapot')).mockResolvedValueOnce({ ok: true, taak: 'vak', antwoord: leeg, model: 'm', pogingen: 1 });
+    vraag
+      .mockRejectedValueOnce(new Error('kapot'))
+      .mockResolvedValueOnce({ ok: true, taak: 'vak', antwoord: leeg, model: 'm', pogingen: 1 });
     expect(await verwerkWachtrij(0)).toBe(1);
     expect(await wachtrijItems()).toEqual([expect.objectContaining({ id: 'a', status: 'mislukt' })]);
   });

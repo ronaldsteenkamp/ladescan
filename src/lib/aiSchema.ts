@@ -69,8 +69,13 @@ export const SCHEMAS = { vak: VakAntwoord, strips: StripsAntwoord, label: LabelA
 
 // ---- Context die de app meestuurt -------------------------------------------------
 
-export interface VakContext { nummers: { nr: number; naam?: string }[] }
-export interface StripsContext { naam?: string; verpakking?: number }
+export interface VakContext {
+  nummers: { nr: number; naam?: string }[];
+}
+export interface StripsContext {
+  naam?: string;
+  verpakking?: number;
+}
 export type Context = VakContext | StripsContext | Record<string, never>;
 
 export interface AnalyseVraag {
@@ -105,7 +110,8 @@ export function controleer(taak: Taak, data: unknown, context?: Context): string
       if (!zeker(d.zekerheid)) fouten.push(`zekerheid van nummer ${d.nr} ligt niet tussen 0 en 1`);
     }
     v.doosjes_zonder_code.forEach((d, i) => {
-      if (d.box.length !== 4 || d.box.some((n) => !Number.isFinite(n) || n < -1 || n > 101)) fouten.push(`box ${i} is geen [x, y, b, h] in procenten`);
+      if (d.box.length !== 4 || d.box.some((n) => !Number.isFinite(n) || n < -1 || n > 101))
+        fouten.push(`box ${i} is geen [x, y, b, h] in procenten`);
       else if (d.box[2] <= 0 || d.box[3] <= 0) fouten.push(`box ${i} heeft geen afmeting`);
       if (!zeker(d.zekerheid)) fouten.push(`zekerheid van box ${i} ligt niet tussen 0 en 1`);
       if (!zeker(d.product_zekerheid)) fouten.push(`product_zekerheid van box ${i} ligt niet tussen 0 en 1`);

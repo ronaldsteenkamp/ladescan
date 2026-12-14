@@ -4,7 +4,16 @@ import type { ProductInfo } from './products';
 import type { Doos, Vak } from './types';
 
 let n = 0;
-const doos = (p: Partial<Doos>): Doos => ({ id: `d${++n}`, tellingId: 't', vakId: 'v1', soort: 'gs1', status: 'vol', telStatus: 'niet_nodig', gescand: n, ...p });
+const doos = (p: Partial<Doos>): Doos => ({
+  id: `d${++n}`,
+  tellingId: 't',
+  vakId: 'v1',
+  soort: 'gs1',
+  status: 'vol',
+  telStatus: 'niet_nodig',
+  gescand: n,
+  ...p,
+});
 const prod = (p: Partial<ProductInfo>): ProductInfo => ({ gtin: '0', naam: '', onbekend: false, handmatig: false, ...p });
 const P = new Map<string, ProductInfo>([
   ['A1', prod({ gtin: 'A1', naam: 'Omeprazol 20mg 30 caps', zi: '11111111', rvg: '123', verpakking: 30 })],
@@ -12,7 +21,10 @@ const P = new Map<string, ProductInfo>([
   ['B', prod({ gtin: 'B', naam: 'Paracetamol; 500 mg', zi: '22222222' })],
   ['X', prod({ gtin: 'X', naam: 'Onbekend (GTIN X)', onbekend: true })],
 ]);
-const V: Vak[] = [{ id: 'v1', tellingId: 't', naam: 'Lade A – vak 1', volgorde: 1, gemaakt: 0 }, { id: 'v2', tellingId: 't', naam: 'Lade A – vak 2', volgorde: 2, gemaakt: 0 }];
+const V: Vak[] = [
+  { id: 'v1', tellingId: 't', naam: 'Lade A – vak 1', volgorde: 1, gemaakt: 0 },
+  { id: 'v2', tellingId: 't', naam: 'Lade A – vak 2', volgorde: 2, gemaakt: 0 },
+];
 
 describe('overzicht per ZI', () => {
   const dozen = [
@@ -56,7 +68,14 @@ describe('overzicht per ZI', () => {
     expect(pharmacomInvoer(0, 60, 30)).toEqual({ verp: 2, los: 0 });
     expect(pharmacomInvoer(1, 29, 30)).toEqual({ verp: 1, los: 29 });
     expect(pharmacomInvoer(1, 40)).toEqual({ verp: 1, los: 40 });
-    const twee = maakOverzicht([doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 }), doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 })], P, V)[0];
+    const twee = maakOverzicht(
+      [
+        doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 }),
+        doos({ gtin: 'A1', status: 'aangebroken', telStatus: 'geteld', aantal: 20 }),
+      ],
+      P,
+      V,
+    )[0];
     expect(twee).toMatchObject({ vol: 0, stuksAangebroken: 40, invoerVerp: 1, invoerLos: 10, totaal: 40 });
   });
   it('fase 2: verschil met Pharmacom', () => {

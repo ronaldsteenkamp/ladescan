@@ -50,7 +50,10 @@ export interface FotoGebruik {
 
 export async function fotoGebruik(): Promise<FotoGebruik> {
   const db = await getDb();
-  const som = (lijst: { blob?: Blob; beeld?: Blob }[]) => ({ aantal: lijst.length, bytes: lijst.reduce((s, x) => s + (x.blob?.size ?? x.beeld?.size ?? 0), 0) });
+  const som = (lijst: { blob?: Blob; beeld?: Blob }[]) => ({
+    aantal: lijst.length,
+    bytes: lijst.reduce((s, x) => s + (x.blob?.size ?? x.beeld?.size ?? 0), 0),
+  });
   const [fotos, training, wachtrij] = await Promise.all([db.getAll('fotos'), db.getAll('training'), db.getAll('aiWachtrij')]);
   return { fotos: som(fotos), training: som(training), wachtrij: som(wachtrij) };
 }

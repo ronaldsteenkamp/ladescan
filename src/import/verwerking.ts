@@ -37,14 +37,29 @@ export class ImportVerwerker {
         return {
           soort: 'voorbeeld',
           id: v.id,
-          voorbeeld: { bestand: v.bestand, scheiding: a.scheiding, heeftKop: a.heeftKop, kop: a.kop, eerste: a.regels.slice(0, 3), regels: a.regels.length, koppeling: a.koppeling },
+          voorbeeld: {
+            bestand: v.bestand,
+            scheiding: a.scheiding,
+            heeftKop: a.heeftKop,
+            kop: a.kop,
+            eerste: a.regels.slice(0, 3),
+            regels: a.regels.length,
+            koppeling: a.koppeling,
+          },
         };
       }
       const a = this.analyse;
       if (!a) return { soort: 'fout', id: v.id, fout: 'Kies eerst een bestand' };
       const resultaat = maakProducten(a, v.koppeling);
       const vergelijking = vergelijkImport(v.oud, resultaat.producten);
-      const rapport = maakRapport({ profiel: v.profiel, bestand: a.bestand, regels: a.regels.length, resultaat, vergelijking, vervangen: v.vervangen });
+      const rapport = maakRapport({
+        profiel: v.profiel,
+        bestand: a.bestand,
+        regels: a.regels.length,
+        resultaat,
+        vergelijking,
+        vervangen: v.vervangen,
+      });
       return { soort: 'klaar', id: v.id, rapport, vergelijking };
     } catch (e) {
       return { soort: 'fout', id: v.id, fout: e instanceof Error ? e.message : String(e) };

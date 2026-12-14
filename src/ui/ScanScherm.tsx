@@ -14,7 +14,16 @@ import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, type EanStand } fro
 import { meldFout } from '../lib/fouten';
 import { useQuery, vandaagNaam } from './common';
 import { ProductFormulier } from './product';
-import { AnderVakSheet, EanVraagKaart, LabelModus, ScanMeldingen, ScanPaneel, type AnderVak, type Banner, type EanVraag } from './scan/onderdelen';
+import {
+  AnderVakSheet,
+  EanVraagKaart,
+  LabelModus,
+  ScanMeldingen,
+  ScanPaneel,
+  type AnderVak,
+  type Banner,
+  type EanVraag,
+} from './scan/onderdelen';
 import { aiStaat } from '../lib/ai';
 import { Bewegingsmeter, maakFoto, middelpunt, pasToe, schatAfbeelding, type Afbeelding, type Punt } from '../lib/beeld';
 import { analyseerVakfoto, vervangZonderCode, type VakfotoResultaat } from '../lib/vakfoto';
@@ -28,7 +37,11 @@ import { moetOmdraaien } from '../lib/vakanalyse';
 const ZICHTBAAR_MS = 450;
 let bannerNr = 0;
 
-interface LaatsteFoto { res: VakfotoResultaat; afb: Afbeelding; ref?: Uint8ClampedArray }
+interface LaatsteFoto {
+  res: VakfotoResultaat;
+  afb: Afbeelding;
+  ref?: Uint8ClampedArray;
+}
 
 export function ScanScherm() {
   const inst = useInstellingen();
@@ -69,16 +82,24 @@ export function ScanScherm() {
     })();
   }, [tellingId]);
 
-  const tellingInfo = useQuery(async () => (tellingId ? (await tellingen()).find((t) => t.id === tellingId) : undefined), [tellingId], undefined);
+  const tellingInfo = useQuery(
+    async () => (tellingId ? (await tellingen()).find((t) => t.id === tellingId) : undefined),
+    [tellingId],
+    undefined,
+  );
   const alleenLezen = !!tellingInfo?.afgerond;
   const vakLijst = useQuery(() => (tellingId ? vakken(tellingId) : Promise.resolve([])), [tellingId], [] as Vak[]);
   const vak = vakLijst.find((v) => v.id === vakId);
   const vakDozen = useQuery(() => (vakId ? dozenInVak(vakId) : Promise.resolve([])), [vakId], [] as Doos[]);
-  const producten = useQuery(async () => {
-    const m = new Map<string, ProductInfo>();
-    for (const d of vakDozen) if (d.gtin && !m.has(d.gtin)) m.set(d.gtin, await getProduct(d.gtin));
-    return m;
-  }, [vakDozen], new Map());
+  const producten = useQuery(
+    async () => {
+      const m = new Map<string, ProductInfo>();
+      for (const d of vakDozen) if (d.gtin && !m.has(d.gtin)) m.set(d.gtin, await getProduct(d.gtin));
+      return m;
+    },
+    [vakDozen],
+    new Map(),
+  );
 
   // ---- Scanlus -------------------------------------------------------------
   const st = useRef({
@@ -152,7 +173,8 @@ export function ScanScherm() {
 
   async function verwerkGs1(data: Gs1Data, sleutel: string, hoeken: Punt[]) {
     const s = st.current;
-    const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
+    const tid = getInstellingen().actieveTellingId,
+      vid = getInstellingen().actiefVakId;
     if (!tid || !vid) return;
     s.bezig.add(sleutel);
     try {
@@ -192,7 +214,10 @@ export function ScanScherm() {
     const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
     for (const det of dets) {
       let r = s.parseCache.get(det.text);
-      if (!r) { r = parseCode(det.text); s.parseCache.set(det.text, r); }
+      if (!r) {
+        r = parseCode(det.text);
+        s.parseCache.set(det.text, r);
+      }
       if (!r.ok) continue;
       const data = r.data;
       const sleutel = boxKey(data);
@@ -200,7 +225,8 @@ export function ScanScherm() {
       if (sleutel) {
         const id = s.bekend.get(sleutel);
         const doos = id && id !== 'negeer' ? s.dozen.get(id) : undefined;
-        if (!id && !s.bezig.has(sleutel)) void verwerkGs1(data, sleutel, det.hoeken).catch((e) => meldFout('het registreren van een doosje', e));
+        if (!id && !s.bezig.has(sleutel))
+          void verwerkGs1(data, sleutel, det.hoeken).catch((e) => meldFout('het registreren van een doosje', e));
         item = {
           hoeken: det.hoeken,
           status: id === 'negeer' ? 'genegeerd' : (doos?.status ?? 'nieuw'),
@@ -212,8 +238,13 @@ export function ScanScherm() {
           s.dialoogOpen = s.vraagKomt = true;
           s.ean.set(data.gtin, { tot: Infinity, gezien: nu, weg: false });
           void product(data.gtin)
-            .then((p) => { signaal('vraag'); setEanVraag({ data, product: p }); })
-            .finally(() => { s.vraagKomt = false; });
+            .then((p) => {
+              signaal('vraag');
+              setEanVraag({ data, product: p });
+            })
+            .finally(() => {
+              s.vraagKomt = false;
+            });
         }
         item = { hoeken: det.hoeken, status: 'ean' };
       }
@@ -237,7 +268,17 @@ export function ScanScherm() {
     const zichtbaar = s.detecties.filter((x) => nu - x.t < 600 && s.parseCache.get(x.det.text)?.ok).map((x) => x.det.text);
     // Ook zonder leesbare codes (doosjes op hun kant): een foto als het beeld anders is dan de vorige vakfoto
     const nieuwBeeld = aiStaat() === 'aan' && (!s.foto?.ref || s.meter.verschilMet(s.foto.ref) > ANDER_BEELD);
-    if (moetVakfotoMaken({ nu, stilSinds: s.stilSinds, laatsteFoto: s.laatsteFoto, zichtbaar, geanalyseerd: s.geanalyseerd, handmatig: s.nuFoto, nieuwBeeld })) {
+    if (
+      moetVakfotoMaken({
+        nu,
+        stilSinds: s.stilSinds,
+        laatsteFoto: s.laatsteFoto,
+        zichtbaar,
+        geanalyseerd: s.geanalyseerd,
+        handmatig: s.nuFoto,
+        nieuwBeeld,
+      })
+    ) {
       s.nuFoto = false;
       void neemVakfoto(zichtbaar);
     }
@@ -246,7 +287,8 @@ export function ScanScherm() {
   async function neemVakfoto(zichtbaar: string[]) {
     const s = st.current;
     const video = videoRef.current;
-    const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
+    const tid = getInstellingen().actieveTellingId,
+      vid = getInstellingen().actiefVakId;
     const scanner = camRef.current.scanner;
     if (!video || !scanner || !tid || !vid) return;
     s.fotoBezig = true;
@@ -300,7 +342,12 @@ export function ScanScherm() {
         const d = z.doosId ? s.dozen.get(z.doosId) : undefined;
         if (z.doosId && !d) continue; // al omgedraaid en gescand, of verwijderd
         const [x, y, b, h] = z.box.map((v, i) => (v / 100) * (i % 2 === 0 ? f.res.breedte : f.res.hoogte));
-        const hoeken = [{ x, y }, { x: x + b, y }, { x: x + b, y: y + h }, { x, y: y + h }].map((q) => pasToe(f.afb, q));
+        const hoeken = [
+          { x, y },
+          { x: x + b, y },
+          { x: x + b, y: y + h },
+          { x, y: y + h },
+        ].map((q) => pasToe(f.afb, q));
         // aan de opdruk herkend: kader in de statuskleur; anders: omdraaien
         const herkend = d ? !moetOmdraaien(d) : !!z.herkend;
         items.push({ hoeken, status: herkend ? (d?.status ?? 'nieuw') : 'zonder_code' });
@@ -314,7 +361,10 @@ export function ScanScherm() {
     videoRef,
     scannerKeuze: inst.scanner,
     cameraId: inst.camera,
-    opDetecties: (dets) => { verwerk(dets); bewaakStilstand(); },
+    opDetecties: (dets) => {
+      verwerk(dets);
+      bewaakStilstand();
+    },
     opFrame: teken,
   });
   const camera = cam.camera;
@@ -335,7 +385,8 @@ export function ScanScherm() {
     if (!v) return;
     setEanVraag(undefined);
     st.current.ean.set(v.data.gtin, { tot: Date.now() + getInstellingen().eanCooldownMs, gezien: performance.now(), weg: false });
-    const tid = getInstellingen().actieveTellingId, vid = getInstellingen().actiefVakId;
+    const tid = getInstellingen().actieveTellingId,
+      vid = getInstellingen().actiefVakId;
     if (ja && tid && vid) {
       try {
         await voegEanToe(v.data, tid, vid, startStatus());
@@ -377,9 +428,11 @@ export function ScanScherm() {
       if (u.ok) {
         setInstellingen({ actiefVakId: u.vak.id });
         signaal('nieuw');
-        setFotoMelding(u.lade
-          ? `Lade ${u.lade}: ${u.nieuw ? 'nieuw vak' : 'verder in'} ${u.vak.naam}`
-          : `${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`);
+        setFotoMelding(
+          u.lade
+            ? `Lade ${u.lade}: ${u.nieuw ? 'nieuw vak' : 'verder in'} ${u.vak.naam}`
+            : `${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`,
+        );
         setLabelModus(false);
       } else {
         signaal('fout');
@@ -410,36 +463,53 @@ export function ScanScherm() {
         <canvas ref={canvasRef} class="overlay" />
 
         <div class="scan-boven">
-        <div class="scan-kop">
-          <button class="scan-vak" onClick={() => setVakKiezen(true)} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
-            <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
-            <I als={ChevronDown} maat={18} />
-          </button>
-          <p class={`scan-teller ${flits ? 'flits' : ''}`} key={flits} aria-live="polite">
-            <strong>{vakDozen.length}</strong> {vakDozen.length === 1 ? 'doosje' : 'doosjes'}
-            {aangebroken > 0 && <> · {aangebroken} aangebroken</>}
-            {zonderCodeOpen > 0 && <> · {zonderCodeOpen} zonder code</>}
-            {fotoBezig && <span class="scan-analyse" role="status"> · Analyseren…</span>}
-          </p>
-          {fotoBezig && <span class="voortgang" aria-hidden />}
-        </div>
+          <div class="scan-kop">
+            <button class="scan-vak" onClick={() => setVakKiezen(true)} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
+              <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
+              <I als={ChevronDown} maat={18} />
+            </button>
+            <p class={`scan-teller ${flits ? 'flits' : ''}`} key={flits} aria-live="polite">
+              <strong>{vakDozen.length}</strong> {vakDozen.length === 1 ? 'doosje' : 'doosjes'}
+              {aangebroken > 0 && <> · {aangebroken} aangebroken</>}
+              {zonderCodeOpen > 0 && <> · {zonderCodeOpen} zonder code</>}
+              {fotoBezig && (
+                <span class="scan-analyse" role="status">
+                  {' '}
+                  · Analyseren…
+                </span>
+              )}
+            </p>
+            {fotoBezig && <span class="voortgang" aria-hidden />}
+          </div>
 
-        <ScanMeldingen banners={banners} onBanner={verwijderBanner} zonderCodeOpen={zonderCodeOpen} omdraaien={inst.omdraaien}
-          heeftFoto={!!foto} onOmdraaien={() => foto && setBekijk(true)} melding={fotoMelding} onMelding={() => setFotoMelding(undefined)} />
-
+          <ScanMeldingen
+            banners={banners}
+            onBanner={verwijderBanner}
+            zonderCodeOpen={zonderCodeOpen}
+            omdraaien={inst.omdraaien}
+            heeftFoto={!!foto}
+            onOmdraaien={() => foto && setBekijk(true)}
+            melding={fotoMelding}
+            onMelding={() => setFotoMelding(undefined)}
+          />
         </div>
 
         {camFout && (
           <div class="camera-fout" role="alert">
             <I als={CameraOff} />
             <p>{camFout}</p>
-            <button class="knop" onClick={cam.opnieuw}>Opnieuw proberen</button>
+            <button class="knop" onClick={cam.opnieuw}>
+              Opnieuw proberen
+            </button>
           </div>
         )}
         {alleenLezen && !camFout && (
           <div class="camera-fout" role="status">
             <I als={Info} />
-            <p>“{tellingInfo?.naam}” is afgerond en kan niet meer worden gewijzigd. Heropen de telling of begin een nieuwe bij <a href="#/overzicht">Overzicht</a>.</p>
+            <p>
+              “{tellingInfo?.naam}” is afgerond en kan niet meer worden gewijzigd. Heropen de telling of begin een nieuwe bij{' '}
+              <a href="#/overzicht">Overzicht</a>.
+            </p>
           </div>
         )}
 
@@ -447,33 +517,73 @@ export function ScanScherm() {
         {eanVraag && <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />}
 
         <div class="scan-bediening">
-          <button class={`scan-knop ${fotoBezig ? 'bezig' : ''}`} onClick={() => { st.current.nuFoto = true; }} disabled={fotoBezig || !vakId} aria-label="Vakfoto maken">
+          <button
+            class={`scan-knop ${fotoBezig ? 'bezig' : ''}`}
+            onClick={() => {
+              st.current.nuFoto = true;
+            }}
+            disabled={fotoBezig || !vakId}
+            aria-label="Vakfoto maken"
+          >
             <I als={CameraIc} />
           </button>
           {foto && !fotoBezig ? (
             <button class="scan-duim" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
-              Vakfoto · <span class="mono">{foto.res.codes.length}</span> codes{foto.res.aiStatus === 'wacht' ? ' · wacht op verbinding' : ''}
+              Vakfoto · <span class="mono">{foto.res.codes.length}</span> codes
+              {foto.res.aiStatus === 'wacht' ? ' · wacht op verbinding' : ''}
             </button>
-          ) : <span class="scan-duim-ruimte">{scannerNaam && <span class="mono">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</span>}</span>}
+          ) : (
+            <span class="scan-duim-ruimte">
+              {scannerNaam && <span class="mono">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</span>}
+            </span>
+          )}
           {camera?.zaklamp ? (
             <button class={`scan-knop ${zaklampAan ? 'aan' : ''}`} onClick={zaklamp} aria-label="Zaklamp" aria-pressed={zaklampAan}>
               <I als={Flashlight} />
             </button>
-          ) : <span class="scan-knop-ruimte" />}
+          ) : (
+            <span class="scan-knop-ruimte" />
+          )}
         </div>
       </div>
 
-      <ScanPaneel open={paneelOpen} onWissel={() => setPaneelOpen(!paneelOpen)} dozen={vakDozen} producten={producten} onProduct={setProductEdit} />
+      <ScanPaneel
+        open={paneelOpen}
+        onWissel={() => setPaneelOpen(!paneelOpen)}
+        dozen={vakDozen}
+        producten={producten}
+        onProduct={setProductEdit}
+      />
 
       {anderVak && <AnderVakSheet vraag={anderVak} hierNaam={vak?.naam} onKies={kiesAnderVak} />}
-      {vakKiezen && tellingId && <VakKiezer tellingId={tellingId} onSluit={() => setVakKiezen(false)} onLabelScan={() => { setVakKiezen(false); setLabelModus(true); }} />}
+      {vakKiezen && tellingId && (
+        <VakKiezer
+          tellingId={tellingId}
+          onSluit={() => setVakKiezen(false)}
+          onLabelScan={() => {
+            setVakKiezen(false);
+            setLabelModus(true);
+          }}
+        />
+      )}
       {productEdit && <ProductFormulier product={productEdit} onKlaar={() => setProductEdit(undefined)} />}
       {bekijk && foto && (
         <FotoBekijker
           titel="Laatste vakfoto"
           blob={foto.res.beeld}
-          nummers={foto.res.codes.map((c) => { const m = middelpunt(c.hoeken); return { nr: c.nr, x: (m.x / foto.res.breedte) * 100, y: (m.y / foto.res.hoogte) * 100, status: statusVan(c.doosId), tekst: c.naam }; })}
-          kaders={foto.res.zonderCode.filter((z) => !z.doosId || vakDozen.some((d) => d.id === z.doosId)).map((z) => ({ box: z.box, label: z.naam, elastiek: z.elastiek }))}
+          nummers={foto.res.codes.map((c) => {
+            const m = middelpunt(c.hoeken);
+            return {
+              nr: c.nr,
+              x: (m.x / foto.res.breedte) * 100,
+              y: (m.y / foto.res.hoogte) * 100,
+              status: statusVan(c.doosId),
+              tekst: c.naam,
+            };
+          })}
+          kaders={foto.res.zonderCode
+            .filter((z) => !z.doosId || vakDozen.some((d) => d.id === z.doosId))
+            .map((z) => ({ box: z.box, label: z.naam, elastiek: z.elastiek }))}
           onSluit={() => setBekijk(false)}
         >
           {foto.res.melding && <p class="hint">{foto.res.melding}</p>}

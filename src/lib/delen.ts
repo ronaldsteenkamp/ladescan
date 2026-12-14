@@ -49,5 +49,10 @@ export async function deel(f: File, titel: string): Promise<void> {
 
 /** Veilige bestandsnaam uit de naam van de telling. */
 export function bestandsnaam(basis: string, deel: string): string {
-  return `${basis.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'telling'}-${deel}.csv`;
+  return `${
+    basis
+      .replace(/[^\p{L}\p{N} _-]+/gu, '')
+      .trim()
+      .replace(/\s+/g, '-') || 'telling'
+  }-${deel}.csv`;
 }

@@ -49,7 +49,10 @@ export function useCamera(o: CameraOpties): CameraStaat {
           stoppen();
           setFout(cameraFoutTekst({ name: 'CameraGestopt' }));
         });
-        if (stop) { cam.stop(); return; }
+        if (stop) {
+          cam.stop();
+          return;
+        }
         setCamera(cam);
         setFout(undefined);
         scanner = await Scanner.maak(cb.current.scannerKeuze);
@@ -90,7 +93,10 @@ export function useCamera(o: CameraOpties): CameraStaat {
     }
     const zichtbaarheid = () => {
       if (document.hidden) stoppen();
-      else if (stop) { stop = false; void start(); }
+      else if (stop) {
+        stop = false;
+        void start();
+      }
     };
     document.addEventListener('visibilitychange', zichtbaarheid);
     const ontgrendel = () => ontgrendelGeluid();
@@ -103,5 +109,14 @@ export function useCamera(o: CameraOpties): CameraStaat {
     };
   }, [o.scannerKeuze, o.cameraId, poging]);
 
-  return { camera, scanner: scannerRef.current, fout, scannerNaam, opnieuw: () => { setFout(undefined); setPoging((n) => n + 1); } };
+  return {
+    camera,
+    scanner: scannerRef.current,
+    fout,
+    scannerNaam,
+    opnieuw: () => {
+      setFout(undefined);
+      setPoging((n) => n + 1);
+    },
+  };
 }

@@ -17,11 +17,14 @@ import { LABEL_FORMATEN, type Scanner } from '../scan/scanner';
 import { werkbeeld } from './vakfoto';
 
 export type LabelUitkomst =
-  | { ok: true; vak: Vak; nieuw: boolean; bron: 'code' | 'ai'; tekst: string; lade?: string }
-  | { ok: false; fout: string };
+  { ok: true; vak: Vak; nieuw: boolean; bron: 'code' | 'ai'; tekst: string; lade?: string } | { ok: false; fout: string };
 
 export function normLabel(s: string): string {
-  return s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
+  return s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 /** Zoekt het vak met dit label of deze naam in de telling, of maakt het aan. */
@@ -50,6 +53,7 @@ export async function uitCode(tekst: string): Promise<{ sleutel: string; naam: s
     const p = await getProduct(r.data.gtin);
     return { sleutel: `gtin:${r.data.gtin}`, naam: p.onbekend ? `Vak GTIN ${r.data.gtin}` : p.naam };
   }
+  // eslint-disable-next-line no-control-regex -- stuurtekens uit gescande codes weghalen
   const schoon = tekst.replace(/[\u0000-\u001f]/g, ' ').trim();
   return { sleutel: `code:${schoon}`, naam: schoon.length <= 40 ? schoon : `${schoon.slice(0, 37)}…` };
 }

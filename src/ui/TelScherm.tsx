@@ -12,8 +12,13 @@ import { StripsWeergave } from './StripsWeergave';
 
 /** Eén aangebroken doosje tellen: foto van de strips, aantal controleren, opslaan. */
 export function TelSheet(props: {
-  doos: Doos; naam: string; vak: string; verpakking?: number;
-  volgende?: Doos; onVolgende: (id: string) => void; onSluit: () => void;
+  doos: Doos;
+  naam: string;
+  vak: string;
+  verpakking?: number;
+  volgende?: Doos;
+  onVolgende: (id: string) => void;
+  onSluit: () => void;
 }) {
   const d = props.doos;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -29,16 +34,28 @@ export function TelSheet(props: {
     if (!toonCamera) return;
     let stop = false;
     startCamera(videoRef.current!)
-      .then((c) => { if (stop) c.stop(); else { cam.current = c; setCamFout(undefined); } })
+      .then((c) => {
+        if (stop) c.stop();
+        else {
+          cam.current = c;
+          setCamFout(undefined);
+        }
+      })
       .catch((e) => setCamFout(cameraFoutTekst(e)));
-    return () => { stop = true; cam.current?.stop(); cam.current = undefined; };
+    return () => {
+      stop = true;
+      cam.current?.stop();
+      cam.current = undefined;
+    };
   }, [toonCamera]);
 
   // Bestaande stripfoto tonen bij twijfel/geteld
   useEffect(() => {
     const id = d.fotoIds?.slice().reverse()[0];
     if (!id || d.telStatus === 'wachtrij') return;
-    void getDb().then((db) => db.get('fotos', id)).then((f) => f?.soort === 'strips' && setEerdereFoto(f.blob));
+    void getDb()
+      .then((db) => db.get('fotos', id))
+      .then((f) => f?.soort === 'strips' && setEerdereFoto(f.blob));
   }, [d.id]);
 
   async function verwerk(bm: ImageBitmap) {
@@ -48,7 +65,12 @@ export function TelSheet(props: {
       setRes(r);
       if (r.uitslag) setAantal(r.uitslag.aantal);
     } catch (e) {
-      setRes({ aiStatus: 'fout', beeld: new Blob(), melding: `Tellen mislukt: ${(e as Error).message}. Vul het aantal met de hand in.`, duurMs: 0 });
+      setRes({
+        aiStatus: 'fout',
+        beeld: new Blob(),
+        melding: `Tellen mislukt: ${(e as Error).message}. Vul het aantal met de hand in.`,
+        duurMs: 0,
+      });
     } finally {
       setBezig(false);
     }
@@ -71,7 +93,18 @@ export function TelSheet(props: {
     else props.onSluit();
   }
 
-  const sub = <>{props.vak}{d.lot && <> · lot <span class="mono">{d.lot}</span></>}{props.verpakking ? <> · verpakking {props.verpakking} st</> : null}</>;
+  const sub = (
+    <>
+      {props.vak}
+      {d.lot && (
+        <>
+          {' '}
+          · lot <span class="mono">{d.lot}</span>
+        </>
+      )}
+      {props.verpakking ? <> · verpakking {props.verpakking} st</> : null}
+    </>
+  );
 
   return (
     <Sheet titel={props.naam} sub={sub} onSluit={props.onSluit}>
@@ -83,8 +116,13 @@ export function TelSheet(props: {
             {camFout && <p class="cam-fout">{camFout}</p>}
           </div>
           <div class="knoppen">
-            <button class="knop-tweede" onClick={foto} disabled={!!camFout}><I als={CameraIc} /> Foto maken</button>
-            <label class="knop-tekst">Foto kiezen<input type="file" accept="image/*" onChange={uitBestand} hidden /></label>
+            <button class="knop-tweede" onClick={foto} disabled={!!camFout}>
+              <I als={CameraIc} /> Foto maken
+            </button>
+            <label class="knop-tekst">
+              Foto kiezen
+              <input type="file" accept="image/*" onChange={uitBestand} hidden />
+            </label>
           </div>
           {eerdereFoto && (
             <details class="uitklap-tekst">
@@ -94,28 +132,58 @@ export function TelSheet(props: {
           )}
         </>
       )}
-      {bezig && <p class="bezig" role="status"><span class="bezig-streep" aria-hidden />Tellen…</p>}
+      {bezig && (
+        <p class="bezig" role="status">
+          <span class="bezig-streep" aria-hidden />
+          Tellen…
+        </p>
+      )}
       {res && (
         <>
           <StripsWeergave res={res} />
-          <button class="knop-tekst" onClick={() => setRes(undefined)}>Opnieuw fotograferen</button>
+          <button class="knop-tekst" onClick={() => setRes(undefined)}>
+            Opnieuw fotograferen
+          </button>
         </>
       )}
 
-      <label class="aantal-veld" for="tel-aantal">Resterend aantal</label>
+      <label class="aantal-veld" for="tel-aantal">
+        Resterend aantal
+      </label>
       <div class="stapper">
-        <button type="button" class="stap" onClick={() => setAantal(Math.max(0, (aantal ?? 0) - 1))} aria-label="Eén minder"><I als={Minus} /></button>
-        <input id="tel-aantal" type="number" inputMode="numeric" min={0} value={aantal ?? ''}
-          onInput={(e) => { const v = e.currentTarget.value; setAantal(v === '' ? undefined : Math.max(0, Math.round(Number(v)))); }} />
-        <button type="button" class="stap" onClick={() => setAantal((aantal ?? 0) + 1)} aria-label="Eén meer"><I als={Plus} /></button>
+        <button type="button" class="stap" onClick={() => setAantal(Math.max(0, (aantal ?? 0) - 1))} aria-label="Eén minder">
+          <I als={Minus} />
+        </button>
+        <input
+          id="tel-aantal"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          value={aantal ?? ''}
+          onInput={(e) => {
+            const v = e.currentTarget.value;
+            setAantal(v === '' ? undefined : Math.max(0, Math.round(Number(v))));
+          }}
+        />
+        <button type="button" class="stap" onClick={() => setAantal((aantal ?? 0) + 1)} aria-label="Eén meer">
+          <I als={Plus} />
+        </button>
       </div>
       <button class="knop" disabled={aantal === undefined} onClick={() => void opslaan(true)}>
         {props.volgende ? 'Opslaan, volgende' : 'Aantal opslaan'}
       </button>
       <div class="knoppen knoppen-tekst">
-        <button class="knop-tekst" onClick={() => void nietTeTellen(d.id).then(props.onSluit)}>Niet te tellen</button>
-        {d.telStatus !== 'wachtrij' && <button class="knop-tekst" onClick={() => void opnieuwTellen(d.id).then(props.onSluit)}>Terug naar te tellen</button>}
-        <button class="knop-tekst" onClick={() => void zetHandmatig(d.id, 'vol').then(props.onSluit)}>Toch vol</button>
+        <button class="knop-tekst" onClick={() => void nietTeTellen(d.id).then(props.onSluit)}>
+          Niet te tellen
+        </button>
+        {d.telStatus !== 'wachtrij' && (
+          <button class="knop-tekst" onClick={() => void opnieuwTellen(d.id).then(props.onSluit)}>
+            Terug naar te tellen
+          </button>
+        )}
+        <button class="knop-tekst" onClick={() => void zetHandmatig(d.id, 'vol').then(props.onSluit)}>
+          Toch vol
+        </button>
       </div>
     </Sheet>
   );

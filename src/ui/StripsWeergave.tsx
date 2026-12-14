@@ -10,7 +10,8 @@ export function StripsWeergave({ res }: { res: StripsResultaat }) {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [res.beeld]);
-  const a = res.antwoord, u = res.uitslag;
+  const a = res.antwoord,
+    u = res.uitslag;
   return (
     <div class="strips-weergave">
       {url && <img src={url} alt="Foto van de strips" />}
@@ -24,13 +25,30 @@ export function StripsWeergave({ res }: { res: StripsResultaat }) {
             {a.strips.map((s, i) => (
               <li key={i}>
                 <span>Strip {i + 1}</span>
-                <span class="kuipjes" aria-hidden>{'●'.repeat(Math.min(s.gevuld, 40))}<span class="leeg-kuipje">{'○'.repeat(Math.min(s.totaal_kuipjes - s.gevuld, 40))}</span></span>
-                <span class="mono">{s.gevuld}/{s.totaal_kuipjes}</span>
+                <span class="kuipjes" aria-hidden>
+                  {'●'.repeat(Math.min(s.gevuld, 40))}
+                  <span class="leeg-kuipje">{'○'.repeat(Math.min(s.totaal_kuipjes - s.gevuld, 40))}</span>
+                </span>
+                <span class="mono">
+                  {s.gevuld}/{s.totaal_kuipjes}
+                </span>
               </li>
             ))}
-            {a.los > 0 && <li><span>Los</span><span class="kuipjes" aria-hidden>{'●'.repeat(Math.min(a.los, 40))}</span><span class="mono">{a.los}</span></li>}
+            {a.los > 0 && (
+              <li>
+                <span>Los</span>
+                <span class="kuipjes" aria-hidden>
+                  {'●'.repeat(Math.min(a.los, 40))}
+                </span>
+                <span class="mono">{a.los}</span>
+              </li>
+            )}
           </ul>
-          {u.waarschuwingen.map((w) => <Melding key={w} soort="twijfel">{w}</Melding>)}
+          {u.waarschuwingen.map((w) => (
+            <Melding key={w} soort="twijfel">
+              {w}
+            </Melding>
+          ))}
         </>
       )}
       {res.melding && <p class="hint">{res.melding}</p>}

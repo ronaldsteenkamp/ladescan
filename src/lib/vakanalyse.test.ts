@@ -2,10 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { controleer } from './aiSchema';
 import type { ProductInfo } from './products';
 import type { Doos } from './types';
-import { kiesTeVervangen, matchProduct, nieuweZonderCode, oordeelNaarStatus, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
+import {
+  kiesTeVervangen,
+  matchProduct,
+  nieuweZonderCode,
+  oordeelNaarStatus,
+  verwerkOordeel,
+  zonderCodeSleutel,
+  type ZonderCodeVondst,
+} from './vakanalyse';
 
 const doos = (p: Partial<Doos> = {}): Doos => ({
-  id: 'd1', tellingId: 't', vakId: 'v', soort: 'gs1', status: 'nieuw', telStatus: 'niet_nodig', gescand: 1, ...p,
+  id: 'd1',
+  tellingId: 't',
+  vakId: 'v',
+  soort: 'gs1',
+  status: 'nieuw',
+  telStatus: 'niet_nodig',
+  gescand: 1,
+  ...p,
 });
 const prod = (p: Partial<ProductInfo>): ProductInfo => ({ gtin: '0', naam: '', onbekend: false, handmatig: false, ...p });
 
@@ -50,14 +65,25 @@ describe('zonder-code koppelen', () => {
     expect(matchProduct({ rvg: '12345' }, PRODUCTEN)?.zi).toBe('33333333');
   });
   it('via naam + sterkte + verpakking', () => {
-    expect(matchProduct({ naam: 'Ferrofumaraat Auro', sterkte: '200 mg', verpakking: '30 tabletten' }, PRODUCTEN)?.gtin).toBe('08712755205983');
+    expect(matchProduct({ naam: 'Ferrofumaraat Auro', sterkte: '200 mg', verpakking: '30 tabletten' }, PRODUCTEN)?.gtin).toBe(
+      '08712755205983',
+    );
     expect(matchProduct({ naam: 'Ferrofumaraat Auro', sterkte: '100 mg' }, PRODUCTEN)).toBeUndefined();
     expect(matchProduct({ naam: '' }, PRODUCTEN)).toBeUndefined();
   });
 });
 
 describe('zonder-code ontdubbelen', () => {
-  const item = { box: [0, 0, 10, 10], naam: 'X', sterkte: '', verpakking: '', rvg: '1', elastiek: false, zekerheid: 0.8, product_zekerheid: 0.8 };
+  const item = {
+    box: [0, 0, 10, 10],
+    naam: 'X',
+    sterkte: '',
+    verpakking: '',
+    rvg: '1',
+    elastiek: false,
+    zekerheid: 0.8,
+    product_zekerheid: 0.8,
+  };
   const v = (sleutel: string): ZonderCodeVondst => ({ item, sleutel });
   const sleutelVan = (d: Doos) => zonderCodeSleutel(d);
 
@@ -92,10 +118,21 @@ describe('omgedraaid doosje vervangen', () => {
 
 describe('antwoord controleren', () => {
   it('box moet 4 getallen in procenten zijn', () => {
-    const a = { doosjes_met_nummer: [], doosjes_zonder_code: [{ box: [1, 2, 3], naam: '', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.5, product_zekerheid: 0.5 }], lade_label: '', andere_ladelabels: [], opmerking: '' };
+    const a = {
+      doosjes_met_nummer: [],
+      doosjes_zonder_code: [
+        { box: [1, 2, 3], naam: '', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.5, product_zekerheid: 0.5 },
+      ],
+      lade_label: '',
+      andere_ladelabels: [],
+      opmerking: '',
+    };
     expect(controleer('vak', a).length).toBe(1);
   });
   it('strips: gevuld niet meer dan totaal', () => {
-    expect(controleer('strips', { strips: [{ totaal_kuipjes: 10, gevuld: 11 }], los: 0, totaal_gevuld: 11, zekerheid: 0.9, opmerking: '' }).length).toBe(1);
+    expect(
+      controleer('strips', { strips: [{ totaal_kuipjes: 10, gevuld: 11 }], los: 0, totaal_gevuld: 11, zekerheid: 0.9, opmerking: '' })
+        .length,
+    ).toBe(1);
   });
 });

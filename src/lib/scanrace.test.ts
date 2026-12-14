@@ -10,8 +10,19 @@ import { pasAnalyseToe, vervangZonderCode } from './vakfoto';
 import { importeerProducten } from './products';
 import type { VakAntwoord } from './aiSchema';
 
-const code = (sn: string): Gs1Data => { const r = parseCode(`0108712755205976` + `21${sn}${GS}17310600`); if (!r.ok) throw new Error(); return r.data; };
-const antwoord = (o: Partial<VakAntwoord>): VakAntwoord => ({ doosjes_met_nummer: [], doosjes_zonder_code: [], lade_label: '', andere_ladelabels: [], opmerking: '', ...o });
+const code = (sn: string): Gs1Data => {
+  const r = parseCode(`0108712755205976` + `21${sn}${GS}17310600`);
+  if (!r.ok) throw new Error();
+  return r.data;
+};
+const antwoord = (o: Partial<VakAntwoord>): VakAntwoord => ({
+  doosjes_met_nummer: [],
+  doosjes_zonder_code: [],
+  lade_label: '',
+  andere_ladelabels: [],
+  opmerking: '',
+  ...o,
+});
 
 beforeEach(resetDbForTests);
 
@@ -40,7 +51,16 @@ describe('dubbele tellingen', () => {
 
   it('twee vakfoto-analyses tegelijk met hetzelfde doosje zonder code: maar één doosje', async () => {
     const { t, a } = await opzet();
-    const zc = { box: [10, 10, 20, 20], naam: 'Iets', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.9, product_zekerheid: 0.1 };
+    const zc = {
+      box: [10, 10, 20, 20],
+      naam: 'Iets',
+      sterkte: '',
+      verpakking: '',
+      rvg: '',
+      elastiek: false,
+      zekerheid: 0.9,
+      product_zekerheid: 0.1,
+    };
     await Promise.all([
       pasAnalyseToe(antwoord({ doosjes_zonder_code: [zc] }), {}, { tellingId: t.id, vakId: a.id }),
       pasAnalyseToe(antwoord({ doosjes_zonder_code: [zc] }), {}, { tellingId: t.id, vakId: a.id }),
@@ -56,7 +76,11 @@ describe('verdwijnende of terugkomende doosjes', () => {
     if (u.soort !== 'nieuw') throw new Error();
     await Promise.all([
       verplaatsDoos(u.doos.id, b.id),
-      pasAnalyseToe(antwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: true, zekerheid: 0.95 }] }), { 1: u.doos.id }, { tellingId: t.id, vakId: a.id }),
+      pasAnalyseToe(
+        antwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: true, zekerheid: 0.95 }] }),
+        { 1: u.doos.id },
+        { tellingId: t.id, vakId: a.id },
+      ),
     ]);
     const d = (await getDb()).get('dozen', u.doos.id);
     expect(await d).toMatchObject({ vakId: b.id, status: 'aangebroken', telStatus: 'wachtrij' });
@@ -67,14 +91,27 @@ describe('verdwijnende of terugkomende doosjes', () => {
     const u = await registreerScan(code('SN1'), t.id, a.id);
     if (u.soort !== 'nieuw') throw new Error();
     await verwijderDoos(u.doos.id);
-    await pasAnalyseToe(antwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9 }] }), { 1: u.doos.id }, { tellingId: t.id, vakId: a.id });
+    await pasAnalyseToe(
+      antwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9 }] }),
+      { 1: u.doos.id },
+      { tellingId: t.id, vakId: a.id },
+    );
     expect(await dozenInTelling(t.id)).toHaveLength(0);
   });
 
   it('twee codes van hetzelfde product vervangen tegelijk elk een ander omgedraaid doosje', async () => {
     const { t, a } = await opzet();
     await importeerProducten([{ gtin: '08712755205976', naam: 'Iets 30 tabl', zi: '12345678' }], true);
-    const zc = (x: number) => ({ box: [x, 10, 10, 10], naam: 'Iets', sterkte: '', verpakking: '', rvg: '', elastiek: false, zekerheid: 0.9, product_zekerheid: 0.1 });
+    const zc = (x: number) => ({
+      box: [x, 10, 10, 10],
+      naam: 'Iets',
+      sterkte: '',
+      verpakking: '',
+      rvg: '',
+      elastiek: false,
+      zekerheid: 0.9,
+      product_zekerheid: 0.1,
+    });
     await pasAnalyseToe(antwoord({ doosjes_zonder_code: [zc(10), zc(50)] }), {}, { tellingId: t.id, vakId: a.id });
     expect((await dozenInTelling(t.id)).length).toBe(2);
     const p = { gtin: '08712755205976', naam: 'Iets 30 tabl', zi: '12345678', onbekend: false, handmatig: false };

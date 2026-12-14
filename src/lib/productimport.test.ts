@@ -19,7 +19,13 @@ describe('CSV: ongeldige en dubbele GTIN’s, eenheid', () => {
     expect(r.overgeslagen[1]).toMatchObject({ regel: 2 });
     expect(r.overgeslagen[1].reden).toContain('regel 4');
   });
-  it.each([['ST', 'stuks'], ['ml', 'ml'], ['GR', 'g'], ['', undefined], ['doos', undefined]])('eenheid %s', (inv, uit) => {
+  it.each([
+    ['ST', 'stuks'],
+    ['ml', 'ml'],
+    ['GR', 'g'],
+    ['', undefined],
+    ['doos', undefined],
+  ])('eenheid %s', (inv, uit) => {
     expect(normEenheid(inv)).toBe(uit);
   });
 });
@@ -36,8 +42,25 @@ describe('vergelijken met de vorige import', () => {
     const csv = `GTIN;Naam\n${a.gtin};A\nabc;X\n${a.gtin};A2\n${b.gtin};`;
     const an = analyseer(csv);
     const resultaat = maakProducten(an, an.koppeling);
-    const r = maakRapport({ profiel: 'csv', bestand: 't.csv', regels: an.regels.length, resultaat, vergelijking: vergelijkImport([c], resultaat.producten), vervangen: true, datum: 1 });
-    expect(r).toMatchObject({ regels: 4, ingelezen: 1, nieuw: 1, vervallen: 1, ongeldigeGtin: 1, dubbeleGtin: 1, overgeslagen: 1, volledig: false });
+    const r = maakRapport({
+      profiel: 'csv',
+      bestand: 't.csv',
+      regels: an.regels.length,
+      resultaat,
+      vergelijking: vergelijkImport([c], resultaat.producten),
+      vervangen: true,
+      datum: 1,
+    });
+    expect(r).toMatchObject({
+      regels: 4,
+      ingelezen: 1,
+      nieuw: 1,
+      vervallen: 1,
+      ongeldigeGtin: 1,
+      dubbeleGtin: 1,
+      overgeslagen: 1,
+      volledig: false,
+    });
   });
   it('taxe ouder dan 45 dagen is verouderd', () => {
     const dag = 86_400_000;
@@ -58,7 +81,9 @@ describe('conflicten met handmatige aanvullingen', () => {
   it('import gebruiken haalt de botsende velden weg', () => {
     const conf = vindConflict(edit, a)!;
     expect(kiesImport(edit, conf)).toMatchObject({ gtin: a.gtin, verpakking: 50 });
-    expect(kiesImport({ gtin: a.gtin, naam: 'x', bijgewerkt: 1 }, vindConflict({ gtin: a.gtin, naam: 'x', bijgewerkt: 1 }, a)!)).toBeUndefined();
+    expect(
+      kiesImport({ gtin: a.gtin, naam: 'x', bijgewerkt: 1 }, vindConflict({ gtin: a.gtin, naam: 'x', bijgewerkt: 1 }, a)!),
+    ).toBeUndefined();
   });
   it('eigen gegevens houden: conflict weg tot de import weer verandert', () => {
     const gehouden = kiesHandmatig(edit, a);
@@ -87,6 +112,8 @@ describe('importverwerking (zoals in de Web Worker)', () => {
     expect(duur).toBeLessThan(5000);
   });
   it('zonder bestand eerst: nette fout', () => {
-    expect(new ImportVerwerker().verwerk({ soort: 'maak', id: 1, koppeling: {}, oud: [], vervangen: true, profiel: 'csv' }).soort).toBe('fout');
+    expect(new ImportVerwerker().verwerk({ soort: 'maak', id: 1, koppeling: {}, oud: [], vervangen: true, profiel: 'csv' }).soort).toBe(
+      'fout',
+    );
   });
 });

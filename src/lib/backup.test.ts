@@ -7,7 +7,11 @@ import { bewaarProductEdit, getProduct } from './products';
 import { GS, parseCode } from './gs1';
 import { getInstellingen, setInstellingen } from './settings';
 
-const data = (sn: string) => { const r = parseCode(`0108712755205976` + `21${sn}${GS}17310600`); if (!r.ok) throw new Error(); return r.data; };
+const data = (sn: string) => {
+  const r = parseCode(`0108712755205976` + `21${sn}${GS}17310600`);
+  if (!r.ok) throw new Error();
+  return r.data;
+};
 
 beforeEach(async () => {
   await resetDbForTests();

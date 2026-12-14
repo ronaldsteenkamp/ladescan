@@ -28,14 +28,20 @@ export function vergelijkImport(oud: Iterable<Product>, nieuw: Product[]): Impor
   const oudPerGtin = new Map<string, Product>();
   for (const p of oud) oudPerGtin.set(p.gtin, p);
   const schrijven: Product[] = [];
-  let n = 0, g = 0, o = 0;
+  let n = 0,
+    g = 0,
+    o = 0;
   const inNieuw = new Set<string>();
   for (const p of nieuw) {
     inNieuw.add(p.gtin);
     const vorig = oudPerGtin.get(p.gtin);
-    if (!vorig) { n++; schrijven.push(p); }
-    else if (!zelfdeProduct(vorig, p)) { g++; schrijven.push(p); }
-    else o++;
+    if (!vorig) {
+      n++;
+      schrijven.push(p);
+    } else if (!zelfdeProduct(vorig, p)) {
+      g++;
+      schrijven.push(p);
+    } else o++;
   }
   const vervallen = [...oudPerGtin.keys()].filter((k) => !inNieuw.has(k));
   return { schrijven, nieuw: n, gewijzigd: g, ongewijzigd: o, vervallen };

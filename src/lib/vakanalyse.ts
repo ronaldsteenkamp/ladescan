@@ -5,7 +5,10 @@ import type { DoosZonderCodeT } from './aiSchema';
 import type { ProductInfo } from './products';
 import type { Doos, DoosStatus } from './types';
 
-export interface Oordeel { elastiek: boolean; zekerheid: number }
+export interface Oordeel {
+  elastiek: boolean;
+  zekerheid: number;
+}
 
 export function oordeelNaarStatus(o: Oordeel, drempel: number): DoosStatus {
   if (o.zekerheid < drempel) return 'twijfel';
@@ -30,11 +33,19 @@ export function verwerkOordeel(d: Doos, o: Oordeel, drempel: number): Partial<Do
 // ---- Doosjes zonder code koppelen aan producten --------------------------------------
 
 export function normRvgCijfers(s?: string): string {
-  return (s ?? '').toUpperCase().replace(/^RVG\s*/, '').replace(/[^A-Z0-9]/g, '');
+  return (s ?? '')
+    .toUpperCase()
+    .replace(/^RVG\s*/, '')
+    .replace(/[^A-Z0-9]/g, '');
 }
 
 function woorden(s: string): string[] {
-  return s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !/^\d+$/.test(w));
+  return s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w));
 }
 
 function getallen(s?: string): number[] {
@@ -52,7 +63,10 @@ function uniek(kandidaten: ProductInfo[]): ProductInfo | undefined {
  * Zoekt het product bij wat de AI van een doosje las: voorkeur RVG-nummer,
  * anders naam + sterkte + verpakkingsgrootte. Alleen bij een unieke match.
  */
-export function matchProduct(g: { naam?: string; sterkte?: string; verpakking?: string; rvg?: string }, producten: ProductInfo[]): ProductInfo | undefined {
+export function matchProduct(
+  g: { naam?: string; sterkte?: string; verpakking?: string; rvg?: string },
+  producten: ProductInfo[],
+): ProductInfo | undefined {
   const aantal = getallen(g.verpakking)[0];
   const rvg = normRvgCijfers(g.rvg);
   if (rvg) {
@@ -87,7 +101,11 @@ export function zonderCodeSleutel(d: { gtin?: string; gelezen?: { naam?: string;
   return w.length ? `naam:${w.slice(0, 2).join(' ')}` : 'onbekend';
 }
 
-export interface ZonderCodeVondst { item: DoosZonderCodeT; product?: ProductInfo; sleutel: string }
+export interface ZonderCodeVondst {
+  item: DoosZonderCodeT;
+  product?: ProductInfo;
+  sleutel: string;
+}
 
 /**
  * Ontdubbelen: per vak en product geldt het hoogste aantal dat in één foto is gezien.

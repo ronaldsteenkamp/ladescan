@@ -16,7 +16,10 @@ function aaneen(deel: string): string {
 export function normLadeBereik(invoer?: string): string | undefined {
   const s = (invoer ?? '').trim().replace(/^lade\s+/i, '');
   if (!s) return undefined;
-  const delen = s.split(SCHEIDING).map((d) => aaneen(d.trim())).filter(Boolean);
+  const delen = s
+    .split(SCHEIDING)
+    .map((d) => aaneen(d.trim()))
+    .filter(Boolean);
   if (delen.length === 0 || delen.length > 2) return undefined;
   if (!delen.every((d) => /^\p{L}{1,6}$/u.test(d))) return undefined;
   return delen.map((d) => d.toUpperCase()).join('–');

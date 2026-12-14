@@ -9,13 +9,28 @@ function Velden({ r }: { r: Gs1Result }) {
   const d = r.data;
   return (
     <dl class="fields">
-      <dt>Type</dt><dd>{d.type === 'gs1' ? 'GS1 DataMatrix' : 'EAN (zonder serienummer)'}</dd>
-      <dt>GTIN</dt><dd>{d.gtin}</dd>
-      <dt>Serienummer</dt><dd>{d.serial ?? '—'}</dd>
-      <dt>Lot</dt><dd>{d.lot ?? '—'}</dd>
-      <dt>Vervaldatum</dt><dd>{formatExpiry(d.expiry, true)}</dd>
-      {d.nhrn && (<><dt>NHRN (AI {d.nhrn.ai})</dt><dd>{d.nhrn.value}</dd></>)}
-      {d.warnings.length > 0 && (<><dt>Let op</dt><dd>{d.warnings.join('; ')}</dd></>)}
+      <dt>Type</dt>
+      <dd>{d.type === 'gs1' ? 'GS1 DataMatrix' : 'EAN (zonder serienummer)'}</dd>
+      <dt>GTIN</dt>
+      <dd>{d.gtin}</dd>
+      <dt>Serienummer</dt>
+      <dd>{d.serial ?? '—'}</dd>
+      <dt>Lot</dt>
+      <dd>{d.lot ?? '—'}</dd>
+      <dt>Vervaldatum</dt>
+      <dd>{formatExpiry(d.expiry, true)}</dd>
+      {d.nhrn && (
+        <>
+          <dt>NHRN (AI {d.nhrn.ai})</dt>
+          <dd>{d.nhrn.value}</dd>
+        </>
+      )}
+      {d.warnings.length > 0 && (
+        <>
+          <dt>Let op</dt>
+          <dd>{d.warnings.join('; ')}</dd>
+        </>
+      )}
     </dl>
   );
 }
@@ -51,7 +66,9 @@ export function Gs1Proef() {
       {foto && <p>{foto.length} codes gevonden.</p>}
       {foto?.map((f, i) => (
         <div class="kaart" key={i}>
-          <small class="muted">{f.format} · {f.tekst.replaceAll(GS, '<GS>')}</small>
+          <small class="muted">
+            {f.format} · {f.tekst.replaceAll(GS, '<GS>')}
+          </small>
           <Velden r={parseCode(f.tekst)} />
         </div>
       ))}

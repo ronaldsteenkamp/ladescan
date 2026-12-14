@@ -4,7 +4,6 @@
  * Licht is de standaard; donker volgt het systeem, of wordt geforceerd met .thema-donker (scanscherm, stijlgids).
  */
 
-
 :root {
   /* ---- Typografie ---- */
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -27,8 +26,8 @@
   --r-5: 20px;
   --r-6: 24px;
   --r-8: 32px;
-  --rand: 16px;          /* zijmarge van een scherm */
-  --raak: 44px;          /* minimaal aanraakdoel */
+  --rand: 16px; /* zijmarge van een scherm */
+  --raak: 44px; /* minimaal aanraakdoel */
   --knop-h: 48px;
   --tab-h: 56px;
 
@@ -47,12 +46,12 @@
 :root,
 .thema-licht {
   color-scheme: light;
-  --papier: #f7f6f3;         /* achtergrond */
-  --vlak: #fcfbf9;           /* rijen, velden, sheets */
-  --vlak-2: #efede8;         /* ingedrukt, segment-achtergrond */
+  --papier: #f7f6f3; /* achtergrond */
+  --vlak: #fcfbf9; /* rijen, velden, sheets */
+  --vlak-2: #efede8; /* ingedrukt, segment-achtergrond */
   --tekst: #1c1c1a;
-  --tekst-2: #5c5b56;        /* metadata (7:1 op papier) */
-  --tekst-3: #75736c;        /* hints, iconen (4.6:1) */
+  --tekst-2: #5c5b56; /* metadata (7:1 op papier) */
+  --tekst-3: #75736c; /* hints, iconen (4.6:1) */
   --lijn: #e2e0da;
   --lijn-sterk: #c9c6bd;
 
@@ -68,9 +67,9 @@
   --binnenkort-zacht: #fbeee2;
   --aangebroken: #3e5c76;
   --aangebroken-zacht: #e6ecf1;
-  --twijfel: #e0b23c;        /* okergeel vlak */
-  --op-twijfel: #2b2000;     /* donkere tekst op oker */
-  --twijfel-tekst: #7a5600;  /* okertekst op papier */
+  --twijfel: #e0b23c; /* okergeel vlak */
+  --op-twijfel: #2b2000; /* donkere tekst op oker */
+  --twijfel-tekst: #7a5600; /* okertekst op papier */
   --zonder-code: #6b6a64;
 
   --sluier: rgba(28, 28, 26, 0.42);

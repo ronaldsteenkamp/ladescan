@@ -34,9 +34,18 @@ describe('databasemigraties', () => {
 
   it('nieuwe database krijgt alle stores van de huidige versie', async () => {
     const db = await openLadescanDb(nieuweNaam());
-    expect([...db.objectStoreNames].sort()).toEqual(
-      ['aiWachtrij', 'dozen', 'fotos', 'meta', 'productEdits', 'producten', 'tellingen', 'training', 'vakken', 'voorraad'],
-    );
+    expect([...db.objectStoreNames].sort()).toEqual([
+      'aiWachtrij',
+      'dozen',
+      'fotos',
+      'meta',
+      'productEdits',
+      'producten',
+      'tellingen',
+      'training',
+      'vakken',
+      'voorraad',
+    ]);
     expect([...db.transaction('fotos').store.indexNames].sort()).toEqual(['telling', 'vak']);
     expect([...db.transaction('dozen').store.indexNames].sort()).toEqual(['sleutel', 'telling', 'vak']);
     db.close();
@@ -48,7 +57,17 @@ describe('databasemigraties', () => {
     expect(v1.objectStoreNames.contains('meta')).toBe(false);
     await v1.put('tellingen', { id: 't1', naam: 'Oude telling', gemaakt: 1 });
     await v1.put('vakken', { id: 'v1', tellingId: 't1', naam: 'Lade A – vak 1', volgorde: 0, gemaakt: 1 });
-    await v1.put('dozen', { id: 'd1', tellingId: 't1', vakId: 'v1', soort: 'gs1', gtin: '08712755205976', sleutel: 'x|1', status: 'vol', telStatus: 'niet_nodig', gescand: 1 });
+    await v1.put('dozen', {
+      id: 'd1',
+      tellingId: 't1',
+      vakId: 'v1',
+      soort: 'gs1',
+      gtin: '08712755205976',
+      sleutel: 'x|1',
+      status: 'vol',
+      telStatus: 'niet_nodig',
+      gescand: 1,
+    });
     await v1.put('fotos', { id: 'f1', tellingId: 't1', vakId: 'v1', gemaakt: 1, soort: 'vak', blob: new Blob(['x']) });
     await v1.put('productEdits', { gtin: '08712755205976', naam: 'Zelf', bijgewerkt: 1 });
     v1.close();
