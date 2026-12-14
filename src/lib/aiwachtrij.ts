@@ -25,7 +25,7 @@ export function isAanDeBeurt(t: AiTaak, nu: number): boolean {
   return t.status !== 'mislukt' && (t.volgendePoging ?? 0) <= nu;
 }
 
-/** Zet een taak in de wachtrij. Geeft false als de wachtrij vol is. */
+/** Zet een taak in de wachtrij. Geeft false als de wachtrij vol is of de foto niet bewaard kan worden. */
 export async function zetInWachtrij(taak: AiTaak): Promise<boolean> {
   const db = await getDb();
   const tx = db.transaction('aiWachtrij', 'readwrite');
@@ -35,8 +35,14 @@ export async function zetInWachtrij(taak: AiTaak): Promise<boolean> {
     logRegel('waarschuwing', `AI-wachtrij vol (${n}); vakfoto niet in de wachtrij gezet`);
     return false;
   }
-  await tx.store.put({ status: 'wacht', ...taak });
-  await tx.done;
+  try {
+    await tx.store.put({ status: 'wacht', ...taak });
+    await tx.done;
+  } catch (e) {
+    // bijv. Safari in privémodus: geen foto's (Blob) in IndexedDB
+    logRegel('waarschuwing', `Vakfoto niet in de wachtrij gezet: ${foutTekst(e)}`);
+    return false;
+  }
   dataChanged();
   return true;
 }

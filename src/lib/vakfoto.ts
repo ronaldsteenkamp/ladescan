@@ -12,6 +12,7 @@ import { alleProducten, getProduct, type ProductInfo } from './products';
 import { getInstellingen } from './settings';
 import type { AiTaak, Doos, Foto } from './types';
 import { zetInWachtrij as wachtrijToevoegen } from './aiwachtrij';
+import { bewaarFoto } from './fotobewaren';
 import { leesVakNaam, normLadeBereik, vakNaam } from './lade';
 import { kiesTeVervangen, matchProduct, nieuweZonderCode, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
 import type { Detectie, Scanner } from '../scan/scanner';
@@ -280,8 +281,7 @@ export async function analyseerVakfoto(
       }),
       aiStatus: 'wacht',
     };
-    await db.put('fotos', foto);
-    fotoId = foto.id;
+    if (await bewaarFoto(db, foto)) fotoId = foto.id;
   }
   const zetFoto = (patch: Partial<Foto>) => wijzigFoto(fotoId, patch);
 

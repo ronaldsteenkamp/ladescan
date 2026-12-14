@@ -3,6 +3,8 @@
  * Zonder AI vul je het aantal met de hand in.
  */
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
+import { bewaarFoto } from './fotobewaren';
+import { foutTekst, logRegel } from './fouten';
 import type { StripsAntwoord, StripsContext } from './aiSchema';
 import { verkleind } from './beeld';
 import { wijzigDoos } from './counting';
@@ -41,9 +43,10 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
       hoogte: bron.height,
       aiStatus: 'wacht',
     };
-    await (await getDb()).put('fotos', foto);
-    fotoId = foto.id;
-    await updateDoosVeld(d.id, (x) => ({ fotoIds: [...new Set([...(x.fotoIds ?? []), foto.id])] }));
+    if (await bewaarFoto(await getDb(), foto)) {
+      fotoId = foto.id;
+      await updateDoosVeld(d.id, (x) => ({ fotoIds: [...new Set([...(x.fotoIds ?? []), foto.id])] }));
+    }
   }
   const zetFoto = async (patch: Partial<Foto>) => {
     if (!fotoId) return;
@@ -101,13 +104,18 @@ export async function zetAantal(doosId: string, aantal: number): Promise<void> {
   const fotoId = nieuw.fotoIds?.slice().reverse().find(Boolean);
   const foto = fotoId ? await db.get('fotos', fotoId) : undefined;
   if (foto?.soort !== 'strips') return;
-  await db.put('training', {
-    id: uid(),
-    taak: 'kuipjes',
-    gemaakt: Date.now(),
-    blob: foto.blob,
-    antwoord: { ai: nieuw.aantalAi, juist: aantal, analyse: foto.analyse },
-  });
+  try {
+    await db.put('training', {
+      id: uid(),
+      taak: 'kuipjes',
+      gemaakt: Date.now(),
+      blob: foto.blob,
+      antwoord: { ai: nieuw.aantalAi, juist: aantal, analyse: foto.analyse },
+    });
+  } catch (e) {
+    // trainingsvoorbeeld is een extraatje; het aantal is al opgeslagen
+    logRegel('waarschuwing', `Trainingsvoorbeeld niet bewaard: ${foutTekst(e)}`);
+  }
 }
 
 export async function nietTeTellen(doosId: string): Promise<void> {
