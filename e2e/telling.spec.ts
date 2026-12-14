@@ -12,7 +12,7 @@ test.afterEach(async ({ page }, info) => {
   const stand = await page
     .evaluate(() => {
       const v = document.querySelector('video');
-      const w = window as unknown as { __nepStream?: MediaStream; __playFout?: string };
+      const w = window as unknown as { __nepStream?: MediaStream; __playFout?: string; __gumAangeroepen?: number };
       const t = w.__nepStream?.getVideoTracks()[0];
       return {
         video: v
@@ -27,6 +27,10 @@ test.afterEach(async ({ page }, info) => {
           : 'geen video',
         spoor: t ? { staat: t.readyState, muted: t.muted, enabled: t.enabled, instellingen: t.getSettings() } : 'geen stream',
         playFout: w.__playFout ?? null,
+        nepGetUserMedia: w.__gumAangeroepen ?? 0,
+        cameraFout: document.querySelector('.camera-fout')?.textContent ?? null,
+        mediaDevices: typeof navigator.mediaDevices,
+        veiligeContext: window.isSecureContext,
       };
     })
     .catch((e: unknown) => String(e));

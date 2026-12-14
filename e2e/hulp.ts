@@ -22,8 +22,9 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
       await img.decode();
       w.__img = img;
     };
-    const md = navigator.mediaDevices ?? ({} as MediaDevices);
-    md.getUserMedia = async () => {
+    const nepGetUserMedia = async () => {
+      (window as unknown as { __gumAangeroepen: number }).__gumAangeroepen =
+        ((window as unknown as { __gumAangeroepen?: number }).__gumAangeroepen ?? 0) + 1;
       await w.__img.decode().catch(() => {});
       const c = document.createElement('canvas');
       c.width = 1280;
@@ -40,10 +41,24 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
       (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
       return stream;
     };
-    md.enumerateDevices = async () => [
+    const nepApparaten = async () => [
       { kind: 'videoinput', deviceId: 'nep', label: 'Nepcamera', groupId: '', toJSON() {} } as MediaDeviceInfo,
     ];
-    if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md });
+    // Zowel op het prototype als op het object zelf: WebKit nam alleen een toewijzing aan het object niet over
+    const proto = (window as unknown as { MediaDevices?: { prototype: MediaDevices } }).MediaDevices?.prototype;
+    for (const doel of [proto, navigator.mediaDevices].filter(Boolean) as MediaDevices[]) {
+      Object.defineProperty(doel, 'getUserMedia', { value: nepGetUserMedia, configurable: true, writable: true });
+      Object.defineProperty(doel, 'enumerateDevices', { value: nepApparaten, configurable: true, writable: true });
+    }
+    if (!navigator.mediaDevices) {
+      // headless WebKit kan mediaDevices helemaal missen; dan zelf aanbieden (op het object, anders op het prototype)
+      const nep = { getUserMedia: nepGetUserMedia, enumerateDevices: nepApparaten };
+      try {
+        Object.defineProperty(navigator, 'mediaDevices', { value: nep, configurable: true });
+      } catch {
+        Object.defineProperty(Object.getPrototypeOf(navigator) as object, 'mediaDevices', { get: () => nep, configurable: true });
+      }
+    }
     // diagnose: mislukte play()-aanroepen onthouden
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
