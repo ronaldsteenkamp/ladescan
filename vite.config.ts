@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 // `npm run dev:telefoon` start met HTTPS op het netwerk, zodat de camera op je telefoon werkt.
-export default defineConfig(({ command, mode }) => ({
-  base: command === 'build' ? '/ladescan/' : '/',
+export default defineConfig(({ command, mode, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/ladescan/' : '/',
   server: { port: 5184 },
   define: {
     __APP_VERSIE__: JSON.stringify(pkg.version),
@@ -54,5 +54,11 @@ export default defineConfig(({ command, mode }) => ({
     environment: 'node',
     // De Worker heeft eigen afhankelijkheden en tests: `cd worker && npm test`
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/lib/**/*.ts'],
+      exclude: ['src/lib/**/*.test.ts'],
+      reporter: ['text-summary', 'text', 'html'],
+    },
   },
 }));

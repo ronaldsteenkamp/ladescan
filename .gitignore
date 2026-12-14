@@ -11,3 +11,8 @@ tsconfig.tsbuildinfo
 taxe-voorbeeld/
 taxe*/
 *.taxe
+coverage
+playwright-report
+test-results
+dev-dist
+.tmp

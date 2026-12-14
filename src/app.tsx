@@ -141,22 +141,17 @@ export function App() {
         {TABS.map((t) => {
           const n = t.id === 'controleren' ? teControleren : 0;
           return (
-            <a
-              key={t.id}
-              href={`#/${t.id}`}
-              class={actief === t.id ? 'aan' : ''}
-              aria-current={actief === t.id ? 'page' : undefined}
-              aria-label={n ? `${t.label}, ${n} open` : undefined}
-            >
+            <a key={t.id} href={`#/${t.id}`} class={actief === t.id ? 'aan' : ''} aria-current={actief === t.id ? 'page' : undefined}>
               <span class="tab-ic">
                 <I als={t.icoon} maat={22} />
                 {n > 0 && (
-                  <span class="badge" key={n}>
+                  <span class="badge" key={n} aria-hidden="true">
                     {n > 99 ? '99+' : n}
                   </span>
                 )}
               </span>
               <span class="tab-label">{t.label}</span>
+              {n > 0 && <span class="sr-only">, {n} open</span>}
             </a>
           );
         })}
