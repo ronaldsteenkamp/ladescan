@@ -4,7 +4,7 @@
  * DataMatrix die we niet kunnen ontleden, dan leest zxing hetzelfde beeld nog eens.
  */
 import { parseCode } from '../lib/gs1';
-import type { WorkerAntwoord, WorkerVraag } from './zxing.worker';
+import type { WorkerAntwoord, WorkerKlaar, WorkerVraag } from './zxing.worker';
 
 export interface Punt {
   x: number;
@@ -45,6 +45,10 @@ async function maakNative(): Promise<NativeDetector | undefined> {
 
 export class Scanner {
   private worker?: Worker;
+  /** wordt vervuld zodra de huidige worker zijn WASM heeft geladen */
+  private gereed?: Promise<Worker>;
+  private gereedFout?: (e: Error) => void;
+  private laadTimer?: ReturnType<typeof setTimeout>;
   private native?: NativeDetector;
   private volgnr = 0;
   private wachtend = new Map<number, { ok: (a: WorkerAntwoord) => void; fout: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
@@ -53,8 +57,6 @@ export class Scanner {
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
   naam: 'zxing' | 'native' = 'zxing';
-  /** heeft de huidige worker al eens geantwoord (WASM geladen)? */
-  private workerKlaar = false;
 
   static async maak(keuze: ScannerKeuze): Promise<Scanner> {
     const s = new Scanner();
@@ -64,12 +66,32 @@ export class Scanner {
     return s;
   }
 
-  private zxingWorker(): Worker {
-    if (!this.worker) {
-      this.worker = new Worker(new URL('./zxing.worker.ts', import.meta.url), { type: 'module' });
-      this.workerKlaar = false;
-      this.worker.onmessage = (e: MessageEvent<WorkerAntwoord>) => {
-        this.workerKlaar = true;
+  /**
+   * De zxing-worker, zodra die klaar is. Een nieuwe worker laadt eerst de WASM (kan op een traag
+   * toestel lang duren) en meldt zich dan; pas daarna krijgt hij beelden. Duurt laden langer dan
+   * `maxLaadMs`, dan wordt hij herstart.
+   */
+  private zxingWorker(maxLaadMs: number): Promise<Worker> {
+    if (this.gereed) return this.gereed;
+    const worker = new Worker(new URL('./zxing.worker.ts', import.meta.url), { type: 'module' });
+    this.worker = worker;
+    this.gereed = new Promise<Worker>((resolve, reject) => {
+      const timer = setTimeout(() => this.herstart(new Error('Scanner laadt niet; opnieuw gestart')), maxLaadMs);
+      this.laadTimer = timer;
+      this.gereedFout = (e) => {
+        clearTimeout(timer);
+        reject(e);
+      };
+      worker.onmessage = (e: MessageEvent<WorkerAntwoord | WorkerKlaar>) => {
+        if ('klaar' in e.data) {
+          clearTimeout(timer);
+          if (e.data.fout) {
+            this.herstart(new Error(`Scanner laden mislukt: ${e.data.fout}`));
+            return;
+          }
+          resolve(worker);
+          return;
+        }
         const w = this.wachtend.get(e.data.id);
         if (!w) return;
         this.wachtend.delete(e.data.id);
@@ -77,12 +99,14 @@ export class Scanner {
         if (e.data.fout) console.warn('zxing:', e.data.fout);
         w.ok(e.data);
       };
-      this.worker.onerror = (e) => {
-        e.preventDefault();
-        this.herstart(new Error(`Scanner-worker gecrasht: ${e.message || 'onbekend'}`));
-      };
-    }
-    return this.worker;
+    });
+    // voorkom "unhandled rejection" als niemand meer wacht
+    this.gereed.catch(() => undefined);
+    worker.onerror = (e) => {
+      e.preventDefault();
+      this.herstart(new Error(`Scanner-worker gecrasht: ${e.message || 'onbekend'}`));
+    };
+    return this.gereed;
   }
 
   /** Worker weggooien (crash of vastgelopen); openstaande verzoeken krijgen een fout, het volgende verzoek start een nieuwe. */
@@ -91,6 +115,9 @@ export class Scanner {
     console.error(fout.message);
     this.worker?.terminate();
     this.worker = undefined;
+    this.gereed = undefined;
+    this.gereedFout?.(fout);
+    this.gereedFout = undefined;
     for (const w of this.wachtend.values()) {
       clearTimeout(w.timer);
       w.fout(fout);
@@ -100,15 +127,13 @@ export class Scanner {
 
   /**
    * Leest met zxing uit een ImageData. Hangt de worker langer dan `maxMs`, dan wordt hij herstart.
-   * Zolang een nieuwe worker nog nooit heeft geantwoord, telt het laden van de WASM mee: dan geldt
-   * een ruimere grens (`maxEersteMs`), anders herstart hij op een traag toestel eindeloos.
+   * Het laden van een nieuwe worker (WASM) telt niet mee; daarvoor geldt `maxLaadMs`.
    */
-  leesZxing(image: ImageData, formats?: string[], maxMs = 15_000, maxEersteMs = 90_000): Promise<Detectie[]> {
+  async leesZxing(image: ImageData, formats?: string[], maxMs = 15_000, maxLaadMs = 90_000): Promise<Detectie[]> {
+    const worker = await this.zxingWorker(maxLaadMs);
     const id = ++this.volgnr;
-    const worker = this.zxingWorker();
-    const grens = this.workerKlaar ? maxMs : Math.max(maxMs, maxEersteMs);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.herstart(new Error('Scanner reageert niet meer; opnieuw gestart')), grens);
+      const timer = setTimeout(() => this.herstart(new Error('Scanner reageert niet meer; opnieuw gestart')), maxMs);
       this.wachtend.set(id, { ok: (a) => resolve(a.resultaten), fout: reject, timer });
       const vraag: WorkerVraag = { id, image, formats };
       worker.postMessage(vraag, [image.data.buffer]);
@@ -153,6 +178,10 @@ export class Scanner {
   stop(): void {
     this.worker?.terminate();
     this.worker = undefined;
+    this.gereed = undefined;
+    // wachtende lezers blijven wachten (net als vroeger); alleen de laadtimer opruimen
+    clearTimeout(this.laadTimer);
+    this.gereedFout = undefined;
     for (const w of this.wachtend.values()) clearTimeout(w.timer);
     this.wachtend.clear();
   }

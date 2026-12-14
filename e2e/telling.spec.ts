@@ -11,6 +11,8 @@ test('van productimport tot back-up', async ({ page }, info) => {
   page.on('pageerror', (e) => fouten.push(e.message));
   page.on('console', (m) => {
     if (/Content.Security.Policy/i.test(m.text())) fouten.push(`CSP: ${m.text()}`);
+    // waarschuwingen en fouten van de pagina in de testuitvoer, voor diagnose in CI
+    if (m.type() === 'error' || m.type() === 'warning') console.log(`[${info.project.name}] ${m.type()}: ${m.text()}`);
   });
   await nepCamera(page, beeld('vak1'));
   const verzoeken = await nepWorker(page);

@@ -2,11 +2,14 @@
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
-// WASM uit de eigen build laden (werkt offline), niet van een CDN
-prepareZXingModule({
+// WASM uit de eigen build laden (werkt offline), niet van een CDN, en direct starten.
+// Pas als het geladen is meldt de worker zich "klaar"; de app stuurt eerder geen beelden.
+// (WebKit kan berichten aan een module-worker die nog laadt kwijtraken.)
+const geladen = prepareZXingModule({
   overrides: {
     locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? wasmUrl : prefix + path),
   },
+  fireImmediately: true,
 });
 
 export interface WorkerVraag {
@@ -19,6 +22,12 @@ export interface WorkerVraag {
 export interface WorkerAntwoord {
   id: number;
   resultaten: { text: string; format: string; hoeken: { x: number; y: number }[] }[];
+  fout?: string;
+}
+
+/** Eerste bericht van de worker: WASM geladen (of niet). */
+export interface WorkerKlaar {
+  klaar: true;
   fout?: string;
 }
 
@@ -48,3 +57,8 @@ self.onmessage = async (e: MessageEvent<WorkerVraag>) => {
     (self as unknown as DedicatedWorkerGlobalScope).postMessage({ id, resultaten: [], fout: String(err) } satisfies WorkerAntwoord);
   }
 };
+
+geladen.then(
+  () => (self as unknown as DedicatedWorkerGlobalScope).postMessage({ klaar: true } satisfies WorkerKlaar),
+  (err: unknown) => (self as unknown as DedicatedWorkerGlobalScope).postMessage({ klaar: true, fout: String(err) } satisfies WorkerKlaar),
+);
