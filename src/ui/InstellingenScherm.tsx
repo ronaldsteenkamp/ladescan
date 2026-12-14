@@ -11,6 +11,7 @@ import { Rij, Schakelaar, Sectie, Segment } from './ds';
 import { Installeer } from './Installeer';
 import { cameraLijst } from '../scan/camera';
 import { KOLOMMEN } from '../lib/overzicht';
+import { APP_VERSIE, BUILD_DATUM } from '../lib/versie';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
 
 export function InstellingenScherm() {
@@ -259,6 +260,10 @@ export function InstellingenScherm() {
       <footer class="colofon">
         <span class="woordmerk">Ladescan</span>
         <span class="mono">Alle tellingen staan alleen op dit toestel.</span>
+        <span class="mono">
+          Versie {APP_VERSIE}
+          {BUILD_DATUM && ` · ${new Date(BUILD_DATUM).toLocaleDateString('nl-NL')}`}
+        </span>
       </footer>
     </div>
   );

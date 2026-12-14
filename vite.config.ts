@@ -19,8 +19,9 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     preact(),
     mode === 'telefoon' && basicSsl(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // 'prompt': een nieuwe versie wordt pas actief na "Bijwerken" (nooit midden in een scan)
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['logo.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'Ladescan – voorraad tellen',
@@ -43,8 +44,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,wasm,webmanifest,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        skipWaiting: true,
-        clientsClaim: true,
         cleanupOutdatedCaches: true,
       },
     }),

@@ -6,6 +6,7 @@ import { vraagPersistent } from './lib/opslag';
 import { installeerFoutafhandeling, logRegel } from './lib/fouten';
 import { onDatabaseVerouderd } from './lib/db';
 import { APP_VERSIE } from './lib/versie';
+import { startUpdates } from './lib/update';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -19,6 +20,7 @@ installeerFoutafhandeling();
 logRegel('info', `App gestart, versie ${APP_VERSIE}`);
 onDatabaseVerouderd(() => location.reload());
 startInstalleren();
+void startUpdates().catch((e) => logRegel('waarschuwing', `Service worker: ${String(e)}`));
 // Vraag de browser de gegevens niet weg te gooien bij ruimtegebrek
 void vraagPersistent();
 

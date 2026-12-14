@@ -2372,3 +2372,35 @@ label.vink-rij {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---- Update-melding ----------------------------------------------------------------- */
+.update-melding {
+  position: fixed;
+  left: var(--rand);
+  right: var(--rand);
+  top: calc(env(safe-area-inset-top) + var(--r-2));
+  z-index: 55;
+  max-width: 608px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--r-2);
+  padding: var(--r-2) var(--r-3) var(--r-2) var(--r-4);
+  border-radius: var(--rond-l);
+  background: var(--tekst);
+  color: var(--papier);
+  font-size: var(--t-14);
+  box-shadow: var(--schaduw-sheet);
+}
+.update-melding p {
+  flex: 1;
+  margin: 0;
+}
+.update-melding button {
+  background: none;
+  border: 0;
+  color: inherit;
+  min-height: var(--raak);
+  padding: 0 var(--r-2);
+  cursor: pointer;
+}

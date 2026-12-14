@@ -16,6 +16,7 @@ import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
 import { zetActie } from './lib/fouten';
 import { Toasts } from './ui/Toasts';
+import { UpdateMelding } from './ui/UpdateMelding';
 import { Foutgrens } from './ui/Foutgrens';
 import { DiagnoseScherm } from './ui/DiagnoseScherm';
 
@@ -156,6 +157,7 @@ export function App() {
           );
         })}
       </nav>
+      <UpdateMelding verbergen={scherm === 'scan'} />
       <Toasts />
     </div>
   );
