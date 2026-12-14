@@ -53,6 +53,8 @@ export class Scanner {
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
   naam: 'zxing' | 'native' = 'zxing';
+  /** heeft de huidige worker al eens geantwoord (WASM geladen)? */
+  private workerKlaar = false;
 
   static async maak(keuze: ScannerKeuze): Promise<Scanner> {
     const s = new Scanner();
@@ -65,7 +67,9 @@ export class Scanner {
   private zxingWorker(): Worker {
     if (!this.worker) {
       this.worker = new Worker(new URL('./zxing.worker.ts', import.meta.url), { type: 'module' });
+      this.workerKlaar = false;
       this.worker.onmessage = (e: MessageEvent<WorkerAntwoord>) => {
+        this.workerKlaar = true;
         const w = this.wachtend.get(e.data.id);
         if (!w) return;
         this.wachtend.delete(e.data.id);
@@ -94,14 +98,20 @@ export class Scanner {
     this.wachtend.clear();
   }
 
-  /** Leest met zxing uit een ImageData. Hangt de worker langer dan `maxMs`, dan wordt hij herstart. */
-  leesZxing(image: ImageData, formats?: string[], maxMs = 15_000): Promise<Detectie[]> {
+  /**
+   * Leest met zxing uit een ImageData. Hangt de worker langer dan `maxMs`, dan wordt hij herstart.
+   * Zolang een nieuwe worker nog nooit heeft geantwoord, telt het laden van de WASM mee: dan geldt
+   * een ruimere grens (`maxEersteMs`), anders herstart hij op een traag toestel eindeloos.
+   */
+  leesZxing(image: ImageData, formats?: string[], maxMs = 15_000, maxEersteMs = 90_000): Promise<Detectie[]> {
     const id = ++this.volgnr;
+    const worker = this.zxingWorker();
+    const grens = this.workerKlaar ? maxMs : Math.max(maxMs, maxEersteMs);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.herstart(new Error('Scanner reageert niet meer; opnieuw gestart')), maxMs);
+      const timer = setTimeout(() => this.herstart(new Error('Scanner reageert niet meer; opnieuw gestart')), grens);
       this.wachtend.set(id, { ok: (a) => resolve(a.resultaten), fout: reject, timer });
       const vraag: WorkerVraag = { id, image, formats };
-      this.zxingWorker().postMessage(vraag, [image.data.buffer]);
+      worker.postMessage(vraag, [image.data.buffer]);
     });
   }
 

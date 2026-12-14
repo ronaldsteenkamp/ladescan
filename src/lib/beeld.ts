@@ -17,7 +17,22 @@ export async function maakFoto(video: HTMLVideoElement, track?: MediaStreamTrack
       /* val terug op een videoframe */
     }
   }
-  return createImageBitmap(video);
+  return videoFrame(video);
+}
+
+/**
+ * Eén frame uit de video. Via een canvas, net als de live-scanner: Safari/WebKit geeft bij
+ * createImageBitmap(video) op een camerastream soms een leeg beeld.
+ */
+export async function videoFrame(video: HTMLVideoElement): Promise<ImageBitmap> {
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  if (!w || !h) return createImageBitmap(video);
+  const c = maakCanvas(w, h);
+  const ctx = c.getContext('2d');
+  if (!ctx) return createImageBitmap(video);
+  ctx.drawImage(video, 0, 0, w, h);
+  return createImageBitmap(c);
 }
 
 export function maakCanvas(w: number, h: number): HTMLCanvasElement {
