@@ -28,17 +28,30 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
       const c = document.createElement('canvas');
       c.width = 1280;
       c.height = 960;
+      // in de pagina zetten: headless WebKit levert anders geen frames uit captureStream
+      c.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:3px;opacity:0.01;pointer-events:none;z-index:-1';
+      document.documentElement.appendChild(c);
       const ctx = c.getContext('2d')!;
       // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
       const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
       teken();
       setInterval(teken, 66);
-      return c.captureStream(15);
+      const stream = c.captureStream(15);
+      (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
+      return stream;
     };
     md.enumerateDevices = async () => [
       { kind: 'videoinput', deviceId: 'nep', label: 'Nepcamera', groupId: '', toJSON() {} } as MediaDeviceInfo,
     ];
     if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md });
+    // diagnose: mislukte play()-aanroepen onthouden
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      return play.call(this).catch((e: unknown) => {
+        (window as unknown as { __playFout?: string }).__playFout = String(e);
+        throw e;
+      });
+    };
     // ImageCapture zou het canvas niet scherper maken; frame uit de video volstaat
     delete (window as unknown as { ImageCapture?: unknown }).ImageCapture;
   }, start);

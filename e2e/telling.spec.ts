@@ -12,9 +12,22 @@ test.afterEach(async ({ page }, info) => {
   const stand = await page
     .evaluate(() => {
       const v = document.querySelector('video');
-      return v
-        ? { videoBreedte: v.videoWidth, videoHoogte: v.videoHeight, readyState: v.readyState, gepauzeerd: v.paused, tijd: v.currentTime }
-        : 'geen video';
+      const w = window as unknown as { __nepStream?: MediaStream; __playFout?: string };
+      const t = w.__nepStream?.getVideoTracks()[0];
+      return {
+        video: v
+          ? {
+              breedte: v.videoWidth,
+              hoogte: v.videoHeight,
+              readyState: v.readyState,
+              gepauzeerd: v.paused,
+              tijd: v.currentTime,
+              bron: !!v.srcObject,
+            }
+          : 'geen video',
+        spoor: t ? { staat: t.readyState, muted: t.muted, enabled: t.enabled, instellingen: t.getSettings() } : 'geen stream',
+        playFout: w.__playFout ?? null,
+      };
     })
     .catch((e: unknown) => String(e));
   console.log(`[${info.project.name}] stand bij fout: ${JSON.stringify(stand)}`);
