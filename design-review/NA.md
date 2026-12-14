@@ -35,5 +35,48 @@ Datum: 14-12-2026, branch `design-review-1-8`. De screenshots staan in `voor/` e
 - **Offline:** getest op de productiebuild met service worker. Na het herladen zonder netwerk laadt de app, worden er 7 doosjes gescand en toont het overzicht ze (`na/22-offline-scannen-390.png`, script `_offline.mjs`).
 - Opgeslagen data en de exportindeling zijn niet veranderd. Wel nieuw: het token `--ok` (groen voor gescand) en `--raak` = 48 px.
 
-## Niet gedaan (niet gekozen)
-Punt 9–15: THT-scherm, volgorde van de tabbalk, per vak/lege staat, instellingen, export in stappen, foutteksten, tokens/DESIGN.md.
+# Punt 9 t/m 15 (14-12-2026, tweede ronde)
+
+Keuzes: tabs hernoemd zoals de brief (A), importdatum (B) bleek al te bestaan, THT via de filterchip (C, variant a), twijfel neutraal (D).
+
+**Tabbalk** (#10): Lades · **Scannen** · Waarschuwingen · Instellingen. Scannen staat tweede, onder de duim, en is de enige gevulde knop. De routes zijn gelijk gebleven.
+
+**Lades: THT-overzicht** (#9): de THT-chip toont per doosje, over alle vakken, de THT groot met naam, vak en lot. Eerst verlopen, dan binnen termijn, vroegste eerst.
+
+**Lades: per vak en lege staat** (#11):
+- Per vak staat er "vol · aangebr. · tijd van de laatste scan", met een THT-label met tekst.
+- Onderin staat "Verder scannen in …".
+- Een lege telling toont één zin en de knop "Lade scannen".
+- Op het scanscherm staat "Camera starten…" in de zoeker zolang de camera opstart.
+
+**Instellingen** (#12):
+- De THT-termijn heeft een −/+ in vaste stappen.
+- AI-hulp toont de status Aan / Offline / Niet ingesteld.
+- Scanner, camera, export, koppeling, drempel en testpagina's staan onder "Geavanceerd" (ingeklapt).
+- Er is niets verdwenen.
+
+**Exporteren** (#13): drie stappen.
+1. Controleren: open punten, met een link naar Waarschuwingen.
+2. Voorbeeld: de eerste regels, met een kopieerknop per regel.
+3. Downloaden of kopiëren voor Excel.
+
+"Alle doosjes" en "Delen" staan onder Meer opties. De CSV-indeling is niet veranderd.
+
+**Fouten** (#14):
+- Meldingen in gewone taal, met wat er wel gelukt is en wat je nu doet. Technische details gaan naar het logboek.
+- De scankop toont "Offline" en het aantal wachtende foto's.
+
+**Tokens** (#15):
+- Er staan geen losse kleuren meer in style.css.
+- overlay.ts en de statusbalk lezen hun kleuren uit de tokens.
+- 4 tekstmaten (13/16/20/28) en de ruimteschaal 4–48.
+- Gescand is groen en kaders op het camerabeeld ook; teal is alleen nog voor acties.
+- Twijfel is neutraal met een stippellijn.
+- De regels staan in `DESIGN.md`.
+
+Gecontroleerd:
+- Lint, typecheck en 194 unittests slagen.
+- E2e en de toegankelijkheidscheck (axe) slagen in Chromium.
+- Na-screenshots (opnieuw gemaakt) zonder console-fouten.
+- Offline op de productiebuild: 7 doosjes gescand na herladen zonder netwerk.
+- Handleiding-afbeeldingen opnieuw gemaakt.
