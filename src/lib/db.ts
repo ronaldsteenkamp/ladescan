@@ -1,7 +1,16 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { AiTaak, Doos, Foto, Product, ProductEdit, Telling, TrainingVoorbeeld, Vak, VoorraadRegel } from './types';
+import { DB_VERSIE, migreer } from './migraties';
+import type { AiTaak, Doos, Foto, ImportRapport, Product, ProductEdit, Telling, TrainingVoorbeeld, Vak, VoorraadRegel } from './types';
 
-interface LadescanDB extends DBSchema {
+/** Losse waarden die bij de database horen (niet bij de instellingen in localStorage). */
+export interface MetaWaarden {
+  laatsteImport: ImportRapport;
+  /** tijdstip van de laatste back-up-export */
+  laatsteBackup: number;
+}
+export interface MetaRecord { sleutel: keyof MetaWaarden; waarde: unknown }
+
+export interface LadescanDB extends DBSchema {
   producten: { key: string; value: Product; indexes: { zi: string; rvg: string } };
   productEdits: { key: string; value: ProductEdit };
   tellingen: { key: string; value: Telling };
@@ -11,37 +20,56 @@ interface LadescanDB extends DBSchema {
     value: Doos;
     indexes: { telling: string; vak: string; sleutel: [string, string] };
   };
-  fotos: { key: string; value: Foto; indexes: { vak: string } };
+  fotos: { key: string; value: Foto; indexes: { vak: string; telling: string } };
   /** Fase 2 */
   voorraad: { key: [string, string]; value: VoorraadRegel; indexes: { import: string } };
   /** Fase 2 */
   training: { key: string; value: TrainingVoorbeeld; indexes: { taak: string } };
   /** Wachtrij voor AI-analyses die offline zijn gemaakt (stap 3) */
   aiWachtrij: { key: string; value: AiTaak };
+  /** v2: losse waarden (laatste import, laatste back-up) */
+  meta: { key: string; value: MetaRecord };
 }
 
+export const DB_NAAM = 'ladescan';
 let dbPromise: Promise<IDBPDatabase<LadescanDB>> | undefined;
 
-export function getDb(): Promise<IDBPDatabase<LadescanDB>> {
-  dbPromise ??= openDB<LadescanDB>('ladescan', 1, {
-    upgrade(db) {
-      const p = db.createObjectStore('producten', { keyPath: 'gtin' });
-      p.createIndex('zi', 'zi');
-      p.createIndex('rvg', 'rvg');
-      db.createObjectStore('productEdits', { keyPath: 'gtin' });
-      db.createObjectStore('tellingen', { keyPath: 'id' });
-      db.createObjectStore('vakken', { keyPath: 'id' }).createIndex('telling', 'tellingId');
-      const d = db.createObjectStore('dozen', { keyPath: 'id' });
-      d.createIndex('telling', 'tellingId');
-      d.createIndex('vak', 'vakId');
-      d.createIndex('sleutel', ['tellingId', 'sleutel']);
-      db.createObjectStore('fotos', { keyPath: 'id' }).createIndex('vak', 'vakId');
-      db.createObjectStore('voorraad', { keyPath: ['importId', 'zi'] }).createIndex('import', 'importId');
-      db.createObjectStore('training', { keyPath: 'id' }).createIndex('taak', 'taak');
-      db.createObjectStore('aiWachtrij', { keyPath: 'id' });
+/** Wordt aangeroepen als een andere tab een nieuwere databaseversie opent: deze tab moet herladen. */
+let bijVerouderd: () => void = () => {};
+export function onDatabaseVerouderd(fn: () => void): void {
+  bijVerouderd = fn;
+}
+
+export function openLadescanDb(naam = DB_NAAM, versie = DB_VERSIE): Promise<IDBPDatabase<LadescanDB>> {
+  return openDB<LadescanDB>(naam, versie, {
+    async upgrade(db, oud, nieuw, tx) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await migreer(db as IDBPDatabase<any>, oud, nieuw ?? versie, tx as never);
+    },
+    blocking() {
+      // een nieuwere versie van de app wil de database bijwerken: loslaten en herladen
+      void dbPromise?.then((db) => db.close());
+      dbPromise = undefined;
+      bijVerouderd();
+    },
+    terminated() {
+      dbPromise = undefined;
     },
   });
+}
+
+export function getDb(): Promise<IDBPDatabase<LadescanDB>> {
+  dbPromise ??= openLadescanDb();
   return dbPromise;
+}
+
+export async function getMeta<K extends keyof MetaWaarden>(sleutel: K): Promise<MetaWaarden[K] | undefined> {
+  const r = await (await getDb()).get('meta', sleutel);
+  return r?.waarde as MetaWaarden[K] | undefined;
+}
+
+export async function zetMeta<K extends keyof MetaWaarden>(sleutel: K, waarde: MetaWaarden[K]): Promise<void> {
+  await (await getDb()).put('meta', { sleutel, waarde });
 }
 
 /** Alleen voor tests: begin met een lege database. */

@@ -634,3 +634,26 @@ label.vink-rij { flex-direction: row !important; align-items: center; gap: 12px 
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .voortgang, .bezig-streep { background: var(--accent); opacity: 0.6; }
 }
+
+/* ---- Productimport: voortgang, rapport en conflicten ---------------------------------- */
+.import-voortgang { display: block; width: 100%; height: 6px; margin-top: var(--r-2); accent-color: var(--accent); }
+.rapport-lijst { margin: var(--r-2) 0; padding-left: var(--r-4); font-size: var(--t-14); }
+.rapport-lijst li { margin: 2px 0; }
+.rij-stapel { flex-direction: column; align-items: stretch; gap: var(--r-1); }
+.conflict-velden { margin: 0; padding-left: var(--r-4); }
+.bestand-knop.uit { opacity: 0.5; pointer-events: none; }
+
+/* ---- Foutmeldingen (toast) ---------------------------------------------------------- */
+.toasts {
+  position: fixed; left: var(--rand); right: var(--rand); z-index: 60;
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + var(--r-3));
+  display: flex; flex-direction: column; gap: var(--r-2); max-width: 608px; margin: 0 auto; pointer-events: none;
+}
+.toast {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: var(--r-2);
+  padding: var(--r-3) var(--r-3) var(--r-3) var(--r-4); border-radius: var(--rond-l);
+  background: var(--tekst); color: var(--papier); font-size: var(--t-14); box-shadow: var(--schaduw-sheet);
+}
+.toast p { flex: 1; margin: 0; }
+.toast button { background: none; border: 0; color: inherit; min-width: var(--raak); min-height: var(--raak); margin: calc(-1 * var(--r-3)) 0; cursor: pointer; }
+.toast-actie { font-weight: 600; text-decoration: underline; }

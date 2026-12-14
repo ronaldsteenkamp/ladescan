@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
 import { testVerbinding } from '../lib/ai';
 import { termijnTekst } from '../lib/expiry';
-import { aantalProducten } from '../lib/products';
+import { aantalProducten, laatsteImport } from '../lib/products';
+import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/productimport';
+import { PROFIELNAMEN } from '../import/client';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
 import { useQuery } from './common';
 import { Rij, Schakelaar, Sectie, Segment } from './ds';
@@ -16,6 +18,7 @@ export function InstellingenScherm() {
   const [test, setTest] = useState<string>();
   const wachtrij = useQuery(wachtrijLengte, [], 0);
   const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
+  const imp = useQuery(laatsteImport, [], undefined);
 
   return (
     <div class="page instellingen">
@@ -62,8 +65,15 @@ export function InstellingenScherm() {
         </Rij>
       </Sectie>
 
-      <Sectie titel="Productbestand">
+      <Sectie titel="Productbestand"
+        voet={importVerouderd(imp)
+          ? <span class="tekst-binnenkort">De productgegevens zijn {importLeeftijdDagen(imp!)} dagen oud (meer dan {TAXE_MAX_DAGEN}). Importeer een nieuwe taxe.</span>
+          : undefined}>
         <Rij label="Producten" sub={<span class="getallen">{aantal.import} uit import · {aantal.handmatig} handmatig</span>} href="#/producten" />
+        <Rij label="Laatste import"
+          sub={imp
+            ? <>{new Date(imp.datum).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })} · {PROFIELNAMEN[imp.profiel] ?? imp.profiel} · <span class="mono">{imp.bestand}</span>{imp.volledig ? '' : ' · niet afgemaakt'}</>
+            : 'Nog geen import met rapport'} />
       </Sectie>
 
       <Sectie titel="Export">

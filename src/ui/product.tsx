@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-preact';
 import { normRvg, normZi } from '../lib/csv';
 import { verwijderDoos } from '../lib/counting';
 import { bewaarProductEdit, type ProductInfo } from '../lib/products';
-import type { Doos } from '../lib/types';
+import type { Doos, Eenheid } from '../lib/types';
 import { Sheet, TweeTikKnop, useVerval } from './common';
 import { I, StatusLabel, Verval } from './ds';
 import { moetOmdraaien } from '../lib/vakanalyse';
@@ -15,6 +15,7 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
   const [zi, setZi] = useState(p.zi ?? '');
   const [rvg, setRvg] = useState(p.rvg ?? props.rvgSuggestie ?? '');
   const [vp, setVp] = useState(p.verpakking ? String(p.verpakking) : '');
+  const [eenheid, setEenheid] = useState<Eenheid>(p.eenheid ?? 'stuks');
 
   async function bewaar(e: Event) {
     e.preventDefault();
@@ -23,6 +24,7 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
       zi: normZi(zi),
       rvg: normRvg(rvg),
       verpakking: Number(vp) > 0 ? Math.round(Number(vp)) : undefined,
+      eenheid: eenheid === 'stuks' && !p.eenheid ? undefined : eenheid,
     });
     props.onKlaar();
   }
@@ -36,7 +38,16 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
           <label class="veld">RVG/EU-nummer<input class="mono" value={rvg} onInput={(e) => setRvg(e.currentTarget.value)} /></label>
         </div>
         {props.rvgSuggestie && <p class="hint">Van de foto gelezen: <span class="mono">{props.rvgSuggestie}</span></p>}
-        <label class="veld">Verpakkingsgrootte (stuks)<input class="mono" value={vp} inputMode="numeric" onInput={(e) => setVp(e.currentTarget.value)} /></label>
+        <div class="veld-paar">
+          <label class="veld">Verpakkingsgrootte<input class="mono" value={vp} inputMode="numeric" onInput={(e) => setVp(e.currentTarget.value)} /></label>
+          <label class="veld">Eenheid
+            <select value={eenheid} onChange={(e) => setEenheid(e.currentTarget.value as Eenheid)}>
+              <option value="stuks">stuks</option>
+              <option value="ml">ml</option>
+              <option value="g">g</option>
+            </select>
+          </label>
+        </div>
         <p class="hint">Wordt onthouden voor volgende scans.</p>
         <button class="knop" type="submit">Product opslaan</button>
       </form>

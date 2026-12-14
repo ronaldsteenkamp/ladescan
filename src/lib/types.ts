@@ -6,14 +6,48 @@ export interface Product {
   zi?: string;
   rvg?: string;
   hpk?: string;
-  /** verpakkingsgrootte in stuks */
+  /** verpakkingsgrootte (in `eenheid`; standaard stuks) */
   verpakking?: number;
+  /** eenheid van de verpakkingsgrootte */
+  eenheid?: Eenheid;
 }
+
+export type Eenheid = 'stuks' | 'ml' | 'g';
 
 /** Handmatige aanvulling/correctie op een product; gaat vóór de importgegevens. */
 export interface ProductEdit extends Partial<Product> {
   gtin: string;
   bijgewerkt: number;
+  /**
+   * Importgegevens op het moment dat de gebruiker bij een conflict koos voor de eigen gegevens.
+   * Verandert de import daarna opnieuw, dan komt het conflict terug.
+   */
+  importStand?: Partial<Product>;
+}
+
+/** Rapport van een productimport (bewaard als laatste import in de meta-store) */
+export interface ImportRapport {
+  /** importprofiel, bijv. 'csv' (flexibele CSV) */
+  profiel: string;
+  bestand: string;
+  datum: number;
+  /** datarregels in het bestand (zonder kopregel) */
+  regels: number;
+  ingelezen: number;
+  nieuw: number;
+  gewijzigd: number;
+  ongewijzigd: number;
+  /** stonden in de vorige import, niet meer in deze (alleen bij vervangen verwijderd) */
+  vervallen: number;
+  ongeldigeGtin: number;
+  dubbeleGtin: number;
+  /** overige overgeslagen regels (geen naam, Excel-notatie) */
+  overgeslagen: number;
+  vervangen: boolean;
+  /** eerste voorbeelden van problemen, voor het scherm */
+  voorbeelden: { regel: number; reden: string }[];
+  /** false zolang het wegschrijven nog bezig is (of is afgebroken) */
+  volledig: boolean;
 }
 
 /** Stand van een productregel op het moment dat die als verwerkt is afgevinkt */

@@ -13,6 +13,7 @@ import { useQuery } from './ui/common';
 import { I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
+import { Toasts } from './ui/Toasts';
 
 type Scherm = 'scan' | 'overzicht' | 'controleren' | 'instellingen' | 'producten' | 'stijlgids' | 'gs1' | 'test-vak' | 'test-strips';
 type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
@@ -90,6 +91,7 @@ export function App() {
           );
         })}
       </nav>
+      <Toasts />
     </div>
   );
 }
