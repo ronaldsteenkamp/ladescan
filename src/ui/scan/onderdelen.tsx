@@ -177,7 +177,7 @@ export function ScanPaneel(props: {
       )}
       <div class="strip">
         <button class="strip-knop" onClick={props.onWissel} aria-expanded={props.open}>
-          <span class="onzichtbaar">Laatst gescand: </span>
+          <span class="sr-only">Laatst gescand: </span>
           {laatste ? (
             <>
               <span class={`strip-stip strip-${stip}`}>

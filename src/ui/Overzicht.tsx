@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { ChevronDown, Clock, Download, Search, Share2, Table2 } from 'lucide-preact';
+import { Check, ChevronDown, Clock, Download, Search, Share2, Table2 } from 'lucide-preact';
 import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
@@ -361,40 +361,109 @@ export function ExportSheet(props: {
     setMelding(ok ? 'Gekopieerd. Plak het overzicht in Excel.' : 'Kopiëren lukt niet in deze browser. Gebruik de CSV.');
   }
   const scheiding = inst.exportScheiding === ';' ? 'puntkomma' : inst.exportScheiding === ',' ? 'komma' : 'tab';
+  const metOpen = regels.filter((r) => r.aantalOpen > 0);
+  const voorbeeld = regels.slice(0, 5);
+  const delen = kanDelen(csvBestand('', 'x.csv'));
 
   return (
     <Sheet titel="Exporteren" sub={`${regels.length} producten · ${props.dozen.length} doosjes`} onSluit={props.onSluit}>
-      <Sectie
-        voet={
-          <>
-            Scheidingsteken: {scheiding}. Kolommen en scheidingsteken stel je in bij <a href="#/instellingen">Instellingen</a>.
-          </>
-        }
-      >
-        <Rij
-          label="Overzicht per product"
-          sub="CSV, zoals in Pharmacom in te voeren"
-          onKlik={() => void exporteer('overzicht', 'download')}
-        >
-          <I als={Download} />
-        </Rij>
-        <Rij label="Alle doosjes" sub="CSV met lot, serienummer en vervaldatum" onKlik={() => void exporteer('doosjes', 'download')}>
-          <I als={Download} />
-        </Rij>
-        <Rij label="Kopiëren voor Excel" sub="Overzicht als tabel op het klembord" onKlik={() => void kopieerTabel()}>
-          <I als={Table2} />
-        </Rij>
-        {kanDelen(csvBestand('', 'x.csv')) && (
-          <Rij label="Delen" sub="Overzicht via mail of een andere app" onKlik={() => void exporteer('overzicht', 'delen')}>
-            <I als={Share2} />
+      <ol class="export-stappen">
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">1</span> Controleren
+          </h3>
+          {metOpen.length === 0 ? (
+            <p class="export-ok">
+              <I als={Check} maat={18} /> Geen open punten.
+            </p>
+          ) : (
+            <p class="export-tekst">
+              <span class="tekst-binnenkort">
+                {metOpen.length} {metOpen.length === 1 ? 'product heeft' : 'producten hebben'} nog open punten
+              </span>{' '}
+              (te tellen, twijfel, zonder code). Je kunt toch exporteren; die regels zijn dan nog niet compleet.{' '}
+              <a href="#/controleren" onClick={props.onSluit}>
+                Naar Waarschuwingen
+              </a>
+            </p>
+          )}
+        </li>
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">2</span> Voorbeeld
+          </h3>
+          <table class="export-voorbeeld">
+            <thead>
+              <tr>
+                <th>ZI</th>
+                <th>Product</th>
+                <th class="getal">verp.</th>
+                <th class="getal">los</th>
+                <th>
+                  <span class="sr-only">Kopiëren</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {voorbeeld.map((r) => (
+                <tr key={r.sleutel}>
+                  <td class="mono">{r.zi ?? '—'}</td>
+                  <td class="export-naam">{r.naam}</td>
+                  <td class="mono getal">{r.invoerVerp}</td>
+                  <td class="mono getal">{r.invoerLos}</td>
+                  <td>
+                    <Kopieer waarde={[r.zi ?? '', r.invoerVerp, r.invoerLos].join('\t')} label={`regel ${r.naam}`} class="export-kopieer">
+                      {''}
+                    </Kopieer>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {regels.length > voorbeeld.length && (
+            <p class="hint">
+              + {regels.length - voorbeeld.length} {regels.length - voorbeeld.length === 1 ? 'product' : 'producten'} meer
+            </p>
+          )}
+        </li>
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">3</span> Downloaden
+          </h3>
+          <div class="knoppen">
+            <button class="knop" onClick={() => void exporteer('overzicht', 'download')}>
+              <I als={Download} /> CSV downloaden
+            </button>
+            <button class="knop-tweede" onClick={() => void kopieerTabel()}>
+              <I als={Table2} /> Kopiëren voor Excel
+            </button>
+          </div>
+          {melding && (
+            <p class="hint" role="status">
+              {melding}
+            </p>
+          )}
+          <p class="hint export-voet">
+            Scheidingsteken: {scheiding}. Kolommen en scheidingsteken stel je in bij <a href="#/instellingen">Instellingen</a> →
+            Geavanceerd.
+          </p>
+        </li>
+      </ol>
+      <details class="geavanceerd export-meer">
+        <summary>
+          Meer opties <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />
+        </summary>
+        <Sectie>
+          <Rij label="Alle doosjes" sub="CSV met lot, serienummer en vervaldatum" onKlik={() => void exporteer('doosjes', 'download')}>
+            <I als={Download} />
           </Rij>
-        )}
-      </Sectie>
-      {melding && (
-        <p class="hint" role="status">
-          {melding}
-        </p>
-      )}
+          {delen && (
+            <Rij label="Delen" sub="Overzicht via mail of een andere app" onKlik={() => void exporteer('overzicht', 'delen')}>
+              <I als={Share2} />
+            </Rij>
+          )}
+        </Sectie>
+      </details>
     </Sheet>
   );
 }

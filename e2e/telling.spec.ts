@@ -104,7 +104,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // 7. CSV-export
   await page.getByRole('button', { name: 'Exporteren' }).click();
-  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Overzicht per product/ }).click()]);
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /CSV downloaden/ }).click()]);
   const csvPad = info.outputPath('overzicht.csv');
   await csv.saveAs(csvPad);
   const inhoud = readFileSync(csvPad, 'utf8');

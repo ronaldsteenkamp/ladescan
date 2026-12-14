@@ -2365,15 +2365,6 @@ h2.sectie-kop {
   flex: none;
   border-top: 1px solid var(--lijn);
 }
-/* alleen voor schermlezers */
-.onzichtbaar {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .strip-knop {
   flex: 1;
   min-width: 0;
@@ -2455,6 +2446,96 @@ h2.sectie-kop {
   overflow: auto;
   padding: 0 var(--rand) var(--r-3);
   animation: uitklap var(--duur) var(--uit);
+}
+
+/* ============ Export in 3 stappen ============ */
+.export-stappen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.export-stap {
+  padding: var(--r-3) 0 var(--r-4);
+  border-bottom: 1px solid var(--lijn);
+}
+.export-kop {
+  display: flex;
+  align-items: center;
+  gap: var(--r-2);
+  margin-bottom: var(--r-2);
+  font-size: var(--t-16);
+  font-weight: 600;
+}
+.export-nr {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--vlak-2);
+  font: 600 var(--t-13) var(--mono);
+}
+.export-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--r-1);
+  color: var(--ok);
+  font-size: var(--t-14);
+}
+.export-tekst {
+  font-size: var(--t-14);
+}
+.export-voorbeeld {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-13);
+  table-layout: fixed;
+}
+.export-voorbeeld th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--tekst-2);
+  padding: 0 var(--r-1) var(--r-1) 0;
+}
+.export-voorbeeld th:first-child {
+  width: 5.6em;
+}
+.export-voorbeeld th.getal {
+  width: 3.2em;
+}
+.export-voorbeeld th:last-child {
+  width: var(--raak);
+}
+.export-voorbeeld td {
+  padding: 0 var(--r-1) 0 0;
+  border-top: 1px solid var(--lijn);
+  vertical-align: middle;
+}
+.export-voorbeeld .getal {
+  text-align: right;
+}
+.export-naam {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.export-kopieer {
+  min-width: var(--raak);
+  justify-content: center;
+}
+.export-stap .knop .ic,
+.export-stap .knop-tweede .ic {
+  margin-right: var(--r-1);
+}
+.export-stap .knoppen > .knop,
+.export-stap .knoppen > .knop-tweede {
+  flex-basis: 100%;
+}
+.export-voet {
+  margin-top: var(--r-2);
+}
+.export-meer {
+  margin-top: var(--r-3);
 }
 
 /* ============ Instellingen ============ */
