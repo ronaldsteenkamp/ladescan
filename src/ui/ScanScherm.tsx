@@ -11,8 +11,8 @@ import { tekenOverlay, type OverlayItem } from '../scan/overlay';
 import type { Detectie } from '../scan/scanner';
 import { useCamera } from '../scan/useCamera';
 import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, type EanStand } from '../scan/beslissing';
-import { meldFout } from '../lib/fouten';
-import { useQuery, vandaagNaam } from './common';
+import { foutTekst, logRegel, meldFout } from '../lib/fouten';
+import { useOnline, useQuery, vandaagNaam } from './common';
 import { ProductFormulier } from './product';
 import {
   AnderVakSheet,
@@ -44,8 +44,10 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  WifiOff,
 } from 'lucide-preact';
 import { Elastiek, I } from './ds';
+import { wachtrijLengte } from '../lib/aiwachtrij';
 import { moetOmdraaien } from '../lib/vakanalyse';
 
 const ZICHTBAAR_MS = 450;
@@ -378,7 +380,7 @@ export function ScanScherm() {
       if (res.zonderCode.some((z) => !z.herkend) && getInstellingen().omdraaien) signaal('vraag');
     } catch (e) {
       meldFout('het maken van de vakfoto', e);
-      setFotoMelding(`Vakfoto mislukt: ${(e as Error).message}. Probeer het opnieuw.`);
+      setFotoMelding('Analyse lukt nu niet. De doosjes zijn wel geteld; maak straks opnieuw een vakfoto.');
     } finally {
       s.fotoBezig = false;
       s.laatsteFoto = performance.now();
@@ -510,7 +512,8 @@ export function ScanScherm() {
         setFotoMelding(u.fout);
       }
     } catch (e) {
-      setFotoMelding(`Vaklabel mislukt: ${(e as Error).message}`);
+      logRegel('fout', `vaklabel lezen: ${foutTekst(e)}`);
+      setFotoMelding('Het label lezen lukt nu niet. Probeer het opnieuw of kies het vak met de hand.');
     } finally {
       setLabelBezig(false);
     }
@@ -531,6 +534,8 @@ export function ScanScherm() {
     return v === 'verlopen' || v === 'binnenkort';
   }).length;
   const geluidAan = inst.geluid || inst.trillen;
+  const online = useOnline();
+  const wachtend = useQuery(wachtrijLengte, [], 0);
   const volgendeWaarsch = () => setWaarsch((oud) => oud.slice(1));
   const eerste = waarsch[0];
   const zonderCodeNamen = vakDozen
@@ -569,6 +574,22 @@ export function ScanScherm() {
                 <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
                 <I als={ChevronDown} maat={18} />
               </button>
+              {(!online || wachtend > 0) && (
+                <span class={`scan-netwerk ${online ? '' : 'offline'}`} role="status">
+                  {!online && (
+                    <>
+                      <I als={WifiOff} maat={16} />
+                      Offline
+                    </>
+                  )}
+                  {!online && wachtend > 0 && ' · '}
+                  {wachtend > 0 && (
+                    <>
+                      <span class="mono">{wachtend}</span> {wachtend === 1 ? 'foto wacht' : 'foto’s wachten'}
+                    </>
+                  )}
+                </span>
+              )}
               <button
                 class={`scan-knop ${geluidAan ? '' : 'uit'}`}
                 onClick={() => setInstellingen({ geluid: !geluidAan, trillen: !geluidAan })}

@@ -113,7 +113,7 @@ describe('vakfoto', () => {
     const { t, v } = await opzet();
     vraag.mockResolvedValue({ ok: false, fout: 'geweigerd' });
     const r = await analyseerVakfoto(bron, scanner([]), { tellingId: t.id, vakId: v.id });
-    expect(r).toMatchObject({ aiStatus: 'fout', melding: 'Analyse mislukt: geweigerd' });
+    expect(r).toMatchObject({ aiStatus: 'fout', melding: expect.stringContaining('Analyse lukt nu niet (geweigerd)') });
   });
 
   it('testpagina (zonder telling): niets opgeslagen', async () => {

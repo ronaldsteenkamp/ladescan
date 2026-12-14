@@ -1943,6 +1943,22 @@ h2.sectie-kop {
   font-size: var(--t-16);
   font-weight: 500;
 }
+.scan-netwerk {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--r-2);
+  border-radius: var(--rond);
+  background: var(--grafiet);
+  color: var(--op-grafiet-2);
+  font-size: var(--t-13);
+  white-space: nowrap;
+}
+.scan-netwerk.offline {
+  color: var(--rand-binnenkort);
+}
 .scan-vak-naam {
   overflow: hidden;
   text-overflow: ellipsis;

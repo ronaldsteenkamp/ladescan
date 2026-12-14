@@ -18,7 +18,7 @@ export function cameraFoutTekst(err: unknown): string {
   if (naam === 'NotReadableError' || naam === 'AbortError')
     return 'De camera is in gebruik door een andere app. Sluit die app en tik op Opnieuw proberen.';
   if (naam === 'CameraGestopt') return 'De camera is gestopt (scherm vergrendeld of een andere app nam hem over). Tik op Opnieuw proberen.';
-  return `Camera kon niet starten (${naam ?? String(err)}).`;
+  return `De camera start niet (${naam ?? 'onbekende fout'}). Tik op Opnieuw proberen, of sluit de app en open hem opnieuw.`;
 }
 
 /**
