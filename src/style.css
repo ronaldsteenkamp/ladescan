@@ -1424,15 +1424,26 @@ h2.sectie-kop {
   align-items: center;
   gap: var(--r-3);
   width: 100%;
-  min-height: 52px;
-  padding: 0;
+  min-height: 56px;
+  padding: var(--r-2) 0;
   border: 0;
   background: none;
   text-align: left;
   color: inherit;
 }
-.vak-naam {
+.vak-tekst {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vak-sub {
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+  font-variant-numeric: tabular-nums;
+}
+.vak-naam {
   min-width: 0;
   font-weight: 500;
   display: flex;
@@ -1443,13 +1454,6 @@ h2.sectie-kop {
   font-size: var(--t-12);
   color: var(--accent-tekst);
   font-weight: 500;
-}
-.vak-waarsch {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--t-13);
-  color: var(--binnenkort);
 }
 .vak-inhoud {
   padding: 0 0 var(--r-3);
@@ -2044,6 +2048,17 @@ h2.sectie-kop {
   background-color: transparent;
 }
 
+/* zolang de camera opstart: tekst in de zoeker; kop, bediening en strip staan al op hun plek */
+.camera-start {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 45%;
+  z-index: 1;
+  text-align: center;
+  color: var(--op-grafiet-2);
+  font-size: var(--t-14);
+}
 .camera-fout {
   position: absolute;
   left: var(--rand);

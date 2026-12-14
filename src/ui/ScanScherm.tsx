@@ -629,6 +629,11 @@ export function ScanScherm() {
             </button>
           </div>
         )}
+        {!camera && !camFout && !alleenLezen && (
+          <p class="camera-start" role="status">
+            Camera starten…
+          </p>
+        )}
         {alleenLezen && !camFout && (
           <div class="camera-fout" role="status">
             <I als={Info} />
