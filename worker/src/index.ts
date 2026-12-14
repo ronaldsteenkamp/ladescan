@@ -2,7 +2,10 @@
  * Ladescan-proxy: stuurt foto's van lades en strips door naar de Claude API.
  * - De API-sleutel staat alleen hier (secret ANTHROPIC_API_KEY), nooit in de app.
  * - Alleen verzoeken met het gedeelde toegangstoken (secret TOEGANGSTOKEN) worden doorgelaten.
- * - Maximaal MAX_PER_MINUUT verzoeken per minuut per IP-adres.
+ *   Bij het wisselen van token blijft het vorige (TOEGANGSTOKEN_VORIG) tijdelijk ook geldig.
+ * - Alleen browsers van de toegestane herkomsten (TOEGESTANE_HERKOMST) krijgen CORS-toegang.
+ * - Maximaal MAX_PER_MINUUT verzoeken per minuut per IP-adres; verzoeken groter dan MAX_VERZOEK_BYTES worden geweigerd.
+ * - Foto's en tokens worden nooit gelogd.
  * - Antwoord als gestructureerde JSON, gecontroleerd; bij een ongeldig antwoord één keer opnieuw.
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -17,6 +20,8 @@ interface RateLimiter {
 export interface Env {
   ANTHROPIC_API_KEY: string;
   TOEGANGSTOKEN: string;
+  /** optioneel: het vorige token, tijdelijk nog geldig tijdens het wisselen (zie docs/beheer.md) */
+  TOEGANGSTOKEN_VORIG?: string;
   /** standaard claude-sonnet-5-5 */
   MODEL?: string;
   /** low | medium | high | xhigh | max; leeg = standaard van het model */
@@ -32,15 +37,31 @@ export interface Env {
 
 export const STANDAARD_MODEL = 'claude-sonnet-5-5';
 const MAX_BEELD_TEKENS = 10 * 1024 * 1024; // ~7,5 MB JPEG als base64
+/** hele verzoek (foto + context), in bytes */
+export const MAX_VERZOEK_BYTES = MAX_BEELD_TEKENS + 256 * 1024;
 const TAKEN: Taak[] = ['vak', 'strips', 'label'];
 
 // ---- hulpfuncties ----------------------------------------------------------------
 
-function gelijk(a: string, b: string): boolean {
+const tekst = new TextEncoder();
+
+/** Vergelijkt twee tokens in constante tijd (via hun SHA-256, dus ook onafhankelijk van de lengte). */
+export async function gelijk(a: string, b: string): Promise<boolean> {
   if (!a || !b) return false;
-  let verschil = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) verschil |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  const [ha, hb] = await Promise.all([crypto.subtle.digest('SHA-256', tekst.encode(a)), crypto.subtle.digest('SHA-256', tekst.encode(b))]);
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let verschil = 0;
+  for (let i = 0; i < x.length; i++) verschil |= x[i] ^ y[i];
   return verschil === 0;
+}
+
+/** Is dit token geldig? Het huidige token, of tijdens het wisselen het vorige. */
+export async function tokenGeldig(env: Env, token: string): Promise<boolean> {
+  const geldig = [env.TOEGANGSTOKEN, env.TOEGANGSTOKEN_VORIG].filter((t): t is string => !!t);
+  // altijd alle tokens vergelijken, zodat de tijd niet verraadt welke klopte
+  const uitslagen = await Promise.all(geldig.map((t) => gelijk(token, t)));
+  return uitslagen.includes(true);
 }
 
 function herkomsten(env: Env): string[] {
@@ -50,16 +71,56 @@ function herkomsten(env: Env): string[] {
     .filter(Boolean);
 }
 
+const VEILIG = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+/** CORS alleen voor toegestane herkomsten; zonder lijst krijgt geen enkele browser toegang. */
 function corsHeaders(env: Env, origin: string | null): Record<string, string> {
-  const lijst = herkomsten(env);
-  const toegestaan = origin && (lijst.length === 0 || lijst.includes(origin)) ? origin : (lijst[0] ?? '*');
-  return {
-    'Access-Control-Allow-Origin': toegestaan,
-    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
-  };
+  const h: Record<string, string> = { ...VEILIG, Vary: 'Origin' };
+  if (origin && herkomsten(env).includes(origin)) {
+    h['Access-Control-Allow-Origin'] = origin;
+    h['Access-Control-Allow-Methods'] = 'POST, GET, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    h['Access-Control-Max-Age'] = '86400';
+  }
+  return h;
+}
+
+/** Leest de body, maar stopt zodra die groter wordt dan `max` bytes (ook als Content-Length ontbreekt of liegt). */
+export async function leesBegrensd(req: Request, max: number): Promise<string | null> {
+  const lengte = Number(req.headers.get('Content-Length') ?? '0');
+  if (lengte > max) return null;
+  if (!req.body) return '';
+  const lezer = req.body.getReader();
+  const delen: Uint8Array[] = [];
+  let totaal = 0;
+  for (;;) {
+    const { done, value } = await lezer.read();
+    if (done) break;
+    totaal += value.byteLength;
+    if (totaal > max) {
+      await lezer.cancel().catch(() => undefined);
+      return null;
+    }
+    delen.push(value);
+  }
+  const alles = new Uint8Array(totaal);
+  let pos = 0;
+  for (const d of delen) {
+    alles.set(d, pos);
+    pos += d.byteLength;
+  }
+  return new TextDecoder().decode(alles);
+}
+
+/** Logt alleen het soort fout, nooit de inhoud van het verzoek (geen foto's, geen tokens). */
+function logFout(code: string, e: unknown): void {
+  const naam = e instanceof Error ? e.name : typeof e;
+  const status = e instanceof Anthropic.APIError ? ` ${e.status ?? ''}` : '';
+  console.error(`ladescan: ${code}: ${naam}${status}`);
 }
 
 function json(body: unknown, status: number, headers: Record<string, string>): Response {
@@ -158,48 +219,65 @@ export async function analyseer(env: Env, vraag: AnalyseVraag, aanroep: ModelAan
 export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = roepClaude): Promise<Response> {
   const origin = req.headers.get('Origin');
   const cors = corsHeaders(env, origin);
+  const lijst = herkomsten(env);
+  if (origin && !lijst.includes(origin)) return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-  const lijst = herkomsten(env);
-  if (origin && lijst.length && !lijst.includes(origin))
-    return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
+  const url = new URL(req.url);
+  const route = url.pathname === '/status' ? 'GET' : url.pathname === '/analyse' ? 'POST' : null;
+  if (!route) return json({ ok: false, fout: 'Niet gevonden', code: 'pad' }, 404, cors);
+  if (req.method !== route)
+    return json({ ok: false, fout: 'Methode niet toegestaan', code: 'methode' }, 405, { ...cors, Allow: `${route}, OPTIONS` });
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!env.TOEGANGSTOKEN || !gelijk(token, env.TOEGANGSTOKEN))
-    return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
+  if (!(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
 
-  const url = new URL(req.url);
-  if (req.method === 'GET' && url.pathname === '/status') {
+  if (route === 'GET') {
     return json({ ok: true, model: env.MODEL?.trim() || STANDAARD_MODEL, sleutel: !!env.ANTHROPIC_API_KEY }, 200, cors);
   }
-  if (req.method !== 'POST' || url.pathname !== '/analyse') return json({ ok: false, fout: 'Niet gevonden', code: 'pad' }, 404, cors);
 
   const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
-  if (!(await binnenLimiet(env, ip))) return json({ ok: false, fout: 'Te veel verzoeken; wacht een minuut', code: 'limiet' }, 429, cors);
+  if (!(await binnenLimiet(env, ip)))
+    return json({ ok: false, fout: 'Te veel verzoeken; wacht een minuut', code: 'limiet' }, 429, { ...cors, 'Retry-After': '60' });
+
+  const soort = (req.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (soort !== 'application/json') return json({ ok: false, fout: 'Verwacht JSON', code: 'verzoek' }, 415, cors);
+
+  const body = await leesBegrensd(req, MAX_VERZOEK_BYTES);
+  if (body === null) return json({ ok: false, fout: 'Foto is te groot', code: 'te_groot' }, 413, cors);
 
   let vraag: AnalyseVraag;
   try {
-    vraag = (await req.json()) as AnalyseVraag;
+    vraag = JSON.parse(body) as AnalyseVraag;
   } catch {
-    return json({ ok: false, fout: 'Verzoek is geen JSON', code: 'verzoek' }, 400, cors);
+    return json({ ok: false, fout: 'Verzoek is geen geldige JSON', code: 'verzoek' }, 400, cors);
   }
-  if (!TAKEN.includes(vraag?.taak)) return json({ ok: false, fout: 'Onbekende taak', code: 'verzoek' }, 400, cors);
+  if (!vraag || typeof vraag !== 'object' || !TAKEN.includes(vraag.taak))
+    return json({ ok: false, fout: 'Onbekende taak', code: 'verzoek' }, 400, cors);
   if (typeof vraag.beeld !== 'string' || vraag.beeld.length < 100)
     return json({ ok: false, fout: 'Geen foto meegestuurd', code: 'verzoek' }, 400, cors);
-  if (vraag.beeld.length > MAX_BEELD_TEKENS) return json({ ok: false, fout: 'Foto is te groot', code: 'verzoek' }, 413, cors);
+  if (vraag.beeld.length > MAX_BEELD_TEKENS) return json({ ok: false, fout: 'Foto is te groot', code: 'te_groot' }, 413, cors);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(vraag.beeld.slice(-64)))
+    return json({ ok: false, fout: 'Foto is geen base64-JPEG', code: 'verzoek' }, 400, cors);
   if (!env.ANTHROPIC_API_KEY) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
 
   try {
     const r = await analyseer(env, vraag, aanroep);
     return json(r, r.ok ? 200 : 422, cors);
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError)
-      return json({ ok: false, fout: 'Claude API: limiet bereikt', code: 'api_limiet' }, 429, cors);
-    if (e instanceof Anthropic.AuthenticationError)
+    if (e instanceof Anthropic.RateLimitError) {
+      logFout('api_limiet', e);
+      return json({ ok: false, fout: 'Claude API: limiet bereikt', code: 'api_limiet' }, 429, { ...cors, 'Retry-After': '60' });
+    }
+    if (e instanceof Anthropic.AuthenticationError) {
+      logFout('sleutel', e);
       return json({ ok: false, fout: 'Claude API: API-sleutel ongeldig', code: 'sleutel' }, 502, cors);
-    if (e instanceof Anthropic.BadRequestError) return json({ ok: false, fout: `Claude API: ${e.message}`, code: 'api' }, 502, cors);
-    if (e instanceof Anthropic.APIError)
+    }
+    if (e instanceof Anthropic.APIError) {
+      logFout('api', e);
       return json({ ok: false, fout: `Claude API-fout ${e.status ?? ''}`.trim(), code: 'api' }, 502, cors);
+    }
+    logFout('intern', e);
     return json({ ok: false, fout: 'Onverwachte fout in de Worker', code: 'intern' }, 500, cors);
   }
 }

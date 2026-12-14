@@ -1,0 +1,69 @@
+# Privacy en gegevens: Ladescan
+
+_Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze kan zien._
+
+## In het kort
+
+- Ladescan telt **voorraad**: doosjes geneesmiddelen in de lades van de apotheek. De app verwerkt **geen patiëntgegevens**. Er zijn geen velden voor namen, BSN's, recepten of iets anders over patiënten.
+- Alles wat je telt, staat **alleen op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
+- Alleen als de **AI-hulp** is ingesteld, gaat er iets naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
+- De productlijst (taxe-export) wordt alleen op het toestel ingelezen. Hij gaat nooit naar de Worker en staat nooit in de broncode.
+
+## Welke gegevens, en waar staan ze?
+
+| Gegeven | Waar | Wie kan erbij | Hoe lang |
+| --- | --- | --- | --- |
+| Productlijst (GTIN, naam, ZI-nummer, eenheid) uit de taxe-export | Op het toestel (IndexedDB van de browser) | Wie het toestel gebruikt | Tot de volgende import of tot je hem wist |
+| Tellingen: welke doosjes in welk vak, aantallen, houdbaarheid, partijnummer | Op het toestel | Wie het toestel gebruikt | Tot je de telling verwijdert |
+| Foto's van vakken en strips | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
+| Instellingen, waaronder het toegangstoken voor de Worker | Op het toestel (localStorage) | Wie het toestel gebruikt | Tot je ze wijzigt |
+| Logboek (scherm **Diagnose**) | Op het toestel, maximaal 500 regels | Wie het toestel gebruikt | Oudste regels vallen er vanzelf af |
+| Back-upbestand | Waar jij het opslaat (bijv. de map Downloads) | Wie het bestand heeft | Zolang jij het bewaart |
+
+**Wat er níet in staat:** geen patiëntgegevens, geen namen van medewerkers en geen locatie. Er zitten geen tracking, cookies van derden of advertenties in de app.
+
+## De AI-hulp (optioneel)
+
+De AI-hulp werkt pas als in **Instellingen** een Worker-adres en toegangstoken zijn ingevuld. Zonder die instelling gaat er niets naar buiten. Is hij ingesteld, dan gebeurt dit:
+
+1. De app maakt een foto van één vak of van een strip.
+2. Die foto gaat over een versleutelde verbinding (HTTPS) naar de Worker. Dat is een klein programma van de apotheek zelf, bij Cloudflare.
+3. De Worker controleert het toegangstoken en stuurt de foto door naar Claude (Anthropic).
+4. Claude geeft terug welke doosjes het ziet (vaknummer, elastiekje, aantal strips). De app zet dat bij de telling.
+
+Wat er meegaat: de foto, plus voor een vakfoto de lijst met nummers en productnamen in dat vak, zodat Claude weet wat het moet zoeken. **Geen** ZI-nummers van de hele lijst, **geen** tellingen en **geen** gegevens over de apotheek of het toestel.
+
+Wat de Worker doet en niet doet:
+
+- De Worker **bewaart geen foto's** en schrijft geen foto's of tokens in zijn logboek. Bij een fout logt hij alleen het soort fout, bijvoorbeeld "API-fout 500".
+- Alleen de app van de apotheek (ingestelde webadressen) met het juiste toegangstoken mag de Worker gebruiken. Per minuut zit er een grens op het aantal verzoeken.
+- De API-sleutel van Anthropic staat alleen in de Worker, nooit in de app.
+
+Anthropic verwerkt de foto om het antwoord te maken. Volgens de zakelijke voorwaarden van Anthropic worden gegevens die via de API binnenkomen niet gebruikt om modellen te trainen. Voor de actuele bewaartermijnen en voorwaarden: zie de privacyverklaring en de Commercial Terms op anthropic.com. Kijk die na voordat je de AI-hulp in gebruik neemt.
+
+**Advies:** fotografeer alleen het vak of de strip. Zit er op een doosje toch een etiket met een patiëntnaam (bijvoorbeeld een retour), maak dan geen AI-foto van dat vak en tel het met de hand.
+
+## Zonder internet
+
+De app werkt zonder internet. Vakfoto's voor de AI-hulp worden dan op het toestel bewaard (maximaal 50) en later verstuurd. In het scherm **Diagnose** kun je ze bekijken en verwijderen.
+
+## Back-ups
+
+Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eigen productwijzigingen. Het bevat **niet** het toegangstoken en **geen** foto's. Het bestand staat waar jij het bewaart. Behandel het als een intern bedrijfsdocument.
+
+## Gegevens wissen
+
+- Eén telling: **Overzicht** → telling verwijderen.
+- Foto's: **Gegevens** → **Opruimen**.
+- Alles: verwijder de app van het beginscherm en wis de websitegegevens in de browser. Daarmee is alles van het toestel weg.
+
+## Beveiliging in het kort
+
+- De app laadt alleen code van zijn eigen adres. Een Content-Security-Policy blokkeert scripts van buiten en laat alleen verbinding toe met de app zelf en de Worker.
+- Het toegangstoken kun je wisselen zonder dat de app stopt (zie `beheer.md`).
+- Bij elke wijziging controleert een script automatisch of er geen sleutels, tokens of taxe-bestanden in de code of de build staan.
+- De taxe-export valt onder de licentie van Z-Index. Hij wordt nooit in de broncode opgenomen, ook niet als testbestand. De tests gebruiken verzonnen producten.
+
+## Vragen
+
+Neem contact op met de beheerder van Ladescan in de apotheek. Technische details staan in `architectuur.md` en `beheer.md`.

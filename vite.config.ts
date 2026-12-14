@@ -5,6 +5,42 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 
+import type { Plugin } from 'vite';
+
+/**
+ * Content-Security-Policy voor de gebouwde app (in dev niet, want Vite gebruikt daar inline scripts en websockets).
+ * Netwerkverkeer mag alleen naar de app zelf en naar de Worker. Stel een eigen domein in met
+ * LADESCAN_WORKER_HERKOMST=https://ladescan.voorbeeld.nl bij het bouwen; standaard is dat elke *.workers.dev.
+ */
+export function csp(worker = process.env.LADESCAN_WORKER_HERKOMST || 'https://*.workers.dev'): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self' blob:",
+    "style-src 'self'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob: mediastream:",
+    "font-src 'self'",
+    `connect-src 'self' ${worker}`,
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
+function cspPlugin(): Plugin {
+  return {
+    name: 'ladescan-csp',
+    apply: 'build',
+    transformIndexHtml: (html) =>
+      html.replace(
+        '<meta charset="UTF-8" />',
+        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp()}" />`,
+      ),
+  };
+}
+
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 // `npm run dev:telefoon` start met HTTPS op het netwerk, zodat de camera op je telefoon werkt.
@@ -17,6 +53,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
   },
   plugins: [
     preact(),
+    cspPlugin(),
     mode === 'telefoon' && basicSsl(),
     VitePWA({
       // 'prompt': een nieuwe versie wordt pas actief na "Bijwerken" (nooit midden in een scan)

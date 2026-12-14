@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { analyseer, verwerk, type Env, type ModelAanroep, OngeldigAntwoord } from './index';
+import { afterEach, vi } from 'vitest';
+import Anthropic from '@anthropic-ai/sdk';
+import {
+  analyseer,
+  gelijk,
+  leesBegrensd,
+  MAX_VERZOEK_BYTES,
+  tokenGeldig,
+  verwerk,
+  type Env,
+  type ModelAanroep,
+  OngeldigAntwoord,
+} from './index';
 
 const env: Env = {
   ANTHROPIC_API_KEY: 'sk-test',
@@ -118,5 +130,112 @@ describe('HTTP', () => {
   it('weigert onbekende taak en ontbrekende foto', async () => {
     expect((await verwerk(verzoek({ taak: 'iets', beeld: BEELD }, { ip: '7.7.7.7' }), env, ok)).status).toBe(400);
     expect((await verwerk(verzoek({ taak: 'vak', beeld: '' }, { ip: '7.7.7.8' }), env, ok)).status).toBe(400);
+  });
+
+  it('geeft een vreemde herkomst geen CORS-toegang', async () => {
+    const r = await verwerk(
+      new Request('https://w.example/analyse', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }),
+      env,
+      ok,
+    );
+    expect(r.status).toBe(403);
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
+  it('zonder ingestelde herkomsten krijgt geen enkele browser toegang', async () => {
+    const r = await verwerk(verzoek({ taak: 'vak', beeld: BEELD }, { ip: '6.6.6.1' }), { ...env, TOEGESTANE_HERKOMST: '' }, ok);
+    expect(r.status).toBe(403);
+  });
+
+  it('weigert een verkeerd content-type (415)', async () => {
+    const req = new Request('https://w.example/analyse', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer geheim-token',
+        Origin: 'https://ronaldsteenkamp.github.io',
+        'CF-Connecting-IP': '6.6.6.2',
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify({ taak: 'vak', beeld: BEELD }),
+    });
+    expect((await verwerk(req, env, ok)).status).toBe(415);
+  });
+
+  it('weigert een te groot verzoek voordat het model wordt aangeroepen (413)', async () => {
+    const aanroep = vi.fn(ok);
+    const groot = verzoek({ taak: 'vak', beeld: 'A'.repeat(MAX_VERZOEK_BYTES + 10) }, { ip: '6.6.6.3' });
+    const r = await verwerk(groot, env, aanroep);
+    expect(r.status).toBe(413);
+    expect(await r.json()).toMatchObject({ code: 'te_groot' });
+    expect(aanroep).not.toHaveBeenCalled();
+  });
+
+  it('leest een body zonder Content-Length begrensd', async () => {
+    const stroom = new ReadableStream({
+      start(c) {
+        for (let i = 0; i < 5; i++) c.enqueue(new TextEncoder().encode('x'.repeat(100)));
+        c.close();
+      },
+    });
+    const req = new Request('https://w.example/analyse', { method: 'POST', body: stroom, duplex: 'half' } as RequestInit);
+    expect(await leesBegrensd(req, 300)).toBeNull();
+    const req2 = new Request('https://w.example/analyse', { method: 'POST', body: 'hallo' });
+    expect(await leesBegrensd(req2, 300)).toBe('hallo');
+  });
+
+  it('ongeldige JSON → 400, verkeerde methode → 405, onbekend pad → 404', async () => {
+    const req = new Request('https://w.example/analyse', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer geheim-token', 'CF-Connecting-IP': '6.6.6.4', 'Content-Type': 'application/json' },
+      body: '{kapot',
+    });
+    expect((await verwerk(req, env, ok)).status).toBe(400);
+    const get = await verwerk(new Request('https://w.example/analyse', { headers: { Authorization: 'Bearer geheim-token' } }), env, ok);
+    expect(get.status).toBe(405);
+    expect(get.headers.get('Allow')).toContain('POST');
+    expect((await verwerk(new Request('https://w.example/iets'), env, ok)).status).toBe(404);
+  });
+
+  it('status-route werkt met token', async () => {
+    const r = await verwerk(new Request('https://w.example/status', { headers: { Authorization: 'Bearer geheim-token' } }), env, ok);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('API-fouten worden nette foutcodes, zonder foto of token in het log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fout: ModelAanroep = async () => {
+      throw new Anthropic.APIError(500, undefined, 'stuk', new Headers());
+    };
+    const r = await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '6.6.6.5' }), env, fout);
+    expect(r.status).toBe(502);
+    expect(await r.json()).toMatchObject({ code: 'api' });
+    const gelogd = log.mock.calls.flat().join(' ');
+    expect(gelogd).not.toContain(BEELD);
+    expect(gelogd).not.toContain('geheim-token');
+    const onverwacht = await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '6.6.6.6' }), env, async () => {
+      throw new Error('boem');
+    });
+    expect(onverwacht.status).toBe(500);
+  });
+});
+
+describe('toegangstoken', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('vergelijkt exact, ook bij verschillende lengte', async () => {
+    expect(await gelijk('abc', 'abc')).toBe(true);
+    expect(await gelijk('abc', 'abd')).toBe(false);
+    expect(await gelijk('abc', 'abcd')).toBe(false);
+    expect(await gelijk('', '')).toBe(false);
+  });
+
+  it('accepteert tijdens het wisselen zowel het nieuwe als het vorige token', async () => {
+    const wissel: Env = { ...env, TOEGANGSTOKEN: 'nieuw-token-0123456789', TOEGANGSTOKEN_VORIG: 'geheim-token' };
+    expect(await tokenGeldig(wissel, 'nieuw-token-0123456789')).toBe(true);
+    expect(await tokenGeldig(wissel, 'geheim-token')).toBe(true);
+    expect(await tokenGeldig(wissel, 'iets-anders')).toBe(false);
+    expect(await tokenGeldig({ ...wissel, TOEGANGSTOKEN_VORIG: undefined }, 'geheim-token')).toBe(false);
+    expect(await tokenGeldig({ ...env, TOEGANGSTOKEN: '' }, '')).toBe(false);
   });
 });

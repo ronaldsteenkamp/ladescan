@@ -9,6 +9,9 @@ import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld 
 test('van productimport tot back-up', async ({ page }, info) => {
   const fouten: string[] = [];
   page.on('pageerror', (e) => fouten.push(e.message));
+  page.on('console', (m) => {
+    if (/Content.Security.Policy/i.test(m.text())) fouten.push(`CSP: ${m.text()}`);
+  });
   await nepCamera(page, beeld('vak1'));
   const verzoeken = await nepWorker(page);
 
