@@ -10,3 +10,5 @@ testbeelden
 playwright-report
 test-results
 *.md
+design-review
+design-lab.html

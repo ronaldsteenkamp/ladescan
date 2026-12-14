@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dozenInVak, registreerScan, verplaatsDoos, voegEanToe, nieuweTelling, tellingen, vakken } from '../lib/counting';
+import { dozenInVak, registreerScan, verplaatsDoos, verwijderDoos, voegEanToe, nieuweTelling, tellingen, vakken } from '../lib/counting';
 import { onDataChanged } from '../lib/db';
-import { vervalStatus } from '../lib/expiry';
+import { termijnTekst, vervalStatus } from '../lib/expiry';
 import { boxKey, formatExpiry, parseCode, type Gs1Data } from '../lib/gs1';
 import { getProduct, type ProductInfo } from '../lib/products';
 import { getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
@@ -18,8 +18,10 @@ import {
   AnderVakSheet,
   EanVraagKaart,
   LabelModus,
-  ScanMeldingen,
+  OmdraaiKaart,
+  ScanInfo,
   ScanPaneel,
+  ThtKaart,
   type AnderVak,
   type Banner,
   type EanVraag,
@@ -30,11 +32,24 @@ import { analyseerVakfoto, vervangZonderCode, type VakfotoResultaat } from '../l
 import { FotoBekijker } from './FotoBekijker';
 import { herkenVaklabel } from '../lib/vaklabel';
 import { VakKiezer } from './VakKiezer';
-import { Camera as CameraIc, CameraOff, ChevronDown, Flashlight, Info } from 'lucide-preact';
-import { I } from './ds';
+import {
+  ArrowRight,
+  Camera as CameraIc,
+  CameraOff,
+  ChevronDown,
+  Clock,
+  Flashlight,
+  Images,
+  Info,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-preact';
+import { Elastiek, I } from './ds';
 import { moetOmdraaien } from '../lib/vakanalyse';
 
 const ZICHTBAAR_MS = 450;
+type RandSoort = 'ok' | 'binnenkort' | 'verlopen';
 let bannerNr = 0;
 
 interface LaatsteFoto {
@@ -48,7 +63,10 @@ export function ScanScherm() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zaklampAan, setZaklampAan] = useState(false);
-  const [banners, setBanners] = useState<Banner[]>([]);
+  /** wachtrij van THT-waarschuwingen; de eerste staat als kaart in beeld */
+  const [waarsch, setWaarsch] = useState<Banner[]>([]);
+  /** aantal doosjes zonder code op het moment van "Later": pas weer tonen als het er meer worden */
+  const [omdraaiLater, setOmdraaiLater] = useState(0);
   const [eanVraag, setEanVraag] = useState<EanVraag>();
   const [anderVak, setAnderVak] = useState<AnderVak>();
   const [vakKiezen, setVakKiezen] = useState(false);
@@ -61,6 +79,10 @@ export function ScanScherm() {
   const [labelModus, setLabelModus] = useState(false);
   const [labelBezig, setLabelBezig] = useState(false);
   const [paneelOpen, setPaneelOpen] = useState(false);
+  const [rand, setRand] = useState<{ n: number; soort: RandSoort }>({ n: 0, soort: 'ok' });
+  const [al, setAl] = useState(false);
+  /** laatste scan die nog ongedaan gemaakt kan worden */
+  const [ongedaan, setOngedaan] = useState<string>();
 
   const tellingId = inst.actieveTellingId;
   const vakId = inst.actiefVakId;
@@ -124,6 +146,8 @@ export function ScanScherm() {
     foto: undefined as LaatsteFoto | undefined,
     labelModus: false,
     alleenLezen: false,
+    alTimer: undefined as number | undefined,
+    ongedaanTimer: undefined as number | undefined,
   });
   st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
@@ -148,17 +172,54 @@ export function ScanScherm() {
     return p;
   }
 
-  function waarschuw(d: { expiry?: string; lot?: string }, p: ProductInfo): boolean {
+  function waarschuw(d: { expiry?: string; lot?: string }, p: ProductInfo, doosId?: string): boolean {
     const s = getInstellingen();
     const vs = vervalStatus(d.expiry, { waarde: s.termijnWaarde, eenheid: s.termijnEenheid });
     if (vs === 'verlopen' || vs === 'binnenkort') {
       signaal(vs);
-      const b: Banner = { id: ++bannerNr, soort: vs, naam: p.naam, lot: d.lot, expiry: d.expiry };
-      setBanners((oud) => [b, ...oud].slice(0, 3));
-      setTimeout(() => setBanners((oud) => oud.filter((x) => x.id !== b.id)), 6000);
+      flitsRand(vs);
+      const b: Banner = { id: ++bannerNr, soort: vs, naam: p.naam, lot: d.lot, expiry: d.expiry, doosId };
+      setWaarsch((oud) => [...oud, b].slice(-20));
       return true;
     }
     return false;
+  }
+
+  /** Gekleurde rand rond het hele camerabeeld: ok, THT binnen termijn of verlopen. */
+  function flitsRand(soort: RandSoort) {
+    setRand((r) => ({ n: r.n + 1, soort }));
+  }
+
+  /** Na een scan: 8 s lang "Ongedaan" tonen. */
+  function kanOngedaan(doosId: string) {
+    clearTimeout(st.current.ongedaanTimer);
+    setOngedaan(doosId);
+    st.current.ongedaanTimer = window.setTimeout(() => setOngedaan(undefined), 8000);
+  }
+
+  /** Laatste scan terugdraaien; de code blijft genegeerd zolang hij in beeld is (tot een ander vak). */
+  async function maakOngedaan() {
+    const id = ongedaan;
+    if (!id) return;
+    clearTimeout(st.current.ongedaanTimer);
+    setOngedaan(undefined);
+    const d = vakDozen.find((x) => x.id === id) ?? st.current.dozen.get(id);
+    if (d?.sleutel) st.current.bekend.set(d.sleutel, 'negeer');
+    try {
+      await verwijderDoos(id);
+    } catch (e) {
+      meldFout('het ongedaan maken van de scan', e);
+      return;
+    }
+    setWaarsch((oud) => oud.filter((b) => b.doosId !== id));
+    signaal('ongedaan');
+  }
+
+  /** Neutrale melding: deze code is al geteld (telt niet dubbel, geen fout). */
+  function alGescand() {
+    clearTimeout(st.current.alTimer);
+    setAl(true);
+    st.current.alTimer = window.setTimeout(() => setAl(false), 1500);
   }
 
   /** Positie (procent) in de laatste vakfoto van een code die nu in beeld is, als het beeld nog ongeveer gelijk is. */
@@ -182,15 +243,20 @@ export function ScanScherm() {
       if (u.soort === 'bevestig_ean') return;
       if (u.soort === 'nieuw') {
         s.bekend.set(sleutel, u.doos.id);
+        kanOngedaan(u.doos.id);
         s.dozen.set(u.doos.id, u.doos);
         const p = await product(data.gtin);
-        if (!waarschuw(data, p)) signaal('nieuw');
+        if (!waarschuw(data, p, u.doos.id)) {
+          signaal('nieuw');
+          flitsRand('ok');
+        }
         setFlits((f) => f + 1);
         // Omgedraaid doosje? Dan vervangt deze code het "zonder code"-doosje
         const weg = await vervangZonderCode(vid, p, puntInFoto(hoeken));
         if (weg) setFotoMelding(`Omgedraaid doosje herkend: ${p.naam}`);
       } else if (u.soort === 'al_gescand') {
         s.bekend.set(sleutel, u.doos.id);
+        alGescand();
       } else if (u.soort === 'ander_vak') {
         if (s.dialoogOpen) return; // na de huidige vraag opnieuw proberen
         s.dialoogOpen = s.vraagKomt = true; // meteen, zodat andere codes in hetzelfde beeld wachten
@@ -369,7 +435,6 @@ export function ScanScherm() {
   });
   const camera = cam.camera;
   const camFout = cam.fout;
-  const scannerNaam = cam.scannerNaam;
   const camRef = useRef(cam);
   camRef.current = cam;
 
@@ -388,13 +453,18 @@ export function ScanScherm() {
     const tid = getInstellingen().actieveTellingId,
       vid = getInstellingen().actiefVakId;
     if (ja && tid && vid) {
+      let d: Doos;
       try {
-        await voegEanToe(v.data, tid, vid, startStatus());
+        d = await voegEanToe(v.data, tid, vid, startStatus());
       } catch (e) {
         meldFout('het tellen van een doosje zonder serienummer', e);
         return;
       }
-      if (!waarschuw(v.data, v.product)) signaal('nieuw');
+      kanOngedaan(d.id);
+      if (!waarschuw(v.data, v.product, d.id)) {
+        signaal('nieuw');
+        flitsRand('ok');
+      }
       setFlits((f) => f + 1);
     }
   }
@@ -412,6 +482,7 @@ export function ScanScherm() {
       }
       st.current.bekend.set(a.doos.sleutel, a.doos.id);
       signaal('nieuw');
+      flitsRand('ok');
       setFlits((f) => f + 1);
     }
   }
@@ -454,7 +525,28 @@ export function ScanScherm() {
   const statusVan = (id?: string) => vakDozen.find((d) => d.id === id)?.status;
 
   const aangebroken = vakDozen.filter((d) => d.status === 'aangebroken').length;
-  const verwijderBanner = (id: number) => setBanners((oud) => oud.filter((x) => x.id !== id));
+  const termijn = { waarde: inst.termijnWaarde, eenheid: inst.termijnEenheid };
+  const tht = vakDozen.filter((d) => {
+    const v = vervalStatus(d.expiry, termijn);
+    return v === 'verlopen' || v === 'binnenkort';
+  }).length;
+  const geluidAan = inst.geluid || inst.trillen;
+  const volgendeWaarsch = () => setWaarsch((oud) => oud.slice(1));
+  const eerste = waarsch[0];
+  const zonderCodeNamen = vakDozen
+    .filter(moetOmdraaien)
+    .map((d) => (d.gtin && producten.get(d.gtin)?.naam) || d.gelezen?.naam || 'Onbekend product');
+  const toonOmdraaien = inst.omdraaien && zonderCodeOpen > omdraaiLater;
+
+  // THT binnen termijn: kaart sluit na 3 s vanzelf; verlopen blijft staan tot "Doorgaan"
+  useEffect(() => {
+    if (eerste?.soort !== 'binnenkort') return;
+    const t = setTimeout(volgendeWaarsch, 3000);
+    return () => clearTimeout(t);
+  }, [eerste?.id]);
+  useEffect(() => {
+    if (zonderCodeOpen < omdraaiLater) setOmdraaiLater(zonderCodeOpen);
+  }, [zonderCodeOpen]);
 
   return (
     <div class="scan thema-donker">
@@ -462,36 +554,70 @@ export function ScanScherm() {
         <video ref={videoRef} class="camera" playsInline muted />
         <canvas ref={canvasRef} class="overlay" />
 
+        {rand.n > 0 && <div key={rand.n} class={`scan-rand scan-rand-${rand.soort}`} aria-hidden />}
+        {al && (
+          <p class="al-gescand" role="status">
+            <I als={Info} maat={18} />
+            Al gescand · telt niet dubbel
+          </p>
+        )}
+
         <div class="scan-boven">
           <div class="scan-kop">
-            <button class="scan-vak" onClick={() => setVakKiezen(true)} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
-              <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
-              <I als={ChevronDown} maat={18} />
-            </button>
-            <p class={`scan-teller ${flits ? 'flits' : ''}`} key={flits} aria-live="polite">
-              <strong>{vakDozen.length}</strong> {vakDozen.length === 1 ? 'doosje' : 'doosjes'}
-              {aangebroken > 0 && <> · {aangebroken} aangebroken</>}
-              {zonderCodeOpen > 0 && <> · {zonderCodeOpen} zonder code</>}
+            <div class="scan-kop-rij">
+              <button class="scan-vak" onClick={() => setVakKiezen(true)} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
+                <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
+                <I als={ChevronDown} maat={18} />
+              </button>
+              <button
+                class={`scan-knop ${geluidAan ? '' : 'uit'}`}
+                onClick={() => setInstellingen({ geluid: !geluidAan, trillen: !geluidAan })}
+                aria-pressed={geluidAan}
+                aria-label={geluidAan ? 'Geluid en trillen aan. Uitzetten' : 'Geluid en trillen uit. Aanzetten'}
+              >
+                <I als={geluidAan ? Volume2 : VolumeX} />
+              </button>
+            </div>
+            <p class="scan-teller" aria-live="polite">
+              <span class="teller-hoofd">
+                <strong class={flits ? 'flits' : ''} key={flits}>
+                  {vakDozen.length}
+                </strong>{' '}
+                {vakDozen.length === 1 ? 'doosje' : 'doosjes'}
+              </span>
+              {aangebroken > 0 && (
+                <span class="teller-st teller-aangebroken">
+                  <I als={Elastiek} maat={16} />
+                  <span class="mono">{aangebroken}</span> aangebr.
+                </span>
+              )}
+              {tht > 0 && (
+                <span class="teller-st teller-tht">
+                  <I als={Clock} maat={16} />
+                  <span class="mono">{tht}</span> THT
+                </span>
+              )}
+              {zonderCodeOpen > 0 && (
+                <span class="teller-st">
+                  <I als={RotateCcw} maat={16} />
+                  <span class="mono">{zonderCodeOpen}</span> omdraaien
+                </span>
+              )}
               {fotoBezig && (
                 <span class="scan-analyse" role="status">
-                  {' '}
-                  · Analyseren…
+                  Analyseren…
                 </span>
               )}
             </p>
             {fotoBezig && <span class="voortgang" aria-hidden />}
           </div>
-
-          <ScanMeldingen
-            banners={banners}
-            onBanner={verwijderBanner}
-            zonderCodeOpen={zonderCodeOpen}
-            omdraaien={inst.omdraaien}
-            heeftFoto={!!foto}
-            onOmdraaien={() => foto && setBekijk(true)}
-            melding={fotoMelding}
-            onMelding={() => setFotoMelding(undefined)}
-          />
+          {foto && !fotoBezig && (
+            <button class="vakfoto-chip" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
+              <I als={Images} maat={16} />
+              Foto · <span class="mono">{foto.res.codes.length}</span>
+              {foto.res.aiStatus === 'wacht' ? ' · wacht op verbinding' : ''}
+            </button>
+          )}
         </div>
 
         {camFout && (
@@ -514,36 +640,58 @@ export function ScanScherm() {
         )}
 
         {labelModus && <LabelModus bezig={labelBezig} onVastleggen={legLabelVast} onAnnuleer={() => setLabelModus(false)} />}
-        {eanVraag && <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />}
+        <div class="scan-onder">
+          {eanVraag ? (
+            <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />
+          ) : eerste ? (
+            <ThtKaart
+              banner={eerste}
+              meer={waarsch.length - 1}
+              termijnTekst={termijnTekst(inst.termijnWaarde, inst.termijnEenheid)}
+              onVolgende={volgendeWaarsch}
+            />
+          ) : fotoMelding ? (
+            <ScanInfo melding={fotoMelding} onSluit={() => setFotoMelding(undefined)} />
+          ) : toonOmdraaien ? (
+            <OmdraaiKaart
+              namen={zonderCodeNamen}
+              heeftFoto={!!foto}
+              onFoto={() => setBekijk(true)}
+              onLater={() => setOmdraaiLater(zonderCodeOpen)}
+            />
+          ) : null}
 
-        <div class="scan-bediening">
-          <button
-            class={`scan-knop ${fotoBezig ? 'bezig' : ''}`}
-            onClick={() => {
-              st.current.nuFoto = true;
-            }}
-            disabled={fotoBezig || !vakId}
-            aria-label="Vakfoto maken"
-          >
-            <I als={CameraIc} />
-          </button>
-          {foto && !fotoBezig ? (
-            <button class="scan-duim" onClick={() => setBekijk(true)} aria-label="Laatste vakfoto bekijken">
-              Vakfoto · <span class="mono">{foto.res.codes.length}</span> codes
-              {foto.res.aiStatus === 'wacht' ? ' · wacht op verbinding' : ''}
+          <div class="scan-bediening">
+            <button
+              class={`scan-knop scan-knop-groot ${fotoBezig ? 'bezig' : ''}`}
+              onClick={() => {
+                st.current.nuFoto = true;
+              }}
+              disabled={fotoBezig || !vakId}
+              aria-label="Vakfoto maken"
+            >
+              <I als={CameraIc} maat={24} />
             </button>
-          ) : (
-            <span class="scan-duim-ruimte">
-              {scannerNaam && <span class="mono">{scannerNaam === 'native' ? 'systeemscanner' : 'zxing'}</span>}
-            </span>
-          )}
-          {camera?.zaklamp ? (
-            <button class={`scan-knop ${zaklampAan ? 'aan' : ''}`} onClick={zaklamp} aria-label="Zaklamp" aria-pressed={zaklampAan}>
-              <I als={Flashlight} />
+            <button class="knop scan-klaar" onClick={() => setVakKiezen(true)}>
+              {vakId ? (
+                <>
+                  Vak klaar <I als={ArrowRight} />
+                </>
+              ) : (
+                'Vak kiezen'
+              )}
             </button>
-          ) : (
-            <span class="scan-knop-ruimte" />
-          )}
+            {camera?.zaklamp && (
+              <button
+                class={`scan-knop scan-knop-groot ${zaklampAan ? 'aan' : ''}`}
+                onClick={zaklamp}
+                aria-label="Zaklamp"
+                aria-pressed={zaklampAan}
+              >
+                <I als={Flashlight} maat={24} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -553,6 +701,9 @@ export function ScanScherm() {
         dozen={vakDozen}
         producten={producten}
         onProduct={setProductEdit}
+        termijn={termijn}
+        ongedaan={!!ongedaan}
+        onOngedaan={() => void maakOngedaan()}
       />
 
       {anderVak && <AnderVakSheet vraag={anderVak} hierNaam={vak?.naam} onKies={kiesAnderVak} />}

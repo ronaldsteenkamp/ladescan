@@ -30,13 +30,13 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await page.goto('#/scan');
   await foto(page, '03-scan-start');
   await page.getByRole('button', { name: 'Beginnen' }).click();
-  await expect(page.locator('.scan-teller')).toContainText('1 aangebroken', { timeout: 30_000 });
+  await expect(page.locator('.scan-teller')).toContainText('1 aangebr', { timeout: 30_000 });
   await foto(page, '04-scan-vak');
 
   await page.locator('.scan-vak').click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await zetCamerabeeld(page, 'vak2');
-  await expect(page.locator('.balk-verlopen')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.kaart-verlopen')).toBeVisible({ timeout: 30_000 });
   await foto(page, '05-scan-verlopen');
 
   await zetCamerabeeld(page, 'strips');

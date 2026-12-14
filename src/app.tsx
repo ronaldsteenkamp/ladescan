@@ -11,7 +11,7 @@ import { ControlerenScherm, aantalTeControleren } from './ui/Controleren';
 import { Stijlgids } from './ui/Stijlgids';
 import { GegevensScherm } from './ui/GegevensScherm';
 import { useQuery } from './ui/common';
-import { I } from './ui/ds';
+import { Bevestiging, I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
 import { zetActie } from './lib/fouten';
@@ -138,6 +138,7 @@ export function App() {
           {scherm === 'test-strips' && <TestStrips />}
         </Foutgrens>
       </main>
+      <Bevestiging />
       <nav class={`tabbalk ${scherm === 'scan' ? 'thema-donker' : ''}`} aria-label="Hoofdmenu">
         {TABS.map((t) => {
           const n = t.id === 'controleren' ? teControleren : 0;

@@ -27,7 +27,7 @@
   --r-6: 24px;
   --r-8: 32px;
   --rand: 16px; /* zijmarge van een scherm */
-  --raak: 44px; /* minimaal aanraakdoel */
+  --raak: 48px; /* minimaal aanraakdoel (ook met handschoenen) */
   --knop-h: 48px;
   --tab-h: 56px;
 
@@ -61,6 +61,8 @@
   --accent-zacht: #e2edeb;
   --accent-tekst: #0f5e5a;
 
+  --ok: #1f7a4d; /* gescand / in orde */
+  --ok-zacht: #e3f1e8;
   --verlopen: #b42318;
   --verlopen-zacht: #f9e8e6;
   --binnenkort: #b54708;
@@ -93,6 +95,8 @@
     --op-accent: #0c1d1c;
     --accent-zacht: #1b2e2c;
     --accent-tekst: #7cc4bc;
+    --ok: #6cc596;
+    --ok-zacht: #16291f;
     --verlopen: #f0857a;
     --verlopen-zacht: #3a1c19;
     --binnenkort: #f0a45c;
@@ -122,6 +126,8 @@
   --op-accent: #0c1d1c;
   --accent-zacht: #1b2e2c;
   --accent-tekst: #7cc4bc;
+  --ok: #6cc596;
+  --ok-zacht: #16291f;
   --verlopen: #f0857a;
   --verlopen-zacht: #3a1c19;
   --binnenkort: #f0a45c;
@@ -142,4 +148,8 @@
   --grafiet-vol: #151514;
   --op-grafiet: #ecebe6;
   --op-grafiet-2: #b4b2aa;
+  /* scanrand op het camerabeeld: altijd de donkere varianten, goed zichtbaar op elk beeld */
+  --rand-ok: #6cc596;
+  --rand-binnenkort: #f0a45c;
+  --rand-verlopen: #f0857a;
 }

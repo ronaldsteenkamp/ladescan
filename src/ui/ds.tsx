@@ -86,7 +86,41 @@ export function Verval(props: { expiry?: string; status: VervalStatus; dag?: boo
 
 // ---- Kopiëren ----------------------------------------------------------------
 
-/** Waarde met een kleine kopieerknop; bevestigt met "Gekopieerd" op dezelfde plek. */
+// ---- Bevestiging ----------------------------------------------------------------
+
+type BevestigLuisteraar = (t: { n: number; tekst: string } | undefined) => void;
+const bevestigLuisteraars = new Set<BevestigLuisteraar>();
+let bevestigNr = 0;
+let bevestigTimer: number | undefined;
+
+/** Korte bevestiging onderin het scherm (bijv. "Gekopieerd"), verdwijnt na 1,6 s. */
+export function bevestig(tekst: string): void {
+  const t = { n: ++bevestigNr, tekst };
+  bevestigLuisteraars.forEach((f) => f(t));
+  clearTimeout(bevestigTimer);
+  bevestigTimer = window.setTimeout(() => bevestigLuisteraars.forEach((f) => f(undefined)), 1600);
+}
+
+/** Eén keer in de app plaatsen. */
+export function Bevestiging() {
+  const [t, setT] = useState<{ n: number; tekst: string }>();
+  useEffect(() => {
+    bevestigLuisteraars.add(setT);
+    return () => void bevestigLuisteraars.delete(setT);
+  }, []);
+  return (
+    <div class="bevestiging-plek" role="status" aria-live="polite">
+      {t && (
+        <p class="bevestiging" key={t.n}>
+          <I als={Check} maat={16} />
+          {t.tekst}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Waarde met een kleine kopieerknop; bevestigt met een vinkje en een melding "Gekopieerd". */
 export function Kopieer(props: { waarde: string; label: string; class?: string; children: ComponentChildren }) {
   const [staat, setStaat] = useState<'rust' | 'ok' | 'mis'>('rust');
   const t = useRef<number | undefined>(undefined);
@@ -95,6 +129,7 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
     e.stopPropagation();
     const ok = await kopieer(props.waarde);
     setStaat(ok ? 'ok' : 'mis');
+    bevestig(ok ? `Gekopieerd: ${props.label}` : 'Kopiëren lukt niet in deze browser');
     clearTimeout(t.current);
     t.current = window.setTimeout(() => setStaat('rust'), 1600);
   }
@@ -109,9 +144,6 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
       <span class="kopieer-teken">
         <I als={staat === 'ok' ? Check : Copy} maat={14} />
       </span>
-      <span class="kopieer-bevestig" aria-live="polite">
-        {staat === 'ok' ? 'Gekopieerd' : staat === 'mis' ? 'Niet gelukt' : ''}
-      </span>
     </button>
   );
 }
@@ -120,14 +152,16 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
 
 export function Schakelaar(props: { aan: boolean; onWissel: (aan: boolean) => void; label: string }) {
   return (
-    <input
-      type="checkbox"
-      role="switch"
-      class="schakelaar"
-      checked={props.aan}
-      aria-label={props.label}
-      onChange={(e) => props.onWissel(e.currentTarget.checked)}
-    />
+    <label class="schakelaar-vlak">
+      <input
+        type="checkbox"
+        role="switch"
+        class="schakelaar"
+        checked={props.aan}
+        aria-label={props.label}
+        onChange={(e) => props.onWissel(e.currentTarget.checked)}
+      />
+    </label>
   );
 }
 
@@ -171,6 +205,33 @@ export function Tabs<T extends string>(props: { opties: [T, string, number?][]; 
         >
           {tekst}
           {n !== undefined && <span class="tabs-n">{n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Filterchips: één keuze, met aantal en eventueel een statusicoon. Tapvlak 48 px hoog. */
+export function Chips<T extends string>(props: {
+  opties: { id: T; tekst: string; n?: number; icoon?: LucideIcon; soort?: StatusSoort }[];
+  waarde: T;
+  onKies: (w: T) => void;
+  label: string;
+}) {
+  return (
+    <div class="chips" role="radiogroup" aria-label={props.label}>
+      {props.opties.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={props.waarde === o.id}
+          class={`chip ${props.waarde === o.id ? 'aan' : ''} ${o.soort ? 'chip-' + o.soort : ''}`}
+          onClick={() => props.onKies(o.id)}
+        >
+          {o.icoon && <I als={o.icoon} maat={16} />}
+          {o.tekst}
+          {o.n !== undefined && <span class="chip-n">{o.n}</span>}
         </button>
       ))}
     </div>

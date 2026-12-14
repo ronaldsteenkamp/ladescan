@@ -20,7 +20,7 @@ import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
 import { I, Kop, Leeg, Melding, Sectie, Segment, StatusIcoon } from './ds';
 import { DoosRegel, ProductFormulier } from './product';
-import { ExportSheet, Overzicht } from './Overzicht';
+import { ExportSheet, Overzicht, type Filter } from './Overzicht';
 
 /** Tab "Overzicht": de actieve telling per product of per vak, en alle tellingen. */
 export function TellingScherm(props: { naarScan: () => void }) {
@@ -39,6 +39,11 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const backup = useQuery(backupNodig, [], { nodig: false });
   const wachtrij = useQuery(wachtrijLengte, [], 0);
   const afgerond = !!telling?.afgerond;
+  const [filter, setFilter] = useState<Filter>('te_doen');
+  const toonTht = () => {
+    setWeergave('overzicht');
+    setFilter('tht');
+  };
 
   async function nieuw() {
     const t = await nieuweTelling(vandaagNaam());
@@ -62,17 +67,17 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const meta = (
     <span class="getallen">
       {vk.length} {vk.length === 1 ? 'vak' : 'vakken'} · {dozen.length} doosjes
+      {(nVerlopen > 0 || nBinnenkort > 0) && <> · </>}
       {nVerlopen > 0 && (
-        <>
-          {' '}
-          · <span class="tekst-verlopen">{nVerlopen} verlopen</span>
-        </>
+        <button type="button" class="kop-link tekst-verlopen" onClick={toonTht}>
+          {nVerlopen} verlopen
+        </button>
       )}
+      {nVerlopen > 0 && nBinnenkort > 0 && <> · </>}
       {nBinnenkort > 0 && (
-        <>
-          {' '}
-          · <span class="tekst-binnenkort">{nBinnenkort} bijna verlopen</span>
-        </>
+        <button type="button" class="kop-link tekst-binnenkort" onClick={toonTht}>
+          {nBinnenkort} THT binnen termijn
+        </button>
       )}
     </span>
   );
@@ -153,7 +158,15 @@ export function TellingScherm(props: { naarScan: () => void }) {
       )}
 
       {telling && weergave === 'overzicht' && (
-        <Overzicht telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onProduct={setEdit} />
+        <Overzicht
+          telling={telling}
+          dozen={dozen}
+          vakken={vk}
+          producten={metOnbekend}
+          onProduct={setEdit}
+          filter={filter}
+          onFilter={setFilter}
+        />
       )}
 
       {telling &&

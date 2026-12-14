@@ -142,7 +142,7 @@ export function ControlerenScherm() {
                   <span class="lijst-hoofd">
                     <span class="lijst-naam">
                       <StatusIcoon s="aangebroken" />
-                      {naam(d)}
+                      <span class="naam-2">{naam(d)}</span>
                     </span>
                     {sub(d, product(d)?.verpakking ? `verpakking ${product(d)!.verpakking}` : '')}
                     {d.telOpmerking && <span class="lijst-let">{d.telOpmerking}</span>}
@@ -159,7 +159,7 @@ export function ControlerenScherm() {
                   <span class="lijst-hoofd">
                     <span class="lijst-naam">
                       <StatusIcoon s="twijfel" />
-                      {naam(d)}
+                      <span class="naam-2">{naam(d)}</span>
                     </span>
                     {sub(d)}
                     <span>
@@ -191,7 +191,7 @@ export function ControlerenScherm() {
                 <span class="lijst-hoofd">
                   <span class="lijst-naam">
                     {d.status === 'twijfel' && <StatusIcoon s="twijfel" />}
-                    {naam(d)}
+                    <span class="naam-2">{naam(d)}</span>
                   </span>
                   {sub(d)}
                   {d.status === 'twijfel' && (
@@ -224,7 +224,7 @@ export function ControlerenScherm() {
                 <span class="lijst-hoofd">
                   <span class="lijst-naam">
                     <StatusIcoon s="zonder_code" />
-                    {naam(d)}
+                    <span class="naam-2">{naam(d)}</span>
                   </span>
                   {sub(d, d.gelezen?.rvg ? `RVG ${d.gelezen.rvg}` : '')}
                 </span>
@@ -248,7 +248,9 @@ export function ControlerenScherm() {
                   <li key={d.id}>
                     <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                       <span class="lijst-hoofd">
-                        <span class="lijst-naam">{naam(d)}</span>
+                        <span class="lijst-naam">
+                          <span class="naam-2">{naam(d)}</span>
+                        </span>
                         {sub(d)}
                       </span>
                       <span class="lijst-rechts">

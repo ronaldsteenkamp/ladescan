@@ -1,5 +1,7 @@
-/** Losse onderdelen van het scanscherm: meldingen, vragen, labelmodus en het paneel "Laatst gescand". */
-import { Ban, ChevronUp, Clock, Info, RotateCcw } from 'lucide-preact';
+/** Losse onderdelen van het scanscherm: waarschuwingskaarten, vragen, labelmodus en de strip "Laatst gescand". */
+import { Ban, Check, ChevronUp, Clock, Info, RotateCcw, Undo2, X } from 'lucide-preact';
+import { vervalStatus } from '../../lib/expiry';
+import type { TermijnEenheid } from '../../lib/settings';
 import { formatExpiry, type Gs1Data } from '../../lib/gs1';
 import type { ProductInfo } from '../../lib/products';
 import type { Doos, Vak } from '../../lib/types';
@@ -13,6 +15,8 @@ export interface Banner {
   naam: string;
   lot?: string;
   expiry?: string;
+  /** het gescande doosje, zodat "Ongedaan" ook de waarschuwing weghaalt */
+  doosId?: string;
 }
 export interface EanVraag {
   data: Gs1Data;
@@ -24,49 +28,76 @@ export interface AnderVak {
   product: ProductInfo;
 }
 
-export function ScanMeldingen(props: {
-  banners: Banner[];
-  onBanner: (id: number) => void;
-  zonderCodeOpen: number;
-  omdraaien: boolean;
-  heeftFoto: boolean;
-  onOmdraaien: () => void;
-  melding?: string;
-  onMelding: () => void;
-}) {
-  const n = props.zonderCodeOpen;
+/** THT-waarschuwing als kaart van onderen: product, THT groot en het lot. */
+export function ThtKaart(props: { banner: Banner; meer: number; termijnTekst: string; onVolgende: () => void }) {
+  const b = props.banner;
   return (
-    <div class="meldingen" aria-live="assertive">
-      {props.banners.map((b) => (
-        <button
-          key={b.id}
-          class={`balk balk-${b.soort}`}
-          onClick={() => props.onBanner(b.id)}
-          title={`Lot ${b.lot ?? '—'} · ${formatExpiry(b.expiry, true)}`}
-        >
-          <I als={b.soort === 'verlopen' ? Ban : Clock} maat={18} />
-          <strong>
-            {b.soort === 'verlopen' ? 'Verlopen' : 'Bijna verlopen'} <span class="mono">{formatExpiry(b.expiry)}</span>
-          </strong>
-          <span class="balk-naam">{b.naam}</span>
-        </button>
-      ))}
-      {props.omdraaien && n > 0 && (
-        <button class="balk balk-zonder_code" onClick={props.onOmdraaien}>
-          <I als={RotateCcw} maat={18} />
-          <strong>Omdraaien</strong>
-          <span class="balk-naam">
-            {n} {n === 1 ? 'doosje' : 'doosjes'} zonder leesbare code{props.heeftFoto ? ' · foto' : ''}
+    <div class={`scan-kaart kaart-${b.soort}`} key={b.id} role="alert">
+      <p class="kaart-kop">
+        <I als={b.soort === 'verlopen' ? Ban : Clock} />
+        {b.soort === 'verlopen' ? 'Verlopen' : `THT binnen ${props.termijnTekst}`}
+        {props.meer > 0 && <span class="kaart-meer mono">+{props.meer}</span>}
+      </p>
+      <p class="kaart-naam">{b.naam}</p>
+      <div class="kaart-feiten">
+        <span>
+          <span class="kaart-lbl">THT</span>
+          <span class="kaart-groot mono">{formatExpiry(b.expiry)}</span>
+        </span>
+        {b.lot && (
+          <span>
+            <span class="kaart-lbl">Lot</span>
+            <span class="mono">{b.lot}</span>
           </span>
-        </button>
-      )}
-      {props.melding && (
-        <button class="balk balk-info" onClick={props.onMelding} aria-label={`${props.melding}. Sluiten`}>
-          <I als={Info} maat={18} />
-          <span class="balk-naam balk-vrij">{props.melding}</span>
-        </button>
-      )}
+        )}
+      </div>
+      {b.soort === 'binnenkort' && <span class="kaart-tijd" aria-hidden />}
+      <button class="knop-tweede" onClick={props.onVolgende}>
+        {props.meer > 0 ? 'Volgende' : 'Doorgaan'}
+      </button>
     </div>
+  );
+}
+
+/** Instructie bij doosjes zonder leesbare code. */
+export function OmdraaiKaart(props: { namen: string[]; heeftFoto: boolean; onFoto: () => void; onLater: () => void }) {
+  const n = props.namen.length;
+  return (
+    <div class="scan-kaart kaart-omdraaien" role="status">
+      <div class="kaart-draai">
+        <span class="draai-icoon">
+          <I als={RotateCcw} maat={32} />
+        </span>
+        <div>
+          <p class="kaart-kop">Draai het doosje om</p>
+          <p class="kaart-sub">
+            {props.namen[0]}
+            {n > 1 ? ` + ${n - 1} ${n === 2 ? 'ander' : 'andere'}` : ''} · code niet leesbaar
+          </p>
+        </div>
+      </div>
+      <div class="knoppen">
+        {props.heeftFoto && (
+          <button class="knop-tweede" onClick={props.onFoto}>
+            Foto bekijken
+          </button>
+        )}
+        <button class="knop-tweede" onClick={props.onLater}>
+          Later
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Melding van de vakfoto of het vaklabel; tik om te sluiten. */
+export function ScanInfo(props: { melding: string; onSluit: () => void }) {
+  return (
+    <button class="scan-info" onClick={props.onSluit} aria-label={`${props.melding}. Sluiten`}>
+      <I als={Info} maat={18} />
+      <span>{props.melding}</span>
+      <I als={X} maat={18} class="scan-info-x" />
+    </button>
   );
 }
 
@@ -97,7 +128,7 @@ export function EanVraagKaart(props: { vraag: EanVraag; onAntwoord: (ja: boolean
     <div class="ean-vraag" role="dialog" aria-label="Doosje zonder serienummer">
       <div class="ean-tekst">
         <span class="ean-titel">Zonder serienummer. Tellen?</span>
-        <strong>{props.vraag.product.naam}</strong>
+        <strong class="naam-2">{props.vraag.product.naam}</strong>
         <span class="ean-uitleg">Breng elk doosje apart in beeld en bevestig.</span>
       </div>
       <div class="knoppen">
@@ -112,24 +143,24 @@ export function EanVraagKaart(props: { vraag: EanVraag; onAntwoord: (ja: boolean
   );
 }
 
+/** Onderin: de laatste scan met status, het aantal en 8 s lang "Ongedaan"; tik voor de hele lijst. */
 export function ScanPaneel(props: {
   open: boolean;
   onWissel: () => void;
   dozen: Doos[];
   producten: Map<string, ProductInfo>;
   onProduct: (p: ProductInfo) => void;
+  termijn: { waarde: number; eenheid: TermijnEenheid };
+  ongedaan: boolean;
+  onOngedaan: () => void;
 }) {
   const zonderSn = props.dozen.filter((d) => d.soort === 'ean').length;
+  const laatste = props.dozen[0];
+  const naam = laatste ? (laatste.gtin && props.producten.get(laatste.gtin)?.naam) || laatste.gelezen?.naam || 'Onbekend product' : '';
+  const vs = laatste ? vervalStatus(laatste.expiry, props.termijn) : 'onbekend';
+  const stip = vs === 'verlopen' || vs === 'binnenkort' ? vs : 'ok';
   return (
     <section class={`paneel ${props.open ? 'open' : ''}`} aria-label="Laatst gescand">
-      <button class="paneel-greep" onClick={props.onWissel} aria-expanded={props.open}>
-        <span class="paneel-titel">Laatst gescand</span>
-        <span class="mono paneel-n">
-          {props.dozen.length}
-          {zonderSn > 0 ? ` · ${zonderSn} zonder SN` : ''}
-        </span>
-        <I als={ChevronUp} maat={18} class={props.open ? 'draai' : ''} />
-      </button>
       {props.open && (
         <div class="paneel-inhoud">
           {props.dozen.length === 0 ? (
@@ -144,6 +175,33 @@ export function ScanPaneel(props: {
           )}
         </div>
       )}
+      <div class="strip">
+        <button class="strip-knop" onClick={props.onWissel} aria-expanded={props.open}>
+          <span class="onzichtbaar">Laatst gescand: </span>
+          {laatste ? (
+            <>
+              <span class={`strip-stip strip-${stip}`}>
+                <I als={stip === 'verlopen' ? Ban : stip === 'binnenkort' ? Clock : Check} maat={14} />
+              </span>
+              <span class="strip-naam">{naam}</span>
+              {laatste.expiry && <span class="mono strip-tht">{formatExpiry(laatste.expiry)}</span>}
+            </>
+          ) : (
+            <span class="strip-naam strip-leeg">Nog niets gescand in dit vak</span>
+          )}
+          <span class="mono strip-n">
+            {props.dozen.length}
+            {zonderSn > 0 ? ` · ${zonderSn} z. SN` : ''}
+          </span>
+          <I als={ChevronUp} maat={18} class={props.open ? 'draai' : ''} />
+        </button>
+        {props.ongedaan && (
+          <button class="knop-ongedaan" onClick={props.onOngedaan}>
+            <I als={Undo2} maat={18} />
+            Ongedaan
+          </button>
+        )}
+      </div>
     </section>
   );
 }

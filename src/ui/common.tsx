@@ -41,7 +41,7 @@ export function Sheet(props: { titel: string; onSluit: () => void; children: Com
       <div class="sheet" role="dialog" aria-modal="true" aria-label={props.titel}>
         <div class="sheet-kop">
           <div class="sheet-titel">
-            <h2>{props.titel}</h2>
+            <h2 class="naam-2">{props.titel}</h2>
             {props.sub && <p class="sheet-sub">{props.sub}</p>}
           </div>
           <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten">

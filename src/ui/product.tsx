@@ -161,10 +161,12 @@ export function DoosRegel(props: { doos: Doos; product?: ProductInfo; vakNaam?: 
       <div class="doos-hoofd">
         {props.onProduct ? (
           <button type="button" class={`doos-naam ${p?.onbekend ? 'onbekend' : ''}`} onClick={props.onProduct}>
-            {naam}
+            <span class="naam-2">{naam}</span>
           </button>
         ) : (
-          <span class="doos-naam">{naam}</span>
+          <span class="doos-naam">
+            <span class="naam-2">{naam}</span>
+          </span>
         )}
         <Verval expiry={d.expiry} status={vs} />
       </div>

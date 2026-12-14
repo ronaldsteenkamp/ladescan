@@ -50,16 +50,18 @@ Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en
 ## 3. Tellen
 
 1. Open **Scannen** en tik op **Beginnen**. Er wordt een telling aangemaakt (of de lopende telling gebruikt) met een vak.
-2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader. Bovenaan zie je hoeveel doosjes in dit vak zijn geteld.
+2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader en het beeld licht kort op met een groene rand. Bovenaan zie je groot hoeveel doosjes in dit vak zijn geteld. Onderin staat de laatste scan; tik daarop voor de hele lijst. Verkeerd gescand? Tik binnen 8 seconden op **Ongedaan**.
 3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben.
-4. Klaar met het vak? Tik op de vaknaam bovenaan en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
+4. Klaar met het vak? Tik op **Vak klaar** onderin (of op de vaknaam bovenaan) en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
 
 <img src="afbeeldingen/03-scan-start.png" alt="Scanscherm voor het begin" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
 
-- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Er verschijnt een balk met de naam. De termijn stel je in bij Instellingen.
+- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Onderin verschijnt een kaart met de naam, de THT en het lot. Bij *THT binnen termijn* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
+- **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".
+- **Geluid en trillen** zet je rechtsboven aan of uit.
 - **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.
 - **Alleen een streepjescode (EAN), geen DataMatrix?** De app vraagt per doosje "+1?".
-- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader: draai het doosje om en scan de code.
+- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader en onderin "Draai het doosje om": draai het om en scan de code.
 
 <img src="afbeeldingen/05-scan-verlopen.png" alt="Waarschuwing voor een verlopen doosje" width="260">
 

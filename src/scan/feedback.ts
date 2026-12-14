@@ -31,7 +31,7 @@ function tril(patroon: number | number[]): void {
   if (getInstellingen().trillen) navigator.vibrate?.(patroon);
 }
 
-export type Signaal = 'nieuw' | 'verlopen' | 'binnenkort' | 'vraag' | 'fout';
+export type Signaal = 'nieuw' | 'verlopen' | 'binnenkort' | 'vraag' | 'fout' | 'ongedaan';
 
 export function signaal(s: Signaal): void {
   const geluid = getInstellingen().geluid;
@@ -58,6 +58,10 @@ export function signaal(s: Signaal): void {
     case 'vraag':
       tril([30, 60, 30]);
       if (geluid) toon(1200, 60);
+      break;
+    case 'ongedaan':
+      tril(20);
+      if (geluid) toon(660, 60);
       break;
     case 'fout':
       tril(300);

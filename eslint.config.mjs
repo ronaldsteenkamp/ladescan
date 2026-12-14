@@ -24,6 +24,7 @@ export default tseslint.config(
       'dist',
       'dev-dist',
       'coverage',
+      'design-review',
       'node_modules',
       'worker/node_modules',
       'worker/.wrangler',

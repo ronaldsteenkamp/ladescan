@@ -1,18 +1,21 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { ChevronDown, Download, Search, Share2, Table2 } from 'lucide-preact';
+import { ChevronDown, Clock, Download, Search, Share2, Table2 } from 'lucide-preact';
 import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
+import { formatExpiry } from '../lib/gs1';
 import { doosjesCsv, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { Sheet, useVerval } from './common';
-import { Aantal, I, Kopieer, Leeg, Rij, Sectie, StatusIcoon, Tabs, Verval } from './ds';
+import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Sectie, StatusLabel, Verval } from './ds';
 import { DoosRegel } from './product';
 
-type Filter = 'te_doen' | 'open' | 'alles';
+export type Filter = 'te_doen' | 'tht' | 'aangebroken' | 'open' | 'alles';
+
+const RANG: Record<VervalStatus, number> = { verlopen: 0, binnenkort: 1, ok: 2, onbekend: 2 };
 
 /** Overzicht per ZI-nummer: kopiëren naar Pharmacom, afvinken als verwerkt. */
 export function Overzicht(props: {
@@ -21,30 +24,44 @@ export function Overzicht(props: {
   vakken: Vak[];
   producten: Map<string, ProductInfo>;
   onProduct: (p: ProductInfo) => void;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
 }) {
   const verval = useVerval();
-  const [filter, setFilter] = useState<Filter>('te_doen');
+  const { filter, onFilter: setFilter } = props;
   const [zoek, setZoek] = useState('');
   const [open, setOpen] = useState<string>();
   const regels = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
 
   const teDoen = regels.filter((r) => !r.verwerkt || r.gewijzigd);
   const metOpen = regels.filter((r) => r.aantalOpen > 0);
+  const rang = (r: ProductRegel) => RANG[verval(r.vroegsteVervaldatum)];
+  const metTht = regels.filter((r) => rang(r) < 2);
+  const metAangebroken = regels.filter((r) => r.aangebroken > 0);
+  const lijst = { te_doen: teDoen, tht: metTht, aangebroken: metAangebroken, open: metOpen, alles: regels }[filter];
   const z = zoek.trim().toLowerCase();
-  const zichtbaar = (filter === 'te_doen' ? teDoen : filter === 'open' ? metOpen : regels).filter(
-    (r) => !z || r.naam.toLowerCase().includes(z) || r.zi?.includes(z) || r.rvg?.toLowerCase().includes(z),
-  );
+  // eerst verlopen, dan THT binnen termijn, dan alfabetisch (THT-filter: op datum, vroegste eerst)
+  const zichtbaar = lijst
+    .filter((r) => !z || r.naam.toLowerCase().includes(z) || r.zi?.includes(z) || r.rvg?.toLowerCase().includes(z))
+    .sort(
+      (a, b) =>
+        rang(a) - rang(b) ||
+        (filter === 'tht' ? (a.vroegsteVervaldatum ?? '').localeCompare(b.vroegsteVervaldatum ?? '') : 0) ||
+        a.naam.localeCompare(b.naam, 'nl'),
+    );
 
   return (
     <div class="overzicht">
-      <Tabs
+      <Chips
         label="Filter"
         waarde={filter}
         onKies={setFilter}
         opties={[
-          ['te_doen', 'Te verwerken', teDoen.length],
-          ['open', 'Open punten', metOpen.length],
-          ['alles', 'Alles', regels.length],
+          { id: 'te_doen', tekst: 'Te verwerken', n: teDoen.length },
+          { id: 'tht', tekst: 'THT', n: metTht.length, icoon: Clock, soort: 'binnenkort' },
+          { id: 'aangebroken', tekst: 'Aangebroken', n: metAangebroken.length, icoon: Elastiek },
+          { id: 'open', tekst: 'Open punten', n: metOpen.length },
+          { id: 'alles', tekst: 'Alles', n: regels.length },
         ]}
       />
       <label class="zoekveld">
@@ -82,7 +99,11 @@ export function Overzicht(props: {
               ? 'Alles is verwerkt in Pharmacom.'
               : filter === 'open'
                 ? 'Geen open punten.'
-                : 'Nog geen doosjes gescand.'}
+                : filter === 'tht'
+                  ? 'Geen doosjes met THT binnen de termijn.'
+                  : filter === 'aangebroken'
+                    ? 'Geen aangebroken doosjes.'
+                    : 'Nog geen doosjes gescand.'}
         </Leeg>
       )}
     </div>
@@ -115,15 +136,28 @@ export function ProductRij(props: {
         />
         <div class="prod-links">
           <button type="button" class="prod-naam" onClick={props.onOpen} aria-expanded={props.open}>
-            <span class="prod-naam-tekst">{r.naam}</span>{' '}
-            <span class="prod-iconen">
-              {(vs === 'verlopen' || vs === 'binnenkort') && <StatusIcoon s={vs} />}
-              {r.aangebroken > 0 && <StatusIcoon s="aangebroken" titel={`${r.aangebroken} aangebroken`} />}
-              {r.open.twijfel > 0 && <StatusIcoon s="twijfel" titel={`${r.open.twijfel} twijfel`} />}
-              {r.open.zonderCode > 0 && <StatusIcoon s="zonder_code" titel={`${r.open.zonderCode} zonder code`} />}
-              <I als={ChevronDown} maat={16} class={`prod-pijl ${props.open ? 'draai' : ''}`} />
-            </span>
+            <span class="prod-naam-tekst">{r.naam}</span>
+            <I als={ChevronDown} maat={16} class={`prod-pijl ${props.open ? 'draai' : ''}`} />
           </button>
+          {(vs === 'verlopen' || vs === 'binnenkort' || r.aangebroken > 0) && (
+            <span class="prod-labels">
+              {vs === 'verlopen' && (
+                <StatusLabel s="verlopen">
+                  Verlopen <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                </StatusLabel>
+              )}
+              {vs === 'binnenkort' && (
+                <StatusLabel s="binnenkort">
+                  THT <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                </StatusLabel>
+              )}
+              {r.aangebroken > 0 && (
+                <StatusLabel s="aangebroken">
+                  <span class="mono">{r.aangebroken}</span> aangebr.
+                </StatusLabel>
+              )}
+            </span>
+          )}
           <div class="prod-codes">
             {r.zi ? (
               <Kopieer waarde={r.zi} label={`ZI-nummer ${r.zi}`}>

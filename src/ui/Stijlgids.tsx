@@ -5,6 +5,7 @@ import type { Doos } from '../lib/types';
 import { TweeTikKnop } from './common';
 import {
   Aantal,
+  Chips,
   I,
   Kop,
   Kopieer,
@@ -16,7 +17,6 @@ import {
   Segment,
   StatusIcoon,
   StatusLabel,
-  Tabs,
   Verval,
   type StatusSoort,
 } from './ds';
@@ -250,14 +250,14 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
       </Sectie>
 
       <h2 class="sectie-kop">Filter en kopiëren</h2>
-      <Tabs
+      <Chips
         label="Voorbeeld"
         waarde={tab}
         onKies={setTab}
         opties={[
-          ['a', 'Te verwerken', 12],
-          ['b', 'Open punten', 3],
-          ['c', 'Alles', 31],
+          { id: 'a', tekst: 'Te verwerken', n: 12 },
+          { id: 'b', tekst: 'THT', n: 3, icoon: Clock, soort: 'binnenkort' },
+          { id: 'c', tekst: 'Alles', n: 31 },
         ]}
       />
       <div class="gids-rij gids-kopieer">
@@ -267,12 +267,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         <Kopieer waarde="4" label="Aantal" class="kopieer-groot">
           <Aantal n={4} eenheid="verp." groot />
         </Kopieer>
-        <span class="kopieer kopieer-ok">
-          <span class="kopieer-waarde">ZI 14588951</span>
-          <span class="kopieer-teken">
-            <span>Gekopieerd</span>
-          </span>
-        </span>
+        <p class="bevestiging bevestiging-voorbeeld">Gekopieerd: ZI-nummer 14588951</p>
       </div>
 
       <h2 class="sectie-kop">Meldingen</h2>
@@ -284,25 +279,40 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         </Melding>
       </div>
       <div class="gids-camera thema-donker">
-        <div class="meldingen gids-meldingen">
-          <div class="balk balk-verlopen">
-            <I als={Ban} maat={18} />
-            <strong>
-              Verlopen <span class="mono">11-2026</span>
-            </strong>
-            <span class="balk-naam">Flecaïnide Sandoz 50 mg</span>
+        <div class="scan-kaart kaart-binnenkort">
+          <p class="kaart-kop">
+            <I als={Clock} />
+            THT binnen 3 maanden
+          </p>
+          <p class="kaart-naam">Fexofenadine Teva 180 mg</p>
+          <div class="kaart-feiten">
+            <span>
+              <span class="kaart-lbl">THT</span>
+              <span class="kaart-groot mono">02-2027</span>
+            </span>
+            <span>
+              <span class="kaart-lbl">Lot</span>
+              <span class="mono">T23A08</span>
+            </span>
           </div>
-          <div class="balk balk-binnenkort">
-            <I als={Clock} maat={18} />
-            <strong>
-              Bijna verlopen <span class="mono">02-2027</span>
-            </strong>
-            <span class="balk-naam">Fexofenadine Teva 180 mg</span>
-          </div>
-          <div class="balk balk-zonder_code">
-            <I als={RotateCcw} maat={18} />
-            <strong>Omdraaien</strong>
-            <span class="balk-naam">2 doosjes zonder leesbare code</span>
+          <button class="knop">Doorgaan</button>
+        </div>
+        <div class="scan-kaart kaart-verlopen">
+          <p class="kaart-kop">
+            <I als={Ban} />
+            Verlopen
+          </p>
+          <p class="kaart-naam">Flecaïnide Sandoz 50 mg</p>
+        </div>
+        <div class="scan-kaart kaart-omdraaien">
+          <div class="kaart-draai">
+            <span class="draai-icoon">
+              <I als={RotateCcw} maat={32} />
+            </span>
+            <div>
+              <p class="kaart-kop">Draai het doosje om</p>
+              <p class="kaart-sub">Ferrofumaraat Auro 200 mg · code niet leesbaar</p>
+            </div>
           </div>
         </div>
       </div>
