@@ -89,6 +89,8 @@ export async function nepWorker(page: Page): Promise<string[]> {
     if (req.url().endsWith('/status')) return route.fulfill({ json: { ok: true, model: 'nepmodel', sleutel: true }, headers: cors });
     const vraag = req.postDataJSON() as { taak: string; context?: { nummers?: { nr: number }[] } };
     verzoeken.push(vraag.taak);
+    // diagnose in CI: welke taak, en hoeveel genummerde codes de app op de foto vond
+    console.log(`nep-Worker: ${vraag.taak}, ${vraag.context?.nummers?.length ?? '-'} nummers`);
     let antwoord: unknown;
     if (vraag.taak === 'vak') {
       antwoord = {

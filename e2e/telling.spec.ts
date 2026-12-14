@@ -31,6 +31,9 @@ test.afterEach(async ({ page }, info) => {
         cameraFout: document.querySelector('.camera-fout')?.textContent ?? null,
         mediaDevices: typeof navigator.mediaDevices,
         veiligeContext: window.isSecureContext,
+        log: (JSON.parse(localStorage.getItem('ladescan.log') ?? '[]') as { niveau: string; tekst: string }[])
+          .slice(-15)
+          .map((r) => `${r.niveau}: ${r.tekst}`),
       };
     })
     .catch((e: unknown) => String(e));
@@ -43,7 +46,8 @@ test('van productimport tot back-up', async ({ page }, info) => {
   page.on('console', (m) => {
     if (/Content.Security.Policy/i.test(m.text())) fouten.push(`CSP: ${m.text()}`);
     // waarschuwingen en fouten van de pagina in de testuitvoer, voor diagnose in CI
-    if (m.type() === 'error' || m.type() === 'warning') console.log(`[${info.project.name}] ${m.type()}: ${m.text()}`);
+    if (m.type() === 'error' || m.type() === 'warning' || /vakfoto|analyse|wachtrij/i.test(m.text()))
+      console.log(`[${info.project.name}] ${m.type()}: ${m.text()}`);
   });
   await nepCamera(page, beeld('vak1'));
   const verzoeken = await nepWorker(page);
