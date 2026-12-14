@@ -112,8 +112,8 @@ export function App() {
 
   // Statusbalk: grafiet boven de camera, papier elders
   useEffect(() => {
-    const donker = matchMedia('(prefers-color-scheme: dark)').matches;
-    const kleur = scherm === 'scan' || donker ? '#151514' : '#f7f6f3';
+    const stijl = getComputedStyle(document.documentElement);
+    const kleur = stijl.getPropertyValue(scherm === 'scan' ? '--grafiet-vol' : '--papier').trim() || '#151514';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', kleur));
   }, [scherm]);
 

@@ -33,7 +33,8 @@ const KLEUREN: [string, string, string, string][] = [
   ['verlopen', 'verlopen', '#B42318', '#F0857A'],
   ['binnenkort', 'verloopt binnenkort', '#B54708', '#F0A45C'],
   ['aangebroken', 'aangebroken', '#3E5C76', '#93B2CC'],
-  ['twijfel', 'controleren', '#E0B23C', '#E3B74A'],
+  ['ok', 'gescand / in orde', '#1F7A4D', '#6CC596'],
+  ['twijfel', 'controleren (neutraal, gestippeld)', '#E4E2DC', '#33322E'],
   ['zonder-code', 'zonder code', '#6B6A64', '#A3A19A'],
 ];
 
@@ -118,7 +119,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         ))}
       </Sectie>
 
-      <Sectie titel="Typografie" voet="IBM Plex Sans voor tekst, IBM Plex Mono voor codes en getallen. Schaal 12 / 13 / 14 / 16 / 20 / 28.">
+      <Sectie titel="Typografie" voet="IBM Plex Sans voor tekst, IBM Plex Mono voor codes en getallen. Vier maten: 13 / 16 / 20 / 28.">
         <div class="rij">
           <span class="t-28 aantal-n">247</span>
           <span class="rij-sub">28 · aantallen</span>
@@ -129,25 +130,17 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         </div>
         <div class="rij">
           <span class="t-16 medium">Flecaïnide Sandoz 50 mg</span>
-          <span class="rij-sub">16 · productnaam</span>
-        </div>
-        <div class="rij">
-          <span class="t-14">Lade F – vak 3</span>
-          <span class="rij-sub">14 · tekst</span>
+          <span class="rij-sub">16 · tekst en knoppen</span>
         </div>
         <div class="rij">
           <span class="mono t-13 tekst-2">ZI 15800563 · RVG 119240</span>
-          <span class="rij-sub">13 · codes</span>
-        </div>
-        <div class="rij">
-          <span class="t-12 tekst-2">Wordt onthouden voor volgende scans.</span>
-          <span class="rij-sub">12 · hint</span>
+          <span class="rij-sub">13 · codes, meta en hints</span>
         </div>
       </Sectie>
 
-      <Sectie titel="Ruimte en afronding" voet="Raster van 4 px. Afronding 4, 6 en 8 px.">
+      <Sectie titel="Ruimte en afronding" voet="Schaal 4 · 8 · 12 · 16 · 24 · 32 · 48. Afronding 4, 6 en 8 px.">
         <div class="rij gids-ruimte">
-          {[4, 8, 12, 16, 24, 32].map((n) => (
+          {[4, 8, 12, 16, 24, 32, 48].map((n) => (
             <span key={n} class="gids-blok" style={{ width: `${n}px` }} title={`${n}px`} />
           ))}
           <span class="gids-rond" style={{ borderRadius: '4px' }} />
