@@ -38,6 +38,12 @@ export function Overzicht(props: {
   const rang = (r: ProductRegel) => RANG[verval(r.vroegsteVervaldatum)];
   const metTht = regels.filter((r) => rang(r) < 2);
   const metAangebroken = regels.filter((r) => r.aangebroken > 0);
+  // THT-overzicht: losse doosjes over alle vakken, vroegste THT eerst
+  const naamVan = (d: Doos) => (d.gtin && props.producten.get(d.gtin)?.naam) || d.gelezen?.naam || 'Onbekend product';
+  const vakNaam = new Map(props.vakken.map((v) => [v.id, v.naam]));
+  const thtDozen = props.dozen
+    .filter((d) => RANG[verval(d.expiry)] < 2)
+    .sort((a, b) => (a.expiry ?? '').localeCompare(b.expiry ?? '') || naamVan(a).localeCompare(naamVan(b), 'nl'));
   const lijst = { te_doen: teDoen, tht: metTht, aangebroken: metAangebroken, open: metOpen, alles: regels }[filter];
   const z = zoek.trim().toLowerCase();
   // eerst verlopen, dan THT binnen termijn, dan alfabetisch (THT-filter: op datum, vroegste eerst)
@@ -58,7 +64,7 @@ export function Overzicht(props: {
         onKies={setFilter}
         opties={[
           { id: 'te_doen', tekst: 'Te verwerken', n: teDoen.length },
-          { id: 'tht', tekst: 'THT', n: metTht.length, icoon: Clock, soort: 'binnenkort' },
+          { id: 'tht', tekst: 'THT', n: thtDozen.length, icoon: Clock, soort: 'binnenkort' },
           { id: 'aangebroken', tekst: 'Aangebroken', n: metAangebroken.length, icoon: Elastiek },
           { id: 'open', tekst: 'Open punten', n: metOpen.length },
           { id: 'alles', tekst: 'Alles', n: regels.length },
@@ -75,7 +81,21 @@ export function Overzicht(props: {
         />
       </label>
 
-      {zichtbaar.length > 0 && (
+      {filter === 'tht' && (
+        <ThtLijst
+          dozen={thtDozen.filter(
+            (d) => !z || naamVan(d).toLowerCase().includes(z) || d.lot?.toLowerCase().includes(z) || d.gtin?.includes(z),
+          )}
+          naamVan={naamVan}
+          vakNaam={vakNaam}
+          verval={verval}
+          onDoos={(d) => {
+            const p = d.gtin ? props.producten.get(d.gtin) : undefined;
+            if (p) props.onProduct(p);
+          }}
+        />
+      )}
+      {filter !== 'tht' && zichtbaar.length > 0 && (
         <ul class="prod-lijst">
           {zichtbaar.map((r) => (
             <ProductRij
@@ -91,7 +111,7 @@ export function Overzicht(props: {
           ))}
         </ul>
       )}
-      {zichtbaar.length === 0 && (
+      {filter !== 'tht' && zichtbaar.length === 0 && (
         <Leeg>
           {z
             ? 'Geen producten gevonden.'
@@ -99,14 +119,67 @@ export function Overzicht(props: {
               ? 'Alles is verwerkt in Pharmacom.'
               : filter === 'open'
                 ? 'Geen open punten.'
-                : filter === 'tht'
-                  ? 'Geen doosjes met THT binnen de termijn.'
-                  : filter === 'aangebroken'
-                    ? 'Geen aangebroken doosjes.'
-                    : 'Nog geen doosjes gescand.'}
+                : filter === 'aangebroken'
+                  ? 'Geen aangebroken doosjes.'
+                  : 'Nog geen doosjes gescand.'}
         </Leeg>
       )}
     </div>
+  );
+}
+
+/** THT-overzicht over alle vakken: per doosje de THT groot, met lot en vak; eerst verlopen, dan binnen termijn. */
+function ThtLijst(props: {
+  dozen: Doos[];
+  naamVan: (d: Doos) => string;
+  vakNaam: Map<string, string>;
+  verval: (e?: string) => VervalStatus;
+  onDoos: (d: Doos) => void;
+}) {
+  if (!props.dozen.length) return <Leeg>Geen doosjes met THT binnen de termijn.</Leeg>;
+  const groepen: [VervalStatus, string][] = [
+    ['verlopen', 'Verlopen'],
+    ['binnenkort', 'THT binnen termijn'],
+  ];
+  return (
+    <>
+      {groepen.map(([soort, titel]) => {
+        const lijst = props.dozen.filter((d) => props.verval(d.expiry) === soort);
+        if (!lijst.length) return null;
+        return (
+          <Sectie
+            key={soort}
+            titel={
+              <>
+                {titel} <span class="mono tht-aantal">{lijst.length}</span>
+              </>
+            }
+          >
+            <ul class="tht-lijst">
+              {lijst.map((d) => (
+                <li key={d.id}>
+                  <button type="button" class={`tht-rij tht-${soort}`} onClick={() => props.onDoos(d)}>
+                    <span class="tht-datum mono">{formatExpiry(d.expiry)}</span>
+                    <span class="tht-midden">
+                      <span class="tht-naam naam-2">{props.naamVan(d)}</span>
+                      <span class="tht-sub">
+                        {props.vakNaam.get(d.vakId) ?? 'Onbekend vak'}
+                        {d.lot && (
+                          <>
+                            {' · lot '}
+                            <span class="mono">{d.lot}</span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Sectie>
+        );
+      })}
+    </>
   );
 }
 

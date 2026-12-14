@@ -1107,6 +1107,60 @@ h2.sectie-kop {
   color: var(--twijfel-tekst);
 }
 
+/* ============ THT-overzicht over alle vakken ============ */
+.tht-lijst {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lijn);
+}
+.tht-rij {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--r-4);
+  width: 100%;
+  min-height: var(--raak);
+  padding: var(--r-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--lijn);
+  background: none;
+  color: var(--tekst);
+  text-align: left;
+}
+.tht-rij:active {
+  background: var(--vlak-2);
+}
+.tht-datum {
+  flex: none;
+  width: 5.2em;
+  font-size: var(--t-20);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tht-verlopen .tht-datum {
+  color: var(--verlopen);
+}
+.tht-binnenkort .tht-datum {
+  color: var(--binnenkort);
+}
+.tht-midden {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tht-naam {
+  font-weight: 500;
+}
+.tht-sub {
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+}
+.tht-aantal {
+  color: var(--tekst-2);
+  font-weight: 500;
+}
+
 /* ============ Overzicht: productrijen ============ */
 .prod-lijst {
   list-style: none;
