@@ -2457,6 +2457,81 @@ h2.sectie-kop {
   animation: uitklap var(--duur) var(--uit);
 }
 
+/* ============ Instellingen ============ */
+.stepper-rij {
+  justify-content: space-between;
+  gap: var(--r-3);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--lijn-sterk);
+  border-radius: var(--rond);
+  background: var(--vlak);
+}
+.stepper-knop {
+  display: grid;
+  place-items: center;
+  width: var(--raak);
+  height: var(--raak);
+  border: 0;
+  background: none;
+  color: var(--tekst);
+}
+.stepper-knop:disabled {
+  color: var(--tekst-3);
+}
+.stepper-knop:active:not(:disabled) {
+  background: var(--vlak-2);
+}
+.stepper-waarde {
+  min-width: 6.5em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ai-staat {
+  font-size: var(--t-14);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ai-aan {
+  color: var(--ok);
+}
+.ai-offline {
+  color: var(--binnenkort);
+}
+.ai-geen_instelling {
+  color: var(--tekst-2);
+}
+.geavanceerd {
+  margin-top: var(--r-6);
+}
+.geavanceerd > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--raak);
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--accent-tekst);
+}
+.geavanceerd > summary::-webkit-details-marker {
+  display: none;
+}
+.geavanceerd-pijl {
+  margin-left: var(--r-1);
+  transition: transform var(--duur) var(--uit);
+}
+.geavanceerd[open] .geavanceerd-pijl {
+  transform: rotate(180deg);
+}
+.geavanceerd > summary {
+  list-style: none;
+}
+.geavanceerd > .hint {
+  margin-bottom: var(--r-2);
+}
+
 /* ============ Overig ============ */
 .nieuw-vak {
   margin-top: var(--r-2);
