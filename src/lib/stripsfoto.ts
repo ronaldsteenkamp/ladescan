@@ -3,9 +3,12 @@
  * Zonder AI vul je het aantal met de hand in.
  */
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
+import { bewaarFoto } from './fotobewaren';
+import { foutTekst, logRegel } from './fouten';
 import type { StripsAntwoord, StripsContext } from './aiSchema';
 import { verkleind } from './beeld';
-import { dataChanged, getDb, uid } from './db';
+import { wijzigDoos } from './counting';
+import { getDb, uid } from './db';
 import { getInstellingen } from './settings';
 import { beoordeelStrips, handmatigPatch, telPatch, type StripsUitslag } from './strips';
 import type { Doos, Foto } from './types';
@@ -29,10 +32,21 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   const d = opties.doos;
   let fotoId: string | undefined;
   if (d && getInstellingen().fotosBewaren) {
-    const foto: Foto = { id: uid(), tellingId: d.tellingId, vakId: d.vakId, gemaakt: Date.now(), soort: 'strips', blob: beeld, breedte: bron.width, hoogte: bron.height, aiStatus: 'wacht' };
-    await (await getDb()).put('fotos', foto);
-    fotoId = foto.id;
-    await updateDoosVeld(d.id, (x) => ({ fotoIds: [...new Set([...(x.fotoIds ?? []), foto.id])] }));
+    const foto: Foto = {
+      id: uid(),
+      tellingId: d.tellingId,
+      vakId: d.vakId,
+      gemaakt: Date.now(),
+      soort: 'strips',
+      blob: beeld,
+      breedte: bron.width,
+      hoogte: bron.height,
+      aiStatus: 'wacht',
+    };
+    if (await bewaarFoto(await getDb(), foto)) {
+      fotoId = foto.id;
+      await updateDoosVeld(d.id, (x) => ({ fotoIds: [...new Set([...(x.fotoIds ?? []), foto.id])] }));
+    }
   }
   const zetFoto = async (patch: Partial<Foto>) => {
     if (!fotoId) return;
@@ -40,14 +54,22 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
     const f = await db.get('fotos', fotoId);
     if (f) await db.put('fotos', { ...f, ...patch });
   };
-  const klaar = (r: Omit<StripsResultaat, 'beeld' | 'fotoId' | 'duurMs'>): StripsResultaat => ({ ...r, beeld, fotoId, duurMs: performance.now() - t0 });
+  const klaar = (r: Omit<StripsResultaat, 'beeld' | 'fotoId' | 'duurMs'>): StripsResultaat => ({
+    ...r,
+    beeld,
+    fotoId,
+    duurMs: performance.now() - t0,
+  });
 
   const staat = aiStaat();
   if (staat !== 'aan') {
     await zetFoto({ aiStatus: 'geen_ai' });
     return klaar({
       aiStatus: 'geen_ai',
-      melding: staat === 'offline' ? 'Geen verbinding. Vul het aantal met de hand in, of probeer het later opnieuw.' : 'Analyse staat uit. Vul het aantal met de hand in.',
+      melding:
+        staat === 'offline'
+          ? 'Geen verbinding. Vul het aantal met de hand in, of probeer het later opnieuw.'
+          : 'Analyse staat uit. Vul het aantal met de hand in.',
     });
   }
   try {
@@ -70,14 +92,8 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   }
 }
 
-async function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
-  const db = await getDb();
-  const d = await db.get('dozen', id);
-  if (!d) return undefined;
-  const nieuw = { ...d, ...f(d) };
-  await db.put('dozen', nieuw);
-  dataChanged();
-  return nieuw;
+function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
+  return wijzigDoos(id, (d) => ({ ...d, ...f(d) }), { controleerAfgerond: true });
 }
 
 /** Aantal invullen of bevestigen. Wijkt het af van de AI en staat trainingsdata aan, dan wordt het voorbeeld bewaard. */
@@ -88,7 +104,18 @@ export async function zetAantal(doosId: string, aantal: number): Promise<void> {
   const fotoId = nieuw.fotoIds?.slice().reverse().find(Boolean);
   const foto = fotoId ? await db.get('fotos', fotoId) : undefined;
   if (foto?.soort !== 'strips') return;
-  await db.put('training', { id: uid(), taak: 'kuipjes', gemaakt: Date.now(), blob: foto.blob, antwoord: { ai: nieuw.aantalAi, juist: aantal, analyse: foto.analyse } });
+  try {
+    await db.put('training', {
+      id: uid(),
+      taak: 'kuipjes',
+      gemaakt: Date.now(),
+      blob: foto.blob,
+      antwoord: { ai: nieuw.aantalAi, juist: aantal, analyse: foto.analyse },
+    });
+  } catch (e) {
+    // trainingsvoorbeeld is een extraatje; het aantal is al opgeslagen
+    logRegel('waarschuwing', `Trainingsvoorbeeld niet bewaard: ${foutTekst(e)}`);
+  }
 }
 
 export async function nietTeTellen(doosId: string): Promise<void> {
@@ -97,5 +124,11 @@ export async function nietTeTellen(doosId: string): Promise<void> {
 
 /** Terug naar de wachtrij (bijv. om opnieuw te fotograferen). */
 export async function opnieuwTellen(doosId: string): Promise<void> {
-  await updateDoosVeld(doosId, () => ({ telStatus: 'wachtrij', aantal: undefined, aantalHandmatig: false, aantalAi: undefined, telOpmerking: undefined }));
+  await updateDoosVeld(doosId, () => ({
+    telStatus: 'wachtrij',
+    aantal: undefined,
+    aantalHandmatig: false,
+    aantalAi: undefined,
+    telOpmerking: undefined,
+  }));
 }

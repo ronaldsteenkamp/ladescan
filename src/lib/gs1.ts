@@ -47,13 +47,38 @@ interface AiDef {
 function aiDef(ai: string): AiDef | undefined {
   const two = ai.slice(0, 2);
   switch (two) {
-    case '00': return { fixed: 18, numeric: true };
-    case '01': case '02': case '03': return { fixed: 14, numeric: true };
-    case '11': case '12': case '13': case '15': case '16': case '17': return { fixed: 6, numeric: true };
-    case '20': return { fixed: 2, numeric: true };
-    case '10': case '21': case '22': return { max: 20 };
-    case '30': case '37': return { max: 8, numeric: true };
-    case '90': case '91': case '92': case '93': case '94': case '95': case '96': case '97': case '98': case '99':
+    case '00':
+      return { fixed: 18, numeric: true };
+    case '01':
+    case '02':
+    case '03':
+      return { fixed: 14, numeric: true };
+    case '11':
+    case '12':
+    case '13':
+    case '15':
+    case '16':
+    case '17':
+      return { fixed: 6, numeric: true };
+    case '20':
+      return { fixed: 2, numeric: true };
+    case '10':
+    case '21':
+    case '22':
+      return { max: 20 };
+    case '30':
+    case '37':
+      return { max: 8, numeric: true };
+    case '90':
+    case '91':
+    case '92':
+    case '93':
+    case '94':
+    case '95':
+    case '96':
+    case '97':
+    case '98':
+    case '99':
       return { max: 90 };
   }
   return undefined;
@@ -135,8 +160,10 @@ export function normalizeRaw(raw: string): string {
   // Symbologie-identifier (]d2 = GS1 DataMatrix, ]C1 = GS1-128, ]Q3 = GS1 QR, ]e0 = DataBar)
   s = s.replace(/^\][A-Za-z][0-9]/, '');
   // Voorloop-FNC1 (als GS of als 'è' in sommige keyboard-layouts) of FNC1-teken 232
+  // eslint-disable-next-line no-control-regex -- GS (0x1D) is het FNC1-scheidingsteken van GS1
   s = s.replace(/^[\u001dè]+/, '');
   // Afsluitende GS-tekens zijn betekenisloos
+  // eslint-disable-next-line no-control-regex -- GS (0x1D) is het FNC1-scheidingsteken van GS1
   s = s.replace(/[\u001d]+$/, '');
   return s;
 }
@@ -149,6 +176,7 @@ function parseBracketed(s: string): Record<string, string> | string {
   let consumed = 0;
   while ((m = re.exec(s)) !== null) {
     if (m.index !== consumed) return 'Onverwachte tekens in haakjesnotatie';
+    // eslint-disable-next-line no-control-regex -- GS (0x1D) is het FNC1-scheidingsteken van GS1
     ais[m[1]] = m[2].replace(/\u001d/g, '');
     consumed = re.lastIndex;
   }
@@ -160,7 +188,10 @@ function parseElementString(s: string, warnings: string[]): Record<string, strin
   const ais: Record<string, string> = {};
   let pos = 0;
   while (pos < s.length) {
-    if (s[pos] === GS) { pos++; continue; }
+    if (s[pos] === GS) {
+      pos++;
+      continue;
+    }
     const len = aiLength(s, pos);
     if (!len) return `Onbekende AI bij positie ${pos} ("${s.slice(pos, pos + 4)}")`;
     const ai = s.slice(pos, pos + len);
@@ -228,7 +259,10 @@ export function parseCode(raw: string, reference: Date = new Date()): Gs1Result 
     else warnings.push(`Ongeldige vervaldatum ${parsed['17']}`);
   }
   for (const ai of ['710', '711', '712', '713', '714']) {
-    if (parsed[ai]) { data.nhrn = { ai, value: parsed[ai] }; break; }
+    if (parsed[ai]) {
+      data.nhrn = { ai, value: parsed[ai] };
+      break;
+    }
   }
   return { ok: true, data };
 }

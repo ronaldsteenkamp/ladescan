@@ -4,3 +4,15 @@ dist
 .wrangler
 .dev.vars
 testbeelden/echt
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Taxe-/G-Standaard-exports vallen onder de Z-Index-licentie: NOOIT committen, ook niet als fixture
+taxe-voorbeeld/
+taxe*/
+*.taxe
+coverage
+playwright-report
+test-results
+dev-dist
+.tmp

@@ -15,11 +15,38 @@ export function cameraFoutTekst(err: unknown): string {
   if (!window.isSecureContext) return 'De camera werkt alleen via HTTPS. Open de app via een https-adres.';
   if (naam === 'NotAllowedError') return 'Geen toestemming voor de camera. Sta cameratoegang toe in de browserinstellingen.';
   if (naam === 'NotFoundError' || naam === 'OverconstrainedError') return 'Geen (achter)camera gevonden.';
-  if (naam === 'NotReadableError') return 'De camera is in gebruik door een andere app.';
+  if (naam === 'NotReadableError' || naam === 'AbortError')
+    return 'De camera is in gebruik door een andere app. Sluit die app en tik op Opnieuw proberen.';
+  if (naam === 'CameraGestopt') return 'De camera is gestopt (scherm vergrendeld of een andere app nam hem over). Tik op Opnieuw proberen.';
   return `Camera kon niet starten (${naam ?? String(err)}).`;
 }
 
-export async function startCamera(video: HTMLVideoElement): Promise<Camera> {
+/**
+ * Houdt het scherm aan tijdens het scannen (Wake Lock API). Na terugkomen uit de achtergrond moet de lock
+ * opnieuw worden aangevraagd; de browser laat hem los als de pagina verborgen wordt.
+ */
+export class SchermAan {
+  private lock?: { release(): Promise<void>; released?: boolean };
+  async aan(): Promise<boolean> {
+    const wl = (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void>; released?: boolean }> } })
+      .wakeLock;
+    if (!wl || document.hidden) return false;
+    if (this.lock && !this.lock.released) return true;
+    try {
+      this.lock = await wl.request('screen');
+      return true;
+    } catch {
+      return false; // bijv. batterijbesparing; geen probleem
+    }
+  }
+  async uit(): Promise<void> {
+    const l = this.lock;
+    this.lock = undefined;
+    await l?.release().catch(() => {});
+  }
+}
+
+export async function startCamera(video: HTMLVideoElement, opGestopt?: () => void): Promise<Camera> {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('geen getUserMedia'), { name: 'NotFoundError' });
   // 4:3 = het hele sensorbeeld; 16:9 snijdt boven en onder af en lijkt daardoor ingezoomd
   const basis: MediaTrackConstraints = { width: { ideal: 1920 }, aspectRatio: { ideal: 4 / 3 } };
@@ -36,7 +63,16 @@ export async function startCamera(video: HTMLVideoElement): Promise<Camera> {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...basis, facingMode: { ideal: 'environment' } } });
   }
   const track = stream.getVideoTracks()[0];
-  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean; focusMode?: string[]; zoom?: { min: number; max: number } };
+  // track stopt buiten onze schuld (andere app, systeem): melden zodat het scherm "opnieuw proberen" kan tonen
+  let zelfGestopt = false;
+  track.addEventListener('ended', () => {
+    if (!zelfGestopt) opGestopt?.();
+  });
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & {
+    torch?: boolean;
+    focusMode?: string[];
+    zoom?: { min: number; max: number };
+  };
   const extra: MediaTrackConstraintSet[] = [];
   if (caps.focusMode?.includes('continuous')) extra.push({ focusMode: 'continuous' } as MediaTrackConstraintSet);
   // volledig uitgezoomd (op sommige toestellen < 1 = groothoeklens)
@@ -52,6 +88,7 @@ export async function startCamera(video: HTMLVideoElement): Promise<Camera> {
     track,
     zaklamp: !!caps.torch,
     stop() {
+      zelfGestopt = true;
       stream.getTracks().forEach((t) => t.stop());
       video.srcObject = null;
     },

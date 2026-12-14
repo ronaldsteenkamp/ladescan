@@ -1,10 +1,14 @@
 /** Foto's maken, verkleinen en nummers tekenen. */
 
-export interface Punt { x: number; y: number }
+export interface Punt {
+  x: number;
+  y: number;
+}
 
 /** Neemt een foto in de hoogste resolutie: ImageCapture.takePhoto als dat kan, anders een frame uit de video. */
 export async function maakFoto(video: HTMLVideoElement, track?: MediaStreamTrack): Promise<ImageBitmap> {
-  const IC = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(o?: object): Promise<Blob> } }).ImageCapture;
+  const IC = (globalThis as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(o?: object): Promise<Blob> } })
+    .ImageCapture;
   if (IC && track && track.readyState === 'live') {
     try {
       const blob = await new IC(track).takePhoto({ fillLightMode: 'off' });
@@ -13,7 +17,22 @@ export async function maakFoto(video: HTMLVideoElement, track?: MediaStreamTrack
       /* val terug op een videoframe */
     }
   }
-  return createImageBitmap(video);
+  return videoFrame(video);
+}
+
+/**
+ * Eén frame uit de video. Via een canvas, net als de live-scanner: Safari/WebKit geeft bij
+ * createImageBitmap(video) op een camerastream soms een leeg beeld.
+ */
+export async function videoFrame(video: HTMLVideoElement): Promise<ImageBitmap> {
+  const w = video.videoWidth;
+  const h = video.videoHeight;
+  if (!w || !h) return createImageBitmap(video);
+  const c = maakCanvas(w, h);
+  const ctx = c.getContext('2d');
+  if (!ctx) return createImageBitmap(video);
+  ctx.drawImage(video, 0, 0, w, h);
+  return createImageBitmap(c);
 }
 
 export function maakCanvas(w: number, h: number): HTMLCanvasElement {
@@ -39,20 +58,31 @@ export async function blobNaarBase64(b: Blob): Promise<string> {
 }
 
 /** Verkleinde JPEG (bijv. om lokaal te bewaren). */
-export async function verkleind(bron: CanvasImageSource & { width: number; height: number }, maxZijde: number, kwaliteit: number): Promise<Blob> {
+export async function verkleind(
+  bron: CanvasImageSource & { width: number; height: number },
+  maxZijde: number,
+  kwaliteit: number,
+): Promise<Blob> {
   const s = schaalVoor(bron.width, bron.height, maxZijde);
   const c = maakCanvas(bron.width * s, bron.height * s);
   c.getContext('2d')!.drawImage(bron, 0, 0, c.width, c.height);
   return naarBlob(c, kwaliteit);
 }
 
-export interface Nummer { nr: number; hoeken: Punt[] }
+export interface Nummer {
+  nr: number;
+  hoeken: Punt[];
+}
 
 /**
  * Kopie van de foto met bij elke code een duidelijk nummer, verkleind tot `maxZijde`
  * (1600 px is genoeg om tekst en RVG-nummers te lezen).
  */
-export async function annoteer(bron: ImageBitmap, nummers: Nummer[], maxZijde = 1600): Promise<{ blob: Blob; breedte: number; hoogte: number }> {
+export async function annoteer(
+  bron: ImageBitmap,
+  nummers: Nummer[],
+  maxZijde = 1600,
+): Promise<{ blob: Blob; breedte: number; hoogte: number }> {
   const s = schaalVoor(bron.width, bron.height, maxZijde);
   const c = maakCanvas(bron.width * s, bron.height * s);
   const ctx = c.getContext('2d')!;
@@ -111,20 +141,40 @@ export class Bewegingsmeter {
 }
 
 /** Afbeelding van punten in de foto naar punten in het videobeeld, geschat uit codes die in beide staan. */
-export interface Afbeelding { sx: number; tx: number; sy: number; ty: number }
+export interface Afbeelding {
+  sx: number;
+  tx: number;
+  sy: number;
+  ty: number;
+}
 
-export function schatAfbeelding(paren: { foto: Punt; video: Punt }[], foto: { w: number; h: number }, video: { w: number; h: number }): Afbeelding {
+export function schatAfbeelding(
+  paren: { foto: Punt; video: Punt }[],
+  foto: { w: number; h: number },
+  video: { w: number; h: number },
+): Afbeelding {
   if (paren.length >= 2) {
     const fit = (a: number[], b: number[]) => {
       const n = a.length;
-      const ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
-      let sab = 0, saa = 0;
-      for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; }
+      const ma = a.reduce((s, v) => s + v, 0) / n,
+        mb = b.reduce((s, v) => s + v, 0) / n;
+      let sab = 0,
+        saa = 0;
+      for (let i = 0; i < n; i++) {
+        sab += (a[i] - ma) * (b[i] - mb);
+        saa += (a[i] - ma) ** 2;
+      }
       const s = saa > 1 ? sab / saa : video.w / foto.w;
       return { s, t: mb - s * ma };
     };
-    const x = fit(paren.map((p) => p.foto.x), paren.map((p) => p.video.x));
-    const y = fit(paren.map((p) => p.foto.y), paren.map((p) => p.video.y));
+    const x = fit(
+      paren.map((p) => p.foto.x),
+      paren.map((p) => p.video.x),
+    );
+    const y = fit(
+      paren.map((p) => p.foto.y),
+      paren.map((p) => p.video.y),
+    );
     if (x.s > 0 && y.s > 0) return { sx: x.s, tx: x.t, sy: y.s, ty: y.t };
   }
   // Aanname: hetzelfde beeld, gecentreerd bijgesneden naar de beeldverhouding van de video

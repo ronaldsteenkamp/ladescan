@@ -39,82 +39,107 @@ async function maakCamerabeeld() {
   ];
   const delen = [];
   for (const [i, d] of dozen.entries()) {
-    const kol = i % 2, rij = Math.floor(i / 2);
-    const x = 70 + kol * 490 + (rij % 2) * 18, y = 120 + rij * 430;
+    const kol = i % 2,
+      rij = Math.floor(i / 2);
+    const x = 70 + kol * 490 + (rij % 2) * 18,
+      y = 120 + rij * 430;
     const hoek = [-3, 2, 1, -2, 3, -1, -2, 2][i];
-    let inhoud = '';
+    let inhoud;
     if (d.p) {
       const r = await writeBarcode(code(d.p, d.sn, d.lot, d.exp), { format: 'DataMatrix', scale: 8, options: 'gs1,forceSquare' });
       if (r.error) throw new Error(r.error);
-      const svg = r.svg.replace(/<\?xml[^>]*>/, '').replace(/<!DOCTYPE[^>]*>/, '')
+      const svg = r.svg
+        .replace(/<\?xml[^>]*>/, '')
+        .replace(/<!DOCTYPE[^>]*>/, '')
         .replace(/<svg width="(\d+)" height="(\d+)"/, (_, a, b) => `<svg x="40" y="70" width="190" height="190" viewBox="0 0 ${a} ${b}"`);
-      inhoud = `${svg}<text x="260" y="110" font-size="30" font-family="Arial" font-weight="bold" fill="#222">${d.p.naam.split(' ')[0]}</text>` +
+      inhoud =
+        `${svg}<text x="260" y="110" font-size="30" font-family="Arial" font-weight="bold" fill="#222">${d.p.naam.split(' ')[0]}</text>` +
         `<text x="260" y="150" font-size="24" font-family="Arial" fill="#444">${d.p.naam.split(' ').slice(1).join(' ')}</text>` +
         `<text x="260" y="230" font-size="20" font-family="Arial" fill="#555">EXP ${d.exp.slice(2, 4)}/20${d.exp.slice(0, 2)}</text>` +
         `<text x="260" y="256" font-size="20" font-family="Arial" fill="#555">LOT ${d.lot}</text>`;
     } else {
       // doosje dat verkeerd om ligt: geen code zichtbaar
-      inhoud = `<text x="40" y="120" font-size="34" font-family="Arial" font-weight="bold" fill="#222">Ferrofumaraat</text>` +
+      inhoud =
+        `<text x="40" y="120" font-size="34" font-family="Arial" font-weight="bold" fill="#222">Ferrofumaraat</text>` +
         `<text x="40" y="165" font-size="26" font-family="Arial" fill="#444">Auro 200 mg · 90 tabletten</text>` +
         `<rect x="40" y="210" width="300" height="10" fill="#c43"/>`;
     }
-    delen.push(`<g transform="translate(${x},${y}) rotate(${hoek} 210 170)"><rect width="430" height="340" rx="6" fill="#f4f2ec" stroke="#b9b3a5" stroke-width="3"/>` +
-      `<rect width="430" height="44" fill="#e3ded2"/>${inhoud}</g>`);
+    delen.push(
+      `<g transform="translate(${x},${y}) rotate(${hoek} 210 170)"><rect width="430" height="340" rx="6" fill="#f4f2ec" stroke="#b9b3a5" stroke-width="3"/>` +
+        `<rect width="430" height="44" fill="#e3ded2"/>${inhoud}</g>`,
+    );
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">` +
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">` +
     `<rect width="1080" height="1920" fill="#5b564d"/><rect x="30" y="60" width="1020" height="1800" fill="#6d675d"/>${delen.join('')}</svg>`;
   writeFileSync('testbeelden/scan-vak.svg', svg);
 }
 
 // ---- Voorbeelddata in IndexedDB (via de modules van de app zelf) ----
 async function vul(page) {
-  await page.evaluate(async ({ P }) => {
-    const c = await import('/src/lib/counting.ts');
-    const pr = await import('/src/lib/products.ts');
-    const g = await import('/src/lib/gs1.ts');
-    const s = await import('/src/lib/settings.ts');
-    const { getDb, uid, dataChanged } = await import('/src/lib/db.ts');
-    await pr.importeerProducten(Object.values(P), true);
-    const oud = await c.nieuweTelling('Telling 12-11-2026');
-    const db = await getDb();
-    await db.put('tellingen', { ...oud, gemaakt: new Date('2026-11-12T09:30:00').getTime() });
-    const t = await c.nieuweTelling('Telling 10-12-2026');
-    const v1 = await c.nieuwVak(t.id, 'Lade F – vak 1');
-    const v2 = await c.nieuwVak(t.id, 'Lade F – vak 2');
-    const v3 = await c.nieuwVak(t.id, 'Lade F – vak 3');
-    let n = 0;
-    const scan = async (p, sn, lot, exp, vak, patch = {}) => {
-      const r = g.parseCode(`(01)${p.gtin}(21)${sn}(10)${lot}(17)${exp}`);
-      const u = await c.registreerScan(r.data, t.id, vak.id, 'vol');
-      await c.updateDoos(u.doos.id, { gescand: Date.now() - 600000 + n++ * 9000, ...patch });
-    };
-    // vak 1
-    for (const sn of ['EU01', 'EU02', 'EU03']) await scan(P.euthy, sn, 'M8731', '280300', v1);
-    for (const sn of ['MT11', 'MT12']) await scan(P.meto, sn, 'KL0937', '290100', v1);
-    await scan(P.omep, 'OM21', '2Q4410', '271000', v1);
-    await scan(P.omep, 'OM22', '2Q4410', '271000', v1, { status: 'aangebroken', telStatus: 'geteld', aantal: 9, aantalHandmatig: true });
-    // vak 2
-    await scan(P.fexo, 'FX11', 'T23A08', '280600', v2);
-    await scan(P.fexo, 'FX12', 'T23A08', '280600', v2);
-    await scan(P.fexo, 'FX13', 'T22K19', '270200', v2);
-    await scan(P.fexo, 'FX14', 'T23A08', '280600', v2, { status: 'aangebroken', telStatus: 'wachtrij' });
-    await scan(P.fleca, 'FL11', 'L2401', '261100', v2);
-    await scan(P.fleca, 'FL12', 'L2507', '280900', v2, { status: 'twijfel', statusZekerheid: 0.55, telStatus: 'niet_nodig' });
-    await scan(P.fleca, 'FL13', 'L2507', '280900', v2);
-    // vak 3 (actief): dezelfde Ferrofumaraat-doosjes als op het camerabeeld
-    await scan(P.ferro, 'FR7G2K91', '3801417', '310600', v3);
-    await scan(P.ferro, 'FR8HD3X0', '3801417', '310600', v3);
-    await scan(P.ferro, 'FR5RT8N4', '3801417', '310600', v3, { status: 'aangebroken', telStatus: 'wachtrij' });
-    await scan(P.ferro, 'FR2LQ6W3', '3801422', '310700', v3);
-    await scan(P.ferro, 'FR9VB1C5', '3801422', '310700', v3, { status: 'aangebroken', telStatus: 'geteld', aantal: 12, aantalHandmatig: true });
-    await db.put('dozen', {
-      id: uid(), tellingId: t.id, vakId: v3.id, soort: 'zonder_code', status: 'onbekend', telStatus: 'niet_nodig',
-      gtin: P.ferro.gtin, gescand: Date.now() - 1000, gelezen: { naam: 'Ferrofumaraat Auro 200 mg', rvg: '119240' }, box: [8, 66, 38, 16],
-    });
-    await c.zetVerwerkt(t.id, 'zi:14588951', { op: Date.now(), vol: 3, stuks: 0 });
-    s.setInstellingen({ actieveTellingId: t.id, actiefVakId: v3.id, fotosBewaren: false, termijnWaarde: 3, termijnEenheid: 'maanden' });
-    dataChanged();
-  }, { P });
+  await page.evaluate(
+    async ({ P }) => {
+      const c = await import('/src/lib/counting.ts');
+      const pr = await import('/src/lib/products.ts');
+      const g = await import('/src/lib/gs1.ts');
+      const s = await import('/src/lib/settings.ts');
+      const { getDb, uid, dataChanged } = await import('/src/lib/db.ts');
+      await pr.importeerProducten(Object.values(P), true);
+      const oud = await c.nieuweTelling('Telling 12-11-2026');
+      const db = await getDb();
+      await db.put('tellingen', { ...oud, gemaakt: new Date('2026-11-12T09:30:00').getTime() });
+      const t = await c.nieuweTelling('Telling 10-12-2026');
+      const v1 = await c.nieuwVak(t.id, 'Lade F – vak 1');
+      const v2 = await c.nieuwVak(t.id, 'Lade F – vak 2');
+      const v3 = await c.nieuwVak(t.id, 'Lade F – vak 3');
+      let n = 0;
+      const scan = async (p, sn, lot, exp, vak, patch = {}) => {
+        const r = g.parseCode(`(01)${p.gtin}(21)${sn}(10)${lot}(17)${exp}`);
+        const u = await c.registreerScan(r.data, t.id, vak.id, 'vol');
+        await c.updateDoos(u.doos.id, { gescand: Date.now() - 600000 + n++ * 9000, ...patch });
+      };
+      // vak 1
+      for (const sn of ['EU01', 'EU02', 'EU03']) await scan(P.euthy, sn, 'M8731', '280300', v1);
+      for (const sn of ['MT11', 'MT12']) await scan(P.meto, sn, 'KL0937', '290100', v1);
+      await scan(P.omep, 'OM21', '2Q4410', '271000', v1);
+      await scan(P.omep, 'OM22', '2Q4410', '271000', v1, { status: 'aangebroken', telStatus: 'geteld', aantal: 9, aantalHandmatig: true });
+      // vak 2
+      await scan(P.fexo, 'FX11', 'T23A08', '280600', v2);
+      await scan(P.fexo, 'FX12', 'T23A08', '280600', v2);
+      await scan(P.fexo, 'FX13', 'T22K19', '270200', v2);
+      await scan(P.fexo, 'FX14', 'T23A08', '280600', v2, { status: 'aangebroken', telStatus: 'wachtrij' });
+      await scan(P.fleca, 'FL11', 'L2401', '261100', v2);
+      await scan(P.fleca, 'FL12', 'L2507', '280900', v2, { status: 'twijfel', statusZekerheid: 0.55, telStatus: 'niet_nodig' });
+      await scan(P.fleca, 'FL13', 'L2507', '280900', v2);
+      // vak 3 (actief): dezelfde Ferrofumaraat-doosjes als op het camerabeeld
+      await scan(P.ferro, 'FR7G2K91', '3801417', '310600', v3);
+      await scan(P.ferro, 'FR8HD3X0', '3801417', '310600', v3);
+      await scan(P.ferro, 'FR5RT8N4', '3801417', '310600', v3, { status: 'aangebroken', telStatus: 'wachtrij' });
+      await scan(P.ferro, 'FR2LQ6W3', '3801422', '310700', v3);
+      await scan(P.ferro, 'FR9VB1C5', '3801422', '310700', v3, {
+        status: 'aangebroken',
+        telStatus: 'geteld',
+        aantal: 12,
+        aantalHandmatig: true,
+      });
+      await db.put('dozen', {
+        id: uid(),
+        tellingId: t.id,
+        vakId: v3.id,
+        soort: 'zonder_code',
+        status: 'onbekend',
+        telStatus: 'niet_nodig',
+        gtin: P.ferro.gtin,
+        gescand: Date.now() - 1000,
+        gelezen: { naam: 'Ferrofumaraat Auro 200 mg', rvg: '119240' },
+        box: [8, 66, 38, 16],
+      });
+      await c.zetVerwerkt(t.id, 'zi:14588951', { op: Date.now(), vol: 3, stuks: 0 });
+      s.setInstellingen({ actieveTellingId: t.id, actiefVakId: v3.id, fotosBewaren: false, termijnWaarde: 3, termijnEenheid: 'maanden' });
+      dataChanged();
+    },
+    { P },
+  );
 }
 
 // Nepcamera: canvas met het camerabeeld als MediaStream
@@ -140,8 +165,12 @@ async function main() {
   const browser = await chromium.launch(pad ? { executablePath: pad } : {});
   for (const thema of ['licht', 'donker']) {
     const ctx = await browser.newContext({
-      viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: thema === 'licht' ? 'light' : 'dark',
-      permissions: ['clipboard-read', 'clipboard-write'], serviceWorkers: 'block', locale: 'nl-NL',
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      colorScheme: thema === 'licht' ? 'light' : 'dark',
+      permissions: ['clipboard-read', 'clipboard-write'],
+      serviceWorkers: 'block',
+      locale: 'nl-NL',
     });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('pagina:', e.message));
@@ -156,7 +185,11 @@ async function main() {
       await page.screenshot({ path: `${UIT}/${naam}-${thema}.png`, ...opties });
       console.log(`${naam}-${thema}`);
     };
-    const ga = async (hash) => { await page.goto(`${BASIS}/${hash}`); await page.waitForSelector('.tabbalk'); await page.waitForTimeout(500); };
+    const ga = async (hash) => {
+      await page.goto(`${BASIS}/${hash}`);
+      await page.waitForSelector('.tabbalk');
+      await page.waitForTimeout(500);
+    };
 
     // Scannen
     await ga('#/scan');
@@ -172,11 +205,13 @@ async function main() {
     await page.click('.prod-naam >> text=Ferrofumaraat');
     await page.click('.prod-codes .kopieer');
     await foto('04-overzicht-uitgeklapt');
-    await page.reload(); await page.waitForSelector('.tabbalk');
+    await page.reload();
+    await page.waitForSelector('.tabbalk');
     await page.click('.segment button >> text=Per vak');
     await page.click('.vak-rij >> text=vak 2');
     await foto('05-overzicht-per-vak');
-    await page.reload(); await page.waitForSelector('.tabbalk');
+    await page.reload();
+    await page.waitForSelector('.tabbalk');
     await page.click('.actiebalk .knop');
     await foto('06-exporteren');
 
@@ -203,4 +238,7 @@ async function main() {
   await browser.close();
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

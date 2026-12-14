@@ -10,11 +10,19 @@ describe('CSV lezen', () => {
     expect(raadScheidingsteken('gtin;naam\n08712755205976;"Paracetamol 500mg, 50 tabl"')).toBe(';');
   });
   it('aanhalingstekens en dubbele quotes', () => {
-    expect(parseCsv('"a;b";"c""d"\r\n1;2', ';')).toEqual([['a;b', 'c"d'], ['1', '2']]);
+    expect(parseCsv('"a;b";"c""d"\r\n1;2', ';')).toEqual([
+      ['a;b', 'c"d'],
+      ['1', '2'],
+    ]);
   });
   it('kolommen raden', () => {
     expect(raadKoppeling(['GTIN', 'Productnaam', 'ZI-nummer', 'RVG-nummer', 'HPK', 'Verpakkingsgrootte'])).toEqual({
-      gtin: 0, naam: 1, zi: 2, rvg: 3, hpk: 4, verpakking: 5,
+      gtin: 0,
+      naam: 1,
+      zi: 2,
+      rvg: 3,
+      hpk: 4,
+      verpakking: 5,
     });
     expect(raadKoppeling(['ATKODE', 'EAN', 'Omschrijving', 'Registratienummer'])).toEqual({ zi: 0, gtin: 1, naam: 2, rvg: 3 });
   });
@@ -47,11 +55,21 @@ describe('producten maken', () => {
     const a = analyseer(csv);
     expect(a.heeftKop).toBe(true);
     const r = maakProducten(a, a.koppeling);
-    expect(r.producten).toHaveLength(2);
-    expect(r.producten[0]).toEqual({ gtin: '08712755205976', naam: 'Ferrofumaraat Auro 200mg 90 tabletten', zi: '12345678', rvg: '50165', verpakking: 90 });
-    expect(r.producten[1].zi).toBe('01234567');
-    expect(r.producten[1].verpakking).toBe(30);
-    expect(r.overgeslagen.map((o) => o.regel)).toEqual([4, 5, 6]);
+    // regel 2 en 3 zijn dezelfde GTIN (14 en 13 cijfers): de laatste telt, de eerste wordt als dubbel gemeld
+    expect(r.producten).toHaveLength(1);
+    expect(r.producten[0]).toEqual({
+      gtin: '08712755205976',
+      naam: 'Zelfde product als EAN-13',
+      zi: '01234567',
+      rvg: '50165',
+      verpakking: 30,
+    });
+    expect(r.overgeslagen.map((o) => [o.regel, o.soort])).toEqual([
+      [2, 'dubbel'],
+      [4, 'gtin_ongeldig'],
+      [5, 'excel'],
+      [6, 'geen_naam'],
+    ]);
   });
 
   it('bestand zonder kopregel', () => {

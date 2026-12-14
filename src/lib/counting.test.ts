@@ -79,3 +79,24 @@ describe('productgegevens', () => {
     expect(p).toMatchObject({ naam: 'Ferro', zi: '11111111', rvg: '50165', verpakking: 100, onbekend: false });
   });
 });
+
+describe('afgeronde telling is alleen-lezen', () => {
+  it('scannen, vak toevoegen en verwijderen weigeren; verwerkt-vinkje mag; heropenen wordt vastgelegd', async () => {
+    const { rondTellingAf, heropenTelling, zetVerwerkt, nieuwVak: nv, verwijderDoos, TellingAfgerondFout } = await import('./counting');
+    const t = await nieuweTelling('T');
+    const v = await nv(t.id, 'V');
+    const u = await registreerScan(doos1, t.id, v.id);
+    await rondTellingAf(t.id);
+    await expect(registreerScan(doos2, t.id, v.id)).rejects.toBeInstanceOf(TellingAfgerondFout);
+    await expect(nv(t.id, 'W')).rejects.toBeInstanceOf(TellingAfgerondFout);
+    await expect(verwijderDoos(u.soort === 'nieuw' ? u.doos.id : '')).rejects.toBeInstanceOf(TellingAfgerondFout);
+    await zetVerwerkt(t.id, 'zi:1', { op: 1, vol: 1, stuks: 0 });
+    await heropenTelling(t.id);
+    expect((await registreerScan(doos2, t.id, v.id)).soort).toBe('nieuw');
+    const { tellingen: alle } = await import('./counting');
+    const na = (await alle())[0];
+    expect(na.afgerond).toBeUndefined();
+    expect(na.historie?.map((h) => h.actie)).toEqual(['afgerond', 'heropend']);
+    expect(na.verwerkt?.['zi:1']).toBeDefined();
+  });
+});

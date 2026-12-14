@@ -42,11 +42,18 @@ export function signaal(s: Signaal): void {
       break;
     case 'binnenkort':
       tril([120, 80, 120]);
-      if (geluid) { toon(880, 140, 0, 'triangle', 0.25); toon(660, 180, 170, 'triangle', 0.25); }
+      if (geluid) {
+        toon(880, 140, 0, 'triangle', 0.25);
+        toon(660, 180, 170, 'triangle', 0.25);
+      }
       break;
     case 'verlopen':
       tril([250, 100, 250, 100, 250]);
-      if (geluid) { toon(440, 200, 0, 'square', 0.12); toon(330, 200, 230, 'square', 0.12); toon(440, 200, 460, 'square', 0.12); }
+      if (geluid) {
+        toon(440, 200, 0, 'square', 0.12);
+        toon(330, 200, 230, 'square', 0.12);
+        toon(440, 200, 460, 'square', 0.12);
+      }
       break;
     case 'vraag':
       tril([30, 60, 30]);

@@ -1,0 +1,12 @@
+dist
+dev-dist
+coverage
+node_modules
+worker/node_modules
+package-lock.json
+worker/package-lock.json
+ontwerp/screenshots
+testbeelden
+playwright-report
+test-results
+*.md

@@ -70,7 +70,7 @@ describe('FMD DataMatrix', () => {
     expect(d.lot).toBe('3801417');
   });
 
-  it('AI\'s in andere volgorde (vaste velden eerst, variabele los)', () => {
+  it("AI's in andere volgorde (vaste velden eerst, variabele los)", () => {
     const raw = `17310600` + `0108712755205976` + `103801417` + GS + `21XYZ9876543210`;
     const d = ok(raw);
     expect(d.gtin).toBe('08712755205976');
@@ -119,7 +119,7 @@ describe('FMD DataMatrix', () => {
     expect(parseCode(`21SN1` + GS + `10LOT`, REF).ok).toBe(false);
   });
 
-  it('weigert onbekende AI\'s', () => {
+  it("weigert onbekende AI's", () => {
     expect(parseCode(`0108712755205976` + `88ABC`, REF).ok).toBe(false);
   });
 

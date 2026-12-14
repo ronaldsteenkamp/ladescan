@@ -1,0 +1,138 @@
+# Beheer
+
+Voor wie Ladescan beheert: de Worker, tokens, het AI-model, kosten en nieuwe versies.
+
+## Overzicht
+
+| Onderdeel | Waar | Hoe bijwerken |
+| --- | --- | --- |
+| App (PWA) | GitHub Pages, `https://ronaldsteenkamp.github.io/ladescan/` | Merge naar `main` → CI → automatisch gedeployd |
+| Worker (AI-doorgeefserver) | Cloudflare Workers, map `worker/` | Workflow **Worker deployen** (handmatig of tag `worker-v*`) |
+| Geheimen | Cloudflare (Worker-secrets) en GitHub (repository-secret) | Zie hieronder; nooit in de code |
+
+## Worker opzetten (eenmalig)
+
+Benodigd: een Cloudflare-account en een API-sleutel van Anthropic (console.anthropic.com).
+
+```bash
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put TOEGANGSTOKEN
+npm run deploy
+```
+
+- Een goed token maak je zo: `node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"` (minstens 32 tekens).
+- Pas in `worker/wrangler.toml` bij `TOEGESTANE_HERKOMST` de adressen aan waar de app draait. Alleen die adressen krijgen toegang vanuit de browser. Staat er niets, dan krijgt geen enkele browser toegang.
+- Vul in de app bij **Instellingen → Analyse** het Worker-adres en het token in en tik op **Verbinding testen**.
+- Draait de Worker niet op `*.workers.dev` maar op een eigen domein? Bouw de app dan met `LADESCAN_WORKER_HERKOMST=https://jouw.domein`. Anders blokkeert de Content-Security-Policy de verbinding.
+
+Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
+
+| Variabele | Betekenis |
+| --- | --- |
+| `MODEL` | Claude-model, standaard `claude-sonnet-5-5` |
+| `EFFORT` | leeg = standaard van het model, of `low` / `medium` / `high` / `xhigh` / `max` |
+| `FALLBACK` | `default`: bij een weigering of overbelasting automatisch een ander model; `uit`: niet |
+| `TOEGESTANE_HERKOMST` | komma-gescheiden lijst met adressen die de Worker vanuit de browser mogen aanroepen |
+| `MAX_PER_MINUUT` | verzoeken per minuut per IP-adres (reserve; de `[[ratelimits]]`-binding gaat voor) |
+
+## Worker deployen via GitHub
+
+De workflow `.github/workflows/worker.yml` deployt de Worker met wrangler. Dat gebeurt nooit vanzelf bij een push, alleen:
+
+- **handmatig**: GitHub → Actions → **Worker deployen** → *Run workflow* (vink *forceren* aan om ook zonder wijzigingen te deployen), of
+- **met een tag**: `git tag worker-v0.2.0 && git push origin worker-v0.2.0`.
+
+Zonder *forceren* wordt alleen gedeployd als `worker/` (of het gedeelde schema `src/lib/aiSchema.ts`) is veranderd sinds de vorige `worker-v*`-tag. Vooraf draaien de typecheck en de tests van de Worker.
+
+Eenmalig instellen:
+
+1. Maak in Cloudflare een API-token met het sjabloon **Edit Cloudflare Workers**.
+2. Zet het in GitHub als repository-secret `CLOUDFLARE_API_TOKEN` (Settings → Secrets and variables → Actions).
+3. Maak in GitHub een environment `cloudflare` (Settings → Environments). Voeg eventueel *required reviewers* toe, zodat elke deploy eerst goedgekeurd moet worden.
+
+## Toegangstoken wisselen (zonder dat de app stopt)
+
+De Worker accepteert tijdelijk twee tokens: `TOEGANGSTOKEN` (nieuw) en `TOEGANGSTOKEN_VORIG` (oud).
+
+1. Maak een nieuw token (zie hierboven).
+2. Zet het oude token apart als vorig token:
+   ```bash
+   cd worker
+   npx wrangler secret put TOEGANGSTOKEN_VORIG   # plak het HUIDIGE token
+   ```
+3. Zet het nieuwe token:
+   ```bash
+   npx wrangler secret put TOEGANGSTOKEN         # plak het NIEUWE token
+   ```
+   Beide tokens werken nu.
+4. Vul het nieuwe token op elk toestel in (**Instellingen → Analyse**) en tik op **Verbinding testen**.
+5. Werken alle toestellen met het nieuwe token? Haal dan het oude weg:
+   ```bash
+   npx wrangler secret delete TOEGANGSTOKEN_VORIG
+   ```
+
+Wissel het token als een toestel kwijt is, als een medewerker vertrekt, of minstens eens per jaar. Is een token uitgelekt, sla dan stap 2 over: zet direct het nieuwe token.
+
+## Ander AI-model kiezen
+
+1. Pas `MODEL` (en eventueel `EFFORT`) aan in `worker/wrangler.toml`.
+2. Test eerst met de testpagina's in de app (`#/test-vak` en `#/test-strips`) en een paar echte foto's.
+3. Deploy de Worker (zie hierboven) en noteer het in `CHANGELOG.md`.
+
+De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.ts`. Een model dat zich daar niet aan houdt, geeft "ongeldig antwoord" en geen verkeerde tellingen.
+
+## Kosten in de gaten houden
+
+- **Anthropic:** console.anthropic.com → *Usage* en *Cost*. Stel daar een maandlimiet (*spend limit*) en een e-mailwaarschuwing in.
+- Elke vakfoto of stripfoto is één verzoek; een ongeldig antwoord kost hooguit één extra poging. Het antwoord van de Worker bevat het tokengebruik (`gebruik`).
+- **Cloudflare:** dash.cloudflare.com → Workers → *ladescan* → *Metrics*. Het gratis plan is ruim voldoende voor één apotheek.
+- Het aantal verzoeken is begrensd (`[[ratelimits]]` in `wrangler.toml`). Verlaag die grens als de kosten oplopen.
+- Een kleiner of goedkoper model (`MODEL`) of een lagere `EFFORT` verlaagt de kosten. Test eerst of de herkenning goed genoeg blijft.
+
+## Nieuwe versie van de app uitbrengen
+
+1. Werk op een branch en open een pull request. CI draait lint, typecheck, unittests met dekking, Worker-tests, build, de geheimencontrole en de e2e-tests (Chromium en WebKit).
+2. Kies het nieuwe versienummer volgens semver:
+   - **patch** (0.2.**1**): alleen herstel;
+   - **minor** (0.**3**.0): nieuwe functie;
+   - **major** (**1**.0.0): wijziging die oude back-ups of werkwijzen breekt.
+3. Pas `version` aan in `package.json` (`npm version minor --no-git-tag-version`) en zet de wijzigingen onder een nieuw kopje in `CHANGELOG.md`.
+4. Merge naar `main`. Na groene CI wordt de app gedeployd naar GitHub Pages.
+5. Zet een tag: `git tag v0.3.0 && git push origin v0.3.0`.
+6. Op de toestellen verschijnt **Nieuwe versie beschikbaar — Bijwerken** (niet op het scanscherm). Het versienummer staat onderaan Instellingen en bij Diagnose.
+
+**Database veranderen?** Voeg een nieuwe stap toe aan `MIGRATIES` in `src/lib/migraties.ts`, met een test. Verander nooit een bestaande stap. Zie [architectuur.md](architectuur.md#indexeddb).
+
+## Controle op geheimen
+
+```bash
+npm run controleer:geheimen
+```
+
+Dit script doorzoekt de build (`dist/`), alle bestanden in de repo en de hele git-historie naar API-sleutels, tokens en taxe-bestanden. Het **meldt** alleen wat het vindt en past niets aan. Het draait ook in CI.
+
+### Er staat een geheim in de historie
+
+1. **Trek het geheim direct in**: maak een nieuwe Anthropic-sleutel, of wissel het toegangstoken (zie hierboven). Dat is het belangrijkste. Een uitgelekte sleutel blijft uitgelekt, ook als je hem uit de historie haalt.
+2. Haal het bestand uit de huidige versie en zet het in `.gitignore`.
+3. Wil je het ook uit de historie halen (bijv. een taxe-bestand, vanwege de licentie)? Dat herschrijft de historie van iedereen. Overleg eerst, en gebruik dan `git filter-repo` volgens de GitHub-handleiding *Removing sensitive data from a repository*. Vraag GitHub Support daarna de gecachte weergaven te wissen.
+
+## Hulp bij storingen
+
+- Vraag de gebruiker om **Instellingen → Diagnose → Kopiëren**. Daarin staan de versie, de database-versie, de browser, de AI-wachtrij en de laatste 500 logregels (zonder foto's of tokens).
+- Worker-logs: `cd worker && npx wrangler tail`. Daarin staat alleen het soort fout, nooit foto's of tokens.
+- Foutcodes van de Worker:
+
+| HTTP | `code` | Betekenis |
+| --- | --- | --- |
+| 401 | `token` | Toegangstoken ontbreekt of klopt niet |
+| 403 | `herkomst` | De app draait op een adres dat niet in `TOEGESTANE_HERKOMST` staat |
+| 404 / 405 | `pad` / `methode` | Verkeerd adres of verkeerde methode |
+| 413 | `te_groot` | Foto groter dan ± 7,5 MB |
+| 415 | `verzoek` | Geen JSON gestuurd |
+| 422 | `ongeldig` / `geweigerd` | Het model gaf geen bruikbaar antwoord |
+| 429 | `limiet` / `api_limiet` | Te veel verzoeken (Worker of Anthropic). De app probeert het later opnieuw |
+| 500 / 502 | `sleutel` / `api` / `intern` | API-sleutel ontbreekt of is ongeldig, of een storing bij Anthropic |

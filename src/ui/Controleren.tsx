@@ -54,7 +54,15 @@ export function ControlerenScherm() {
     return (
       <div class="page">
         <Kop titel="Controleren" />
-        <Leeg actie={<a class="knop-tweede" href="#/scan">Naar scannen</a>}>Er is nog geen telling. Begin met scannen.</Leeg>
+        <Leeg
+          actie={
+            <a class="knop-tweede" href="#/scan">
+              Naar scannen
+            </a>
+          }
+        >
+          Er is nog geen telling. Begin met scannen.
+        </Leeg>
       </div>
     );
   }
@@ -64,12 +72,19 @@ export function ControlerenScherm() {
     l.twijfel.length + twijfel.length && `${l.twijfel.length + twijfel.length} twijfel`,
     zonderCode.length && `${zonderCode.length} zonder code`,
     onbeoordeeld.length && `${onbeoordeeld.length} niet beoordeeld`,
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const sub = (d: Doos, extra?: string) => (
     <span class="lijst-sub">
       {vakNaam(d)}
-      {d.lot && <> · lot <span class="mono">{d.lot}</span></>}
+      {d.lot && (
+        <>
+          {' '}
+          · lot <span class="mono">{d.lot}</span>
+        </>
+      )}
       {extra && <> · {extra}</>}
     </span>
   );
@@ -77,11 +92,25 @@ export function ControlerenScherm() {
   const beoordeel = (d: Doos) => (
     <div class="lijst-acties">
       <div class="keuze" role="group" aria-label={`${naam(d)}: vol of aangebroken`}>
-        <button type="button" onClick={() => void zetHandmatig(d.id, 'vol')}>Vol</button>
-        <button type="button" onClick={() => void zetHandmatig(d.id, 'aangebroken')}>Aangebroken</button>
+        <button type="button" onClick={() => void zetHandmatig(d.id, 'vol')}>
+          Vol
+        </button>
+        <button type="button" onClick={() => void zetHandmatig(d.id, 'aangebroken')}>
+          Aangebroken
+        </button>
       </div>
-      {d.fotoIds?.length ? <button type="button" class="knop-icoon" onClick={() => void toon(d)} aria-label="Foto bekijken"><I als={Image} /></button> : null}
-      <TweeTikKnop class="knop-icoon" aria="Doosje verwijderen" label={<I als={Trash2} maat={18} />} bevestig="Wissen" onBevestig={() => void verwijderDoos(d.id)} />
+      {d.fotoIds?.length ? (
+        <button type="button" class="knop-icoon" onClick={() => void toon(d)} aria-label="Foto bekijken">
+          <I als={Image} />
+        </button>
+      ) : null}
+      <TweeTikKnop
+        class="knop-icoon"
+        aria="Doosje verwijderen"
+        label={<I als={Trash2} maat={18} />}
+        bevestig="Wissen"
+        onBevestig={() => void verwijderDoos(d.id)}
+      />
     </div>
   );
 
@@ -91,23 +120,36 @@ export function ControlerenScherm() {
     <div class={`page ${volgorde.length ? 'met-actiebalk' : ''}`}>
       <Kop titel="Controleren" meta={meta || `${dozen.length} doosjes, niets open`} />
 
-      {niets && (
-        <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>
-      )}
+      {niets && <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>}
 
       {volgorde.length > 0 && (
-        <Sectie titel={<>Tellen <span class="sectie-n">{volgorde.length}</span></>}
-          voet={aiStaat() !== 'aan' ? 'Analyse staat uit: vul de aantallen met de hand in.' : 'Leg de strips plat en maak een foto; het aantal wordt geteld.'}>
+        <Sectie
+          titel={
+            <>
+              Tellen <span class="sectie-n">{volgorde.length}</span>
+            </>
+          }
+          voet={
+            aiStaat() !== 'aan'
+              ? 'Analyse staat uit: vul de aantallen met de hand in.'
+              : 'Leg de strips plat en maak een foto; het aantal wordt geteld.'
+          }
+        >
           <ul class="lijst">
             {l.teTellen.map((d) => (
               <li key={d.id}>
                 <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                   <span class="lijst-hoofd">
-                    <span class="lijst-naam"><StatusIcoon s="aangebroken" />{naam(d)}</span>
+                    <span class="lijst-naam">
+                      <StatusIcoon s="aangebroken" />
+                      {naam(d)}
+                    </span>
                     {sub(d, product(d)?.verpakking ? `verpakking ${product(d)!.verpakking}` : '')}
                     {d.telOpmerking && <span class="lijst-let">{d.telOpmerking}</span>}
                   </span>
-                  <span class="lijst-rechts"><I als={ChevronRight} maat={18} class="tekst-3" /></span>
+                  <span class="lijst-rechts">
+                    <I als={ChevronRight} maat={18} class="tekst-3" />
+                  </span>
                 </button>
               </li>
             ))}
@@ -115,11 +157,18 @@ export function ControlerenScherm() {
               <li key={d.id}>
                 <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                   <span class="lijst-hoofd">
-                    <span class="lijst-naam"><StatusIcoon s="twijfel" />{naam(d)}</span>
+                    <span class="lijst-naam">
+                      <StatusIcoon s="twijfel" />
+                      {naam(d)}
+                    </span>
                     {sub(d)}
-                    <span><StatusLabel s="twijfel">lage zekerheid</StatusLabel></span>
+                    <span>
+                      <StatusLabel s="twijfel">lage zekerheid</StatusLabel>
+                    </span>
                   </span>
-                  <span class="lijst-rechts"><span class="aantal-n">{d.aantal ?? '—'}</span></span>
+                  <span class="lijst-rechts">
+                    <span class="aantal-n">{d.aantal ?? '—'}</span>
+                  </span>
                 </button>
               </li>
             ))}
@@ -128,15 +177,30 @@ export function ControlerenScherm() {
       )}
 
       {beoordelen.length > 0 && (
-        <Sectie titel={<>Vol of aangebroken <span class="sectie-n">{beoordelen.length}</span></>}
-          voet="Je keuze blijft staan, ook als de analyse later iets anders zegt.">
+        <Sectie
+          titel={
+            <>
+              Vol of aangebroken <span class="sectie-n">{beoordelen.length}</span>
+            </>
+          }
+          voet="Je keuze blijft staan, ook als de analyse later iets anders zegt."
+        >
           <ul class="lijst">
             {beoordelen.map((d) => (
               <li key={d.id} class="lijst-blok">
                 <span class="lijst-hoofd">
-                  <span class="lijst-naam">{d.status === 'twijfel' && <StatusIcoon s="twijfel" />}{naam(d)}</span>
+                  <span class="lijst-naam">
+                    {d.status === 'twijfel' && <StatusIcoon s="twijfel" />}
+                    {naam(d)}
+                  </span>
                   {sub(d)}
-                  {d.status === 'twijfel' && <span><StatusLabel s="twijfel">{d.statusZekerheid !== undefined && !d.handmatig ? 'lage zekerheid' : 'twijfel'}</StatusLabel></span>}
+                  {d.status === 'twijfel' && (
+                    <span>
+                      <StatusLabel s="twijfel">
+                        {d.statusZekerheid !== undefined && !d.handmatig ? 'lage zekerheid' : 'twijfel'}
+                      </StatusLabel>
+                    </span>
+                  )}
                 </span>
                 {beoordeel(d)}
               </li>
@@ -146,13 +210,22 @@ export function ControlerenScherm() {
       )}
 
       {zonderCode.length > 0 && (
-        <Sectie titel={<>Zonder leesbare code <span class="sectie-n">{zonderCode.length}</span></>}
-          voet="Draai het doosje om en scan de code; die vervangt dan dit doosje.">
+        <Sectie
+          titel={
+            <>
+              Zonder leesbare code <span class="sectie-n">{zonderCode.length}</span>
+            </>
+          }
+          voet="Draai het doosje om en scan de code; die vervangt dan dit doosje."
+        >
           <ul class="lijst">
             {zonderCode.map((d) => (
               <li key={d.id} class="lijst-blok">
                 <span class="lijst-hoofd">
-                  <span class="lijst-naam"><StatusIcoon s="zonder_code" />{naam(d)}</span>
+                  <span class="lijst-naam">
+                    <StatusIcoon s="zonder_code" />
+                    {naam(d)}
+                  </span>
                   {sub(d, d.gelezen?.rvg ? `RVG ${d.gelezen.rvg}` : '')}
                 </span>
                 {beoordeel(d)}
@@ -174,7 +247,10 @@ export function ControlerenScherm() {
                 {l.geteld.map((d) => (
                   <li key={d.id}>
                     <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
-                      <span class="lijst-hoofd"><span class="lijst-naam">{naam(d)}</span>{sub(d)}</span>
+                      <span class="lijst-hoofd">
+                        <span class="lijst-naam">{naam(d)}</span>
+                        {sub(d)}
+                      </span>
                       <span class="lijst-rechts">
                         {d.telStatus === 'niet_te_tellen' ? <span class="tekst-2">n.v.t.</span> : <span class="aantal-n">{d.aantal}</span>}
                       </span>
@@ -189,7 +265,9 @@ export function ControlerenScherm() {
 
       {volgorde.length > 0 && (
         <div class="actiebalk">
-          <button class="knop" onClick={() => setOpen(volgorde[0].id)}>Tellen starten</button>
+          <button class="knop" onClick={() => setOpen(volgorde[0].id)}>
+            Tellen starten
+          </button>
         </div>
       )}
 
@@ -209,7 +287,12 @@ export function ControlerenScherm() {
         <FotoBekijker
           titel={naam(foto.doos)}
           blob={foto.foto.blob}
-          nummers={(foto.foto.nummers ?? []).map((n) => ({ nr: n.nr, x: n.x, y: n.y, status: n.doosId === foto.doos.id ? foto.doos.status : undefined }))}
+          nummers={(foto.foto.nummers ?? []).map((n) => ({
+            nr: n.nr,
+            x: n.x,
+            y: n.y,
+            status: n.doosId === foto.doos.id ? foto.doos.status : undefined,
+          }))}
           kaders={foto.doos.box ? [{ box: foto.doos.box, label: naam(foto.doos), elastiek: foto.doos.elastiek }] : []}
           onSluit={() => setFoto(undefined)}
         />

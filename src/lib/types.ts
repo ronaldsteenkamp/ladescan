@@ -6,18 +6,56 @@ export interface Product {
   zi?: string;
   rvg?: string;
   hpk?: string;
-  /** verpakkingsgrootte in stuks */
+  /** verpakkingsgrootte (in `eenheid`; standaard stuks) */
   verpakking?: number;
+  /** eenheid van de verpakkingsgrootte */
+  eenheid?: Eenheid;
 }
+
+export type Eenheid = 'stuks' | 'ml' | 'g';
 
 /** Handmatige aanvulling/correctie op een product; gaat vóór de importgegevens. */
 export interface ProductEdit extends Partial<Product> {
   gtin: string;
   bijgewerkt: number;
+  /**
+   * Importgegevens op het moment dat de gebruiker bij een conflict koos voor de eigen gegevens.
+   * Verandert de import daarna opnieuw, dan komt het conflict terug.
+   */
+  importStand?: Partial<Product>;
+}
+
+/** Rapport van een productimport (bewaard als laatste import in de meta-store) */
+export interface ImportRapport {
+  /** importprofiel, bijv. 'csv' (flexibele CSV) */
+  profiel: string;
+  bestand: string;
+  datum: number;
+  /** datarregels in het bestand (zonder kopregel) */
+  regels: number;
+  ingelezen: number;
+  nieuw: number;
+  gewijzigd: number;
+  ongewijzigd: number;
+  /** stonden in de vorige import, niet meer in deze (alleen bij vervangen verwijderd) */
+  vervallen: number;
+  ongeldigeGtin: number;
+  dubbeleGtin: number;
+  /** overige overgeslagen regels (geen naam, Excel-notatie) */
+  overgeslagen: number;
+  vervangen: boolean;
+  /** eerste voorbeelden van problemen, voor het scherm */
+  voorbeelden: { regel: number; reden: string }[];
+  /** false zolang het wegschrijven nog bezig is (of is afgebroken) */
+  volledig: boolean;
 }
 
 /** Stand van een productregel op het moment dat die als verwerkt is afgevinkt */
-export interface VerwerktStand { op: number; vol: number; stuks: number }
+export interface VerwerktStand {
+  op: number;
+  vol: number;
+  stuks: number;
+}
 
 export interface Telling {
   id: string;
@@ -27,6 +65,10 @@ export interface Telling {
   voorraadImportId?: string;
   /** per productregel (sleutel): verwerkt in Pharmacom, met de stand op dat moment */
   verwerkt?: Record<string, VerwerktStand>;
+  /** tijdstip van afronden; een afgeronde telling is alleen-lezen (verwerkt-vinkjes mogen nog) */
+  afgerond?: number;
+  /** wanneer de telling is afgerond en heropend */
+  historie?: { op: number; actie: 'afgerond' | 'heropend' }[];
 }
 
 export interface Vak {
@@ -115,6 +157,11 @@ export interface AiTaak {
   context: { nummers: { nr: number; naam?: string }[] };
   nrNaarDoos: Record<number, string>;
   pogingen: number;
+  /** 'wacht' (standaard) of 'mislukt' na het maximum aantal pogingen */
+  status?: 'wacht' | 'mislukt';
+  /** niet eerder opnieuw proberen dan dit tijdstip (exponentiële back-off) */
+  volgendePoging?: number;
+  laatsteFout?: string;
 }
 
 /** Fase 2: geïmporteerde voorraadstand uit Pharmacom (per ZI-nummer) */

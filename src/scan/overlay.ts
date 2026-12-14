@@ -59,7 +59,8 @@ function uitzetten(pts: Punt[], d: number): Punt[] {
   const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
   const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
   return pts.map((p) => {
-    const dx = p.x - cx, dy = p.y - cy;
+    const dx = p.x - cx,
+      dy = p.y - cy;
     const len = Math.hypot(dx, dy) || 1;
     return { x: p.x + (dx / len) * d, y: p.y + (dy / len) * d };
   });
@@ -72,7 +73,13 @@ function richting(a: Punt, b: Punt, len: number): Punt {
 }
 
 // ---- kleine iconen (zelfde vormen als de Lucide-iconen in de interface) ----
-function icoon(ctx: CanvasRenderingContext2D, soort: 'verlopen' | 'binnenkort' | 'aangebroken' | 'twijfel' | 'zonder_code', x: number, y: number, kleur: string) {
+function icoon(
+  ctx: CanvasRenderingContext2D,
+  soort: 'verlopen' | 'binnenkort' | 'aangebroken' | 'twijfel' | 'zonder_code',
+  x: number,
+  y: number,
+  kleur: string,
+) {
   const r = 5;
   ctx.save();
   ctx.strokeStyle = kleur;
@@ -83,18 +90,25 @@ function icoon(ctx: CanvasRenderingContext2D, soort: 'verlopen' | 'binnenkort' |
   ctx.beginPath();
   if (soort === 'verlopen') {
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.moveTo(x - r * 0.7, y - r * 0.7); ctx.lineTo(x + r * 0.7, y + r * 0.7);
+    ctx.moveTo(x - r * 0.7, y - r * 0.7);
+    ctx.lineTo(x + r * 0.7, y + r * 0.7);
   } else if (soort === 'binnenkort') {
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.moveTo(x, y - r * 0.6); ctx.lineTo(x, y); ctx.lineTo(x + r * 0.45, y + r * 0.3);
+    ctx.moveTo(x, y - r * 0.6);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + r * 0.45, y + r * 0.3);
   } else if (soort === 'aangebroken') {
     // doosje met een elastiekje erom
     ctx.rect(x - r * 0.55, y - r, r * 1.1, r * 2);
-    ctx.moveTo(x - r, y - r * 0.25); ctx.lineTo(x + r, y - r * 0.25);
-    ctx.moveTo(x - r, y + r * 0.25); ctx.lineTo(x + r, y + r * 0.25);
+    ctx.moveTo(x - r, y - r * 0.25);
+    ctx.lineTo(x + r, y - r * 0.25);
+    ctx.moveTo(x - r, y + r * 0.25);
+    ctx.lineTo(x + r, y + r * 0.25);
   } else if (soort === 'zonder_code') {
     ctx.arc(x, y, r, Math.PI * 1.1, Math.PI * 2.75);
-    ctx.moveTo(x - r * 1.05, y - r * 0.9); ctx.lineTo(x - r * 0.95, y - r * 0.1); ctx.lineTo(x - r * 0.2, y - r * 0.3);
+    ctx.moveTo(x - r * 1.05, y - r * 0.9);
+    ctx.lineTo(x - r * 0.95, y - r * 0.1);
+    ctx.lineTo(x - r * 0.2, y - r * 0.3);
   } else {
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
@@ -107,7 +121,8 @@ function icoon(ctx: CanvasRenderingContext2D, soort: 'verlopen' | 'binnenkort' |
 
 export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement, items: OverlayItem[]): void {
   const dpr = window.devicePixelRatio || 1;
-  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const cw = canvas.clientWidth,
+    ch = canvas.clientHeight;
   if (canvas.width !== Math.round(cw * dpr)) canvas.width = Math.round(cw * dpr);
   if (canvas.height !== Math.round(ch * dpr)) canvas.height = Math.round(ch * dpr);
   const ctx = canvas.getContext('2d')!;
@@ -140,16 +155,21 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
       ctx.lineWidth = 3;
       ctx.beginPath();
       pts.forEach((p, i) => {
-        const vorige = pts[(i + pts.length - 1) % pts.length], volgende = pts[(i + 1) % pts.length];
-        const a = richting(p, vorige, 12), b = richting(p, volgende, 12);
-        ctx.moveTo(a.x, a.y); ctx.lineTo(p.x, p.y); ctx.lineTo(b.x, b.y);
+        const vorige = pts[(i + pts.length - 1) % pts.length],
+          volgende = pts[(i + 1) % pts.length];
+        const a = richting(p, vorige, 12),
+          b = richting(p, volgende, 12);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.lineTo(b.x, b.y);
       });
       ctx.stroke();
     }
 
     // label aan de linkerbovenhoek
     const waarsch = it.verval === 'verlopen' || it.verval === 'binnenkort' ? it.verval : undefined;
-    const soortIcoon = waarsch ?? (it.status === 'aangebroken' || it.status === 'twijfel' || it.status === 'zonder_code' ? it.status : undefined);
+    const soortIcoon =
+      waarsch ?? (it.status === 'aangebroken' || it.status === 'twijfel' || it.status === 'zonder_code' ? it.status : undefined);
     const tekst = it.status === 'zonder_code' ? 'omdraaien' : it.status === 'ean' ? '+1?' : it.label;
     if (!tekst && !soortIcoon) continue;
     const lb = pts.reduce((m, p) => (p.x + p.y < m.x + m.y ? p : m), pts[0]);
@@ -165,7 +185,7 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
     ctx.roundRect(x, y, w, h, 3);
     ctx.fill();
     const tk = waarsch ? '#ffffff' : LABEL_TEKST;
-    if (soortIcoon) icoon(ctx, soortIcoon, x + 6 + 5, y + h / 2, waarsch ? '#ffffff' : STATUSKLEUR[soortIcoon as OverlayStatus] ?? tk);
+    if (soortIcoon) icoon(ctx, soortIcoon, x + 6 + 5, y + h / 2, waarsch ? '#ffffff' : (STATUSKLEUR[soortIcoon as OverlayStatus] ?? tk));
     if (tekst) {
       ctx.fillStyle = tk;
       ctx.textAlign = 'left';

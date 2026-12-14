@@ -14,6 +14,7 @@ MAX_PER_MINUUT = "20"
 # Geheimen (niet hier invullen!):
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put TOEGANGSTOKEN
+#   npx wrangler secret put TOEGANGSTOKEN_VORIG   (alleen tijdelijk bij het wisselen van token, zie docs/beheer.md)
 
 # Limiet per minuut over alle Cloudflare-locaties heen (aanbevolen).
 [[ratelimits]]

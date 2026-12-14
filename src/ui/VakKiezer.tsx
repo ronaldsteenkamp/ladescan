@@ -21,7 +21,14 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
   // verder nummeren vanaf het vak waar je nu bent (bijv. na een foto van de ladevoorkant)
   const huidig = lijst.find((v) => v.id === inst.actiefVakId) ?? lijst[lijst.length - 1];
   const ladeInfo = huidig ? leesVakNaam(huidig.naam) : undefined;
-  const hoogsteNr = ladeInfo ? Math.max(...lijst.map((v) => leesVakNaam(v.naam)).filter((x) => x?.lade === ladeInfo.lade).map((x) => x!.nr)) : 0;
+  const hoogsteNr = ladeInfo
+    ? Math.max(
+        ...lijst
+          .map((v) => leesVakNaam(v.naam))
+          .filter((x) => x?.lade === ladeInfo.lade)
+          .map((x) => x!.nr),
+      )
+    : 0;
   const voorstel = naam ?? (ladeInfo ? vakNaam(ladeInfo.lade, hoogsteNr + 1) : volgendeNaam(huidig?.naam));
 
   async function maak(e: Event) {
@@ -36,21 +43,42 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
   return (
     <Sheet titel="Vak kiezen" onSluit={props.onSluit}>
       <form class="nieuw-vak" onSubmit={maak}>
-        <label class="veld" for="nieuw-vak">Nieuw vak</label>
+        <label class="veld" for="nieuw-vak">
+          Nieuw vak
+        </label>
         <div class="veld-met-knop">
-          <input id="nieuw-vak" value={voorstel} onInput={(e) => setNaam(e.currentTarget.value)} onFocus={(e) => e.currentTarget.select()} />
-          <button class="knop" type="submit">Beginnen</button>
+          <input
+            id="nieuw-vak"
+            value={voorstel}
+            onInput={(e) => setNaam(e.currentTarget.value)}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button class="knop" type="submit">
+            Beginnen
+          </button>
         </div>
       </form>
       {props.onLabelScan && (
-        <button type="button" class="rij rij-tik rij-actie los" onClick={props.onLabelScan}><I als={Tag} maat={18} /> Lade of vaklabel fotograferen</button>
+        <button type="button" class="rij rij-tik rij-actie los" onClick={props.onLabelScan}>
+          <I als={Tag} maat={18} /> Lade of vaklabel fotograferen
+        </button>
       )}
       {lijst.length > 0 && (
         <Sectie titel="Vakken in deze telling">
           {[...lijst].reverse().map((v) => (
-            <button key={v.id} type="button" class={`rij rij-tik ${v.id === inst.actiefVakId ? 'gekozen' : ''}`} aria-current={v.id === inst.actiefVakId ? 'true' : undefined}
-              onClick={() => { setInstellingen({ actiefVakId: v.id }); props.onSluit(); }}>
-              <span class="rij-tekst"><span class="rij-label">{v.naam}</span></span>
+            <button
+              key={v.id}
+              type="button"
+              class={`rij rij-tik ${v.id === inst.actiefVakId ? 'gekozen' : ''}`}
+              aria-current={v.id === inst.actiefVakId ? 'true' : undefined}
+              onClick={() => {
+                setInstellingen({ actiefVakId: v.id });
+                props.onSluit();
+              }}
+            >
+              <span class="rij-tekst">
+                <span class="rij-label">{v.naam}</span>
+              </span>
               {v.id === inst.actiefVakId && <I als={Check} maat={18} class="tekst-accent" />}
             </button>
           ))}

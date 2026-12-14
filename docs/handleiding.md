@@ -1,0 +1,117 @@
+# Handleiding Ladescan
+
+Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de app leest de DataMatrix-codes op de doosjes. Elk doosje telt één keer, ook als je het nog eens scant.
+
+> De afbeeldingen zijn gemaakt met verzonnen producten (Testamol, Fictivastatine).
+
+## 1. Installeren
+
+1. Open op de telefoon **https://ronaldsteenkamp.github.io/ladescan/**.
+2. Zet de app op het beginscherm:
+   - **Android (Chrome):** Instellingen → **App installeren**.
+   - **iPhone (Safari):** tik op **Deel** → **Zet op beginscherm**.
+3. Open de app voortaan via het icoon. Hij werkt daarna ook zonder internet.
+4. Geef toestemming voor de camera als daarom gevraagd wordt.
+
+**AI-hulp instellen (optioneel).** Voor het herkennen van elastiekjes, doosjes zonder leesbare code en het tellen van strips: ga naar **Instellingen → Analyse**. Vul het Worker-adres en het toegangstoken in die je van de beheerder krijgt, en tik op **Verbinding testen**.
+
+<img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: Worker-adres en token, verbinding getest" width="260">
+
+**Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het scannen zie je deze melding niet, dus de app herstart nooit midden in een vak. Het versienummer staat onderaan **Instellingen**.
+
+## 2. Productlijst (taxe) importeren
+
+Met de productlijst ziet de app bij elk doosje de naam, het ZI-nummer en de verpakkingsgrootte.
+
+1. Maak in Pharmacom of uit de G-Standaard een export als CSV, met per artikel minstens **GTIN** en **naam**, en liefst ook ZI-nummer, RVG-nummer en verpakkingsgrootte.
+2. Ga naar **Instellingen → Producten** en tik op **CSV kiezen**.
+3. De kolommen worden meestal vanzelf herkend. Lukt dat niet, koppel ze dan zelf.
+4. Tik op **Producten importeren**. Een grote lijst duurt even, en je ziet de voortgang.
+5. Je krijgt een **importrapport**: hoeveel producten nieuw, gewijzigd of vervallen zijn, en welke regels zijn overgeslagen (ongeldige of dubbele GTIN, of door Excel verminkt, zoals `8.71276E+12`).
+
+<img src="afbeeldingen/02-productimport-rapport.png" alt="Importrapport na het inlezen van de productlijst" width="260">
+
+Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en tekenset worden vanzelf herkend):
+
+| Veld | Verplicht | Kolomnamen (voorbeelden) |
+| --- | --- | --- |
+| GTIN | ja | GTIN, EAN, barcode, streepjescode |
+| Naam | ja | naam, productnaam, omschrijving, artikelnaam, etiketnaam |
+| ZI-nummer | nee | ZI, ZI-nummer, ZINR, ATKODE |
+| RVG/EU-nummer | nee | RVG, registratienummer, EU-nummer |
+| HPK | nee | HPK, HPKODE |
+| Verpakkingsgrootte | nee | verpakkingsgrootte, aantal, inhoud (ontbreekt die, dan haalt de app hem uit de naam, bijv. "90 tabletten") |
+| Eenheid | nee | eenheid: stuks, ml of g |
+
+- Heb je zelf iets aan een product aangevuld en zegt de nieuwe import iets anders, dan zie je dat onder **Conflicten**. Je kiest zelf welke waarde blijft.
+- Is de laatste import ouder dan **45 dagen**, dan waarschuwt de app bij Instellingen. Importeer dan een verse lijst.
+- Het taxebestand valt onder de licentie van Z-Index. Deel het niet en zet het nergens online.
+
+## 3. Tellen
+
+1. Open **Scannen** en tik op **Beginnen**. Er wordt een telling aangemaakt (of de lopende telling gebruikt) met een vak.
+2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader. Bovenaan zie je hoeveel doosjes in dit vak zijn geteld.
+3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben.
+4. Klaar met het vak? Tik op de vaknaam bovenaan en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
+
+<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm voor het begin" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
+
+- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Er verschijnt een balk met de naam. De termijn stel je in bij Instellingen.
+- **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.
+- **Alleen een streepjescode (EAN), geen DataMatrix?** De app vraagt per doosje "+1?".
+- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader: draai het doosje om en scan de code.
+
+<img src="afbeeldingen/05-scan-verlopen.png" alt="Waarschuwing voor een verlopen doosje" width="260">
+
+## 4. Aangebroken doosjes
+
+Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Controleren**.
+
+1. Open **Controleren**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
+2. Tik op een aangebroken doosje. Leg de strips uit dat doosje plat neer en tik op **Foto maken**.
+3. De AI telt de tabletten. Klopt het niet? Pas het aan met **−** en **+**. Tik op **Aantal opslaan**.
+4. Zonder AI-hulp vul je het aantal met de hand in.
+
+<img src="afbeeldingen/06-controleren-lijst.png" alt="Controleren: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
+
+## 5. Verwerken in Pharmacom
+
+1. Open **Overzicht → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
+2. Tik op het **ZI-nummer**, het aantal **verp.** of **los** om het te kopiëren, en plak het in Pharmacom.
+3. Vink de regel af. Wijzigt de telling daarna nog, dan komt de regel terug met "gewijzigd na verwerken".
+4. **Open punten** laat zien wat nog moet: te tellen, twijfel, zonder code of geen ZI-nummer.
+5. Wil je alles in Excel? Tik op **Exporteren** (CSV, of kopiëren voor Excel).
+6. Is alles verwerkt, tik dan op **Telling afronden**. De telling is dan alleen-lezen. Je kunt hem later weer heropenen.
+
+<img src="afbeeldingen/08-overzicht-per-product.png" alt="Overzicht per product met volle en losse aantallen" width="260">
+
+## 6. Back-up
+
+Alles staat alleen op de telefoon. Gaat de telefoon stuk of wis je de browser, dan ben je de tellingen kwijt. Maak daarom regelmatig een back-up. De app herinnert je eraan.
+
+1. **Instellingen → Gegevens → Back-up maken.** Er wordt een bestand opgeslagen, bijvoorbeeld in Downloads. Zet het op een veilige plek van de apotheek.
+2. Terugzetten: **Gegevens → Back-up terugzetten**, kies het bestand. Je ziet eerst wat er verandert, daarna kies je **Overschrijven**.
+
+De back-up bevat de tellingen, instellingen en je eigen productaanvullingen. Er zitten **geen foto's** en **geen toegangstoken** in.
+
+Op hetzelfde scherm:
+
+- **Vaste opslag**: vraag de browser om je gegevens niet weg te gooien als de telefoon vol raakt.
+- **Opruimen**: verwijder oude foto's om ruimte te maken.
+
+<img src="afbeeldingen/09-gegevens-backup.png" alt="Gegevens: opslag, back-up en opruimen" width="260">
+
+## 7. Veelvoorkomende problemen
+
+| Probleem | Oplossing |
+| --- | --- |
+| **Camera blijft zwart** of "camera wordt al gebruikt" | Sluit andere apps die de camera gebruiken (videobellen, camera-app). Tik op **Opnieuw proberen**. |
+| **Geen toestemming voor de camera** | Geef de app of de browser toegang tot de camera in de instellingen van de telefoon en open de app opnieuw. |
+| **Codes worden slecht gelezen** | Zorg voor genoeg licht, houd de telefoon 15–25 cm boven het vak, en kies eventueel een andere achtercamera bij **Instellingen → Camera**. |
+| **"Verbinding testen" mislukt** | Kijk of het Worker-adres en het token goed zijn ingevuld (zonder spatie). Werkt het nog steeds niet, vraag de beheerder of het token is gewisseld. |
+| **Geen internet** | Tellen gaat gewoon door. Vakfoto's wachten in de wachtrij (maximaal 50) en worden later verstuurd. |
+| **Doosje heeft geen naam / ZI-nummer** | Het staat niet in de productlijst. Vul het zelf aan of importeer een nieuwere lijst. |
+| **Melding "Er ging iets mis … Je telling is bewaard"** | Wat je al geteld hebt is bewaard. Probeer het opnieuw. Blijft het gebeuren, open dan **Instellingen → Diagnose**, tik op **Kopiëren** en stuur het naar de beheerder. Er staan geen foto's of tokens in. |
+| **Telefoon raakt vol** | **Gegevens → Opruimen**. Zet ook **Vaste opslag** aan. |
+
+<img src="afbeeldingen/10-diagnose.png" alt="Diagnose: versie, AI-wachtrij en logboek" width="260">

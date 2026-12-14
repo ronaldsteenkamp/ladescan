@@ -1,0 +1,127 @@
+/** Hulpmiddelen voor de e2e-tests: nagebootste camera, gemockte Worker en testdata. */
+import type { Page, Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+export const WORKER = 'https://ladescan-e2e.workers.dev';
+export const TOKEN = 'e2e-token';
+
+export function beeld(naam: string): string {
+  const svg = readFileSync(`testbeelden/e2e/${naam}.svg`, 'utf8');
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+
+/** Vervangt getUserMedia door een canvas-stream met een vooraf gemaakt beeld; `zetCamerabeeld` wisselt het beeld. */
+export async function nepCamera(page: Page, start: string): Promise<void> {
+  await page.addInitScript((url: string) => {
+    const w = window as unknown as { __img: HTMLImageElement; __zetCamerabeeld: (u: string) => Promise<void> };
+    w.__img = new Image();
+    w.__img.src = url;
+    w.__zetCamerabeeld = async (u: string) => {
+      const img = new Image();
+      img.src = u;
+      await img.decode();
+      w.__img = img;
+    };
+    const nepGetUserMedia = async () => {
+      (window as unknown as { __gumAangeroepen: number }).__gumAangeroepen =
+        ((window as unknown as { __gumAangeroepen?: number }).__gumAangeroepen ?? 0) + 1;
+      await w.__img.decode().catch(() => {});
+      const c = document.createElement('canvas');
+      c.width = 1280;
+      c.height = 960;
+      // in de pagina zetten: headless WebKit levert anders geen frames uit captureStream
+      c.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:3px;opacity:0.01;pointer-events:none;z-index:-1';
+      document.documentElement.appendChild(c);
+      const ctx = c.getContext('2d')!;
+      // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
+      const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
+      teken();
+      setInterval(teken, 66);
+      const stream = c.captureStream(15);
+      (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
+      return stream;
+    };
+    const nepApparaten = async () => [
+      { kind: 'videoinput', deviceId: 'nep', label: 'Nepcamera', groupId: '', toJSON() {} } as MediaDeviceInfo,
+    ];
+    // Zowel op het prototype als op het object zelf: WebKit nam alleen een toewijzing aan het object niet over
+    const proto = (window as unknown as { MediaDevices?: { prototype: MediaDevices } }).MediaDevices?.prototype;
+    for (const doel of [proto, navigator.mediaDevices].filter(Boolean) as MediaDevices[]) {
+      Object.defineProperty(doel, 'getUserMedia', { value: nepGetUserMedia, configurable: true, writable: true });
+      Object.defineProperty(doel, 'enumerateDevices', { value: nepApparaten, configurable: true, writable: true });
+    }
+    if (!navigator.mediaDevices) {
+      // headless WebKit kan mediaDevices helemaal missen; dan zelf aanbieden (op het object, anders op het prototype)
+      const nep = { getUserMedia: nepGetUserMedia, enumerateDevices: nepApparaten };
+      try {
+        Object.defineProperty(navigator, 'mediaDevices', { value: nep, configurable: true });
+      } catch {
+        Object.defineProperty(Object.getPrototypeOf(navigator) as object, 'mediaDevices', { get: () => nep, configurable: true });
+      }
+    }
+    // diagnose: mislukte play()-aanroepen onthouden
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      return play.call(this).catch((e: unknown) => {
+        (window as unknown as { __playFout?: string }).__playFout = String(e);
+        throw e;
+      });
+    };
+    // ImageCapture zou het canvas niet scherper maken; frame uit de video volstaat
+    delete (window as unknown as { ImageCapture?: unknown }).ImageCapture;
+  }, start);
+}
+
+export async function zetCamerabeeld(page: Page, naam: string): Promise<void> {
+  await page.evaluate((u) => (window as unknown as { __zetCamerabeeld: (u: string) => Promise<void> }).__zetCamerabeeld(u), beeld(naam));
+}
+
+/**
+ * Gemockte Worker: nummer 1 op een vakfoto heeft een elastiekje (aangebroken), de rest is vol;
+ * een stripfoto heeft 7 gevulde kuipjes.
+ */
+export async function nepWorker(page: Page): Promise<string[]> {
+  const verzoeken: string[] = [];
+  await page.route(`${WORKER}/**`, async (route: Route) => {
+    const req = route.request();
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (req.url().endsWith('/status')) return route.fulfill({ json: { ok: true, model: 'nepmodel', sleutel: true }, headers: cors });
+    const vraag = req.postDataJSON() as { taak: string; context?: { nummers?: { nr: number }[] } };
+    verzoeken.push(vraag.taak);
+    // diagnose in CI: welke taak, en hoeveel genummerde codes de app op de foto vond
+    console.log(`nep-Worker: ${vraag.taak}, ${vraag.context?.nummers?.length ?? '-'} nummers`);
+    let antwoord: unknown;
+    if (vraag.taak === 'vak') {
+      antwoord = {
+        doosjes_met_nummer: (vraag.context?.nummers ?? []).map((n) => ({ nr: n.nr, elastiek: n.nr === 1, zekerheid: 0.95 })),
+        doosjes_zonder_code: [],
+        lade_label: '',
+        andere_ladelabels: [],
+        opmerking: '',
+      };
+    } else if (vraag.taak === 'strips') {
+      antwoord = { strips: [{ totaal_kuipjes: 10, gevuld: 7 }], los: 0, totaal_gevuld: 7, zekerheid: 0.95, opmerking: '' };
+    } else {
+      antwoord = { lade: '', vak: '', product: '', tekst: '', zekerheid: 0.5 };
+    }
+    return route.fulfill({ json: { ok: true, taak: vraag.taak, antwoord, model: 'nepmodel', pogingen: 1 }, headers: cors });
+  });
+  return verzoeken;
+}
+
+/** Verzonnen productbestand (zelfde producten als src/test/fixtures.ts). */
+export function productCsv(): Buffer {
+  const gtin14 = (b: string) => {
+    const d = b.split('').map(Number);
+    const som = d.reduce((s, x, i) => s + x * (i % 2 === 0 ? 3 : 1), 0);
+    return b + ((10 - (som % 10)) % 10);
+  };
+  const regels = [
+    'GTIN;Artikelomschrijving;ZI-nummer;RVG-nummer;HPK;Verpakkingsgrootte;Eenheid',
+    `${gtin14('0871000000001')};Testamol 500 mg 30 tabletten;90000011;99001;9100001;30;ST`,
+    `${gtin14('0871000000002')};Fictivastatine 20 mg 30 tabletten;90000028;99002;9100002;30;ST`,
+    `${gtin14('0871000000004')};Proefsiroop 100 ml;90000042;99004;9100004;100;ML`,
+  ];
+  return Buffer.from(regels.join('\r\n'), 'utf8');
+}

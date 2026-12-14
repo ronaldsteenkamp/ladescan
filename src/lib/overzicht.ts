@@ -55,7 +55,10 @@ export interface ProductRegel {
 export function regelSleutel(d: Doos, p?: ProductInfo): string {
   if (p?.zi) return `zi:${p.zi}`;
   if (d.gtin) return `gtin:${d.gtin}`;
-  const n = (d.gelezen?.naam ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const n = (d.gelezen?.naam ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
   return n ? `naam:${n}` : 'onbekend';
 }
 
@@ -82,7 +85,7 @@ export function maakOverzicht(
     const verpakking = p?.verpakking ?? ds.map((d) => d.gtin && producten.get(d.gtin)?.verpakking).find((x): x is number => !!x);
     const vol = ds.filter((d) => ALS_VOL.has(d.status)).length;
     const aangebrokenD = ds.filter((d) => d.status === 'aangebroken');
-    const stuks = aangebrokenD.reduce((s, d) => s + (d.telStatus === 'geteld' || d.telStatus === 'twijfel' ? d.aantal ?? 0 : 0), 0);
+    const stuks = aangebrokenD.reduce((s, d) => s + (d.telStatus === 'geteld' || d.telStatus === 'twijfel' ? (d.aantal ?? 0) : 0), 0);
     const open: OpenPunten = {
       onbekend: ds.filter((d) => d.status === 'nieuw' || d.status === 'onbekend').length,
       twijfel: ds.filter((d) => d.status === 'twijfel').length,
@@ -92,8 +95,11 @@ export function maakOverzicht(
     };
     const totaal = vol > 0 && !verpakking ? undefined : vol * (verpakking ?? 0) + stuks;
     const { verp: invoerVerp, los: invoerLos } = pharmacomInvoer(vol, stuks, verpakking);
-    const exp = ds.map((d) => d.expiry).filter((e): e is string => !!e).sort()[0];
-    const naam = p && !p.onbekend ? p.naam : ds.find((d) => d.gelezen?.naam)?.gelezen?.naam ?? p?.naam ?? 'Onbekend product';
+    const exp = ds
+      .map((d) => d.expiry)
+      .filter((e): e is string => !!e)
+      .sort()[0];
+    const naam = p && !p.onbekend ? p.naam : (ds.find((d) => d.gelezen?.naam)?.gelezen?.naam ?? p?.naam ?? 'Onbekend product');
     const v = verwerkt[sleutel];
     regels.push({
       sleutel,
@@ -110,7 +116,9 @@ export function maakOverzicht(
       invoerLos,
       totaal,
       vroegsteVervaldatum: exp,
-      vakken: [...new Set(ds.map((d) => d.vakId))].sort((a, b) => (vakNaam.get(a)?.volgorde ?? 0) - (vakNaam.get(b)?.volgorde ?? 0)).map((id) => vakNaam.get(id)?.naam ?? '?'),
+      vakken: [...new Set(ds.map((d) => d.vakId))]
+        .sort((a, b) => (vakNaam.get(a)?.volgorde ?? 0) - (vakNaam.get(b)?.volgorde ?? 0))
+        .map((id) => vakNaam.get(id)?.naam ?? '?'),
       open,
       aantalOpen: open.onbekend + open.twijfel + open.teTellen + open.zonderCode + (open.geenZi ? 1 : 0),
       verwerkt: v,
@@ -162,7 +170,11 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'aangebroken', titel: 'Aangebroken doosjes', waarde: (r) => r.aangebroken },
   { id: 'stuks_aangebroken', titel: 'Losse stuks', waarde: (r) => r.invoerLos },
   { id: 'totaal', titel: 'Totaal stuks (informatief)', waarde: (r) => r.totaal },
-  { id: 'vervaldatum', titel: 'Vroegste vervaldatum', waarde: (r) => (r.vroegsteVervaldatum ? formatExpiry(r.vroegsteVervaldatum, true) : undefined) },
+  {
+    id: 'vervaldatum',
+    titel: 'Vroegste vervaldatum',
+    waarde: (r) => (r.vroegsteVervaldatum ? formatExpiry(r.vroegsteVervaldatum, true) : undefined),
+  },
   { id: 'vakken', titel: 'Vakken', waarde: (r) => r.vakken.join(', ') },
   { id: 'open', titel: 'Open punten', waarde: (r) => openTekst(r.open).join(', ') },
   { id: 'verwerkt', titel: 'Verwerkt', waarde: (r) => (r.verwerkt ? (r.gewijzigd ? 'gewijzigd' : 'ja') : 'nee') },
@@ -182,22 +194,60 @@ export function naarCsv(kop: string[], rijen: (string | number | undefined)[][],
 
 export function overzichtCsv(regels: ProductRegel[], kolommen: string[], scheiding: string): string {
   const k = KOLOMMEN.filter((c) => kolommen.includes(c.id));
-  return naarCsv(k.map((c) => c.titel), regels.map((r) => k.map((c) => c.waarde(r))), scheiding);
+  return naarCsv(
+    k.map((c) => c.titel),
+    regels.map((r) => k.map((c) => c.waarde(r))),
+    scheiding,
+  );
 }
 
-const STATUS_TEKST: Record<Doos['status'], string> = { nieuw: 'niet beoordeeld', vol: 'vol', aangebroken: 'aangebroken', twijfel: 'twijfel', onbekend: 'onbekend' };
-const TEL_TEKST: Record<Doos['telStatus'], string> = { niet_nodig: '', wachtrij: 'te tellen', geteld: 'geteld', twijfel: 'twijfel', niet_te_tellen: 'niet te tellen' };
+const STATUS_TEKST: Record<Doos['status'], string> = {
+  nieuw: 'niet beoordeeld',
+  vol: 'vol',
+  aangebroken: 'aangebroken',
+  twijfel: 'twijfel',
+  onbekend: 'onbekend',
+};
+const TEL_TEKST: Record<Doos['telStatus'], string> = {
+  niet_nodig: '',
+  wachtrij: 'te tellen',
+  geteld: 'geteld',
+  twijfel: 'twijfel',
+  niet_te_tellen: 'niet te tellen',
+};
 
 /** Detailexport: één regel per doosje. */
 export function doosjesCsv(dozen: Doos[], producten: Map<string, ProductInfo>, vakken: Vak[], scheiding: string): string {
   const vak = new Map(vakken.map((v) => [v.id, v.naam]));
-  const kop = ['Vak', 'ZI-nummer', 'RVG', 'Naam', 'GTIN', 'Serienummer', 'Lot', 'Vervaldatum', 'Soort', 'Status', 'Aantal (aangebroken)', 'Telstatus'];
+  const kop = [
+    'Vak',
+    'ZI-nummer',
+    'RVG',
+    'Naam',
+    'GTIN',
+    'Serienummer',
+    'Lot',
+    'Vervaldatum',
+    'Soort',
+    'Status',
+    'Aantal (aangebroken)',
+    'Telstatus',
+  ];
   const rijen = dozen.map((d) => {
     const p = d.gtin ? producten.get(d.gtin) : undefined;
     return [
-      vak.get(d.vakId), p?.zi, p?.rvg ?? d.gelezen?.rvg, p && !p.onbekend ? p.naam : d.gelezen?.naam ?? p?.naam, d.gtin, d.serial, d.lot,
+      vak.get(d.vakId),
+      p?.zi,
+      p?.rvg ?? d.gelezen?.rvg,
+      p && !p.onbekend ? p.naam : (d.gelezen?.naam ?? p?.naam),
+      d.gtin,
+      d.serial,
+      d.lot,
       d.expiry ? formatExpiry(d.expiry, true) : undefined,
-      d.soort === 'gs1' ? 'DataMatrix' : d.soort === 'ean' ? 'EAN' : 'zonder code', STATUS_TEKST[d.status], d.aantal, TEL_TEKST[d.telStatus],
+      d.soort === 'gs1' ? 'DataMatrix' : d.soort === 'ean' ? 'EAN' : 'zonder code',
+      STATUS_TEKST[d.status],
+      d.aantal,
+      TEL_TEKST[d.telStatus],
     ];
   });
   return naarCsv(kop, rijen, scheiding);

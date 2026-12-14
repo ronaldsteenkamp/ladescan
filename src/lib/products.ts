@@ -1,6 +1,7 @@
 import { verpakkingUitNaam } from './csv';
-import { dataChanged, getDb } from './db';
-import type { Product, ProductEdit } from './types';
+import { dataChanged, getDb, getMeta, zetMeta } from './db';
+import { kiesHandmatig, kiesImport, vindConflict, type ImportVergelijking, type ProductConflict } from './productimport';
+import type { ImportRapport, Product, ProductEdit } from './types';
 
 export interface ProductInfo extends Product {
   /** true als het product niet in de import staat en niet handmatig is aangevuld */
@@ -26,7 +27,7 @@ export function samenvoegen(gtin: string, imp?: Product, edit?: ProductEdit): Pr
   if (imp) Object.assign(p, imp);
   if (edit) {
     for (const [k, v] of Object.entries(edit)) {
-      if (k !== 'bijgewerkt' && v !== undefined && v !== '') (p as unknown as Record<string, unknown>)[k] = v;
+      if (k !== 'bijgewerkt' && k !== 'importStand' && v !== undefined && v !== '') (p as unknown as Record<string, unknown>)[k] = v;
     }
   }
   if (!p.verpakking && !p.onbekend) {
@@ -54,11 +55,86 @@ export async function bewaarProductEdit(gtin: string, velden: Partial<Product>):
   dataChanged();
 }
 
+/** Zoveel producten per transactie: kort genoeg om de UI niet te laten haperen */
+export const BATCH = 2000;
+const pauze = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * Schrijft een vergeleken import in batches weg. Handmatige aanvullingen (store productEdits) blijven altijd staan.
+ * Het rapport wordt eerst als onvolledig bewaard en pas aan het eind als volledig: een afgebroken import is zo te herkennen.
+ */
+export async function schrijfImport(
+  v: ImportVergelijking,
+  rapport: ImportRapport,
+  opties: { vervangen: boolean; onVoortgang?: (klaar: number, totaal: number) => void },
+): Promise<ImportRapport> {
+  const db = await getDb();
+  const weg = opties.vervangen ? v.vervallen : [];
+  const totaal = v.schrijven.length + weg.length;
+  let klaar = 0;
+  await zetMeta('laatsteImport', { ...rapport, volledig: false });
+  for (let i = 0; i < v.schrijven.length; i += BATCH) {
+    const tx = db.transaction('producten', 'readwrite');
+    for (const p of v.schrijven.slice(i, i + BATCH)) void tx.store.put(p);
+    await tx.done;
+    klaar = Math.min(totaal, klaar + BATCH);
+    opties.onVoortgang?.(klaar, totaal);
+    await pauze();
+  }
+  for (let i = 0; i < weg.length; i += BATCH) {
+    const tx = db.transaction('producten', 'readwrite');
+    for (const g of weg.slice(i, i + BATCH)) void tx.store.delete(g);
+    await tx.done;
+    klaar = Math.min(totaal, klaar + BATCH);
+    opties.onVoortgang?.(klaar, totaal);
+    await pauze();
+  }
+  const af = { ...rapport, volledig: true };
+  await zetMeta('laatsteImport', af);
+  dataChanged();
+  return af;
+}
+
+/** Eenvoudige import zonder rapport (tests, testdata). */
 export async function importeerProducten(lijst: Product[], vervangen: boolean): Promise<void> {
   const db = await getDb();
   const tx = db.transaction('producten', 'readwrite');
   if (vervangen) await tx.store.clear();
-  for (const p of lijst) await tx.store.put(p);
+  for (const p of lijst) void tx.store.put(p);
+  await tx.done;
+  dataChanged();
+}
+
+export function laatsteImport(): Promise<ImportRapport | undefined> {
+  return getMeta('laatsteImport');
+}
+
+/** Handmatige aanvullingen waarvoor de import nu andere gegevens heeft. */
+export async function productConflicten(): Promise<ProductConflict[]> {
+  const db = await getDb();
+  const out: ProductConflict[] = [];
+  for (const e of await db.getAll('productEdits')) {
+    const c = vindConflict(e, await db.get('producten', e.gtin));
+    if (c) out.push(c);
+  }
+  return out;
+}
+
+/** Conflict oplossen: de importgegevens gebruiken of de eigen gegevens houden. */
+export async function losConflictOp(gtin: string, keuze: 'import' | 'handmatig'): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction(['productEdits', 'producten'], 'readwrite');
+  const edit = await tx.objectStore('productEdits').get(gtin);
+  const imp = await tx.objectStore('producten').get(gtin);
+  const c = edit ? vindConflict(edit, imp) : undefined;
+  if (edit && imp && c) {
+    if (keuze === 'handmatig') await tx.objectStore('productEdits').put(kiesHandmatig(edit, imp));
+    else {
+      const rest = kiesImport(edit, c);
+      if (rest) await tx.objectStore('productEdits').put(rest);
+      else await tx.objectStore('productEdits').delete(gtin);
+    }
+  }
   await tx.done;
   dataChanged();
 }

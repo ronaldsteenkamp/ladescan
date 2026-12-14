@@ -20,10 +20,14 @@ export function TestStrips() {
     const f = inp.files?.[0];
     inp.value = '';
     if (!f) return;
-    setBezig(true); setFout(undefined); setRes(undefined);
+    setBezig(true);
+    setFout(undefined);
+    setRes(undefined);
     try {
       const v = Number(verpakking);
-      setRes(await telStrips(await createImageBitmap(f), { context: { naam: naam.trim() || undefined, verpakking: v > 0 ? v : undefined } }));
+      setRes(
+        await telStrips(await createImageBitmap(f), { context: { naam: naam.trim() || undefined, verpakking: v > 0 ? v : undefined } }),
+      );
     } catch (err) {
       setFout(String(err));
     } finally {
@@ -36,14 +40,19 @@ export function TestStrips() {
     <div class="page formulier">
       <h1>Testpagina strips tellen</h1>
       <p class="muted">Upload een foto van de strips uit één doosje. Er wordt niets opgeslagen in je telling.</p>
-      <p><span class={`ai-pil ${staat === 'aan' ? 'aan' : ''}`}>{aiStaatTekst(staat)}</span> · API-verzoeken: {inst.apiVerzoeken}</p>
-      <label>Product (optioneel, helpt de analyse)
+      <p>
+        <span class={`ai-pil ${staat === 'aan' ? 'aan' : ''}`}>{aiStaatTekst(staat)}</span> · API-verzoeken: {inst.apiVerzoeken}
+      </p>
+      <label>
+        Product (optioneel, helpt de analyse)
         <input value={naam} onInput={(e) => setNaam(e.currentTarget.value)} placeholder="bijv. Omeprazol 20 mg" />
       </label>
-      <label>Volle verpakking (stuks, optioneel)
+      <label>
+        Volle verpakking (stuks, optioneel)
         <input type="number" inputMode="numeric" min={0} value={verpakking} onInput={(e) => setVerpakking(e.currentTarget.value)} />
       </label>
-      <label>Werkelijk aantal (optioneel, om de analyse te beoordelen)
+      <label>
+        Werkelijk aantal (optioneel, om de analyse te beoordelen)
         <input type="number" inputMode="numeric" min={0} value={juist} onInput={(e) => setJuist(e.currentTarget.value)} />
       </label>
       <label class="knop bestand-knop">
@@ -58,7 +67,9 @@ export function TestStrips() {
           <p class="muted klein">{Math.round(res.duurMs)} ms</p>
           {res.uitslag && juist !== '' && (
             <p class={res.uitslag.aantal === j ? 'goed' : 'fout'}>
-              {res.uitslag.aantal === j ? `Klopt (${j})` : `Analyse telde ${res.uitslag.aantal}, werkelijk ${j} (verschil ${res.uitslag.aantal - j > 0 ? '+' : ''}${res.uitslag.aantal - j})`}
+              {res.uitslag.aantal === j
+                ? `Klopt (${j})`
+                : `Analyse telde ${res.uitslag.aantal}, werkelijk ${j} (verschil ${res.uitslag.aantal - j > 0 ? '+' : ''}${res.uitslag.aantal - j})`}
             </p>
           )}
           <StripsWeergave res={res} />

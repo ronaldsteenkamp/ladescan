@@ -5,16 +5,17 @@
  * - raadt welke kolom wat is aan de hand van de kolomnaam
  */
 import { isValidGtin, toGtin14 } from './gs1';
-import type { Product } from './types';
+import type { Eenheid, Product } from './types';
 
-export type Veld = 'gtin' | 'naam' | 'zi' | 'rvg' | 'hpk' | 'verpakking';
+export type Veld = 'gtin' | 'naam' | 'zi' | 'rvg' | 'hpk' | 'verpakking' | 'eenheid';
 export const VELDEN: { veld: Veld; label: string; verplicht: boolean }[] = [
   { veld: 'gtin', label: 'GTIN / EAN', verplicht: true },
   { veld: 'naam', label: 'Productnaam', verplicht: true },
   { veld: 'zi', label: 'ZI-nummer', verplicht: false },
   { veld: 'rvg', label: 'RVG/EU-registratienummer', verplicht: false },
   { veld: 'hpk', label: 'HPK', verplicht: false },
-  { veld: 'verpakking', label: 'Verpakkingsgrootte (stuks)', verplicht: false },
+  { veld: 'verpakking', label: 'Verpakkingsgrootte', verplicht: false },
+  { veld: 'eenheid', label: 'Eenheid (stuks, ml, g)', verplicht: false },
 ];
 
 export type Koppeling = Partial<Record<Veld, number>>;
@@ -22,33 +23,78 @@ export type Koppeling = Partial<Record<Veld, number>>;
 const SYNONIEMEN: Record<Veld, string[]> = {
   gtin: ['gtin', 'gtin14', 'gtincode', 'ean', 'ean13', 'eancode', 'barcode', 'streepjescode', 'artikelean', 'eannummer', 'gtinnummer'],
   naam: [
-    'naam', 'productnaam', 'omschrijving', 'artikelnaam', 'artikelomschrijving', 'naamartikel', 'etiketnaam',
-    'handelsproduct', 'handelsproductnaam', 'hpknaam', 'productomschrijving', 'description', 'name', 'nmnaam', 'atnaam', 'volledigenaam',
+    'naam',
+    'productnaam',
+    'omschrijving',
+    'artikelnaam',
+    'artikelomschrijving',
+    'naamartikel',
+    'etiketnaam',
+    'handelsproduct',
+    'handelsproductnaam',
+    'hpknaam',
+    'productomschrijving',
+    'description',
+    'name',
+    'nmnaam',
+    'atnaam',
+    'volledigenaam',
   ],
   zi: ['zi', 'zinummer', 'zinr', 'zicode', 'zindex', 'zindexnummer', 'atkode', 'artikelcode', 'zinummerartikel'],
-  rvg: ['rvg', 'rvgnummer', 'rvgnr', 'rvgeu', 'rvgeunummer', 'registratienummer', 'regnr', 'registratie', 'eunummer', 'eu', 'rvgeuregistratienummer', 'rvgofeu'],
+  rvg: [
+    'rvg',
+    'rvgnummer',
+    'rvgnr',
+    'rvgeu',
+    'rvgeunummer',
+    'registratienummer',
+    'regnr',
+    'registratie',
+    'eunummer',
+    'eu',
+    'rvgeuregistratienummer',
+    'rvgofeu',
+  ],
   hpk: ['hpk', 'hpkode', 'hpkcode', 'hpknummer', 'handelsproductcode', 'hpknr'],
   verpakking: [
-    'verpakking', 'verpakkingsgrootte', 'aantal', 'aantalstuks', 'inhoud', 'hoeveelheid', 'stuks', 'verpakkingshoeveelheid',
-    'hoeveelheidperverpakking', 'aantalperverpakking', 'verpakkingsinhoud', 'packsize', 'grootte',
+    'verpakking',
+    'verpakkingsgrootte',
+    'aantal',
+    'aantalstuks',
+    'inhoud',
+    'hoeveelheid',
+    'stuks',
+    'verpakkingshoeveelheid',
+    'hoeveelheidperverpakking',
+    'aantalperverpakking',
+    'verpakkingsinhoud',
+    'packsize',
+    'grootte',
   ],
+  eenheid: ['eenheid', 'basiseenheid', 'eenheidverpakking', 'verpakkingseenheid', 'unit', 'eh'],
 };
 
 export function normHeader(h: string): string {
-  return h.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+  return h
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]/g, '');
 }
 
 /** Leest bytes als UTF-8 en valt terug op Windows-1252 (veel Windows-exports). */
 export function decodeer(buf: ArrayBuffer): string {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^﻿/, '');
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, '');
   } catch {
     return new TextDecoder('windows-1252').decode(buf);
   }
 }
 
 export function raadScheidingsteken(text: string): string {
-  const regels = text.split(/\r?\n/).filter((r) => r.trim()).slice(0, 20);
+  const regels = text
+    .split(/\r?\n/)
+    .filter((r) => r.trim())
+    .slice(0, 20);
   let beste = ';';
   let besteScore = -1;
   for (const sep of [';', ',', '\t', '|']) {
@@ -58,7 +104,10 @@ export function raadScheidingsteken(text: string): string {
     if (eerste < 2) continue;
     const gelijk = tellingen.filter((n) => n === eerste).length;
     const score = gelijk * 100 + eerste;
-    if (score > besteScore) { besteScore = score; beste = sep; }
+    if (score > besteScore) {
+      besteScore = score;
+      beste = sep;
+    }
   }
   return beste;
 }
@@ -77,16 +126,20 @@ export function parseCsv(text: string, sep: string): string[][] {
     const c = text[i];
     if (inQuotes) {
       if (c === '"') {
-        if (text[i + 1] === '"') { veld += '"'; i++; }
-        else inQuotes = false;
+        if (text[i + 1] === '"') {
+          veld += '"';
+          i++;
+        } else inQuotes = false;
       } else veld += c;
     } else if (c === '"' && veld === '') {
       inQuotes = true;
     } else if (c === sep) {
-      row.push(veld); veld = '';
+      row.push(veld);
+      veld = '';
     } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(veld); veld = '';
+      row.push(veld);
+      veld = '';
       if (row.some((v) => v.trim() !== '')) rows.push(row);
       row = [];
     } else veld += c;
@@ -103,15 +156,22 @@ export function raadKoppeling(headers: string[]): Koppeling {
   for (const { veld } of VELDEN) {
     // eerst exacte match, dan "begint met"
     let idx = norm.findIndex((h, i) => !gebruikt.has(i) && SYNONIEMEN[veld].includes(h));
-    if (idx === -1) idx = norm.findIndex((h, i) => !gebruikt.has(i) && h.length > 1 && SYNONIEMEN[veld].some((s) => s.length > 2 && h.startsWith(s)));
-    if (idx !== -1) { k[veld] = idx; gebruikt.add(idx); }
+    if (idx === -1)
+      idx = norm.findIndex((h, i) => !gebruikt.has(i) && h.length > 1 && SYNONIEMEN[veld].some((s) => s.length > 2 && h.startsWith(s)));
+    if (idx !== -1) {
+      k[veld] = idx;
+      gebruikt.add(idx);
+    }
   }
   return k;
 }
 
 /** Herkent een kopregel: geen cel is een geldige GTIN. */
 export function heeftKopregel(eerste: string[]): boolean {
-  return !eerste.some((c) => { const d = c.replace(/\D/g, ''); return d.length >= 8 && isValidGtin(d); });
+  return !eerste.some((c) => {
+    const d = c.replace(/\D/g, '');
+    return d.length >= 8 && isValidGtin(d);
+  });
 }
 
 export interface CsvAnalyse {
@@ -159,32 +219,80 @@ export function normZi(s: string | undefined): string | undefined {
 }
 
 export function normRvg(s: string | undefined): string | undefined {
-  const t = (s ?? '').trim().toUpperCase().replace(/^RVG\s*/, '');
+  const t = (s ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/^RVG\s*/, '');
   return t || undefined;
 }
 
-export interface ImportResultaat {
-  producten: Product[];
-  overgeslagen: { regel: number; reden: string }[];
+/** Herkent stuks, ml of g uit een eenheidscel ("ST", "stuk", "ML", "milliliter", "GR", "gram"). */
+export function normEenheid(s: string | undefined): Eenheid | undefined {
+  const t = (s ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+  if (!t) return undefined;
+  if (['ml', 'milliliter', 'mlr'].includes(t)) return 'ml';
+  if (['g', 'gr', 'gram'].includes(t)) return 'g';
+  if (['st', 'stk', 'stuk', 'stuks', 'stks', 'pce', 'pcs', 'tabl', 'caps'].includes(t)) return 'stuks';
+  return undefined;
 }
 
+export type OvergeslagenSoort = 'gtin_ongeldig' | 'excel' | 'geen_naam' | 'dubbel';
+
+export interface ImportResultaat {
+  producten: Product[];
+  overgeslagen: { regel: number; reden: string; soort?: OvergeslagenSoort }[];
+}
+
+/**
+ * Zet regels om in producten. Ongeldige GTIN's (controlecijfer) en dubbele GTIN's worden overgeslagen
+ * en apart geteld; bij een dubbele GTIN telt de laatste regel (zoals voorheen: die overschreef de eerdere).
+ */
 export function maakProducten(a: Pick<CsvAnalyse, 'regels' | 'heeftKop'>, k: Koppeling): ImportResultaat {
   const producten: Product[] = [];
   const overgeslagen: ImportResultaat['overgeslagen'] = [];
+  const gezien = new Map<string, { regel: number; idx: number }>();
   const offset = a.heeftKop ? 2 : 1;
   a.regels.forEach((r, i) => {
-    const cel = (v: Veld) => (k[v] !== undefined ? (r[k[v]!] ?? '').trim() : undefined);
+    const regel = i + offset;
+    const cel = (v: Veld) => (k[v] !== undefined ? (r[k[v]] ?? '').trim() : undefined);
     const rawGtin = cel('gtin') ?? '';
-    if (/e\+/i.test(rawGtin)) { overgeslagen.push({ regel: i + offset, reden: 'GTIN in wetenschappelijke notatie (Excel)' }); return; }
+    if (/e\+/i.test(rawGtin)) {
+      overgeslagen.push({ regel, reden: 'GTIN in wetenschappelijke notatie (Excel)', soort: 'excel' });
+      return;
+    }
     const g = rawGtin.replace(/\D/g, '');
-    if (!g || !isValidGtin(g)) { overgeslagen.push({ regel: i + offset, reden: `Ongeldige GTIN "${rawGtin}"` }); return; }
+    if (!g || !isValidGtin(g)) {
+      overgeslagen.push({ regel, reden: `Ongeldige GTIN "${rawGtin}"`, soort: 'gtin_ongeldig' });
+      return;
+    }
     const naam = cel('naam');
-    if (!naam) { overgeslagen.push({ regel: i + offset, reden: 'Geen naam' }); return; }
-    const p: Product = { gtin: toGtin14(g), naam };
-    const zi = normZi(cel('zi')); if (zi) p.zi = zi;
-    const rvg = normRvg(cel('rvg')); if (rvg) p.rvg = rvg;
-    const hpk = cel('hpk'); if (hpk) p.hpk = hpk.replace(/\D/g, '') || hpk;
-    const vp = getal(cel('verpakking')) ?? verpakkingUitNaam(naam); if (vp) p.verpakking = vp;
+    if (!naam) {
+      overgeslagen.push({ regel, reden: 'Geen naam', soort: 'geen_naam' });
+      return;
+    }
+    const gtin = toGtin14(g);
+    const eerder = gezien.get(gtin);
+    const p: Product = { gtin, naam };
+    const zi = normZi(cel('zi'));
+    if (zi) p.zi = zi;
+    const rvg = normRvg(cel('rvg'));
+    if (rvg) p.rvg = rvg;
+    const hpk = cel('hpk');
+    if (hpk) p.hpk = hpk.replace(/\D/g, '') || hpk;
+    const vp = getal(cel('verpakking')) ?? verpakkingUitNaam(naam);
+    if (vp) p.verpakking = vp;
+    const eh = normEenheid(cel('eenheid'));
+    if (eh) p.eenheid = eh;
+    if (eerder) {
+      overgeslagen.push({ regel: eerder.regel, reden: `GTIN ${gtin} staat later nog eens (regel ${regel}); die telt`, soort: 'dubbel' });
+      producten[eerder.idx] = p;
+      gezien.set(gtin, { regel, idx: eerder.idx });
+      return;
+    }
+    gezien.set(gtin, { regel, idx: producten.length });
     producten.push(p);
   });
   return { producten, overgeslagen };

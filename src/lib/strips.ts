@@ -16,10 +16,12 @@ export function beoordeelStrips(a: StripsAntwoord, drempel: number, verpakking?:
   const w: string[] = [];
   const somStrips = a.strips.reduce((s, x) => s + x.gevuld, 0);
   const aantal = somStrips + a.los;
-  if (aantal !== a.totaal_gevuld) w.push(`De analyse gaf ${a.totaal_gevuld} als totaal, maar de strips tellen op tot ${aantal}; ${aantal} aangehouden.`);
+  if (aantal !== a.totaal_gevuld)
+    w.push(`De analyse gaf ${a.totaal_gevuld} als totaal, maar de strips tellen op tot ${aantal}; ${aantal} aangehouden.`);
   if (a.strips.length === 0 && a.los === 0) w.push('Geen strips of tabletten gezien.');
   const groottes = new Set(a.strips.map((s) => s.totaal_kuipjes));
-  if (groottes.size > 1) w.push(`Strips van verschillende grootte (${[...groottes].join(', ')} kuipjes); controleer of er geen strip half in beeld ligt.`);
+  if (groottes.size > 1)
+    w.push(`Strips van verschillende grootte (${[...groottes].join(', ')} kuipjes); controleer of er geen strip half in beeld ligt.`);
   if (verpakking) {
     if (aantal > verpakking) w.push(`Meer dan een volle verpakking (${verpakking}).`);
     else if (aantal === verpakking) w.push('Precies een volle verpakking: is het doosje wel aangebroken?');
@@ -38,7 +40,13 @@ export function beoordeelStrips(a: StripsAntwoord, drempel: number, verpakking?:
 /** Patch voor een doosje na een AI-telling. Een met de hand ingevuld aantal blijft staan. */
 export function telPatch(d: Doos, u: StripsUitslag): Partial<Doos> | undefined {
   if (d.aantalHandmatig) return undefined;
-  return { aantal: u.aantal, aantalZekerheid: u.zekerheid, telStatus: u.telStatus, telOpmerking: u.waarschuwingen.join(' ') || undefined, aantalAi: undefined };
+  return {
+    aantal: u.aantal,
+    aantalZekerheid: u.zekerheid,
+    telStatus: u.telStatus,
+    telOpmerking: u.waarschuwingen.join(' ') || undefined,
+    aantalAi: undefined,
+  };
 }
 
 /** Patch als de gebruiker het aantal invult of bevestigt. Bewaart het AI-aantal als dat afwijkt. */

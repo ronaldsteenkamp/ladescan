@@ -1,7 +1,7 @@
 {
   "name": "ladescan",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "icons": "pwa-assets-generator",
-    "testbeeld": "node scripts/maak-testbeeld.mjs"
+    "testbeeld": "node scripts/maak-testbeeld.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p . --noEmit && npm --prefix worker run typecheck",
+    "test:dekking": "vitest run --coverage",
+    "e2e": "playwright test",
+    "handleiding:afbeeldingen": "playwright test -c playwright.handleiding.config.ts",
+    "controleer:geheimen": "node scripts/controleer-geheimen.mjs",
+    "test:worker": "npm --prefix worker test",
+    "controleer": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:worker && npm run build"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",
@@ -23,12 +33,23 @@
     "zxing-wasm": "^3.1.8"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "@preact/preset-vite": "^2.10.6",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",
-    "playwright": "^1.65.2",
+    "globals": "^17.15.0",
+    "playwright": "1.65.2",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2",
+    "typescript-eslint": "^8.75.0",
+    "typescript-voor-eslint": "npm:typescript@~6.0.3",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"

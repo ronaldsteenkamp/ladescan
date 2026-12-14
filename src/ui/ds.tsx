@@ -67,7 +67,12 @@ export function StatusLabel(props: { s: StatusSoort; children?: ComponentChildre
 /** Vervaldatum als MM-JJJJ (zoals op de doos); verlopen/binnenkort met icoon en kleur. */
 export function Verval(props: { expiry?: string; status: VervalStatus; dag?: boolean }) {
   const { status } = props;
-  if (status === 'onbekend' || !props.expiry) return <span class="verval verval-onbekend" title="Vervaldatum onbekend">—</span>;
+  if (status === 'onbekend' || !props.expiry)
+    return (
+      <span class="verval verval-onbekend" title="Vervaldatum onbekend">
+        —
+      </span>
+    );
   const tekst = formatExpiry(props.expiry, props.dag);
   if (status === 'ok') return <span class="verval">{tekst}</span>;
   const st = STATUS[status];
@@ -94,10 +99,19 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
     t.current = window.setTimeout(() => setStaat('rust'), 1600);
   }
   return (
-    <button type="button" class={`kopieer ${props.class ?? ''} ${staat !== 'rust' ? 'kopieer-' + staat : ''}`} onClick={klik} aria-label={`${props.label} kopiëren`}>
+    <button
+      type="button"
+      class={`kopieer ${props.class ?? ''} ${staat !== 'rust' ? 'kopieer-' + staat : ''}`}
+      onClick={klik}
+      aria-label={`${props.label} kopiëren`}
+    >
       <span class="kopieer-waarde">{props.children}</span>
-      <span class="kopieer-teken"><I als={staat === 'ok' ? Check : Copy} maat={14} /></span>
-      <span class="kopieer-bevestig" aria-live="polite">{staat === 'ok' ? 'Gekopieerd' : staat === 'mis' ? 'Niet gelukt' : ''}</span>
+      <span class="kopieer-teken">
+        <I als={staat === 'ok' ? Check : Copy} maat={14} />
+      </span>
+      <span class="kopieer-bevestig" aria-live="polite">
+        {staat === 'ok' ? 'Gekopieerd' : staat === 'mis' ? 'Niet gelukt' : ''}
+      </span>
     </button>
   );
 }
@@ -106,16 +120,35 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
 
 export function Schakelaar(props: { aan: boolean; onWissel: (aan: boolean) => void; label: string }) {
   return (
-    <input type="checkbox" role="switch" class="schakelaar" checked={props.aan} aria-label={props.label}
-      onChange={(e) => props.onWissel(e.currentTarget.checked)} />
+    <input
+      type="checkbox"
+      role="switch"
+      class="schakelaar"
+      checked={props.aan}
+      aria-label={props.label}
+      onChange={(e) => props.onWissel(e.currentTarget.checked)}
+    />
   );
 }
 
-export function Segment<T extends string>(props: { opties: [T, string][]; waarde: T; onKies: (w: T) => void; label: string; class?: string }) {
+export function Segment<T extends string>(props: {
+  opties: [T, string][];
+  waarde: T;
+  onKies: (w: T) => void;
+  label: string;
+  class?: string;
+}) {
   return (
     <div class={`segment ${props.class ?? ''}`} role="radiogroup" aria-label={props.label}>
       {props.opties.map(([id, tekst]) => (
-        <button key={id} type="button" role="radio" aria-checked={props.waarde === id} class={props.waarde === id ? 'aan' : ''} onClick={() => props.onKies(id)}>
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={props.waarde === id}
+          class={props.waarde === id ? 'aan' : ''}
+          onClick={() => props.onKies(id)}
+        >
           {tekst}
         </button>
       ))}
@@ -128,8 +161,16 @@ export function Tabs<T extends string>(props: { opties: [T, string, number?][]; 
   return (
     <div class="tabs" role="tablist" aria-label={props.label}>
       {props.opties.map(([id, tekst, n]) => (
-        <button key={id} type="button" role="tab" aria-selected={props.waarde === id} class={props.waarde === id ? 'aan' : ''} onClick={() => props.onKies(id)}>
-          {tekst}{n !== undefined && <span class="tabs-n">{n}</span>}
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={props.waarde === id}
+          class={props.waarde === id ? 'aan' : ''}
+          onClick={() => props.onKies(id)}
+        >
+          {tekst}
+          {n !== undefined && <span class="tabs-n">{n}</span>}
         </button>
       ))}
     </div>
@@ -139,12 +180,18 @@ export function Tabs<T extends string>(props: { opties: [T, string, number?][]; 
 // ---- Structuur ----------------------------------------------------------------
 
 /** Schermkop: titel, optioneel een regel metadata en een actie rechts. */
-export function Kop(props: { titel: ComponentChildren; meta?: ComponentChildren; actie?: ComponentChildren; terug?: { href: string; tekst: string } }) {
+export function Kop(props: {
+  titel: ComponentChildren;
+  meta?: ComponentChildren;
+  actie?: ComponentChildren;
+  terug?: { href: string; tekst: string };
+}) {
   return (
     <header class="kop">
       {props.terug && (
         <a class="kop-terug" href={props.terug.href}>
-          <I als={ChevronRight} maat={18} class="omgekeerd" />{props.terug.tekst}
+          <I als={ChevronRight} maat={18} class="omgekeerd" />
+          {props.terug.tekst}
         </a>
       )}
       <div class="kop-rij">
@@ -157,7 +204,13 @@ export function Kop(props: { titel: ComponentChildren; meta?: ComponentChildren;
 }
 
 /** Groep rijen met een kop en een voettekst, zoals systeeminstellingen. */
-export function Sectie(props: { titel?: ComponentChildren; voet?: ComponentChildren; children: ComponentChildren; class?: string; id?: string }) {
+export function Sectie(props: {
+  titel?: ComponentChildren;
+  voet?: ComponentChildren;
+  children: ComponentChildren;
+  class?: string;
+  id?: string;
+}) {
   return (
     <section class={`sectie ${props.class ?? ''}`} id={props.id}>
       {props.titel && <h2 class="sectie-kop">{props.titel}</h2>}
@@ -169,13 +222,25 @@ export function Sectie(props: { titel?: ComponentChildren; voet?: ComponentChild
 
 /** Instellingen-rij: label links, bediening rechts. Met href of onKlik wordt de hele rij tikbaar. */
 export function Rij(props: {
-  label: ComponentChildren; sub?: ComponentChildren; children?: ComponentChildren;
-  href?: string; onKlik?: () => void; class?: string; stapel?: boolean; for?: string;
+  label: ComponentChildren;
+  sub?: ComponentChildren;
+  children?: ComponentChildren;
+  href?: string;
+  onKlik?: () => void;
+  class?: string;
+  stapel?: boolean;
+  for?: string;
 }) {
   const inhoud = (
     <>
       <span class="rij-tekst">
-        {props.for ? <label class="rij-label" for={props.for}>{props.label}</label> : <span class="rij-label">{props.label}</span>}
+        {props.for ? (
+          <label class="rij-label" for={props.for}>
+            {props.label}
+          </label>
+        ) : (
+          <span class="rij-label">{props.label}</span>
+        )}
         {props.sub && <span class="rij-sub">{props.sub}</span>}
       </span>
       {props.children !== undefined && <span class="rij-waarde">{props.children}</span>}
@@ -183,8 +248,18 @@ export function Rij(props: {
     </>
   );
   const cls = `rij ${props.stapel ? 'rij-stapel' : ''} ${props.class ?? ''}`;
-  if (props.href) return <a class={`${cls} rij-tik`} href={props.href}>{inhoud}</a>;
-  if (props.onKlik) return <button type="button" class={`${cls} rij-tik`} onClick={props.onKlik}>{inhoud}</button>;
+  if (props.href)
+    return (
+      <a class={`${cls} rij-tik`} href={props.href}>
+        {inhoud}
+      </a>
+    );
+  if (props.onKlik)
+    return (
+      <button type="button" class={`${cls} rij-tik`} onClick={props.onKlik}>
+        {inhoud}
+      </button>
+    );
   return <div class={cls}>{inhoud}</div>;
 }
 
@@ -199,7 +274,13 @@ export function Leeg(props: { children: ComponentChildren; actie?: ComponentChil
 }
 
 /** Melding in een regel: icoon, tekst. Voor fouten en uitleg binnen een scherm. */
-export function Melding(props: { soort?: 'info' | 'fout' | StatusSoort; icoon?: LucideIcon; children: ComponentChildren; class?: string; role?: 'status' | 'alert' }) {
+export function Melding(props: {
+  soort?: 'info' | 'fout' | StatusSoort;
+  icoon?: LucideIcon;
+  children: ComponentChildren;
+  class?: string;
+  role?: 'status' | 'alert';
+}) {
   const { soort = 'info', icoon, children, class: c, role } = props;
   const ic = icoon ?? (soort in STATUS ? STATUS[soort as StatusSoort].icoon : undefined);
   return (

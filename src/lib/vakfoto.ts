@@ -5,17 +5,25 @@
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
 import type { VakAntwoord, VakContext } from './aiSchema';
 import { annoteer, middelpunt, verkleind, type Nummer, type Punt } from './beeld';
-import { registreerScan, updateDoos } from './counting';
+import { registreerScan, updateDoos, wijzigDoos } from './counting';
 import { dataChanged, getDb, uid } from './db';
 import { boxKey, parseCode } from './gs1';
 import { alleProducten, getProduct, type ProductInfo } from './products';
 import { getInstellingen } from './settings';
 import type { AiTaak, Doos, Foto } from './types';
+import { zetInWachtrij as wachtrijToevoegen } from './aiwachtrij';
+import { bewaarFoto } from './fotobewaren';
 import { leesVakNaam, normLadeBereik, vakNaam } from './lade';
 import { kiesTeVervangen, matchProduct, nieuweZonderCode, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
 import type { Detectie, Scanner } from '../scan/scanner';
 
-export interface GenummerdeCode { nr: number; hoeken: Punt[]; text: string; doosId?: string; naam?: string }
+export interface GenummerdeCode {
+  nr: number;
+  hoeken: Punt[];
+  text: string;
+  doosId?: string;
+  naam?: string;
+}
 
 export interface ZonderCodeWeergave {
   box: number[];
@@ -49,21 +57,32 @@ const WERK_MAX = 2600;
 export async function werkbeeld(bron: ImageBitmap): Promise<ImageBitmap> {
   const s = Math.min(1, WERK_MAX / Math.max(bron.width, bron.height));
   if (s >= 1) return bron;
-  return createImageBitmap(bron, { resizeWidth: Math.round(bron.width * s), resizeHeight: Math.round(bron.height * s), resizeQuality: 'high' });
+  return createImageBitmap(bron, {
+    resizeWidth: Math.round(bron.width * s),
+    resizeHeight: Math.round(bron.height * s),
+    resizeQuality: 'high',
+  });
 }
 
 /** Leesvolgorde: rij voor rij, van links naar rechts. */
 export function nummerVolgorde(dets: Detectie[], hoogte: number): Detectie[] {
   const rij = hoogte / 8;
   return [...dets].sort((a, b) => {
-    const pa = middelpunt(a.hoeken), pb = middelpunt(b.hoeken);
-    const ra = Math.floor(pa.y / rij), rb = Math.floor(pb.y / rij);
+    const pa = middelpunt(a.hoeken),
+      pb = middelpunt(b.hoeken);
+    const ra = Math.floor(pa.y / rij),
+      rb = Math.floor(pb.y / rij);
     return ra !== rb ? ra - rb : pa.x - pb.x;
   });
 }
 
 /** Koppelt de codes in de foto aan doosjes in dit vak (registreert nieuwe codes meteen). */
-async function koppelCodes(dets: Detectie[], hoogte: number, tellingId: string | undefined, vakId: string | undefined): Promise<GenummerdeCode[]> {
+async function koppelCodes(
+  dets: Detectie[],
+  hoogte: number,
+  tellingId: string | undefined,
+  vakId: string | undefined,
+): Promise<GenummerdeCode[]> {
   const db = await getDb();
   const vakDozen = vakId ? await db.getAllFromIndex('dozen', 'vak', vakId) : [];
   const eanPerGtin = new Map<string, Doos[]>();
@@ -98,13 +117,9 @@ async function koppelCodes(dets: Detectie[], hoogte: number, tellingId: string |
 
 /** Zet doosjes die nog geen oordeel hebben op "aangebroken: onbekend". */
 async function markeerOnbekend(ids: (string | undefined)[]): Promise<void> {
-  const db = await getDb();
   for (const id of ids) {
-    if (!id) continue;
-    const d = await db.get('dozen', id);
-    if (d && d.status === 'nieuw') await db.put('dozen', { ...d, status: 'onbekend' });
+    if (id) await wijzigDoos(id, (d) => (d.status === 'nieuw' ? { ...d, status: 'onbekend' } : undefined));
   }
-  dataChanged();
 }
 
 /** Doosjes zonder code voor de weergave, met het product als dat aan de opdruk is herkend. */
@@ -129,7 +144,13 @@ export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise
   let naam = vakNaam(lade, nr);
   const alle = await db.getAllFromIndex('vakken', 'telling', v.tellingId);
   if (alle.some((x) => x.id !== v.id && x.naam === naam)) {
-    const hoogste = Math.max(0, ...alle.map((x) => leesVakNaam(x.naam)).filter((x) => x?.lade === lade).map((x) => x!.nr));
+    const hoogste = Math.max(
+      0,
+      ...alle
+        .map((x) => leesVakNaam(x.naam))
+        .filter((x) => x?.lade === lade)
+        .map((x) => x!.nr),
+    );
     naam = vakNaam(lade, hoogste + 1);
   }
   await db.put('vakken', { ...v, naam, label: `lade:${lade}` });
@@ -137,7 +158,11 @@ export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise
   return lade;
 }
 
-/** Verwerkt een (gecontroleerd) AI-antwoord: elastiek per nummer en doosjes zonder code. */
+/**
+ * Verwerkt een (gecontroleerd) AI-antwoord: elastiek per nummer en doosjes zonder code.
+ * Elk doosje wordt in één transactie gelezen en geschreven: is het intussen verplaatst, dan blijft het in het
+ * nieuwe vak; is het intussen verwijderd (of vervangen door een gescande code), dan komt het niet terug.
+ */
 export async function pasAnalyseToe(
   a: VakAntwoord,
   nrNaarDoos: Record<number, string>,
@@ -147,11 +172,12 @@ export async function pasAnalyseToe(
   const drempel = getInstellingen().drempel;
   for (const o of a.doosjes_met_nummer) {
     const id = nrNaarDoos[o.nr];
-    const d = id ? await db.get('dozen', id) : undefined;
-    if (!d) continue;
-    const patch = verwerkOordeel(d, o, drempel);
-    const fotoIds = opties.fotoId ? [...new Set([...(d.fotoIds ?? []), opties.fotoId])] : d.fotoIds;
-    await db.put('dozen', { ...d, ...(patch ?? {}), fotoIds });
+    if (!id) continue;
+    await wijzigDoos(id, (d) => {
+      const patch = verwerkOordeel(d, o, drempel);
+      const fotoIds = opties.fotoId ? [...new Set([...(d.fotoIds ?? []), opties.fotoId])] : d.fotoIds;
+      return { ...d, ...(patch ?? {}), fotoIds };
+    });
   }
 
   const producten = [...(await alleProducten()).values()];
@@ -164,7 +190,9 @@ export async function pasAnalyseToe(
       const gelezen = { naam: item.naam, sterkte: item.sterkte, verpakking: item.verpakking, rvg: item.rvg };
       return { item, product, sleutel: zonderCodeSleutel({ gtin: product?.gtin, gelezen }, product?.zi) };
     });
-    const bestaand = (await db.getAllFromIndex('dozen', 'vak', opties.vakId)).filter((d) => d.soort === 'zonder_code');
+    // lezen wat er al ligt en nieuwe doosjes toevoegen in één transactie: twee analyses tegelijk maken geen dubbele
+    const tx = db.transaction('dozen', 'readwrite');
+    const bestaand = (await tx.store.index('vak').getAll(opties.vakId)).filter((d) => d.soort === 'zonder_code');
     for (const v of nieuweZonderCode(bestaand, vondsten, sleutelVan)) {
       const twijfel = v.item.zekerheid < drempel;
       const status = twijfel ? 'twijfel' : v.item.elastiek ? 'aangebroken' : 'vol';
@@ -184,25 +212,30 @@ export async function pasAnalyseToe(
         gelezen: { naam: v.item.naam, sterkte: v.item.sterkte, verpakking: v.item.verpakking, rvg: v.item.rvg },
         fotoIds: opties.fotoId ? [opties.fotoId] : [],
       };
-      await db.put('dozen', d);
+      await tx.store.put(d);
       const w = weergave.find((x) => x.box === v.item.box);
       if (w) w.doosId = d.id;
     }
+    await tx.done;
   }
   dataChanged();
   return weergave;
 }
 
 /** Een net gescande code vervangt een open "zonder code"-doosje van hetzelfde product in dit vak. */
-export async function vervangZonderCode(vakId: string, product: ProductInfo, puntPct?: { x: number; y: number }): Promise<Doos | undefined> {
+export async function vervangZonderCode(
+  vakId: string,
+  product: ProductInfo,
+  puntPct?: { x: number; y: number },
+): Promise<Doos | undefined> {
   const db = await getDb();
-  const open = (await db.getAllFromIndex('dozen', 'vak', vakId)).filter((d) => d.soort === 'zonder_code');
-  if (!open.length) return undefined;
-  const weg = kiesTeVervangen(open, product, puntPct);
-  if (weg) {
-    await db.delete('dozen', weg.id);
-    dataChanged();
-  }
+  // kiezen en verwijderen in één transactie: twee codes tegelijk vervangen nooit hetzelfde doosje
+  const tx = db.transaction('dozen', 'readwrite');
+  const open = (await tx.store.index('vak').getAll(vakId)).filter((d) => d.soort === 'zonder_code');
+  const weg = open.length ? kiesTeVervangen(open, product, puntPct) : undefined;
+  if (weg) await tx.store.delete(weg.id);
+  await tx.done;
+  if (weg) dataChanged();
   return weg;
 }
 
@@ -242,36 +275,62 @@ export async function analyseerVakfoto(
       blob: await verkleind(bm, 1280, 0.72),
       breedte: geannoteerd.breedte,
       hoogte: geannoteerd.hoogte,
-      nummers: codes.map((c) => { const m = middelpunt(c.hoeken); return { nr: c.nr, doosId: c.doosId, x: (m.x / beeld.width) * 100, y: (m.y / beeld.height) * 100 }; }),
+      nummers: codes.map((c) => {
+        const m = middelpunt(c.hoeken);
+        return { nr: c.nr, doosId: c.doosId, x: (m.x / beeld.width) * 100, y: (m.y / beeld.height) * 100 };
+      }),
       aiStatus: 'wacht',
     };
-    await db.put('fotos', foto);
-    fotoId = foto.id;
+    if (await bewaarFoto(db, foto)) fotoId = foto.id;
   }
-  const zetFoto = async (patch: Partial<Foto>) => {
-    if (!fotoId) return;
-    const db = await getDb();
-    const f = await db.get('fotos', fotoId);
-    if (f) await db.put('fotos', { ...f, ...patch });
-  };
+  const zetFoto = (patch: Partial<Foto>) => wijzigFoto(fotoId, patch);
 
   const staat = aiStaat();
   if (opties.metAi === false || staat === 'geen_instelling') {
     await markeerOnbekend(codes.map((c) => c.doosId));
     await zetFoto({ aiStatus: 'geen_ai' });
-    return { ...basis, fotoId, aiStatus: 'geen_ai', melding: 'Analyse staat uit: vol of aangebroken is onbekend en verkeerd liggende doosjes worden niet gezocht.', duurMs: performance.now() - t0 };
+    return {
+      ...basis,
+      fotoId,
+      aiStatus: 'geen_ai',
+      melding: 'Analyse staat uit: vol of aangebroken is onbekend en verkeerd liggende doosjes worden niet gezocht.',
+      duurMs: performance.now() - t0,
+    };
   }
 
   const zetInWachtrij = async (reden: string): Promise<VakfotoResultaat> => {
     await markeerOnbekend(codes.map((c) => c.doosId));
     if (opslaan) {
       const taak: AiTaak = {
-        id: uid(), gemaakt: Date.now(), soort: 'vak', fotoId: fotoId ?? '', tellingId: opties.tellingId!, vakId: opties.vakId!,
-        beeld: geannoteerd.blob, context, nrNaarDoos, pogingen: 0,
+        id: uid(),
+        gemaakt: Date.now(),
+        soort: 'vak',
+        fotoId: fotoId ?? '',
+        tellingId: opties.tellingId!,
+        vakId: opties.vakId!,
+        beeld: geannoteerd.blob,
+        context,
+        nrNaarDoos,
+        pogingen: 0,
       };
-      await (await getDb()).put('aiWachtrij', taak);
+      if (!(await wachtrijToevoegen(taak))) {
+        await zetFoto({ aiStatus: 'fout', aiFout: 'Wachtrij vol' });
+        return {
+          ...basis,
+          fotoId,
+          aiStatus: 'fout',
+          melding: `${reden} De wachtrij voor de analyse is vol; vol of aangebroken blijft onbekend. Controleer de doosjes met de hand.`,
+          duurMs: performance.now() - t0,
+        };
+      }
     }
-    return { ...basis, fotoId, aiStatus: 'wacht', melding: `${reden} De analyse wordt verstuurd zodra je weer online bent.`, duurMs: performance.now() - t0 };
+    return {
+      ...basis,
+      fotoId,
+      aiStatus: 'wacht',
+      melding: `${reden} De analyse wordt verstuurd zodra er weer verbinding is.`,
+      duurMs: performance.now() - t0,
+    };
   };
 
   if (staat === 'offline') return zetInWachtrij('Geen verbinding.');
@@ -289,56 +348,43 @@ export async function analyseerVakfoto(
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
     const lade = opslaan ? await noemVakNaarLade(opties.vakId!, antwoord.lade_label) : normLadeBereik(antwoord.lade_label);
     const ladeMelding = lade ? `Ladeletters gelezen: ${lade}${opslaan ? ` (vak heet nu Lade ${lade})` : ''}` : undefined;
-    return { ...basis, fotoId, zonderCode, aiStatus: 'klaar', antwoord, pogingen: r.pogingen, melding: ladeMelding, duurMs: performance.now() - t0 };
+    return {
+      ...basis,
+      fotoId,
+      zonderCode,
+      aiStatus: 'klaar',
+      antwoord,
+      pogingen: r.pogingen,
+      melding: ladeMelding,
+      duurMs: performance.now() - t0,
+    };
   } catch (e) {
     if (e instanceof TijdelijkeFout) return zetInWachtrij(e.message + '.');
     throw e;
   }
 }
 
-/** Verstuurt vakfoto's die offline zijn gemaakt. Stopt bij de eerste tijdelijke fout. */
-let wachtrijBezig = false;
-export async function verwerkWachtrij(): Promise<number> {
-  if (wachtrijBezig || aiStaat() !== 'aan') return 0;
-  wachtrijBezig = true;
-  let klaar = 0;
-  try {
-    const db = await getDb();
-    const taken = (await db.getAll('aiWachtrij')).sort((a, b) => a.gemaakt - b.gemaakt);
-    for (const t of taken) {
-      try {
-        const r = await vraagAnalyse('vak', t.beeld, t.context);
-        const f = t.fotoId ? await db.get('fotos', t.fotoId) : undefined;
-        if (r.ok) {
-          const antwoord = r.antwoord as VakAntwoord;
-          await pasAnalyseToe(antwoord, t.nrNaarDoos, { tellingId: t.tellingId, vakId: t.vakId, fotoId: t.fotoId || undefined });
-          await noemVakNaarLade(t.vakId, antwoord.lade_label);
-          if (f) await db.put('fotos', { ...f, aiStatus: 'klaar', analyse: antwoord });
-        } else if (f) {
-          await db.put('fotos', { ...f, aiStatus: 'fout', aiFout: r.fout });
-        }
-        await db.delete('aiWachtrij', t.id);
-        klaar++;
-      } catch (e) {
-        if (e instanceof TijdelijkeFout) break;
-        throw e;
-      }
-    }
-  } finally {
-    wachtrijBezig = false;
-    dataChanged();
-  }
-  return klaar;
-}
-
-export async function wachtrijLengte(): Promise<number> {
-  return (await getDb()).count('aiWachtrij');
+/** Foto bijwerken in één transactie. */
+export async function wijzigFoto(fotoId: string | undefined, patch: Partial<Foto>): Promise<void> {
+  if (!fotoId) return;
+  const db = await getDb();
+  const tx = db.transaction('fotos', 'readwrite');
+  const f = await tx.store.get(fotoId);
+  if (f) await tx.store.put({ ...f, ...patch });
+  await tx.done;
 }
 
 export async function zetHandmatig(doosId: string, status: 'vol' | 'aangebroken'): Promise<void> {
   const db = await getDb();
   const d = await db.get('dozen', doosId);
   if (!d) return;
-  const telStatus = status === 'aangebroken' ? (d.telStatus === 'niet_nodig' ? 'wachtrij' : d.telStatus) : d.telStatus === 'wachtrij' ? 'niet_nodig' : d.telStatus;
+  const telStatus =
+    status === 'aangebroken'
+      ? d.telStatus === 'niet_nodig'
+        ? 'wachtrij'
+        : d.telStatus
+      : d.telStatus === 'wachtrij'
+        ? 'niet_nodig'
+        : d.telStatus;
   await updateDoos(doosId, { status, handmatig: true, statusZekerheid: 1, telStatus });
 }
