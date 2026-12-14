@@ -29,11 +29,10 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
       c.width = 1280;
       c.height = 960;
       const ctx = c.getContext('2d')!;
-      const teken = () => {
-        ctx.drawImage(w.__img, 0, 0, 1280, 960);
-        requestAnimationFrame(teken);
-      };
+      // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
+      const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
       teken();
+      setInterval(teken, 66);
       return c.captureStream(15);
     };
     md.enumerateDevices = async () => [

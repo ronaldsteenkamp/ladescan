@@ -6,6 +6,20 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
 
+// Bij een mislukte test: stand van camera en scanner in de uitvoer (diagnose in CI)
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const stand = await page
+    .evaluate(() => {
+      const v = document.querySelector('video');
+      return v
+        ? { videoBreedte: v.videoWidth, videoHoogte: v.videoHeight, readyState: v.readyState, gepauzeerd: v.paused, tijd: v.currentTime }
+        : 'geen video';
+    })
+    .catch((e: unknown) => String(e));
+  console.log(`[${info.project.name}] stand bij fout: ${JSON.stringify(stand)}`);
+});
+
 test('van productimport tot back-up', async ({ page }, info) => {
   const fouten: string[] = [];
   page.on('pageerror', (e) => fouten.push(e.message));
