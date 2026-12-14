@@ -137,21 +137,35 @@ function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: Doo
 /**
  * Verwerkt een gelezen code. Een doosje (GTIN+SN) telt binnen een telling maar één keer.
  * Codes zonder serienummer vragen eerst om bevestiging ("+1?").
+ *
+ * Opzoeken en toevoegen gebeuren in één readwrite-transactie. IndexedDB voert overlappende
+ * readwrite-transacties na elkaar uit, dus ook als de live-scanner en de vakfoto dezelfde code
+ * tegelijk aanbieden, ontstaat er maar één doosje.
  */
 export async function registreerScan(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<ScanUitkomst> {
   const sleutel = boxKey(data);
   if (!sleutel) return { soort: 'bevestig_ean', data };
-  await magWijzigen(tellingId);
   const db = await getDb();
-  const bestaand = await db.getFromIndex('dozen', 'sleutel', [tellingId, sleutel]);
-  if (bestaand) {
-    if (bestaand.vakId === vakId) return { soort: 'al_gescand', doos: bestaand };
-    return { soort: 'ander_vak', doos: bestaand, vak: await db.get('vakken', bestaand.vakId) };
+  const tx = db.transaction(['dozen', 'vakken', 'tellingen'], 'readwrite');
+  if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
+    tx.abort();
+    await tx.done.catch(() => {});
+    throw new TellingAfgerondFout();
   }
-  const doos = nieuweDoos(data, tellingId, vakId, startStatus);
-  await db.put('dozen', doos);
-  dataChanged();
-  return { soort: 'nieuw', doos };
+  const bestaand = await tx.objectStore('dozen').index('sleutel').get([tellingId, sleutel]);
+  let uit: ScanUitkomst;
+  if (bestaand) {
+    uit = bestaand.vakId === vakId
+      ? { soort: 'al_gescand', doos: bestaand }
+      : { soort: 'ander_vak', doos: bestaand, vak: await tx.objectStore('vakken').get(bestaand.vakId) };
+  } else {
+    const doos = nieuweDoos(data, tellingId, vakId, startStatus);
+    await tx.objectStore('dozen').put(doos);
+    uit = { soort: 'nieuw', doos };
+  }
+  await tx.done;
+  if (uit.soort === 'nieuw') dataChanged();
+  return uit;
 }
 
 /** Voegt een doosje zonder serienummer toe na bevestiging. */
@@ -163,12 +177,33 @@ export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string
   return doos;
 }
 
-export async function verplaatsDoos(doosId: string, vakId: string): Promise<void> {
-  await magDoosWijzigen(doosId);
+/**
+ * Wijzigt een doosje met lezen en schrijven in één transactie, zodat een gelijktijdige wijziging
+ * (verplaatsen, verwijderen, AI-antwoord) niet verloren gaat. Bestaat het doosje niet (meer), dan gebeurt er niets:
+ * een verwijderd doosje komt nooit terug.
+ * `controleerAfgerond`: weigeren bij een afgeronde telling (gebruikersacties; AI-antwoorden mogen wel).
+ */
+export async function wijzigDoos(doosId: string, f: (d: Doos) => Doos | undefined, opties: { controleerAfgerond?: boolean } = {}): Promise<Doos | undefined> {
   const db = await getDb();
-  const d = await db.get('dozen', doosId);
-  if (d) await db.put('dozen', { ...d, vakId, gescand: Date.now() });
-  dataChanged();
+  const tx = db.transaction(['dozen', 'tellingen'], 'readwrite');
+  const d = await tx.objectStore('dozen').get(doosId);
+  let nieuw: Doos | undefined;
+  if (d) {
+    if (opties.controleerAfgerond && (await tx.objectStore('tellingen').get(d.tellingId))?.afgerond) {
+      tx.abort();
+      await tx.done.catch(() => {});
+      throw new TellingAfgerondFout();
+    }
+    nieuw = f(d);
+    if (nieuw) await tx.objectStore('dozen').put(nieuw);
+  }
+  await tx.done;
+  if (nieuw) dataChanged();
+  return nieuw;
+}
+
+export async function verplaatsDoos(doosId: string, vakId: string): Promise<void> {
+  await wijzigDoos(doosId, (d) => ({ ...d, vakId, gescand: Date.now() }), { controleerAfgerond: true });
 }
 
 export async function verwijderDoos(doosId: string): Promise<void> {
@@ -178,11 +213,7 @@ export async function verwijderDoos(doosId: string): Promise<void> {
 }
 
 export async function updateDoos(doosId: string, patch: Partial<Doos>): Promise<void> {
-  await magDoosWijzigen(doosId);
-  const db = await getDb();
-  const d = await db.get('dozen', doosId);
-  if (d) await db.put('dozen', { ...d, ...patch });
-  dataChanged();
+  await wijzigDoos(doosId, (d) => ({ ...d, ...patch }), { controleerAfgerond: true });
 }
 
 export async function dozenInVak(vakId: string): Promise<Doos[]> {

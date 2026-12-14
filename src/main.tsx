@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { App } from './app';
 import { startInstalleren } from './lib/installeren';
-import { verwerkWachtrij } from './lib/vakfoto';
+import { verwerkWachtrij } from './lib/aiwachtrij';
 import { vraagPersistent } from './lib/opslag';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';

@@ -5,7 +5,7 @@ import { aantalProducten, laatsteImport } from '../lib/products';
 import { backupNodig } from '../lib/backup';
 import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/productimport';
 import { PROFIELNAMEN } from '../import/client';
-import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
+import { verwerkWachtrij, wachtrijLengte } from '../lib/aiwachtrij';
 import { useQuery } from './common';
 import { Rij, Schakelaar, Sectie, Segment } from './ds';
 import { Installeer } from './Installeer';

@@ -14,9 +14,12 @@ import { useQuery } from './ui/common';
 import { I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
+import { zetActie } from './lib/fouten';
 import { Toasts } from './ui/Toasts';
+import { Foutgrens } from './ui/Foutgrens';
+import { DiagnoseScherm } from './ui/DiagnoseScherm';
 
-type Scherm = 'scan' | 'overzicht' | 'controleren' | 'instellingen' | 'producten' | 'gegevens' | 'stijlgids' | 'gs1' | 'test-vak' | 'test-strips';
+type Scherm = 'scan' | 'overzicht' | 'controleren' | 'instellingen' | 'producten' | 'gegevens' | 'diagnose' | 'stijlgids' | 'gs1' | 'test-vak' | 'test-strips';
 type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
@@ -28,7 +31,12 @@ const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
 
 /** Oude adressen blijven werken. */
 const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'controleren' };
-const SCHERMEN: Scherm[] = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'gegevens', 'stijlgids', 'gs1', 'test-vak', 'test-strips'];
+const SCHERMEN: Scherm[] = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'gegevens', 'diagnose', 'stijlgids', 'gs1', 'test-vak', 'test-strips'];
+
+const SCHERMNAAM: Record<Scherm, string> = {
+  scan: 'Scannen', overzicht: 'Overzicht', controleren: 'Controleren', instellingen: 'Instellingen', producten: 'Productbestand',
+  gegevens: 'Gegevens', diagnose: 'Diagnose', stijlgids: 'Stijlgids', gs1: 'GS1-code', 'test-vak': 'Testpagina vakfoto', 'test-strips': 'Testpagina strips',
+};
 
 function uitHash(): Scherm {
   const h = location.hash.replace('#/', '');
@@ -37,7 +45,7 @@ function uitHash(): Scherm {
 }
 
 function tabVan(s: Scherm): Tab | undefined {
-  if (s === 'producten' || s === 'gegevens' || s === 'stijlgids' || s === 'test-vak' || s === 'test-strips' || s === 'gs1') return 'instellingen';
+  if (s === 'producten' || s === 'gegevens' || s === 'diagnose' || s === 'stijlgids' || s === 'test-vak' || s === 'test-strips' || s === 'gs1') return 'instellingen';
   return s as Tab;
 }
 
@@ -49,7 +57,7 @@ export function App() {
   const teControleren = aantalTeControleren(dozen);
 
   useEffect(() => {
-    const f = () => { setScherm(uitHash()); window.scrollTo(0, 0); };
+    const f = () => { const s = uitHash(); setScherm(s); zetActie(`het scherm ${SCHERMNAAM[s]}`); window.scrollTo(0, 0); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
@@ -67,16 +75,19 @@ export function App() {
   return (
     <div class={`app scherm-${scherm}`}>
       <main class="inhoud">
-        {scherm === 'scan' && <ScanScherm />}
-        {scherm === 'overzicht' && <TellingScherm naarScan={() => ga('scan')} />}
-        {scherm === 'controleren' && <ControlerenScherm />}
-        {scherm === 'instellingen' && <InstellingenScherm />}
-        {scherm === 'producten' && <ProductenScherm />}
-        {scherm === 'gegevens' && <GegevensScherm />}
-        {scherm === 'stijlgids' && <Stijlgids />}
-        {scherm === 'gs1' && <Gs1Proef />}
-        {scherm === 'test-vak' && <TestVak />}
-        {scherm === 'test-strips' && <TestStrips />}
+        <Foutgrens scherm={SCHERMNAAM[scherm]} key={scherm}>
+          {scherm === 'scan' && <ScanScherm />}
+          {scherm === 'overzicht' && <TellingScherm naarScan={() => ga('scan')} />}
+          {scherm === 'controleren' && <ControlerenScherm />}
+          {scherm === 'instellingen' && <InstellingenScherm />}
+          {scherm === 'producten' && <ProductenScherm />}
+          {scherm === 'gegevens' && <GegevensScherm />}
+          {scherm === 'diagnose' && <DiagnoseScherm />}
+          {scherm === 'stijlgids' && <Stijlgids />}
+          {scherm === 'gs1' && <Gs1Proef />}
+          {scherm === 'test-vak' && <TestVak />}
+          {scherm === 'test-strips' && <TestStrips />}
+        </Foutgrens>
       </main>
       <nav class={`tabbalk ${scherm === 'scan' ? 'thema-donker' : ''}`} aria-label="Hoofdmenu">
         {TABS.map((t) => {

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { ChevronDown, Pencil, Plus } from 'lucide-preact';
 import { dozenInTelling, hernoemTelling, hernoemVak, heropenTelling, nieuweTelling, rondTellingAf, tellingen, vakken, verwijderTelling, verwijderVak } from '../lib/counting';
 import { backupNodig } from '../lib/backup';
-import { wachtrijLengte } from '../lib/vakfoto';
+import { wachtrijLengte } from '../lib/aiwachtrij';
 import { alleProducten, type ProductInfo } from '../lib/products';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';

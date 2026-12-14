@@ -153,6 +153,11 @@ export interface AiTaak {
   context: { nummers: { nr: number; naam?: string }[] };
   nrNaarDoos: Record<number, string>;
   pogingen: number;
+  /** 'wacht' (standaard) of 'mislukt' na het maximum aantal pogingen */
+  status?: 'wacht' | 'mislukt';
+  /** niet eerder opnieuw proberen dan dit tijdstip (exponentiële back-off) */
+  volgendePoging?: number;
+  laatsteFout?: string;
 }
 
 /** Fase 2: geïmporteerde voorraadstand uit Pharmacom (per ZI-nummer) */

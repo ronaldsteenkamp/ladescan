@@ -5,8 +5,8 @@
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
 import type { StripsAntwoord, StripsContext } from './aiSchema';
 import { verkleind } from './beeld';
-import { TellingAfgerondFout } from './counting';
-import { dataChanged, getDb, uid } from './db';
+import { wijzigDoos } from './counting';
+import { getDb, uid } from './db';
 import { getInstellingen } from './settings';
 import { beoordeelStrips, handmatigPatch, telPatch, type StripsUitslag } from './strips';
 import type { Doos, Foto } from './types';
@@ -71,18 +71,8 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   }
 }
 
-/** Wijzigt een doosje in één transactie (geen verloren wijzigingen); weigert bij een afgeronde telling. */
-async function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
-  const db = await getDb();
-  const tx = db.transaction(['dozen', 'tellingen'], 'readwrite');
-  const d = await tx.objectStore('dozen').get(id);
-  if (!d) { await tx.done; return undefined; }
-  if ((await tx.objectStore('tellingen').get(d.tellingId))?.afgerond) { tx.abort(); await tx.done.catch(() => {}); throw new TellingAfgerondFout(); }
-  const nieuw = { ...d, ...f(d) };
-  await tx.objectStore('dozen').put(nieuw);
-  await tx.done;
-  dataChanged();
-  return nieuw;
+function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
+  return wijzigDoos(id, (d) => ({ ...d, ...f(d) }), { controleerAfgerond: true });
 }
 
 /** Aantal invullen of bevestigen. Wijkt het af van de AI en staat trainingsdata aan, dan wordt het voorbeeld bewaard. */

@@ -82,10 +82,49 @@ export function foutTekst(e: unknown): string {
  * `bewaard` (standaard true): voegt "Je telling is bewaard." toe.
  */
 export function meldFout(bij: string, e: unknown, opties: { bewaard?: boolean } = {}): void {
+  // verwachte weigering (afgeronde telling): de uitleg zelf tonen, geen "er ging iets mis"
+  if (e instanceof Error && e.name === 'TellingAfgerondFout') {
+    logRegel('info', `${bij}: ${e.message}`);
+    toon(e.message);
+    return;
+  }
   logRegel('fout', `${bij}: ${foutTekst(e)}`);
-  const tekst = `Er ging iets mis bij ${bij}.${opties.bewaard === false ? '' : ' Je telling is bewaard.'}`;
+  toon(`Er ging iets mis bij ${bij}.${opties.bewaard === false ? '' : ' Je telling is bewaard.'}`);
+}
+
+/** Toont een melding zonder iets te loggen. */
+export function toon(tekst: string): void {
   const m = { id: ++meldingNr, tekst };
   for (const f of meldingLuisteraars) f(m);
+}
+
+/** Omschrijving van de plek waar een onverwachte fout ontstond, voor de melding. */
+let huidigeActie = 'het verwerken';
+export function zetActie(omschrijving: string): void {
+  huidigeActie = omschrijving;
+}
+
+/**
+ * Vangt alle onverwachte fouten op: gewone fouten, onafgehandelde promises en (via `error`-events) Web Workers.
+ * Ook console.error en console.warn komen in het logboek.
+ */
+export function installeerFoutafhandeling(doel: Pick<Window, 'addEventListener'> = globalThis as unknown as Window): void {
+  doel.addEventListener('error', (e: Event) => {
+    const ev = e as ErrorEvent;
+    // fouten bij het laden van een afbeelding/script hebben geen message
+    if (!ev.message && !ev.error) return;
+    meldFout(huidigeActie, ev.error ?? `${ev.message} (${ev.filename}:${ev.lineno})`);
+  });
+  doel.addEventListener('unhandledrejection', (e: Event) => {
+    const ev = e as PromiseRejectionEvent;
+    // afgebroken verzoeken (gebruiker navigeert weg) zijn geen fout
+    if ((ev.reason as Error)?.name === 'AbortError') return;
+    meldFout(huidigeActie, ev.reason);
+  });
+  const c = globalThis.console;
+  const origFout = c.error.bind(c), origWaarsch = c.warn.bind(c);
+  c.error = (...args: unknown[]) => { logRegel('fout', args.map(foutTekst).join(' ')); origFout(...args); };
+  c.warn = (...args: unknown[]) => { logRegel('waarschuwing', args.map(foutTekst).join(' ')); origWaarsch(...args); };
 }
 
 export function onFoutMelding(f: (m: FoutMelding) => void): () => void {
