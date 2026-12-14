@@ -218,7 +218,7 @@ export function InstellingenScherm() {
             <span class="mono">{wachtrij}</span>
           </Rij>
         )}
-        <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Controleren" for="drempel" stapel>
+        <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Waarschuwingen" for="drempel" stapel>
           <span class="bereik">
             <input
               id="drempel"

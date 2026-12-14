@@ -22,7 +22,7 @@ export function aantalTeControleren(dozen: Doos[]): number {
   return ids.size;
 }
 
-/** Tab "Controleren": aangebroken doosjes tellen, twijfel beoordelen, doosjes zonder code nalopen. */
+/** Tab "Waarschuwingen" (route controleren): aangebroken doosjes tellen, twijfel beoordelen, doosjes zonder code nalopen. */
 export function ControlerenScherm() {
   const inst = useInstellingen();
   const tid = inst.actieveTellingId;
@@ -53,7 +53,7 @@ export function ControlerenScherm() {
   if (!tid) {
     return (
       <div class="page">
-        <Kop titel="Controleren" />
+        <Kop titel="Waarschuwingen" />
         <Leeg
           actie={
             <a class="knop-tweede" href="#/scan">
@@ -118,7 +118,7 @@ export function ControlerenScherm() {
 
   return (
     <div class={`page ${volgorde.length ? 'met-actiebalk' : ''}`}>
-      <Kop titel="Controleren" meta={meta || `${dozen.length} doosjes, niets open`} />
+      <Kop titel="Waarschuwingen" meta={meta || `${dozen.length} doosjes, niets open`} />
 
       {niets && <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>}
 

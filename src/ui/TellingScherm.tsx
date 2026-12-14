@@ -22,7 +22,7 @@ import { I, Kop, Leeg, Melding, Sectie, Segment, StatusIcoon } from './ds';
 import { DoosRegel, ProductFormulier } from './product';
 import { ExportSheet, Overzicht, type Filter } from './Overzicht';
 
-/** Tab "Overzicht": de actieve telling per product of per vak, en alle tellingen. */
+/** Tab "Lades" (route overzicht): de actieve telling per product of per vak, en alle tellingen. */
 export function TellingScherm(props: { naarScan: () => void }) {
   const inst = useInstellingen();
   const lijst = useQuery(tellingen, [], [] as Telling[]);
@@ -85,7 +85,7 @@ export function TellingScherm(props: { naarScan: () => void }) {
   return (
     <div class={`page ${telling && dozen.length ? 'met-actiebalk' : ''}`}>
       <Kop
-        titel={telling?.naam ?? 'Overzicht'}
+        titel={telling?.naam ?? 'Lades'}
         meta={telling ? meta : undefined}
         actie={
           telling && (

@@ -4,7 +4,7 @@ import { maakCamerabeeld, vul, NEPCAMERA } from './_basis.mjs';
 const [naam = 'check', hash = '#/scan', wacht = '2500', klik] = process.argv.slice(2);
 await maakCamerabeeld();
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PAD });
-const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
+const ctx = await b.newContext({ viewport: { width: Number(process.env.BREEDTE ?? 390), height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
 const page = await ctx.newPage();
 const fouten = [];
 page.on('pageerror', (e) => fouten.push(e.message));

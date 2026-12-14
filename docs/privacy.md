@@ -53,7 +53,7 @@ Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eige
 
 ## Gegevens wissen
 
-- Eén telling: **Overzicht** → telling verwijderen.
+- Eén telling: **Lades** → telling verwijderen.
 - Foto's: **Gegevens** → **Opruimen**.
 - Alles: verwijder de app van het beginscherm en wis de websitegegevens in de browser. Daarmee is alles van het toestel weg.
 

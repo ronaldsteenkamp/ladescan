@@ -634,7 +634,7 @@ export function ScanScherm() {
             <I als={Info} />
             <p>
               “{tellingInfo?.naam}” is afgerond en kan niet meer worden gewijzigd. Heropen de telling of begin een nieuwe bij{' '}
-              <a href="#/overzicht">Overzicht</a>.
+              <a href="#/overzicht">Lades</a>.
             </p>
           </div>
         )}

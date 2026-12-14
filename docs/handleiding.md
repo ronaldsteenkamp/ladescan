@@ -67,18 +67,18 @@ Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en
 
 ## 4. Aangebroken doosjes
 
-Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Controleren**.
+Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Waarschuwingen**.
 
-1. Open **Controleren**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
+1. Open **Waarschuwingen**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
 2. Tik op een aangebroken doosje. Leg de strips uit dat doosje plat neer en tik op **Foto maken**.
 3. De AI telt de tabletten. Klopt het niet? Pas het aan met **−** en **+**. Tik op **Aantal opslaan**.
 4. Zonder AI-hulp vul je het aantal met de hand in.
 
-<img src="afbeeldingen/06-controleren-lijst.png" alt="Controleren: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
+<img src="afbeeldingen/06-controleren-lijst.png" alt="Waarschuwingen: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
 
 ## 5. Verwerken in Pharmacom
 
-1. Open **Overzicht → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
+1. Open **Lades → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
 2. Tik op het **ZI-nummer**, het aantal **verp.** of **los** om het te kopiëren, en plak het in Pharmacom.
 3. Vink de regel af. Wijzigt de telling daarna nog, dan komt de regel terug met "gewijzigd na verwerken".
 4. **Open punten** laat zien wat nog moet: te tellen, twijfel, zonder code of geen ZI-nummer.
