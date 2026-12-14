@@ -3,11 +3,18 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 // `npm run dev:telefoon` start met HTTPS op het netwerk, zodat de camera op je telefoon werkt.
 export default defineConfig(({ command, mode }) => ({
   base: command === 'build' ? '/ladescan/' : '/',
   server: { port: 5184 },
+  define: {
+    __APP_VERSIE__: JSON.stringify(pkg.version),
+    __BUILD_DATUM__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     preact(),
     mode === 'telefoon' && basicSsl(),

@@ -5,6 +5,7 @@
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
 import type { StripsAntwoord, StripsContext } from './aiSchema';
 import { verkleind } from './beeld';
+import { TellingAfgerondFout } from './counting';
 import { dataChanged, getDb, uid } from './db';
 import { getInstellingen } from './settings';
 import { beoordeelStrips, handmatigPatch, telPatch, type StripsUitslag } from './strips';
@@ -70,12 +71,16 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   }
 }
 
+/** Wijzigt een doosje in één transactie (geen verloren wijzigingen); weigert bij een afgeronde telling. */
 async function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
   const db = await getDb();
-  const d = await db.get('dozen', id);
-  if (!d) return undefined;
+  const tx = db.transaction(['dozen', 'tellingen'], 'readwrite');
+  const d = await tx.objectStore('dozen').get(id);
+  if (!d) { await tx.done; return undefined; }
+  if ((await tx.objectStore('tellingen').get(d.tellingId))?.afgerond) { tx.abort(); await tx.done.catch(() => {}); throw new TellingAfgerondFout(); }
   const nieuw = { ...d, ...f(d) };
-  await db.put('dozen', nieuw);
+  await tx.objectStore('dozen').put(nieuw);
+  await tx.done;
   dataChanged();
   return nieuw;
 }

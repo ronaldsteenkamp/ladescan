@@ -2,6 +2,51 @@ import { dataChanged, getDb, uid } from './db';
 import { boxKey, type Gs1Data } from './gs1';
 import type { Doos, DoosStatus, Telling, Vak } from './types';
 
+/** Een afgeronde telling is alleen-lezen. Heropenen kan expliciet (en wordt vastgelegd). */
+export class TellingAfgerondFout extends Error {
+  constructor() {
+    super('Deze telling is afgerond. Heropen de telling om iets te wijzigen.');
+    this.name = 'TellingAfgerondFout';
+  }
+}
+
+async function magWijzigen(tellingId: string): Promise<void> {
+  const t = await (await getDb()).get('tellingen', tellingId);
+  if (t?.afgerond) throw new TellingAfgerondFout();
+}
+
+async function magDoosWijzigen(doosId: string): Promise<void> {
+  const d = await (await getDb()).get('dozen', doosId);
+  if (d) await magWijzigen(d.tellingId);
+}
+
+async function magVakWijzigen(vakId: string): Promise<void> {
+  const v = await (await getDb()).get('vakken', vakId);
+  if (v) await magWijzigen(v.tellingId);
+}
+
+export async function rondTellingAf(id: string): Promise<void> {
+  await wijzigTelling(id, (t) => (t.afgerond ? t : { ...t, afgerond: Date.now(), historie: [...(t.historie ?? []), { op: Date.now(), actie: 'afgerond' }] }));
+}
+
+export async function heropenTelling(id: string): Promise<void> {
+  await wijzigTelling(id, (t) => {
+    if (!t.afgerond) return t;
+    const { afgerond: _, ...rest } = t;
+    return { ...rest, historie: [...(t.historie ?? []), { op: Date.now(), actie: 'heropend' }] };
+  });
+}
+
+/** Lezen en schrijven in één transactie: geen verloren wijzigingen als er tegelijk iets anders gebeurt. */
+async function wijzigTelling(id: string, f: (t: Telling) => Telling): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction('tellingen', 'readwrite');
+  const t = await tx.store.get(id);
+  if (t) await tx.store.put(f(t));
+  await tx.done;
+  dataChanged();
+}
+
 export async function nieuweTelling(naam: string): Promise<Telling> {
   const t: Telling = { id: uid(), naam, gemaakt: Date.now() };
   await (await getDb()).put('tellingen', t);
@@ -15,10 +60,7 @@ export async function tellingen(): Promise<Telling[]> {
 }
 
 export async function hernoemTelling(id: string, naam: string): Promise<void> {
-  const db = await getDb();
-  const t = await db.get('tellingen', id);
-  if (t) await db.put('tellingen', { ...t, naam });
-  dataChanged();
+  await wijzigTelling(id, (t) => ({ ...t, naam }));
 }
 
 export async function verwijderTelling(id: string): Promise<void> {
@@ -35,6 +77,7 @@ export async function verwijderTelling(id: string): Promise<void> {
 }
 
 export async function nieuwVak(tellingId: string, naam: string): Promise<Vak> {
+  await magWijzigen(tellingId);
   const db = await getDb();
   const bestaand = await db.getAllFromIndex('vakken', 'telling', tellingId);
   const v: Vak = { id: uid(), tellingId, naam, volgorde: bestaand.length, gemaakt: Date.now() };
@@ -49,6 +92,7 @@ export async function vakken(tellingId: string): Promise<Vak[]> {
 }
 
 export async function hernoemVak(id: string, naam: string): Promise<void> {
+  await magVakWijzigen(id);
   const db = await getDb();
   const v = await db.get('vakken', id);
   if (v) await db.put('vakken', { ...v, naam });
@@ -56,6 +100,7 @@ export async function hernoemVak(id: string, naam: string): Promise<void> {
 }
 
 export async function verwijderVak(id: string): Promise<void> {
+  await magVakWijzigen(id);
   const db = await getDb();
   const tx = db.transaction(['vakken', 'dozen', 'fotos'], 'readwrite');
   for (const key of await tx.objectStore('dozen').index('vak').getAllKeys(id)) await tx.objectStore('dozen').delete(key);
@@ -96,6 +141,7 @@ function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: Doo
 export async function registreerScan(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<ScanUitkomst> {
   const sleutel = boxKey(data);
   if (!sleutel) return { soort: 'bevestig_ean', data };
+  await magWijzigen(tellingId);
   const db = await getDb();
   const bestaand = await db.getFromIndex('dozen', 'sleutel', [tellingId, sleutel]);
   if (bestaand) {
@@ -110,6 +156,7 @@ export async function registreerScan(data: Gs1Data, tellingId: string, vakId: st
 
 /** Voegt een doosje zonder serienummer toe na bevestiging. */
 export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<Doos> {
+  await magWijzigen(tellingId);
   const doos = nieuweDoos(data, tellingId, vakId, startStatus);
   await (await getDb()).put('dozen', doos);
   dataChanged();
@@ -117,6 +164,7 @@ export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string
 }
 
 export async function verplaatsDoos(doosId: string, vakId: string): Promise<void> {
+  await magDoosWijzigen(doosId);
   const db = await getDb();
   const d = await db.get('dozen', doosId);
   if (d) await db.put('dozen', { ...d, vakId, gescand: Date.now() });
@@ -124,11 +172,13 @@ export async function verplaatsDoos(doosId: string, vakId: string): Promise<void
 }
 
 export async function verwijderDoos(doosId: string): Promise<void> {
+  await magDoosWijzigen(doosId);
   await (await getDb()).delete('dozen', doosId);
   dataChanged();
 }
 
 export async function updateDoos(doosId: string, patch: Partial<Doos>): Promise<void> {
+  await magDoosWijzigen(doosId);
   const db = await getDb();
   const d = await db.get('dozen', doosId);
   if (d) await db.put('dozen', { ...d, ...patch });
@@ -146,13 +196,12 @@ export async function dozenInTelling(tellingId: string): Promise<Doos[]> {
 }
 
 /** Productregel afvinken als verwerkt in Pharmacom (of het vinkje weghalen). */
+/** Mag ook bij een afgeronde telling: verwerken in Pharmacom gebeurt meestal na het tellen. */
 export async function zetVerwerkt(tellingId: string, sleutel: string, stand: import('./types').VerwerktStand | undefined): Promise<void> {
-  const db = await getDb();
-  const t = await db.get('tellingen', tellingId);
-  if (!t) return;
-  const verwerkt = { ...(t.verwerkt ?? {}) };
-  if (stand) verwerkt[sleutel] = stand;
-  else delete verwerkt[sleutel];
-  await db.put('tellingen', { ...t, verwerkt });
-  dataChanged();
+  await wijzigTelling(tellingId, (t) => {
+    const verwerkt = { ...(t.verwerkt ?? {}) };
+    if (stand) verwerkt[sleutel] = stand;
+    else delete verwerkt[sleutel];
+    return { ...t, verwerkt };
+  });
 }

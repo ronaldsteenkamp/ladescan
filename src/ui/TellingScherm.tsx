@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
 import { ChevronDown, Pencil, Plus } from 'lucide-preact';
-import { dozenInTelling, hernoemTelling, hernoemVak, nieuweTelling, tellingen, vakken, verwijderTelling, verwijderVak } from '../lib/counting';
+import { dozenInTelling, hernoemTelling, hernoemVak, heropenTelling, nieuweTelling, rondTellingAf, tellingen, vakken, verwijderTelling, verwijderVak } from '../lib/counting';
+import { backupNodig } from '../lib/backup';
+import { wachtrijLengte } from '../lib/vakfoto';
 import { alleProducten, type ProductInfo } from '../lib/products';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
-import { I, Kop, Leeg, Sectie, Segment, StatusIcoon } from './ds';
+import { I, Kop, Leeg, Melding, Sectie, Segment, StatusIcoon } from './ds';
 import { DoosRegel, ProductFormulier } from './product';
 import { ExportSheet, Overzicht } from './Overzicht';
 
@@ -23,6 +25,9 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const [exporteren, setExporteren] = useState(false);
   const verval = useVerval();
   const [weergave, setWeergave] = useState<'overzicht' | 'vakken'>('overzicht');
+  const backup = useQuery(backupNodig, [], { nodig: false });
+  const wachtrij = useQuery(wachtrijLengte, [], 0);
+  const afgerond = !!telling?.afgerond;
 
   async function nieuw() {
     const t = await nieuweTelling(vandaagNaam());
@@ -66,6 +71,22 @@ export function TellingScherm(props: { naarScan: () => void }) {
       {!telling && <Leeg actie={<button class="knop" onClick={nieuw}>Telling beginnen</button>}>Er is geen actieve telling.</Leeg>}
 
       {telling && (
+        <div class="telling-status">
+          {afgerond
+            ? <>
+                <span class="hint">Afgerond op {new Date(telling.afgerond!).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · alleen-lezen</span>
+                <TweeTikKnop class="knop-tekst" label="Heropenen" bevestig="Telling heropenen" onBevestig={() => heropenTelling(telling.id)} />
+              </>
+            : dozen.length > 0 && <TweeTikKnop class="knop-tekst" label="Telling afronden" bevestig={wachtrij > 0 ? `Afronden (${wachtrij} foto’s wachten nog op analyse)` : 'Afronden: alleen-lezen'} onBevestig={() => rondTellingAf(telling.id)} />}
+        </div>
+      )}
+      {backup.nodig && (
+        <Melding soort="binnenkort" role="status">
+          “{backup.telling}” is afgerond maar zit nog niet in een back-up. <a href="#/gegevens">Back-up maken</a>
+        </Melding>
+      )}
+
+      {telling && (
         <Segment label="Weergave" class="segment-breed" waarde={weergave} onKies={setWeergave}
           opties={[['overzicht', 'Per product'], ['vakken', 'Per vak']]} />
       )}
@@ -96,11 +117,13 @@ export function TellingScherm(props: { naarScan: () => void }) {
                     </button>
                     {isOpen && (
                       <div class="vak-inhoud">
-                        <div class="knoppen knoppen-tekst">
-                          <button class="knop-tekst" onClick={() => { setInstellingen({ actiefVakId: v.id }); props.naarScan(); }}>Verder scannen</button>
-                          <button class="knop-tekst" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>Naam wijzigen</button>
-                          <TweeTikKnop class="knop-tekst gevaar" label="Vak verwijderen" bevestig={`${inVak.length} doosjes wissen`} onBevestig={() => verwijderVak(v.id)} />
-                        </div>
+                        {!afgerond && (
+                          <div class="knoppen knoppen-tekst">
+                            <button class="knop-tekst" onClick={() => { setInstellingen({ actiefVakId: v.id }); props.naarScan(); }}>Verder scannen</button>
+                            <button class="knop-tekst" onClick={() => hernoem(v.naam, (n) => hernoemVak(v.id, n))}>Naam wijzigen</button>
+                            <TweeTikKnop class="knop-tekst gevaar" label="Vak verwijderen" bevestig={`${inVak.length} doosjes wissen`} onBevestig={() => verwijderVak(v.id)} />
+                          </div>
+                        )}
                         <ul class="doos-lijst">
                           {inVak.map((d) => <DoosRegel key={d.id} doos={d} product={productVan(d)} onProduct={() => setEdit(productVan(d))} />)}
                         </ul>

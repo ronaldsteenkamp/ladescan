@@ -61,6 +61,10 @@ export interface Telling {
   voorraadImportId?: string;
   /** per productregel (sleutel): verwerkt in Pharmacom, met de stand op dat moment */
   verwerkt?: Record<string, VerwerktStand>;
+  /** tijdstip van afronden; een afgeronde telling is alleen-lezen (verwerkt-vinkjes mogen nog) */
+  afgerond?: number;
+  /** wanneer de telling is afgerond en heropend */
+  historie?: { op: number; actie: 'afgerond' | 'heropend' }[];
 }
 
 export interface Vak {

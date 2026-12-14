@@ -79,6 +79,8 @@ export function ScanScherm() {
     })();
   }, [tellingId]);
 
+  const tellingInfo = useQuery(async () => (tellingId ? (await tellingen()).find((t) => t.id === tellingId) : undefined), [tellingId], undefined);
+  const alleenLezen = !!tellingInfo?.afgerond;
   const vakLijst = useQuery(() => (tellingId ? vakken(tellingId) : Promise.resolve([])), [tellingId], [] as Vak[]);
   const vak = vakLijst.find((v) => v.id === vakId);
   const vakDozen = useQuery(() => (vakId ? dozenInVak(vakId) : Promise.resolve([])), [vakId], [] as Doos[]);
@@ -111,11 +113,13 @@ export function ScanScherm() {
     foto: undefined as LaatsteFoto | undefined,
     cam: undefined as Camera | undefined,
     labelModus: false,
+    alleenLezen: false,
     scanner: undefined as Scanner | undefined,
   });
   st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
   st.current.labelModus = labelModus;
+  st.current.alleenLezen = alleenLezen;
 
   useEffect(() => onDataChanged(() => st.current.productCache.clear()), []);
   // Nieuw vak: opnieuw beoordelen wat er in beeld is
@@ -195,7 +199,7 @@ export function ScanScherm() {
 
   function verwerk(dets: Detectie[]) {
     const s = st.current;
-    if (s.labelModus) return;
+    if (s.labelModus || s.alleenLezen) return;
     const nu = performance.now();
     const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
     for (const det of dets) {
@@ -243,7 +247,7 @@ export function ScanScherm() {
     const verschil = s.meter.meet(video);
     if (verschil < STIL) s.stilSinds ??= nu;
     else s.stilSinds = undefined;
-    if (s.fotoBezig || s.dialoogOpen) return;
+    if (s.fotoBezig || s.dialoogOpen || s.alleenLezen) return;
     if (!getInstellingen().actiefVakId) return;
     if (aiStaat() === 'geen_instelling' && !getInstellingen().fotosBewaren && !s.nuFoto) return;
     const zichtbaar = s.detecties.filter((x) => nu - x.t < 600 && s.parseCache.get(x.det.text)?.ok).map((x) => x.det.text);
@@ -491,6 +495,12 @@ export function ScanScherm() {
         </div>
 
         {camFout && <div class="camera-fout" role="alert"><I als={CameraOff} /><p>{camFout}</p></div>}
+        {alleenLezen && !camFout && (
+          <div class="camera-fout" role="status">
+            <I als={Info} />
+            <p>“{tellingInfo?.naam}” is afgerond en kan niet meer worden gewijzigd. Heropen de telling of begin een nieuwe bij <a href="#/overzicht">Overzicht</a>.</p>
+          </div>
+        )}
 
         {labelModus && (
           <div class="label-modus">

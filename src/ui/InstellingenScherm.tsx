@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { testVerbinding } from '../lib/ai';
 import { termijnTekst } from '../lib/expiry';
 import { aantalProducten, laatsteImport } from '../lib/products';
+import { backupNodig } from '../lib/backup';
 import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/productimport';
 import { PROFIELNAMEN } from '../import/client';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/vakfoto';
@@ -19,6 +20,7 @@ export function InstellingenScherm() {
   const wachtrij = useQuery(wachtrijLengte, [], 0);
   const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
   const imp = useQuery(laatsteImport, [], undefined);
+  const backup = useQuery(backupNodig, [], { nodig: false });
 
   return (
     <div class="page instellingen">
@@ -74,6 +76,10 @@ export function InstellingenScherm() {
           sub={imp
             ? <>{new Date(imp.datum).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })} · {PROFIELNAMEN[imp.profiel] ?? imp.profiel} · <span class="mono">{imp.bestand}</span>{imp.volledig ? '' : ' · niet afgemaakt'}</>
             : 'Nog geen import met rapport'} />
+      </Sectie>
+
+      <Sectie titel="Gegevens">
+        <Rij label="Opslag, back-up en opruimen" sub={backup.nodig ? <span class="tekst-binnenkort">Maak een back-up: “{backup.telling}” is afgerond</span> : undefined} href="#/gegevens" />
       </Sectie>
 
       <Sectie titel="Export">

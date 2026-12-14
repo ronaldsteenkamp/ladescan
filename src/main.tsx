@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { App } from './app';
 import { startInstalleren } from './lib/installeren';
 import { verwerkWachtrij } from './lib/vakfoto';
+import { vraagPersistent } from './lib/opslag';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -12,6 +13,8 @@ import './design/tokens.css';
 import './style.css';
 
 startInstalleren();
+// Vraag de browser de gegevens niet weg te gooien bij ruimtegebrek
+void vraagPersistent();
 
 // Vakfoto's die offline zijn gemaakt alsnog laten analyseren
 const probeer = () => void verwerkWachtrij().catch((e) => console.error('Wachtrij', e));

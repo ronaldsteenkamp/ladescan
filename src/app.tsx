@@ -9,13 +9,14 @@ import { TestVak } from './ui/TestVak';
 import { TestStrips } from './ui/TestStrips';
 import { ControlerenScherm, aantalTeControleren } from './ui/Controleren';
 import { Stijlgids } from './ui/Stijlgids';
+import { GegevensScherm } from './ui/GegevensScherm';
 import { useQuery } from './ui/common';
 import { I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
 import { Toasts } from './ui/Toasts';
 
-type Scherm = 'scan' | 'overzicht' | 'controleren' | 'instellingen' | 'producten' | 'stijlgids' | 'gs1' | 'test-vak' | 'test-strips';
+type Scherm = 'scan' | 'overzicht' | 'controleren' | 'instellingen' | 'producten' | 'gegevens' | 'stijlgids' | 'gs1' | 'test-vak' | 'test-strips';
 type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
@@ -27,7 +28,7 @@ const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
 
 /** Oude adressen blijven werken. */
 const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'controleren' };
-const SCHERMEN: Scherm[] = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'stijlgids', 'gs1', 'test-vak', 'test-strips'];
+const SCHERMEN: Scherm[] = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'gegevens', 'stijlgids', 'gs1', 'test-vak', 'test-strips'];
 
 function uitHash(): Scherm {
   const h = location.hash.replace('#/', '');
@@ -36,7 +37,7 @@ function uitHash(): Scherm {
 }
 
 function tabVan(s: Scherm): Tab | undefined {
-  if (s === 'producten' || s === 'stijlgids' || s === 'test-vak' || s === 'test-strips' || s === 'gs1') return 'instellingen';
+  if (s === 'producten' || s === 'gegevens' || s === 'stijlgids' || s === 'test-vak' || s === 'test-strips' || s === 'gs1') return 'instellingen';
   return s as Tab;
 }
 
@@ -71,6 +72,7 @@ export function App() {
         {scherm === 'controleren' && <ControlerenScherm />}
         {scherm === 'instellingen' && <InstellingenScherm />}
         {scherm === 'producten' && <ProductenScherm />}
+        {scherm === 'gegevens' && <GegevensScherm />}
         {scherm === 'stijlgids' && <Stijlgids />}
         {scherm === 'gs1' && <Gs1Proef />}
         {scherm === 'test-vak' && <TestVak />}

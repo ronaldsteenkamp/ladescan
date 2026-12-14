@@ -639,7 +639,6 @@ label.vink-rij { flex-direction: row !important; align-items: center; gap: 12px 
 .import-voortgang { display: block; width: 100%; height: 6px; margin-top: var(--r-2); accent-color: var(--accent); }
 .rapport-lijst { margin: var(--r-2) 0; padding-left: var(--r-4); font-size: var(--t-14); }
 .rapport-lijst li { margin: 2px 0; }
-.rij-stapel { flex-direction: column; align-items: stretch; gap: var(--r-1); }
 .conflict-velden { margin: 0; padding-left: var(--r-4); }
 .bestand-knop.uit { opacity: 0.5; pointer-events: none; }
 
@@ -657,3 +656,9 @@ label.vink-rij { flex-direction: row !important; align-items: center; gap: 12px 
 .toast p { flex: 1; margin: 0; }
 .toast button { background: none; border: 0; color: inherit; min-width: var(--raak); min-height: var(--raak); margin: calc(-1 * var(--r-3)) 0; cursor: pointer; }
 .toast-actie { font-weight: 600; text-decoration: underline; }
+
+/* ---- Gegevens ----------------------------------------------------------------------- */
+.verborgen-invoer { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.rij-tik:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.knop.gevaar { background: var(--verlopen); border-color: var(--verlopen); color: var(--op-accent); }
+.telling-status { display: flex; flex-wrap: wrap; gap: var(--r-2); align-items: center; margin: var(--r-2) 0 var(--r-4); }
