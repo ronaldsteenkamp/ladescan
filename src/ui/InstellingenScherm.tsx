@@ -79,6 +79,7 @@ export function InstellingenScherm() {
       </Sectie>
 
       <Sectie titel="Gegevens">
+        <Rij label="Diagnose" sub="Versie, foutenlogboek en AI-wachtrij" href="#/diagnose" />
         <Rij label="Opslag, back-up en opruimen" sub={backup.nodig ? <span class="tekst-binnenkort">Maak een back-up: “{backup.telling}” is afgerond</span> : undefined} href="#/gegevens" />
       </Sectie>
 

@@ -44,7 +44,9 @@ export class Scanner {
   private worker?: Worker;
   private native?: NativeDetector;
   private volgnr = 0;
-  private wachtend = new Map<number, (a: WorkerAntwoord) => void>();
+  private wachtend = new Map<number, { ok: (a: WorkerAntwoord) => void; fout: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  /** aantal keer dat de worker is vastgelopen of gecrasht (voor diagnose) */
+  herstarts = 0;
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
   naam: 'zxing' | 'native' = 'zxing';
@@ -61,19 +63,37 @@ export class Scanner {
     if (!this.worker) {
       this.worker = new Worker(new URL('./zxing.worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = (e: MessageEvent<WorkerAntwoord>) => {
-        const cb = this.wachtend.get(e.data.id);
+        const w = this.wachtend.get(e.data.id);
+        if (!w) return;
         this.wachtend.delete(e.data.id);
-        cb?.(e.data);
+        clearTimeout(w.timer);
+        if (e.data.fout) console.warn('zxing:', e.data.fout);
+        w.ok(e.data);
+      };
+      this.worker.onerror = (e) => {
+        e.preventDefault();
+        this.herstart(new Error(`Scanner-worker gecrasht: ${e.message || 'onbekend'}`));
       };
     }
     return this.worker;
   }
 
-  /** Leest met zxing uit een ImageData. */
-  leesZxing(image: ImageData, formats?: string[]): Promise<Detectie[]> {
+  /** Worker weggooien (crash of vastgelopen); openstaande verzoeken krijgen een fout, het volgende verzoek start een nieuwe. */
+  private herstart(fout: Error): void {
+    this.herstarts++;
+    console.error(fout.message);
+    this.worker?.terminate();
+    this.worker = undefined;
+    for (const w of this.wachtend.values()) { clearTimeout(w.timer); w.fout(fout); }
+    this.wachtend.clear();
+  }
+
+  /** Leest met zxing uit een ImageData. Hangt de worker langer dan `maxMs`, dan wordt hij herstart. */
+  leesZxing(image: ImageData, formats?: string[], maxMs = 15_000): Promise<Detectie[]> {
     const id = ++this.volgnr;
-    return new Promise((resolve) => {
-      this.wachtend.set(id, (a) => resolve(a.resultaten));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => this.herstart(new Error('Scanner reageert niet meer; opnieuw gestart')), maxMs);
+      this.wachtend.set(id, { ok: (a) => resolve(a.resultaten), fout: reject, timer });
       const vraag: WorkerVraag = { id, image, formats };
       this.zxingWorker().postMessage(vraag, [image.data.buffer]);
     });
@@ -115,6 +135,7 @@ export class Scanner {
   stop(): void {
     this.worker?.terminate();
     this.worker = undefined;
+    for (const w of this.wachtend.values()) clearTimeout(w.timer);
     this.wachtend.clear();
   }
 }
