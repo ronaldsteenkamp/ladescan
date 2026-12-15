@@ -21,7 +21,7 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await foto(page, '01-instellingen-worker');
 
   await page.goto('#/producten');
-  await page.locator('input[type=file]').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
   await page.getByRole('button', { name: 'Producten importeren' }).click();
   await expect(page.getByText('Import klaar')).toBeVisible();
   await page.locator('.import-rapport').scrollIntoViewIfNeeded();
