@@ -36,6 +36,7 @@ describe('databasemigraties', () => {
     const db = await openLadescanDb(nieuweNaam());
     expect([...db.objectStoreNames].sort()).toEqual([
       'aiWachtrij',
+      'assortiment',
       'dozen',
       'fotos',
       'meta',
@@ -80,6 +81,23 @@ describe('databasemigraties', () => {
     expect(await nu.get('productEdits', '08712755205976')).toMatchObject({ naam: 'Zelf' });
     await nu.put('meta', { sleutel: 'laatsteBackup', waarde: 5 });
     expect(await nu.get('meta', 'laatsteBackup')).toEqual({ sleutel: 'laatsteBackup', waarde: 5 });
+    nu.close();
+  });
+
+  it('v2 → v3: gegevens blijven, assortiment-store komt erbij', async () => {
+    const naam = nieuweNaam();
+    const v2 = await openOp(naam, 2);
+    expect(v2.objectStoreNames.contains('assortiment')).toBe(false);
+    await v2.put('tellingen', { id: 't1', naam: 'Telling', gemaakt: 1 });
+    await v2.put('meta', { sleutel: 'laatsteBackup', waarde: 7 });
+    v2.close();
+
+    const nu = await openLadescanDb(naam);
+    expect(nu.version).toBe(DB_VERSIE);
+    expect(await nu.get('tellingen', 't1')).toMatchObject({ naam: 'Telling' });
+    expect(await nu.get('meta', 'laatsteBackup')).toMatchObject({ waarde: 7 });
+    await nu.put('assortiment', { zi: '90000011', hpk: '91000011', naam: 'TESTAMOL' });
+    expect(await nu.getAllFromIndex('assortiment', 'hpk', '91000011')).toHaveLength(1);
     nu.close();
   });
 

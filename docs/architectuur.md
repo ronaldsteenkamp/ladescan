@@ -63,11 +63,12 @@ Database `ladescan`, versie = aantal migratiestappen (`DB_VERSIE` in `migraties.
 | `voorraad` | `[importId, zi]` | `import` | voor fase 2: Pharmacom-voorraadstand |
 | `training` | `id` | `taak` | correcties als trainingsvoorbeeld (alleen als ingeschakeld) |
 | `aiWachtrij` | `id` | | vakfoto's die nog naar de AI moeten |
-| `meta` (v2) | `sleutel` | | o.a. laatste importrapport, datum laatste back-up |
+| `meta` (v2) | `sleutel` | | o.a. laatste importrapport, datum laatste back-up, laatste assortiment |
+| `assortiment` (v3) | `zi` | `hpk` | artikelen uit een Pharmacom-rapport (zonder GTIN), om onbekende doosjes op naam aan een ZI-nummer te koppelen; niet in de back-up |
 
 ### Migraties
 
-`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
+`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe, stap 3 de store `assortiment`. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
 
 - Verander nooit een bestaande stap: toestellen in het veld hebben die al uitgevoerd.
 - Een nieuwe stap komt achteraan en krijgt een test in `migraties.test.ts`, ook vanaf een gevulde database van de vorige versie.

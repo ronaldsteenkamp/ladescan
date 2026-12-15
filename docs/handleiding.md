@@ -47,6 +47,20 @@ Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en
 - Is de laatste import ouder dan **45 dagen**, dan waarschuwt de app bij Instellingen. Importeer dan een verse lijst.
 - Het taxebestand valt onder de licentie van Z-Index. Deel het niet en zet het nergens online.
 
+### Pharmacom-assortiment (onbekende doosjes koppelen)
+
+Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assortiment op naam opzoeken en aan een ZI-nummer koppelen. In de rapporten van Pharmacom staan geen GTIN's. De koppeling tussen GTIN en ZI-nummer maak je dus één keer zelf, en daarna onthoudt de app hem.
+
+1. Druk in Pharmacom het rapport **Apotheek assortiment** of **Overzicht taxebestand** af naar een tekstbestand (`.txt`).
+2. Ga naar **Instellingen → Producten → Pharmacom-assortiment** en tik op **Rapport kiezen**. Kies je het rapport bij **CSV kiezen**, dan herkent de app het ook.
+3. Je ziet hoeveel artikelen zijn ingelezen. Regels zonder ZI-nummer, zoals dienstverlening, worden overgeslagen.
+4. Bij een onbekend doosje tik je op **Aanvullen**. Zoek daarna onder **Zoek in het assortiment** op naam, ZI-, HPK- of RVG-nummer. Kies je een treffer, dan vult de app naam, ZI-nummer, RVG-nummer en verpakkingsgrootte voor je in. Vervallen artikelen staan onderaan.
+5. Tik op **Opslaan**. Vanaf dan herkent de app dit doosje.
+
+- Het assortiment blijft alleen op deze telefoon. Het zit niet in de back-up. Je eigen koppelingen zitten daar wel in.
+- Met een nieuw rapport vervang je het oude assortiment helemaal. Met **Assortiment wissen** haal je het weg.
+- Het rapport bevat gegevens uit de G-Standaard en interne notities. Deel het niet en zet het nergens online.
+
 ## 3. Tellen
 
 1. Open **Scannen** en tik op **Beginnen**. Er wordt een telling aangemaakt (of de lopende telling gebruikt) met een vak.

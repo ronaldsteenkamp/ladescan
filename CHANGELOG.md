@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- Import van het Pharmacom-rapport **Apotheek assortiment** of **Overzicht taxebestand** (tekstbestand). Een onbekend doosje zoek je daarna op naam, ZI-, HPK- of RVG-nummer en koppel je aan een ZI-nummer. De koppeling wordt onthouden. Hiervoor komt er in database-versie 3 de store `assortiment` bij.
 - Productimport in de achtergrond (Web Worker) met voortgang, importrapport (nieuw / gewijzigd / vervallen / ongeldige en dubbele GTIN's) en conflicten tussen import en handmatige wijzigingen.
 - Waarschuwing als de laatste productimport ouder is dan 45 dagen.
 - Scherm **Gegevens**: opslaggebruik, vaste opslag aanvragen, back-up maken en terugzetten (zonder API-token), oude foto's opruimen.

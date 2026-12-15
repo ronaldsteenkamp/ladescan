@@ -13,6 +13,7 @@ import { I, Kop, Melding, Rij, Schakelaar, Sectie } from './ds';
 import { ProductFormulier } from './product';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
+import { importeerRapportBestand, isPharmacomRapport, laatsteAssortiment, wisAssortiment } from '../lib/assortiment';
 
 const VELDNAAM: Record<string, string> = { naam: 'naam', zi: 'ZI', rvg: 'RVG', hpk: 'HPK', verpakking: 'verpakking', eenheid: 'eenheid' };
 
@@ -30,6 +31,8 @@ export function ProductenScherm() {
   const conflicten = useQuery(productConflicten, [], []);
   const [zoek, setZoek] = useState('');
   const [edit, setEdit] = useState<ProductInfo>();
+  const assortiment = useQuery(laatsteAssortiment, [], undefined);
+  const [assortimentMelding, setAssortimentMelding] = useState<string>();
 
   const onbekend = useQuery(
     async () => {
@@ -65,6 +68,9 @@ export function ProductenScherm() {
     input.value = '';
     if (!f) return;
     setResultaat(undefined);
+    setAssortimentMelding(undefined);
+    // Pharmacom-rapport (assortiment of taxe-overzicht) in plaats van een CSV? Dan als assortiment inlezen.
+    if (isPharmacomRapport(await f.slice(0, 4000).text())) return kiesRapport(f);
     setVoortgang({ klaar: 0, totaal: 0, fase: 'Bestand lezen…' });
     try {
       sessie.current ??= new ImportSessie();
@@ -73,6 +79,30 @@ export function ProductenScherm() {
       setKoppeling(a.koppeling);
     } catch (err) {
       meldFout('het lezen van het productbestand', err, { bewaard: false });
+    } finally {
+      setVoortgang(undefined);
+    }
+  }
+
+  async function kiesRapportBestand(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (f) await kiesRapport(f);
+  }
+
+  async function kiesRapport(f: File) {
+    setAssortimentMelding(undefined);
+    setVoortgang({ klaar: 0, totaal: 0, fase: 'Pharmacom-rapport lezen…' });
+    try {
+      const u = await importeerRapportBestand(f);
+      setAssortimentMelding(
+        `${u.artikelen.length} artikelen ingelezen uit “${f.name}”` +
+          (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
+          '. Zoek ze op naam bij een onbekend doosje.',
+      );
+    } catch (err) {
+      meldFout('het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
       setVoortgang(undefined);
     }
@@ -244,6 +274,44 @@ export function ProductenScherm() {
         {zoek.trim().length >= 2 && gevonden.length === 0 && (
           <div class="rij">
             <span class="rij-sub">Geen producten gevonden.</span>
+          </div>
+        )}
+      </Sectie>
+
+      <Sectie
+        titel="Pharmacom-assortiment"
+        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Blijft alleen op dit toestel."
+      >
+        {assortimentMelding && (
+          <Melding soort="info" role="status">
+            {assortimentMelding}
+          </Melding>
+        )}
+        <Rij
+          label={assortiment ? `${assortiment.aantal} artikelen` : 'Nog geen rapport ingelezen'}
+          sub={
+            assortiment ? (
+              <span class="mono">
+                {assortiment.bestand} · rapport {assortiment.rapportDatum ?? new Date(assortiment.datum).toLocaleDateString('nl-NL')}
+              </span>
+            ) : undefined
+          }
+        >
+          <label class={`knop-tekst bestand-knop ${voortgang ? 'uit' : ''}`}>
+            {assortiment ? 'Vervangen' : 'Rapport kiezen'}
+            <input
+              type="file"
+              accept=".txt,.lst,.prn,text/plain"
+              aria-label="Pharmacom-rapport kiezen"
+              onChange={kiesRapportBestand}
+              disabled={!!voortgang}
+              hidden
+            />
+          </label>
+        </Rij>
+        {assortiment && (
+          <div class="knoppen knoppen-tekst">
+            <TweeTikKnop class="knop-tekst gevaar" label="Assortiment wissen" bevestig="Wissen" onBevestig={wisAssortiment} />
           </div>
         )}
       </Sectie>
