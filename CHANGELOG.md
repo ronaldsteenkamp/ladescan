@@ -10,9 +10,14 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Toegevoegd
 
 - **Vergelijken met de voorraad in Pharmacom.** Lees het Pharmacom-rapport **Inventarisatie-overzicht** in bij Lades → Per product. Per product zie je de Pharmacom-stand en het verschil (telling min Pharmacom, in volle verpakkingen en los). "Op recept" staat ernaast en telt niet mee. Je kiest welke lokaties de telling dekt; de app stelt een keuze voor. Er is een filter **Verschil Pharmacom** en een lijst **In Pharmacom, niet geteld**. Koppelen gaat via het interne Pharmacom-nummer en het assortiment, anders via RVG + verpakking, anders via de exacte naam. De stand en het verschil kunnen mee in de CSV-export. Hiervoor komt er in database-versie 4 de store `inventarisatie` bij.
+- Scannen begint met een foto van de **voorkant van de lade**: de AI leest de letters en maakt de lade aan met vak 1. Overslaan kan met **Zelf kiezen**.
+- **Vak klaar** gaat door naar het volgende vak in dezelfde lade; **Lade klaar** vraagt om de voorkant van de volgende lade.
+- Elk vak krijgt minstens één vakfoto: heeft het vak er nog geen, dan maakt **Vak klaar** die eerst.
 
 ### Hersteld
 
+- De knoppen bij het fotograferen van een label lagen onder de scanbediening en waren niet aan te tikken.
+- De melding na het lezen van een label verdween meteen weer doordat het vak wisselde.
 - Kopieerknoppen in het overzicht (ZI-nummer, aantallen): de naam voor schermlezers bevat nu de zichtbare tekst (WCAG 2.5.3).
 
 ### Technisch

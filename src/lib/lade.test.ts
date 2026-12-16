@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vak } from './types';
-import { leesVakNaam, normLadeBereik, vakVoorLade } from './lade';
+import { leesVakNaam, normLadeBereik, vakVoorLade, volgendVakInLade } from './lade';
 
 const vak = (naam: string, gemaakt: number): Vak => ({ id: naam, tellingId: 't', naam, volgorde: gemaakt, gemaakt });
 
@@ -40,5 +40,21 @@ describe('vak bij de lade', () => {
   it('vaknaam lezen', () => {
     expect(leesVakNaam('Lade A–C – vak 12')).toEqual({ lade: 'A–C', nr: 12 });
     expect(leesVakNaam('Koelkast')).toBeUndefined();
+  });
+});
+
+describe('vak klaar: volgend vak in dezelfde lade', () => {
+  const v = (naam: string, id = naam): Vak => ({ id, tellingId: 't', naam, volgorde: 0, gemaakt: 0 });
+  const lijst = [v('Lade A–C – vak 1'), v('Lade A–C – vak 2'), v('Lade D–F – vak 1'), v('Vrij vak')];
+  it('volgende nummer in dezelfde lade, aan te maken', () => {
+    expect(volgendVakInLade(lijst, lijst[1])).toEqual({ naam: 'Lade A–C – vak 3', lade: 'A–C', bestaand: undefined });
+  });
+  it('bestaat het volgende vak al (terug naar vak 1 gegaan), dan dat vak', () => {
+    expect(volgendVakInLade(lijst, lijst[0])?.bestaand).toBe(lijst[1]);
+  });
+  it('andere lade telt niet mee; vrije naam of geen vak: zelf kiezen', () => {
+    expect(volgendVakInLade(lijst, lijst[2])).toMatchObject({ naam: 'Lade D–F – vak 2', bestaand: undefined });
+    expect(volgendVakInLade(lijst, lijst[3])).toBeUndefined();
+    expect(volgendVakInLade(lijst, undefined)).toBeUndefined();
   });
 });

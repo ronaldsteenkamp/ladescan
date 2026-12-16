@@ -1,6 +1,7 @@
 /** Gegevens van het scanscherm: zorgt dat er een telling en een vak is en leest vak, doosjes en producten. */
 import { useEffect } from 'preact/hooks';
 import { dozenInVak, nieuweTelling, tellingen, vakken } from '../../lib/counting';
+import { getDb } from '../../lib/db';
 import { getProduct, type ProductInfo } from '../../lib/products';
 import { getInstellingen, setInstellingen } from '../../lib/settings';
 import type { Doos, Vak } from '../../lib/types';
@@ -42,5 +43,8 @@ export function useScanGegevens(tellingId: string | undefined, vakId: string | u
     new Map(),
   );
 
-  return { tellingInfo, alleenLezen: !!tellingInfo?.afgerond, vak, vakDozen, producten };
+  /** bewaarde vakfoto's van dit vak (alleen als foto's bewaren aan staat) */
+  const fotoAantal = useQuery(async () => (vakId ? (await getDb()).countFromIndex('fotos', 'vak', vakId) : 0), [vakId], 0);
+
+  return { tellingInfo, alleenLezen: !!tellingInfo?.afgerond, vak, vakLijst, vakDozen, producten, fotoAantal };
 }

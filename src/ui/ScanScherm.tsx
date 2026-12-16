@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { registreerScan, verplaatsDoos, verwijderDoos, voegEanToe } from '../lib/counting';
+import { nieuwVak, registreerScan, verplaatsDoos, verwijderDoos, voegEanToe } from '../lib/counting';
+import { leesVakNaam, volgendVakInLade } from '../lib/lade';
 import { onDataChanged } from '../lib/db';
 import { termijnTekst, vervalStatus } from '../lib/expiry';
 import { boxKey, formatExpiry, parseCode, type Gs1Data } from '../lib/gs1';
@@ -10,7 +11,7 @@ import { signaal } from '../scan/feedback';
 import { tekenOverlay, type OverlayItem } from '../scan/overlay';
 import type { Detectie } from '../scan/scanner';
 import { useCamera } from '../scan/useCamera';
-import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, type EanStand } from '../scan/beslissing';
+import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, vorigVakNegeren, type EanStand } from '../scan/beslissing';
 import { vakTellers } from '../scan/vaktellers';
 import { codeInFoto, fotoKaders, fotoNummers, zonderCodeItems, type LaatsteFoto } from '../scan/vakfotoOverlay';
 import { foutTekst, logRegel, meldFout } from '../lib/fouten';
@@ -76,7 +77,11 @@ export function ScanScherm() {
   const tellingId = inst.actieveTellingId;
   const vakId = inst.actiefVakId;
 
-  const { tellingInfo, alleenLezen, vak, vakDozen, producten } = useScanGegevens(tellingId, vakId, () => setVakKiezen(true));
+  // geen vak in deze telling: eerst een foto van de voorkant van de lade (overslaan kan met "Zelf kiezen")
+  const { tellingInfo, alleenLezen, vak, vakLijst, vakDozen, producten, fotoAantal } = useScanGegevens(tellingId, vakId, () =>
+    setLabelModus(true),
+  );
+  const [wachtOpFoto, setWachtOpFoto] = useState(false);
 
   // ---- Scanlus -------------------------------------------------------------
   const st = useRef({
@@ -102,7 +107,15 @@ export function ScanScherm() {
     labelModus: false,
     alleenLezen: false,
     alTimer: undefined as number | undefined,
+    /** vakken waarvan in deze sessie een vakfoto is gemaakt */
+    fotoVakken: new Set<string>(),
+    /** na de vakfoto die nu wordt gemaakt: door naar het volgende vak of de volgende lade */
+    naFoto: undefined as 'vak' | 'lade' | undefined,
+    /** melding om te tonen zodra het nieuwe vak actief is */
+    meldingNaWissel: undefined as string | undefined,
     ongedaanTimer: undefined as number | undefined,
+    /** na een automatische vakwissel: het vorige vak, het beeld van dat moment en de codes die daarom worden genegeerd */
+    vorigVak: undefined as { id: string; ref: Uint8ClampedArray; sleutels: Set<string> } | undefined,
   });
   st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
@@ -115,8 +128,11 @@ export function ScanScherm() {
     st.current.bekend.clear();
     st.current.geanalyseerd.clear();
     st.current.foto = undefined;
+    st.current.naFoto = undefined;
+    setWachtOpFoto(false);
     setFoto(undefined);
-    setFotoMelding(undefined);
+    setFotoMelding(st.current.meldingNaWissel);
+    st.current.meldingNaWissel = undefined;
   }, [vakId]);
 
   async function product(gtin: string): Promise<ProductInfo> {
@@ -212,6 +228,13 @@ export function ScanScherm() {
         s.bekend.set(sleutel, u.doos.id);
         alGescand();
       } else if (u.soort === 'ander_vak') {
+        const vorig = s.vorigVak;
+        if (vorig && vorigVakNegeren(vorig.id, u.doos.vakId, s.meter.verschilMet(vorig.ref))) {
+          // telefoon hangt nog boven het vorige vak: niet vragen
+          s.bekend.set(sleutel, 'negeer');
+          vorig.sleutels.add(sleutel);
+          return;
+        }
         if (s.dialoogOpen) return; // na de huidige vraag opnieuw proberen
         s.dialoogOpen = s.vraagKomt = true; // meteen, zodat andere codes in hetzelfde beeld wachten
         s.bekend.set(sleutel, 'negeer'); // pas weer vragen na keuze/vakwissel
@@ -230,6 +253,12 @@ export function ScanScherm() {
   function verwerk(dets: Detectie[]) {
     const s = st.current;
     if (s.labelModus || s.alleenLezen) return;
+    // Telefoon verplaatst na een automatische vakwissel: codes uit het vorige vak weer gewoon behandelen
+    const vorig = s.vorigVak;
+    if (vorig && s.meter.verschilMet(vorig.ref) > ANDER_BEELD) {
+      for (const sl of vorig.sleutels) if (s.bekend.get(sl) === 'negeer') s.bekend.delete(sl);
+      s.vorigVak = undefined;
+    }
     const nu = performance.now();
     const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
     for (const det of dets) {
@@ -328,6 +357,7 @@ export function ScanScherm() {
       const lf: LaatsteFoto = { res, afb, ref };
       s.foto = lf;
       setFoto(lf);
+      s.fotoVakken.add(vid);
       setFotoMelding(res.melding);
       if (res.zonderCode.some((z) => !z.herkend) && getInstellingen().omdraaien) signaal('vraag');
     } catch (e) {
@@ -337,6 +367,11 @@ export function ScanScherm() {
       s.fotoBezig = false;
       s.laatsteFoto = performance.now();
       setFotoBezig(false);
+      // "Vak klaar" of "Lade klaar" wachtte op deze foto
+      const na = s.naFoto;
+      s.naFoto = undefined;
+      setWachtOpFoto(false);
+      if (na && s.fotoVakken.has(vid) && getInstellingen().actiefVakId === vid) void klaar(na);
     }
   }
 
@@ -438,13 +473,14 @@ export function ScanScherm() {
       const bm = await maakFoto(video, camRef.current.camera?.track);
       const u = await herkenVaklabel(bm, scanner, tid);
       if (u.ok) {
+        const tekst = u.lade
+          ? `Lade ${u.lade}: ${u.nieuw ? 'nieuw vak' : 'verder in'} ${u.vak.naam}`
+          : `${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`;
+        // bij een ander vak wist de vakwissel de melding; dan pas daarna tonen
+        if (u.vak.id !== getInstellingen().actiefVakId) st.current.meldingNaWissel = tekst;
+        else setFotoMelding(tekst);
         setInstellingen({ actiefVakId: u.vak.id });
         signaal('nieuw');
-        setFotoMelding(
-          u.lade
-            ? `Lade ${u.lade}: ${u.nieuw ? 'nieuw vak' : 'verder in'} ${u.vak.naam}`
-            : `${u.nieuw ? 'Nieuw vak' : 'Vak gekozen'}: ${u.vak.naam} (${u.bron === 'code' ? 'code op het label' : 'tekst op het label'})`,
-        );
         setLabelModus(false);
       } else {
         signaal('fout');
@@ -455,6 +491,44 @@ export function ScanScherm() {
       setFotoMelding('Het label lezen lukt nu niet. Probeer het opnieuw of kies het vak met de hand.');
     } finally {
       setLabelBezig(false);
+    }
+  }
+
+  /** "Vak klaar" / "Lade klaar": elk vak heeft eerst een vakfoto nodig; die wordt zo nodig nu gemaakt. */
+  function vakKlaar(na: 'vak' | 'lade') {
+    const s = st.current;
+    const heeftFoto = !!vakId && (s.fotoVakken.has(vakId) || fotoAantal > 0);
+    if (heeftFoto || alleenLezen || !camera || camFout) {
+      void klaar(na);
+      return;
+    }
+    s.naFoto = na;
+    s.nuFoto = true;
+    setWachtOpFoto(true);
+    setFotoMelding('Eerst een foto van dit vak…');
+  }
+
+  async function klaar(na: 'vak' | 'lade') {
+    if (na === 'lade') {
+      setFotoMelding(undefined);
+      setLabelModus(true);
+      return;
+    }
+    const tid = getInstellingen().actieveTellingId;
+    const v = volgendVakInLade(vakLijst, vak);
+    if (!v || !tid) {
+      setVakKiezen(true);
+      return;
+    }
+    try {
+      const doel = v.bestaand ?? (await nieuwVak(tid, v.naam));
+      const ref = st.current.meter.momentopname();
+      st.current.vorigVak = vakId && ref ? { id: vakId, ref, sleutels: new Set() } : undefined;
+      st.current.meldingNaWissel = `Verder met ${doel.naam}`;
+      setInstellingen({ actiefVakId: doel.id });
+      signaal('nieuw');
+    } catch (e) {
+      meldFout('het aanmaken van het volgende vak', e);
     }
   }
 
@@ -524,8 +598,19 @@ export function ScanScherm() {
           onOpnieuw={cam.opnieuw}
         />
 
-        {labelModus && <LabelModus bezig={labelBezig} onVastleggen={legLabelVast} onAnnuleer={() => setLabelModus(false)} />}
-        <div class="scan-onder">
+        {labelModus && (
+          <LabelModus
+            bezig={labelBezig}
+            onVastleggen={legLabelVast}
+            onZelfKiezen={() => {
+              setLabelModus(false);
+              setVakKiezen(true);
+            }}
+            onAnnuleer={vakId ? () => setLabelModus(false) : undefined}
+          />
+        )}
+        {/* tijdens de lademodus geen scanbediening eronder: die ligt toch niet aan te tikken onder de sluier */}
+        <div class="scan-onder" hidden={labelModus}>
           {eanVraag ? (
             <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />
           ) : eerste ? (
@@ -553,6 +638,10 @@ export function ScanScherm() {
               st.current.nuFoto = true;
             }}
             onVakKiezen={() => setVakKiezen(true)}
+            inLade={!!vak && !!leesVakNaam(vak.naam)}
+            onVakKlaar={() => vakKlaar('vak')}
+            onLadeKlaar={() => vakKlaar('lade')}
+            wachtOpFoto={wachtOpFoto}
             zaklamp={!!camera?.zaklamp}
             zaklampAan={zaklampAan}
             onZaklamp={zaklamp}

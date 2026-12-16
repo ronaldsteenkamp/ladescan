@@ -25,6 +25,7 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
 
   // 2. Vak scannen (zonder AI: doosjes tellen als vol)
   await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 

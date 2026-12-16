@@ -78,7 +78,7 @@ export async function zetCamerabeeld(page: Page, naam: string): Promise<void> {
 
 /**
  * Gemockte Worker: nummer 1 op een vakfoto heeft een elastiekje (aangebroken), de rest is vol;
- * een stripfoto heeft 7 gevulde kuipjes.
+ * een stripfoto heeft 7 gevulde kuipjes; op de ladevoorkant staat "A – C".
  */
 export async function nepWorker(page: Page): Promise<string[]> {
   const verzoeken: string[] = [];
@@ -102,6 +102,9 @@ export async function nepWorker(page: Page): Promise<string[]> {
       };
     } else if (vraag.taak === 'strips') {
       antwoord = { strips: [{ totaal_kuipjes: 10, gevuld: 7 }], los: 0, totaal_gevuld: 7, zekerheid: 0.95, opmerking: '' };
+    } else if (vraag.taak === 'label') {
+      // foto van de ladevoorkant: letters "A – C"
+      antwoord = { lade: 'A – C', vak: '', product: '', tekst: 'A – C', zekerheid: 0.9 };
     } else {
       antwoord = { lade: '', vak: '', product: '', tekst: '', zekerheid: 0.5 };
     }

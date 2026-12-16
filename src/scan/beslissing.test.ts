@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eanMoetVragen, moetVakfotoMaken, type EanStand } from './beslissing';
+import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, vorigVakNegeren, type EanStand } from './beslissing';
 
 describe('EAN "+1?" opnieuw vragen', () => {
   it('eerste keer: vragen; niet als er al een vraag open staat', () => {
@@ -39,5 +39,19 @@ describe('automatische vakfoto', () => {
   });
   it('fotoknop: altijd', () => {
     expect(moetVakfotoMaken({ ...basis, handmatig: true })).toBe(true);
+  });
+});
+
+describe('vorig vak negeren na automatische vakwissel', () => {
+  it('negeert codes uit het vorige vak zolang het beeld hetzelfde is', () => {
+    expect(vorigVakNegeren('v1', 'v1', 0)).toBe(true);
+    expect(vorigVakNegeren('v1', 'v1', ANDER_BEELD)).toBe(true);
+  });
+  it('vraagt weer zodra de telefoon is verplaatst', () => {
+    expect(vorigVakNegeren('v1', 'v1', ANDER_BEELD + 1)).toBe(false);
+  });
+  it('alleen voor het vorige vak, en alleen na een automatische wissel', () => {
+    expect(vorigVakNegeren('v1', 'v7', 0)).toBe(false);
+    expect(vorigVakNegeren(undefined, 'v1', 0)).toBe(false);
   });
 });

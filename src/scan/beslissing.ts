@@ -54,3 +54,12 @@ export function moetVakfotoMaken(i: VakfotoInvoer): boolean {
   if (nieuw && i.stilSinds !== undefined && stilMs >= 1000 && i.nu - i.laatsteFoto > 2500) return true;
   return i.nieuwBeeld && i.stilSinds !== undefined && stilMs >= 1500 && i.nu - i.laatsteFoto > 4000;
 }
+
+/**
+ * Na "Vak klaar" wisselt de app meteen naar het volgende vak, terwijl de telefoon vaak nog boven het vorige vak hangt.
+ * Codes uit dat vorige vak worden dan stil genegeerd (geen vraag "Al gescand in ander vak"), zolang het beeld
+ * nog ongeveer hetzelfde is als op het moment van wisselen. `verschil` = pixelverschil met de momentopname van toen.
+ */
+export function vorigVakNegeren(vorigVakId: string | undefined, vakVanDoos: string, verschil: number): boolean {
+  return !!vorigVakId && vorigVakId === vakVanDoos && verschil <= ANDER_BEELD;
+}
