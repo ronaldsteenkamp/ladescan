@@ -12,6 +12,7 @@ for (const scherm of SCHERMEN) {
     await page.goto(`#/${scherm}`);
     await page.waitForSelector('.tabbalk');
     if (scherm === 'scan') {
+      await page.getByRole('button', { name: 'Zelf kiezen' }).click();
       await page.getByRole('button', { name: 'Beginnen' }).click();
       await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
     }

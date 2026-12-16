@@ -29,7 +29,9 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await foto(page, '02-productimport-rapport');
 
   await page.goto('#/scan');
+  await expect(page.getByRole('button', { name: 'Voorkant fotograferen' })).toBeVisible();
   await foto(page, '03-scan-start');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(page.locator('.scan-teller')).toContainText('1 aangebr', { timeout: 30_000 });
   await foto(page, '04-scan-vak');
@@ -79,6 +81,7 @@ test('schermafbeeldingen assortiment', async ({ page }) => {
   await foto(page, '11-assortiment-ingelezen');
 
   await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 

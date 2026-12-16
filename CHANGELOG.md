@@ -5,6 +5,19 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## Nog niet uitgebracht
+
+### Toegevoegd
+
+- Scannen begint met een foto van de **voorkant van de lade**: de AI leest de letters en maakt de lade aan met vak 1. Overslaan kan met **Zelf kiezen**.
+- **Vak klaar** gaat door naar het volgende vak in dezelfde lade; **Lade klaar** vraagt om de voorkant van de volgende lade.
+- Elk vak krijgt minstens één vakfoto: heeft het vak er nog geen, dan maakt **Vak klaar** die eerst.
+
+### Hersteld
+
+- De knoppen bij het fotograferen van een label lagen onder de scanbediening en waren niet aan te tikken.
+- De melding na het lezen van een label verdween meteen weer doordat het vak wisselde.
+
 ## [0.2.0] – 2026-12-16
 
 ### Toegevoegd

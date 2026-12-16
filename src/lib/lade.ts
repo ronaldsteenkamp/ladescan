@@ -51,3 +51,18 @@ export function vakVoorLade(vakken: Vak[], lade: string, vakNr?: number): { best
   }
   return { naam: vakNaam(lade, 1) };
 }
+
+/**
+ * "Vak klaar": het volgende vak in dezelfde lade (vaknummer + 1). Bestaat dat al, dan dat vak; anders de naam om aan te maken.
+ * Geen ladevak (vrije naam): undefined, dan kiest de gebruiker zelf.
+ */
+export function volgendVakInLade(vakken: Vak[], huidig: Vak | undefined): { bestaand?: Vak; naam: string; lade: string } | undefined {
+  const info = huidig ? leesVakNaam(huidig.naam) : undefined;
+  if (!info) return undefined;
+  const nr = info.nr + 1;
+  const bestaand = vakken.find((v) => {
+    const x = leesVakNaam(v.naam);
+    return x?.lade.toLowerCase() === info.lade.toLowerCase() && x.nr === nr;
+  });
+  return { bestaand, naam: vakNaam(info.lade, nr), lade: info.lade };
+}

@@ -69,12 +69,13 @@ Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assor
 
 ## 3. Tellen
 
-1. Open **Scannen** en tik op **Beginnen**. Er wordt een telling aangemaakt (of de lopende telling gebruikt) met een vak.
+1. Open **Scannen**. De app vraagt eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
 2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader en het beeld licht kort op met een groene rand. Bovenaan zie je groot hoeveel doosjes in dit vak zijn geteld. Onderin staat de laatste scan; tik daarop voor de hele lijst. Verkeerd gescand? Tik binnen 8 seconden op **Ongedaan**.
-3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben.
-4. Klaar met het vak? Tik op **Vak klaar** onderin (of op de vaknaam bovenaan) en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
+3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben. Elk vak krijgt minstens één vakfoto.
+4. Klaar met het vak? Tik op **Vak klaar**. Heeft het vak nog geen foto, dan maakt de app die eerst (houd de telefoon stil boven het vak). Daarna ga je vanzelf door naar het **volgende vak in dezelfde lade** (vak 2, vak 3, …).
+5. Klaar met de hele lade? Tik op **Lade klaar**. De app vraagt dan om de voorkant van de volgende lade. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
-<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm voor het begin" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
+<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
 
 - **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Onderin verschijnt een kaart met de naam, de THT en het lot. Bij *THT binnen termijn* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
 - **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".

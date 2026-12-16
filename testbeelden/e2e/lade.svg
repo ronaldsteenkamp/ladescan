@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <!-- Verzonnen voorkant van een lade: alleen letters, geen codes -->
+  <rect width="1280" height="720" fill="#8a8f96"/>
+  <rect x="140" y="160" width="1000" height="400" rx="24" fill="#e9e6df" stroke="#55585c" stroke-width="8"/>
+  <rect x="520" y="400" width="240" height="60" rx="30" fill="#55585c"/>
+  <rect x="470" y="220" width="340" height="130" fill="#ffffff" stroke="#222" stroke-width="4"/>
+  <text x="640" y="315" font-family="Arial, sans-serif" font-size="96" font-weight="bold" text-anchor="middle" fill="#111">A – C</text>
+</svg>

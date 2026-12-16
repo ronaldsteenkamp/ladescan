@@ -7,6 +7,12 @@ export function ScanBediening(props: {
   heeftVak: boolean;
   onVakfoto: () => void;
   onVakKiezen: () => void;
+  /** het vak hoort bij een lade ("Lade A–C – vak 2"): "Vak klaar" gaat naar het volgende vak, "Lade klaar" naar de volgende lade */
+  inLade?: boolean;
+  onVakKlaar?: () => void;
+  onLadeKlaar?: () => void;
+  /** er wordt eerst nog een vakfoto gemaakt */
+  wachtOpFoto?: boolean;
   zaklamp: boolean;
   zaklampAan: boolean;
   onZaklamp: () => void;
@@ -21,15 +27,28 @@ export function ScanBediening(props: {
       >
         <I als={CameraIc} maat={24} />
       </button>
-      <button class="knop scan-klaar" onClick={props.onVakKiezen}>
-        {props.heeftVak ? (
-          <>
-            Vak klaar <I als={ArrowRight} />
-          </>
-        ) : (
-          'Vak kiezen'
+      <div class="scan-klaar-groep">
+        {props.inLade && props.onLadeKlaar && (
+          <button class="knop-tweede scan-lade-klaar" onClick={props.onLadeKlaar} disabled={props.wachtOpFoto}>
+            Lade klaar
+          </button>
         )}
-      </button>
+        <button
+          class="knop scan-klaar"
+          onClick={props.heeftVak && props.onVakKlaar ? props.onVakKlaar : props.onVakKiezen}
+          disabled={props.wachtOpFoto}
+        >
+          {props.wachtOpFoto ? (
+            'Foto maken…'
+          ) : props.heeftVak ? (
+            <>
+              Vak klaar <I als={ArrowRight} />
+            </>
+          ) : (
+            'Vak kiezen'
+          )}
+        </button>
+      </div>
       {props.zaklamp && (
         <button
           class={`scan-knop scan-knop-groot ${props.zaklampAan ? 'aan' : ''}`}

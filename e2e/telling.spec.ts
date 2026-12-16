@@ -68,6 +68,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // 2. Telling starten en vak 1 scannen
   await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   const teller = page.locator('.scan-teller');
   await expect(teller).toContainText('2 doosjes', { timeout: 30_000 });

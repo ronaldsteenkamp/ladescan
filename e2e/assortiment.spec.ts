@@ -41,6 +41,7 @@ test('onbekend doosje koppelen aan het assortiment', async ({ page }) => {
 
   // 2. Scannen zonder productlijst: de doosjes zijn onbekend
   await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 
