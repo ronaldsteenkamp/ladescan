@@ -56,6 +56,12 @@ export const MIGRATIES: Migratie[] = [
       db.createObjectStore('assortiment', { keyPath: 'zi' }).createIndex('hpk', 'hpk');
     },
   },
+  {
+    omschrijving: 'v4: voorraadstand uit een Pharmacom-inventarisatie-overzicht (vergelijken met de telling)',
+    stap(db) {
+      db.createObjectStore('inventarisatie', { keyPath: ['lokatie', 'intnr'] }).createIndex('intnr', 'intnr');
+    },
+  },
 ];
 
 export const DB_VERSIE = MIGRATIES.length;

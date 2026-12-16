@@ -134,13 +134,10 @@ export function Kopieer(props: { waarde: string; label: string; class?: string; 
     t.current = window.setTimeout(() => setStaat('rust'), 1600);
   }
   return (
-    <button
-      type="button"
-      class={`kopieer ${props.class ?? ''} ${staat !== 'rust' ? 'kopieer-' + staat : ''}`}
-      onClick={klik}
-      aria-label={`${props.label} kopiëren`}
-    >
+    <button type="button" class={`kopieer ${props.class ?? ''} ${staat !== 'rust' ? 'kopieer-' + staat : ''}`} onClick={klik}>
+      {/* naam = zichtbare tekst + uitleg (WCAG 2.5.3: de zichtbare tekst moet in de naam staan) */}
       <span class="kopieer-waarde">{props.children}</span>
+      <span class="sr-only"> ({props.label}) kopiëren</span>
       <span class="kopieer-teken">
         <I als={staat === 'ok' ? Check : Copy} maat={14} />
       </span>

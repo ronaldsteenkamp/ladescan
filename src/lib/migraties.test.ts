@@ -39,6 +39,7 @@ describe('databasemigraties', () => {
       'assortiment',
       'dozen',
       'fotos',
+      'inventarisatie',
       'meta',
       'productEdits',
       'producten',
@@ -98,6 +99,25 @@ describe('databasemigraties', () => {
     expect(await nu.get('meta', 'laatsteBackup')).toMatchObject({ waarde: 7 });
     await nu.put('assortiment', { zi: '90000011', hpk: '91000011', naam: 'TESTAMOL' });
     expect(await nu.getAllFromIndex('assortiment', 'hpk', '91000011')).toHaveLength(1);
+    nu.close();
+  });
+
+  it('v3 → v4: gegevens blijven, inventarisatie-store komt erbij', async () => {
+    const naam = nieuweNaam();
+    const v3 = await openOp(naam, 3);
+    expect(v3.objectStoreNames.contains('inventarisatie')).toBe(false);
+    await v3.put('tellingen', { id: 't1', naam: 'Telling', gemaakt: 1 });
+    await v3.put('assortiment', { zi: '90000011', naam: 'TESTAMOL', intnr: 'T0001' });
+    v3.close();
+
+    const nu = await openLadescanDb(naam);
+    expect(nu.version).toBe(DB_VERSIE);
+    expect(await nu.get('tellingen', 't1')).toMatchObject({ naam: 'Telling' });
+    expect(await nu.get('assortiment', '90000011')).toMatchObject({ intnr: 'T0001' });
+    const regel = { lokatie: 'LK', intnr: 'T0001', naam: 'TESTAMOL', vol: 1, los: 0, opRecept: 0, minVoorraad: 0 };
+    await nu.put('inventarisatie', regel);
+    expect(await nu.get('inventarisatie', ['LK', 'T0001'])).toEqual(regel);
+    expect(await nu.getAllFromIndex('inventarisatie', 'intnr', 'T0001')).toHaveLength(1);
     nu.close();
   });
 

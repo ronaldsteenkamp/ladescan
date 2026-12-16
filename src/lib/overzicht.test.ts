@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doosjesCsv, maakOverzicht, pharmacomInvoer, overzichtCsv, vergelijkMetVoorraad, verwerktStand } from './overzicht';
+import { doosjesCsv, maakOverzicht, pharmacomInvoer, overzichtCsv, verwerktStand } from './overzicht';
 import type { ProductInfo } from './products';
 import type { Doos, Vak } from './types';
 
@@ -77,10 +77,6 @@ describe('overzicht per ZI', () => {
       V,
     )[0];
     expect(twee).toMatchObject({ vol: 0, stuksAangebroken: 40, invoerVerp: 1, invoerLos: 10, totaal: 40 });
-  });
-  it('fase 2: verschil met Pharmacom', () => {
-    const v = vergelijkMetVoorraad(r, [{ importId: 'i', zi: '11111111', aantal: 80 }]);
-    expect(v.find((x) => x.zi === '11111111')).toMatchObject({ pharmacom: 80, verschil: -8 });
   });
   it('CSV met scheidingsteken en aanhalingstekens', () => {
     const csv = overzichtCsv(r, ['zi', 'naam', 'vol', 'stuks_aangebroken'], ';');

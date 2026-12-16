@@ -9,6 +9,8 @@ tsconfig.tsbuildinfo
 
 # Taxe-/G-Standaard-exports vallen onder de Z-Index-licentie: NOOIT committen, ook niet als fixture
 taxe-voorbeeld/
+# Pharmacom-rapporten (inventarisatie, assortiment) van de apotheek: NOOIT committen
+pharmacom-voorbeeld/
 taxe*/
 *.taxe
 coverage

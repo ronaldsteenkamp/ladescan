@@ -299,7 +299,15 @@ export function InstellingenScherm() {
         </Sectie>
         <Sectie titel="Kolommen in het overzicht" voet="Puntkomma past bij Nederlandse Excel.">
           {KOLOMMEN.map((k) => (
-            <Rij key={k.id} label={k.titel} sub={k.id === 'pharmacom' || k.id === 'verschil' ? 'Fase 2' : undefined}>
+            <Rij
+              key={k.id}
+              label={k.titel}
+              sub={
+                ['pharmacom', 'pharmacom_los', 'op_recept', 'verschil'].includes(k.id)
+                  ? 'Alleen met een ingelezen inventarisatie'
+                  : undefined
+              }
+            >
               <Schakelaar
                 label={k.titel}
                 aan={s.exportKolommen.includes(k.id)}
