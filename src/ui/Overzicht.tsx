@@ -1,18 +1,21 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { ChevronDown, Download, Search, Share2, Table2 } from 'lucide-preact';
+import { Check, ChevronDown, Clock, Download, Search, Share2, Table2 } from 'lucide-preact';
 import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
+import { formatExpiry } from '../lib/gs1';
 import { doosjesCsv, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { Sheet, useVerval } from './common';
-import { Aantal, I, Kopieer, Leeg, Rij, Sectie, StatusIcoon, Tabs, Verval } from './ds';
+import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Sectie, StatusLabel, Verval } from './ds';
 import { DoosRegel } from './product';
 
-type Filter = 'te_doen' | 'open' | 'alles';
+export type Filter = 'te_doen' | 'tht' | 'aangebroken' | 'open' | 'alles';
+
+const RANG: Record<VervalStatus, number> = { verlopen: 0, binnenkort: 1, ok: 2, onbekend: 2 };
 
 /** Overzicht per ZI-nummer: kopiëren naar Pharmacom, afvinken als verwerkt. */
 export function Overzicht(props: {
@@ -21,30 +24,50 @@ export function Overzicht(props: {
   vakken: Vak[];
   producten: Map<string, ProductInfo>;
   onProduct: (p: ProductInfo) => void;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
 }) {
   const verval = useVerval();
-  const [filter, setFilter] = useState<Filter>('te_doen');
+  const { filter, onFilter: setFilter } = props;
   const [zoek, setZoek] = useState('');
   const [open, setOpen] = useState<string>();
   const regels = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
 
   const teDoen = regels.filter((r) => !r.verwerkt || r.gewijzigd);
   const metOpen = regels.filter((r) => r.aantalOpen > 0);
+  const rang = (r: ProductRegel) => RANG[verval(r.vroegsteVervaldatum)];
+  const metTht = regels.filter((r) => rang(r) < 2);
+  const metAangebroken = regels.filter((r) => r.aangebroken > 0);
+  // THT-overzicht: losse doosjes over alle vakken, vroegste THT eerst
+  const naamVan = (d: Doos) => (d.gtin && props.producten.get(d.gtin)?.naam) || d.gelezen?.naam || 'Onbekend product';
+  const vakNaam = new Map(props.vakken.map((v) => [v.id, v.naam]));
+  const thtDozen = props.dozen
+    .filter((d) => RANG[verval(d.expiry)] < 2)
+    .sort((a, b) => (a.expiry ?? '').localeCompare(b.expiry ?? '') || naamVan(a).localeCompare(naamVan(b), 'nl'));
+  const lijst = { te_doen: teDoen, tht: metTht, aangebroken: metAangebroken, open: metOpen, alles: regels }[filter];
   const z = zoek.trim().toLowerCase();
-  const zichtbaar = (filter === 'te_doen' ? teDoen : filter === 'open' ? metOpen : regels).filter(
-    (r) => !z || r.naam.toLowerCase().includes(z) || r.zi?.includes(z) || r.rvg?.toLowerCase().includes(z),
-  );
+  // eerst verlopen, dan THT binnen termijn, dan alfabetisch (THT-filter: op datum, vroegste eerst)
+  const zichtbaar = lijst
+    .filter((r) => !z || r.naam.toLowerCase().includes(z) || r.zi?.includes(z) || r.rvg?.toLowerCase().includes(z))
+    .sort(
+      (a, b) =>
+        rang(a) - rang(b) ||
+        (filter === 'tht' ? (a.vroegsteVervaldatum ?? '').localeCompare(b.vroegsteVervaldatum ?? '') : 0) ||
+        a.naam.localeCompare(b.naam, 'nl'),
+    );
 
   return (
     <div class="overzicht">
-      <Tabs
+      <Chips
         label="Filter"
         waarde={filter}
         onKies={setFilter}
         opties={[
-          ['te_doen', 'Te verwerken', teDoen.length],
-          ['open', 'Open punten', metOpen.length],
-          ['alles', 'Alles', regels.length],
+          { id: 'te_doen', tekst: 'Te verwerken', n: teDoen.length },
+          { id: 'tht', tekst: 'THT', n: thtDozen.length, icoon: Clock, soort: 'binnenkort' },
+          { id: 'aangebroken', tekst: 'Aangebroken', n: metAangebroken.length, icoon: Elastiek },
+          { id: 'open', tekst: 'Open punten', n: metOpen.length },
+          { id: 'alles', tekst: 'Alles', n: regels.length },
         ]}
       />
       <label class="zoekveld">
@@ -58,7 +81,21 @@ export function Overzicht(props: {
         />
       </label>
 
-      {zichtbaar.length > 0 && (
+      {filter === 'tht' && (
+        <ThtLijst
+          dozen={thtDozen.filter(
+            (d) => !z || naamVan(d).toLowerCase().includes(z) || d.lot?.toLowerCase().includes(z) || d.gtin?.includes(z),
+          )}
+          naamVan={naamVan}
+          vakNaam={vakNaam}
+          verval={verval}
+          onDoos={(d) => {
+            const p = d.gtin ? props.producten.get(d.gtin) : undefined;
+            if (p) props.onProduct(p);
+          }}
+        />
+      )}
+      {filter !== 'tht' && zichtbaar.length > 0 && (
         <ul class="prod-lijst">
           {zichtbaar.map((r) => (
             <ProductRij
@@ -74,7 +111,7 @@ export function Overzicht(props: {
           ))}
         </ul>
       )}
-      {zichtbaar.length === 0 && (
+      {filter !== 'tht' && zichtbaar.length === 0 && (
         <Leeg>
           {z
             ? 'Geen producten gevonden.'
@@ -82,10 +119,67 @@ export function Overzicht(props: {
               ? 'Alles is verwerkt in Pharmacom.'
               : filter === 'open'
                 ? 'Geen open punten.'
-                : 'Nog geen doosjes gescand.'}
+                : filter === 'aangebroken'
+                  ? 'Geen aangebroken doosjes.'
+                  : 'Nog geen doosjes gescand.'}
         </Leeg>
       )}
     </div>
+  );
+}
+
+/** THT-overzicht over alle vakken: per doosje de THT groot, met lot en vak; eerst verlopen, dan binnen termijn. */
+function ThtLijst(props: {
+  dozen: Doos[];
+  naamVan: (d: Doos) => string;
+  vakNaam: Map<string, string>;
+  verval: (e?: string) => VervalStatus;
+  onDoos: (d: Doos) => void;
+}) {
+  if (!props.dozen.length) return <Leeg>Geen doosjes met THT binnen de termijn.</Leeg>;
+  const groepen: [VervalStatus, string][] = [
+    ['verlopen', 'Verlopen'],
+    ['binnenkort', 'THT binnen termijn'],
+  ];
+  return (
+    <>
+      {groepen.map(([soort, titel]) => {
+        const lijst = props.dozen.filter((d) => props.verval(d.expiry) === soort);
+        if (!lijst.length) return null;
+        return (
+          <Sectie
+            key={soort}
+            titel={
+              <>
+                {titel} <span class="mono tht-aantal">{lijst.length}</span>
+              </>
+            }
+          >
+            <ul class="tht-lijst">
+              {lijst.map((d) => (
+                <li key={d.id}>
+                  <button type="button" class={`tht-rij tht-${soort}`} onClick={() => props.onDoos(d)}>
+                    <span class="tht-datum mono">{formatExpiry(d.expiry)}</span>
+                    <span class="tht-midden">
+                      <span class="tht-naam naam-2">{props.naamVan(d)}</span>
+                      <span class="tht-sub">
+                        {props.vakNaam.get(d.vakId) ?? 'Onbekend vak'}
+                        {d.lot && (
+                          <>
+                            {' · lot '}
+                            <span class="mono">{d.lot}</span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Sectie>
+        );
+      })}
+    </>
   );
 }
 
@@ -115,15 +209,28 @@ export function ProductRij(props: {
         />
         <div class="prod-links">
           <button type="button" class="prod-naam" onClick={props.onOpen} aria-expanded={props.open}>
-            <span class="prod-naam-tekst">{r.naam}</span>{' '}
-            <span class="prod-iconen">
-              {(vs === 'verlopen' || vs === 'binnenkort') && <StatusIcoon s={vs} />}
-              {r.aangebroken > 0 && <StatusIcoon s="aangebroken" titel={`${r.aangebroken} aangebroken`} />}
-              {r.open.twijfel > 0 && <StatusIcoon s="twijfel" titel={`${r.open.twijfel} twijfel`} />}
-              {r.open.zonderCode > 0 && <StatusIcoon s="zonder_code" titel={`${r.open.zonderCode} zonder code`} />}
-              <I als={ChevronDown} maat={16} class={`prod-pijl ${props.open ? 'draai' : ''}`} />
-            </span>
+            <span class="prod-naam-tekst">{r.naam}</span>
+            <I als={ChevronDown} maat={16} class={`prod-pijl ${props.open ? 'draai' : ''}`} />
           </button>
+          {(vs === 'verlopen' || vs === 'binnenkort' || r.aangebroken > 0) && (
+            <span class="prod-labels">
+              {vs === 'verlopen' && (
+                <StatusLabel s="verlopen">
+                  Verlopen <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                </StatusLabel>
+              )}
+              {vs === 'binnenkort' && (
+                <StatusLabel s="binnenkort">
+                  THT <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                </StatusLabel>
+              )}
+              {r.aangebroken > 0 && (
+                <StatusLabel s="aangebroken">
+                  <span class="mono">{r.aangebroken}</span> aangebr.
+                </StatusLabel>
+              )}
+            </span>
+          )}
           <div class="prod-codes">
             {r.zi ? (
               <Kopieer waarde={r.zi} label={`ZI-nummer ${r.zi}`}>
@@ -254,40 +361,109 @@ export function ExportSheet(props: {
     setMelding(ok ? 'Gekopieerd. Plak het overzicht in Excel.' : 'Kopiëren lukt niet in deze browser. Gebruik de CSV.');
   }
   const scheiding = inst.exportScheiding === ';' ? 'puntkomma' : inst.exportScheiding === ',' ? 'komma' : 'tab';
+  const metOpen = regels.filter((r) => r.aantalOpen > 0);
+  const voorbeeld = regels.slice(0, 5);
+  const delen = kanDelen(csvBestand('', 'x.csv'));
 
   return (
     <Sheet titel="Exporteren" sub={`${regels.length} producten · ${props.dozen.length} doosjes`} onSluit={props.onSluit}>
-      <Sectie
-        voet={
-          <>
-            Scheidingsteken: {scheiding}. Kolommen en scheidingsteken stel je in bij <a href="#/instellingen">Instellingen</a>.
-          </>
-        }
-      >
-        <Rij
-          label="Overzicht per product"
-          sub="CSV, zoals in Pharmacom in te voeren"
-          onKlik={() => void exporteer('overzicht', 'download')}
-        >
-          <I als={Download} />
-        </Rij>
-        <Rij label="Alle doosjes" sub="CSV met lot, serienummer en vervaldatum" onKlik={() => void exporteer('doosjes', 'download')}>
-          <I als={Download} />
-        </Rij>
-        <Rij label="Kopiëren voor Excel" sub="Overzicht als tabel op het klembord" onKlik={() => void kopieerTabel()}>
-          <I als={Table2} />
-        </Rij>
-        {kanDelen(csvBestand('', 'x.csv')) && (
-          <Rij label="Delen" sub="Overzicht via mail of een andere app" onKlik={() => void exporteer('overzicht', 'delen')}>
-            <I als={Share2} />
+      <ol class="export-stappen">
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">1</span> Controleren
+          </h3>
+          {metOpen.length === 0 ? (
+            <p class="export-ok">
+              <I als={Check} maat={18} /> Geen open punten.
+            </p>
+          ) : (
+            <p class="export-tekst">
+              <span class="tekst-binnenkort">
+                {metOpen.length} {metOpen.length === 1 ? 'product heeft' : 'producten hebben'} nog open punten
+              </span>{' '}
+              (te tellen, twijfel, zonder code). Je kunt toch exporteren; die regels zijn dan nog niet compleet.{' '}
+              <a href="#/controleren" onClick={props.onSluit}>
+                Naar Waarschuwingen
+              </a>
+            </p>
+          )}
+        </li>
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">2</span> Voorbeeld
+          </h3>
+          <table class="export-voorbeeld">
+            <thead>
+              <tr>
+                <th>ZI</th>
+                <th>Product</th>
+                <th class="getal">verp.</th>
+                <th class="getal">los</th>
+                <th>
+                  <span class="sr-only">Kopiëren</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {voorbeeld.map((r) => (
+                <tr key={r.sleutel}>
+                  <td class="mono">{r.zi ?? '—'}</td>
+                  <td class="export-naam">{r.naam}</td>
+                  <td class="mono getal">{r.invoerVerp}</td>
+                  <td class="mono getal">{r.invoerLos}</td>
+                  <td>
+                    <Kopieer waarde={[r.zi ?? '', r.invoerVerp, r.invoerLos].join('\t')} label={`regel ${r.naam}`} class="export-kopieer">
+                      {''}
+                    </Kopieer>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {regels.length > voorbeeld.length && (
+            <p class="hint">
+              + {regels.length - voorbeeld.length} {regels.length - voorbeeld.length === 1 ? 'product' : 'producten'} meer
+            </p>
+          )}
+        </li>
+        <li class="export-stap">
+          <h3 class="export-kop">
+            <span class="export-nr">3</span> Downloaden
+          </h3>
+          <div class="knoppen">
+            <button class="knop" onClick={() => void exporteer('overzicht', 'download')}>
+              <I als={Download} /> CSV downloaden
+            </button>
+            <button class="knop-tweede" onClick={() => void kopieerTabel()}>
+              <I als={Table2} /> Kopiëren voor Excel
+            </button>
+          </div>
+          {melding && (
+            <p class="hint" role="status">
+              {melding}
+            </p>
+          )}
+          <p class="hint export-voet">
+            Scheidingsteken: {scheiding}. Kolommen en scheidingsteken stel je in bij <a href="#/instellingen">Instellingen</a> →
+            Geavanceerd.
+          </p>
+        </li>
+      </ol>
+      <details class="geavanceerd export-meer">
+        <summary>
+          Meer opties <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />
+        </summary>
+        <Sectie>
+          <Rij label="Alle doosjes" sub="CSV met lot, serienummer en vervaldatum" onKlik={() => void exporteer('doosjes', 'download')}>
+            <I als={Download} />
           </Rij>
-        )}
-      </Sectie>
-      {melding && (
-        <p class="hint" role="status">
-          {melding}
-        </p>
-      )}
+          {delen && (
+            <Rij label="Delen" sub="Overzicht via mail of een andere app" onKlik={() => void exporteer('overzicht', 'delen')}>
+              <I als={Share2} />
+            </Rij>
+          )}
+        </Sectie>
+      </details>
     </Sheet>
   );
 }

@@ -39,9 +39,9 @@ jobs:
       - run: npm run build
       - name: Geen geheimen of taxe-gegevens in repo en build
         run: npm run controleer:geheimen
-      - uses: actions/upload-artifact@v5
+      # Pages-pakket hier al maken: deploy-pages vindt een pakket dat in dezelfde job is geüpload niet
+      - uses: actions/upload-pages-artifact@v5
         with:
-          name: dist
           path: dist
           retention-days: 7
 
@@ -75,6 +75,7 @@ jobs:
     permissions:
       pages: write
       id-token: write
+      actions: read # Pages-pakket uit de controle-job ophalen
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -82,12 +83,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v5
-        with:
-          name: dist
-          path: dist
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
       - id: deployment
         uses: actions/deploy-pages@v5

@@ -18,11 +18,11 @@ import { alleProducten, type ProductInfo } from '../lib/products';
 import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
-import { I, Kop, Leeg, Melding, Sectie, Segment, StatusIcoon } from './ds';
+import { I, Kop, Leeg, Melding, Sectie, Segment, StatusLabel } from './ds';
 import { DoosRegel, ProductFormulier } from './product';
-import { ExportSheet, Overzicht } from './Overzicht';
+import { ExportSheet, Overzicht, type Filter } from './Overzicht';
 
-/** Tab "Overzicht": de actieve telling per product of per vak, en alle tellingen. */
+/** Tab "Lades" (route overzicht): de actieve telling per product of per vak, en alle tellingen. */
 export function TellingScherm(props: { naarScan: () => void }) {
   const inst = useInstellingen();
   const lijst = useQuery(tellingen, [], [] as Telling[]);
@@ -39,6 +39,11 @@ export function TellingScherm(props: { naarScan: () => void }) {
   const backup = useQuery(backupNodig, [], { nodig: false });
   const wachtrij = useQuery(wachtrijLengte, [], 0);
   const afgerond = !!telling?.afgerond;
+  const [filter, setFilter] = useState<Filter>('te_doen');
+  const toonTht = () => {
+    setWeergave('overzicht');
+    setFilter('tht');
+  };
 
   async function nieuw() {
     const t = await nieuweTelling(vandaagNaam());
@@ -57,30 +62,46 @@ export function TellingScherm(props: { naarScan: () => void }) {
   for (const d of dozen) if (d.gtin && !metOnbekend.has(d.gtin)) metOnbekend.set(d.gtin, productVan(d)!);
 
   const waarschuwing = (ds: Doos[]) => ds.filter((d) => ['verlopen', 'binnenkort'].includes(verval(d.expiry))).length;
+  const actiefVak = vk.find((v) => v.id === inst.actiefVakId);
+  /** de ene primaire actie onderin: scannen (leeg of per vak) of exporteren (per product) */
+  const balk = !telling
+    ? undefined
+    : !afgerond && (dozen.length === 0 || weergave === 'vakken')
+      ? 'scan'
+      : dozen.length > 0 && weergave === 'overzicht'
+        ? 'export'
+        : undefined;
+  const tijdTekst = (t: number) => {
+    const d = new Date(t);
+    const vandaag = d.toDateString() === new Date().toDateString();
+    return vandaag
+      ? d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  };
   const nVerlopen = dozen.filter((d) => verval(d.expiry) === 'verlopen').length;
   const nBinnenkort = dozen.filter((d) => verval(d.expiry) === 'binnenkort').length;
   const meta = (
     <span class="getallen">
       {vk.length} {vk.length === 1 ? 'vak' : 'vakken'} · {dozen.length} doosjes
+      {(nVerlopen > 0 || nBinnenkort > 0) && <> · </>}
       {nVerlopen > 0 && (
-        <>
-          {' '}
-          · <span class="tekst-verlopen">{nVerlopen} verlopen</span>
-        </>
+        <button type="button" class="kop-link tekst-verlopen" onClick={toonTht}>
+          {nVerlopen} verlopen
+        </button>
       )}
+      {nVerlopen > 0 && nBinnenkort > 0 && <> · </>}
       {nBinnenkort > 0 && (
-        <>
-          {' '}
-          · <span class="tekst-binnenkort">{nBinnenkort} bijna verlopen</span>
-        </>
+        <button type="button" class="kop-link tekst-binnenkort" onClick={toonTht}>
+          {nBinnenkort} THT binnen termijn
+        </button>
       )}
     </span>
   );
 
   return (
-    <div class={`page ${telling && dozen.length ? 'met-actiebalk' : ''}`}>
+    <div class={`page ${balk ? 'met-actiebalk' : ''}`}>
       <Kop
-        titel={telling?.naam ?? 'Overzicht'}
+        titel={telling?.naam ?? 'Lades'}
         meta={telling ? meta : undefined}
         actie={
           telling && (
@@ -139,7 +160,9 @@ export function TellingScherm(props: { naarScan: () => void }) {
         </Melding>
       )}
 
-      {telling && (
+      {telling && dozen.length === 0 && !afgerond && <Leeg>Nog niets gescand in deze telling.</Leeg>}
+
+      {telling && dozen.length > 0 && (
         <Segment
           label="Weergave"
           class="segment-breed"
@@ -152,11 +175,20 @@ export function TellingScherm(props: { naarScan: () => void }) {
         />
       )}
 
-      {telling && weergave === 'overzicht' && (
-        <Overzicht telling={telling} dozen={dozen} vakken={vk} producten={metOnbekend} onProduct={setEdit} />
+      {telling && dozen.length > 0 && weergave === 'overzicht' && (
+        <Overzicht
+          telling={telling}
+          dozen={dozen}
+          vakken={vk}
+          producten={metOnbekend}
+          onProduct={setEdit}
+          filter={filter}
+          onFilter={setFilter}
+        />
       )}
 
       {telling &&
+        dozen.length > 0 &&
         weergave === 'vakken' &&
         (vk.length === 0 ? (
           <Leeg
@@ -173,19 +205,28 @@ export function TellingScherm(props: { naarScan: () => void }) {
             {vk.map((v) => {
               const inVak = dozen.filter((d) => d.vakId === v.id);
               const w = waarschuwing(inVak);
+              const wVerlopen = inVak.some((d) => verval(d.expiry) === 'verlopen');
+              const aangebr = inVak.filter((d) => d.status === 'aangebroken').length;
+              const laatsteScan = inVak.reduce((m, d) => Math.max(m, d.gescand), 0);
               const isOpen = open === v.id;
               return (
                 <li key={v.id} class={`vak ${v.id === inst.actiefVakId ? 'actief' : ''} ${isOpen ? 'open' : ''}`}>
                   <button type="button" class="vak-rij" onClick={() => setOpen(isOpen ? undefined : v.id)} aria-expanded={isOpen}>
-                    <span class="vak-naam">
-                      {v.naam}
-                      {v.id === inst.actiefVakId && <span class="vak-actief">actief</span>}
+                    <span class="vak-tekst">
+                      <span class="vak-naam">
+                        {v.naam}
+                        {v.id === inst.actiefVakId && <span class="vak-actief">actief</span>}
+                      </span>
+                      <span class="vak-sub">
+                        {inVak.length - aangebr} vol
+                        {aangebr > 0 && ` · ${aangebr} aangebr.`}
+                        {laatsteScan > 0 && ` · ${tijdTekst(laatsteScan)}`}
+                      </span>
                     </span>
                     {w > 0 && (
-                      <span class="vak-waarsch">
-                        <StatusIcoon s="binnenkort" titel={`${w} met vervaldatumwaarschuwing`} />
-                        <span class="mono">{w}</span>
-                      </span>
+                      <StatusLabel s={wVerlopen ? 'verlopen' : 'binnenkort'}>
+                        <span class="mono">{w}</span> THT
+                      </StatusLabel>
                     )}
                     <span class="aantal-n">{inVak.length}</span>
                     <I als={ChevronDown} maat={16} class={`prod-pijl ${isOpen ? 'draai' : ''}`} />
@@ -257,11 +298,17 @@ export function TellingScherm(props: { naarScan: () => void }) {
         </Sectie>
       )}
 
-      {telling && dozen.length > 0 && (
+      {balk && (
         <div class="actiebalk">
-          <button class="knop" onClick={() => setExporteren(true)}>
-            Exporteren
-          </button>
+          {balk === 'scan' ? (
+            <button class="knop" onClick={props.naarScan}>
+              {dozen.length === 0 ? 'Lade scannen' : `Verder scannen in ${actiefVak?.naam ?? 'een nieuw vak'}`}
+            </button>
+          ) : (
+            <button class="knop" onClick={() => setExporteren(true)}>
+              Exporteren
+            </button>
+          )}
         </div>
       )}
       {exporteren && telling && (

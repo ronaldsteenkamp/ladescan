@@ -22,7 +22,7 @@ export function aantalTeControleren(dozen: Doos[]): number {
   return ids.size;
 }
 
-/** Tab "Controleren": aangebroken doosjes tellen, twijfel beoordelen, doosjes zonder code nalopen. */
+/** Tab "Waarschuwingen" (route controleren): aangebroken doosjes tellen, twijfel beoordelen, doosjes zonder code nalopen. */
 export function ControlerenScherm() {
   const inst = useInstellingen();
   const tid = inst.actieveTellingId;
@@ -53,7 +53,7 @@ export function ControlerenScherm() {
   if (!tid) {
     return (
       <div class="page">
-        <Kop titel="Controleren" />
+        <Kop titel="Waarschuwingen" />
         <Leeg
           actie={
             <a class="knop-tweede" href="#/scan">
@@ -118,7 +118,7 @@ export function ControlerenScherm() {
 
   return (
     <div class={`page ${volgorde.length ? 'met-actiebalk' : ''}`}>
-      <Kop titel="Controleren" meta={meta || `${dozen.length} doosjes, niets open`} />
+      <Kop titel="Waarschuwingen" meta={meta || `${dozen.length} doosjes, niets open`} />
 
       {niets && <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>}
 
@@ -142,7 +142,7 @@ export function ControlerenScherm() {
                   <span class="lijst-hoofd">
                     <span class="lijst-naam">
                       <StatusIcoon s="aangebroken" />
-                      {naam(d)}
+                      <span class="naam-2">{naam(d)}</span>
                     </span>
                     {sub(d, product(d)?.verpakking ? `verpakking ${product(d)!.verpakking}` : '')}
                     {d.telOpmerking && <span class="lijst-let">{d.telOpmerking}</span>}
@@ -159,7 +159,7 @@ export function ControlerenScherm() {
                   <span class="lijst-hoofd">
                     <span class="lijst-naam">
                       <StatusIcoon s="twijfel" />
-                      {naam(d)}
+                      <span class="naam-2">{naam(d)}</span>
                     </span>
                     {sub(d)}
                     <span>
@@ -191,7 +191,7 @@ export function ControlerenScherm() {
                 <span class="lijst-hoofd">
                   <span class="lijst-naam">
                     {d.status === 'twijfel' && <StatusIcoon s="twijfel" />}
-                    {naam(d)}
+                    <span class="naam-2">{naam(d)}</span>
                   </span>
                   {sub(d)}
                   {d.status === 'twijfel' && (
@@ -224,7 +224,7 @@ export function ControlerenScherm() {
                 <span class="lijst-hoofd">
                   <span class="lijst-naam">
                     <StatusIcoon s="zonder_code" />
-                    {naam(d)}
+                    <span class="naam-2">{naam(d)}</span>
                   </span>
                   {sub(d, d.gelezen?.rvg ? `RVG ${d.gelezen.rvg}` : '')}
                 </span>
@@ -248,7 +248,9 @@ export function ControlerenScherm() {
                   <li key={d.id}>
                     <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                       <span class="lijst-hoofd">
-                        <span class="lijst-naam">{naam(d)}</span>
+                        <span class="lijst-naam">
+                          <span class="naam-2">{naam(d)}</span>
+                        </span>
                         {sub(d)}
                       </span>
                       <span class="lijst-rechts">

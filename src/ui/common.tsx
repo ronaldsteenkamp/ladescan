@@ -8,6 +8,22 @@ import type { Doos } from '../lib/types';
 import { I, Verval } from './ds';
 
 /** Asynchrone query die opnieuw draait als de data verandert. */
+/** Volgt navigator.onLine. */
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const aan = () => setOnline(true);
+    const uit = () => setOnline(false);
+    window.addEventListener('online', aan);
+    window.addEventListener('offline', uit);
+    return () => {
+      window.removeEventListener('online', aan);
+      window.removeEventListener('offline', uit);
+    };
+  }, []);
+  return online;
+}
+
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[], start: T): T {
   const [v, set] = useState<T>(start);
   const fnRef = useRef(fn);
@@ -41,7 +57,7 @@ export function Sheet(props: { titel: string; onSluit: () => void; children: Com
       <div class="sheet" role="dialog" aria-modal="true" aria-label={props.titel}>
         <div class="sheet-kop">
           <div class="sheet-titel">
-            <h2>{props.titel}</h2>
+            <h2 class="naam-2">{props.titel}</h2>
             {props.sub && <p class="sheet-sub">{props.sub}</p>}
           </div>
           <button class="knop-icoon" onClick={props.onSluit} aria-label="Sluiten">

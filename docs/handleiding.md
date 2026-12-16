@@ -39,9 +39,13 @@ Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en
 | Naam | ja | naam, productnaam, omschrijving, artikelnaam, etiketnaam |
 | ZI-nummer | nee | ZI, ZI-nummer, ZINR, ATKODE |
 | RVG/EU-nummer | nee | RVG, registratienummer, EU-nummer |
-| HPK | nee | HPK, HPKODE |
-| Verpakkingsgrootte | nee | verpakkingsgrootte, aantal, inhoud (ontbreekt die, dan haalt de app hem uit de naam, bijv. "90 tabletten") |
-| Eenheid | nee | eenheid: stuks, ml of g |
+| HPK | nee | HPK, HPKODE, HPK-code |
+| PRK | nee | PRK, PRK-code |
+| Verpakkingsgrootte | nee | inkoophoeveelheid, verpakkingsgrootte, aantal, inhoud. Een waarde met eenheid zoals "100 ST" of "150 ML" mag ook. Ontbreekt die, dan haalt de app hem uit de naam, bijv. "90 tabletten" |
+| Eenheid | nee | eenheid, HPK-eenheid: stuks, ml of g |
+| Datum uit de handel | nee | datum uit de handel (31-12-2026, 2026-12-31 of 20261231) |
+
+In de G-Standaard hoort de GTIN bij het artikel (ZI-nummer). Andere verpakkingen en parallelimport hebben elk een eigen ZI-nummer en GTIN, maar delen het handelsproduct (HPK) en voorschrijfproduct (PRK). Neem HPK en PRK dus mee in de export. "Aantal deelverpakkingen" en "Hoeveelheid per deelverpakking" worden bewust niet als verpakkingsgrootte gekozen; gebruik de inkoophoeveelheid (de hele verpakking).
 
 - Heb je zelf iets aan een product aangevuld en zegt de nieuwe import iets anders, dan zie je dat onder **Conflicten**. Je kiest zelf welke waarde blijft.
 - Is de laatste import ouder dan **45 dagen**, dan waarschuwt de app bij Instellingen. Importeer dan een verse lijst.
@@ -64,33 +68,35 @@ Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assor
 ## 3. Tellen
 
 1. Open **Scannen** en tik op **Beginnen**. Er wordt een telling aangemaakt (of de lopende telling gebruikt) met een vak.
-2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader. Bovenaan zie je hoeveel doosjes in dit vak zijn geteld.
+2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader en het beeld licht kort op met een groene rand. Bovenaan zie je groot hoeveel doosjes in dit vak zijn geteld. Onderin staat de laatste scan; tik daarop voor de hele lijst. Verkeerd gescand? Tik binnen 8 seconden op **Ongedaan**.
 3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben.
-4. Klaar met het vak? Tik op de vaknaam bovenaan en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
+4. Klaar met het vak? Tik op **Vak klaar** onderin (of op de vaknaam bovenaan) en kies of maak het volgende vak. Je kunt ook de letters op de lade of het vaklabel fotograferen.
 
 <img src="afbeeldingen/03-scan-start.png" alt="Scanscherm voor het begin" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
 
-- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Er verschijnt een balk met de naam. De termijn stel je in bij Instellingen.
+- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Onderin verschijnt een kaart met de naam, de THT en het lot. Bij *THT binnen termijn* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
+- **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".
+- **Geluid en trillen** zet je rechtsboven aan of uit.
 - **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.
 - **Alleen een streepjescode (EAN), geen DataMatrix?** De app vraagt per doosje "+1?".
-- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader: draai het doosje om en scan de code.
+- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader en onderin "Draai het doosje om": draai het om en scan de code.
 
 <img src="afbeeldingen/05-scan-verlopen.png" alt="Waarschuwing voor een verlopen doosje" width="260">
 
 ## 4. Aangebroken doosjes
 
-Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Controleren**.
+Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Waarschuwingen**.
 
-1. Open **Controleren**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
+1. Open **Waarschuwingen**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
 2. Tik op een aangebroken doosje. Leg de strips uit dat doosje plat neer en tik op **Foto maken**.
 3. De AI telt de tabletten. Klopt het niet? Pas het aan met **−** en **+**. Tik op **Aantal opslaan**.
 4. Zonder AI-hulp vul je het aantal met de hand in.
 
-<img src="afbeeldingen/06-controleren-lijst.png" alt="Controleren: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
+<img src="afbeeldingen/06-controleren-lijst.png" alt="Waarschuwingen: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
 
 ## 5. Verwerken in Pharmacom
 
-1. Open **Overzicht → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
+1. Open **Lades → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
 2. Tik op het **ZI-nummer**, het aantal **verp.** of **los** om het te kopiëren, en plak het in Pharmacom.
 3. Vink de regel af. Wijzigt de telling daarna nog, dan komt de regel terug met "gewijzigd na verwerken".
 4. **Open punten** laat zien wat nog moet: te tellen, twijfel, zonder code of geen ZI-nummer.

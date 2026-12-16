@@ -1,7 +1,7 @@
 /**
  * Kaders rond gelezen codes tekenen over het camerabeeld (video met object-fit: cover).
  * Dunne lijn van 2 px met kleine hoekmarkeringen; de status staat als klein label aan het kader.
- * Kleuren zijn de donkere varianten uit src/design/tokens.css (het camerabeeld is altijd donker omlijst).
+ * Kleuren komen uit src/design/tokens.css (--overlay-*); het camerabeeld is altijd donker omlijst.
  */
 import type { VervalStatus } from '../lib/expiry';
 import type { DoosStatus } from '../lib/types';
@@ -9,26 +9,36 @@ import type { Punt } from './scanner';
 
 type OverlayStatus = DoosStatus | 'ean' | 'genegeerd' | 'zonder_code';
 
-/** Lijnkleur per status. Geregistreerd = accent; aangebroken en twijfel hebben een eigen kleur. */
-export const STATUSKLEUR: Record<OverlayStatus, string> = {
-  nieuw: '#5fb3aa',
-  vol: '#5fb3aa',
-  onbekend: '#5fb3aa',
-  aangebroken: '#93b2cc',
-  twijfel: '#e3b74a',
-  ean: '#ecebe6',
-  genegeerd: 'rgba(236, 235, 230, 0.45)',
-  zonder_code: '#c9c6bd',
+/** Kleur uit de design tokens (src/design/tokens.css, --overlay-*); terugval als de stylesheet er nog niet is. */
+const tokenCache = new Map<string, string>();
+function token(naam: string, terugval: string): string {
+  let v = tokenCache.get(naam);
+  if (v === undefined) {
+    v = (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue(`--${naam}`).trim()) || '';
+    if (v) tokenCache.set(naam, v);
+  }
+  return v || terugval;
+}
+
+/** Lijnkleur per status. Gescand = groen; aangebroken eigen kleur; twijfel neutraal (gestippeld). */
+const STATUSTOKEN: Record<OverlayStatus, [string, string]> = {
+  nieuw: ['overlay-ok', '#6cc596'],
+  vol: ['overlay-ok', '#6cc596'],
+  onbekend: ['overlay-ok', '#6cc596'],
+  aangebroken: ['overlay-aangebroken', '#93b2cc'],
+  twijfel: ['overlay-twijfel', '#b4b2aa'],
+  ean: ['overlay-ean', '#ecebe6'],
+  genegeerd: ['overlay-genegeerd', 'rgba(236, 235, 230, 0.45)'],
+  zonder_code: ['overlay-zonder-code', '#c9c6bd'],
 };
+const statusKleur = (s: OverlayStatus) => token(...STATUSTOKEN[s]);
 
 /** Labelachtergrond bij een vervaldatumwaarschuwing (zelfde rood en amber als in de rest van de app). */
-export const VERVALKLEUR: Partial<Record<VervalStatus, string>> = {
-  verlopen: '#b42318',
-  binnenkort: '#b54708',
-};
+const vervalKleur = (v: VervalStatus) => (v === 'verlopen' ? token('overlay-verlopen', '#b42318') : token('overlay-binnenkort', '#b54708'));
 
-const LABEL_BG = 'rgba(21, 21, 20, 0.86)';
-const LABEL_TEKST = '#ecebe6';
+const labelBg = () => token('overlay-label-bg', 'rgba(21, 21, 20, 0.86)');
+const labelTekst = () => token('overlay-label-tekst', '#ecebe6');
+const opKleur = () => token('op-kleur', '#ffffff');
 const MONO = '500 12px "IBM Plex Mono", ui-monospace, monospace';
 
 export interface OverlayItem {
@@ -133,8 +143,8 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
 
   for (const it of items) {
     const pts = uitzetten(it.hoeken.map(map), it.status === 'zonder_code' ? 0 : 6);
-    const kleur = STATUSKLEUR[it.status];
-    const stippel = it.status === 'ean' || it.status === 'zonder_code';
+    const kleur = statusKleur(it.status);
+    const stippel = it.status === 'ean' || it.status === 'zonder_code' || it.status === 'twijfel';
 
     // dunne omtrek
     ctx.lineJoin = 'miter';
@@ -180,12 +190,19 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
     const h = 18;
     const x = Math.max(2, Math.min(cw - w - 2, Math.round(lb.x - 1)));
     const y = Math.max(2, Math.round(lb.y - h - 3));
-    ctx.fillStyle = waarsch ? VERVALKLEUR[waarsch]! : LABEL_BG;
+    ctx.fillStyle = waarsch ? vervalKleur(waarsch) : labelBg();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 3);
     ctx.fill();
-    const tk = waarsch ? '#ffffff' : LABEL_TEKST;
-    if (soortIcoon) icoon(ctx, soortIcoon, x + 6 + 5, y + h / 2, waarsch ? '#ffffff' : (STATUSKLEUR[soortIcoon as OverlayStatus] ?? tk));
+    const tk = waarsch ? opKleur() : labelTekst();
+    if (soortIcoon)
+      icoon(
+        ctx,
+        soortIcoon,
+        x + 6 + 5,
+        y + h / 2,
+        waarsch ? opKleur() : soortIcoon in STATUSTOKEN ? statusKleur(soortIcoon as OverlayStatus) : tk,
+      );
     if (tekst) {
       ctx.fillStyle = tk;
       ctx.textAlign = 'left';

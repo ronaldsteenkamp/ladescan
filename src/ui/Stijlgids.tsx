@@ -5,6 +5,7 @@ import type { Doos } from '../lib/types';
 import { TweeTikKnop } from './common';
 import {
   Aantal,
+  Chips,
   I,
   Kop,
   Kopieer,
@@ -16,7 +17,6 @@ import {
   Segment,
   StatusIcoon,
   StatusLabel,
-  Tabs,
   Verval,
   type StatusSoort,
 } from './ds';
@@ -33,7 +33,8 @@ const KLEUREN: [string, string, string, string][] = [
   ['verlopen', 'verlopen', '#B42318', '#F0857A'],
   ['binnenkort', 'verloopt binnenkort', '#B54708', '#F0A45C'],
   ['aangebroken', 'aangebroken', '#3E5C76', '#93B2CC'],
-  ['twijfel', 'controleren', '#E0B23C', '#E3B74A'],
+  ['ok', 'gescand / in orde', '#1F7A4D', '#6CC596'],
+  ['twijfel', 'controleren (neutraal, gestippeld)', '#E4E2DC', '#33322E'],
   ['zonder-code', 'zonder code', '#6B6A64', '#A3A19A'],
 ];
 
@@ -118,7 +119,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         ))}
       </Sectie>
 
-      <Sectie titel="Typografie" voet="IBM Plex Sans voor tekst, IBM Plex Mono voor codes en getallen. Schaal 12 / 13 / 14 / 16 / 20 / 28.">
+      <Sectie titel="Typografie" voet="IBM Plex Sans voor tekst, IBM Plex Mono voor codes en getallen. Vier maten: 13 / 16 / 20 / 28.">
         <div class="rij">
           <span class="t-28 aantal-n">247</span>
           <span class="rij-sub">28 · aantallen</span>
@@ -129,25 +130,17 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         </div>
         <div class="rij">
           <span class="t-16 medium">Flecaïnide Sandoz 50 mg</span>
-          <span class="rij-sub">16 · productnaam</span>
-        </div>
-        <div class="rij">
-          <span class="t-14">Lade F – vak 3</span>
-          <span class="rij-sub">14 · tekst</span>
+          <span class="rij-sub">16 · tekst en knoppen</span>
         </div>
         <div class="rij">
           <span class="mono t-13 tekst-2">ZI 15800563 · RVG 119240</span>
-          <span class="rij-sub">13 · codes</span>
-        </div>
-        <div class="rij">
-          <span class="t-12 tekst-2">Wordt onthouden voor volgende scans.</span>
-          <span class="rij-sub">12 · hint</span>
+          <span class="rij-sub">13 · codes, meta en hints</span>
         </div>
       </Sectie>
 
-      <Sectie titel="Ruimte en afronding" voet="Raster van 4 px. Afronding 4, 6 en 8 px.">
+      <Sectie titel="Ruimte en afronding" voet="Schaal 4 · 8 · 12 · 16 · 24 · 32 · 48. Afronding 4, 6 en 8 px.">
         <div class="rij gids-ruimte">
-          {[4, 8, 12, 16, 24, 32].map((n) => (
+          {[4, 8, 12, 16, 24, 32, 48].map((n) => (
             <span key={n} class="gids-blok" style={{ width: `${n}px` }} title={`${n}px`} />
           ))}
           <span class="gids-rond" style={{ borderRadius: '4px' }} />
@@ -250,14 +243,14 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
       </Sectie>
 
       <h2 class="sectie-kop">Filter en kopiëren</h2>
-      <Tabs
+      <Chips
         label="Voorbeeld"
         waarde={tab}
         onKies={setTab}
         opties={[
-          ['a', 'Te verwerken', 12],
-          ['b', 'Open punten', 3],
-          ['c', 'Alles', 31],
+          { id: 'a', tekst: 'Te verwerken', n: 12 },
+          { id: 'b', tekst: 'THT', n: 3, icoon: Clock, soort: 'binnenkort' },
+          { id: 'c', tekst: 'Alles', n: 31 },
         ]}
       />
       <div class="gids-rij gids-kopieer">
@@ -267,12 +260,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         <Kopieer waarde="4" label="Aantal" class="kopieer-groot">
           <Aantal n={4} eenheid="verp." groot />
         </Kopieer>
-        <span class="kopieer kopieer-ok">
-          <span class="kopieer-waarde">ZI 14588951</span>
-          <span class="kopieer-teken">
-            <span>Gekopieerd</span>
-          </span>
-        </span>
+        <p class="bevestiging bevestiging-voorbeeld">Gekopieerd: ZI-nummer 14588951</p>
       </div>
 
       <h2 class="sectie-kop">Meldingen</h2>
@@ -284,25 +272,40 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         </Melding>
       </div>
       <div class="gids-camera thema-donker">
-        <div class="meldingen gids-meldingen">
-          <div class="balk balk-verlopen">
-            <I als={Ban} maat={18} />
-            <strong>
-              Verlopen <span class="mono">11-2026</span>
-            </strong>
-            <span class="balk-naam">Flecaïnide Sandoz 50 mg</span>
+        <div class="scan-kaart kaart-binnenkort">
+          <p class="kaart-kop">
+            <I als={Clock} />
+            THT binnen 3 maanden
+          </p>
+          <p class="kaart-naam">Fexofenadine Teva 180 mg</p>
+          <div class="kaart-feiten">
+            <span>
+              <span class="kaart-lbl">THT</span>
+              <span class="kaart-groot mono">02-2027</span>
+            </span>
+            <span>
+              <span class="kaart-lbl">Lot</span>
+              <span class="mono">T23A08</span>
+            </span>
           </div>
-          <div class="balk balk-binnenkort">
-            <I als={Clock} maat={18} />
-            <strong>
-              Bijna verlopen <span class="mono">02-2027</span>
-            </strong>
-            <span class="balk-naam">Fexofenadine Teva 180 mg</span>
-          </div>
-          <div class="balk balk-zonder_code">
-            <I als={RotateCcw} maat={18} />
-            <strong>Omdraaien</strong>
-            <span class="balk-naam">2 doosjes zonder leesbare code</span>
+          <button class="knop">Doorgaan</button>
+        </div>
+        <div class="scan-kaart kaart-verlopen">
+          <p class="kaart-kop">
+            <I als={Ban} />
+            Verlopen
+          </p>
+          <p class="kaart-naam">Flecaïnide Sandoz 50 mg</p>
+        </div>
+        <div class="scan-kaart kaart-omdraaien">
+          <div class="kaart-draai">
+            <span class="draai-icoon">
+              <I als={RotateCcw} maat={32} />
+            </span>
+            <div>
+              <p class="kaart-kop">Draai het doosje om</p>
+              <p class="kaart-sub">Ferrofumaraat Auro 200 mg · code niet leesbaar</p>
+            </div>
           </div>
         </div>
       </div>

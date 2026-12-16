@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ClipboardCheck, Rows3, ScanLine, SlidersHorizontal, type LucideIcon } from 'lucide-preact';
+import { Archive, ScanLine, SlidersHorizontal, TriangleAlert, type LucideIcon } from 'lucide-preact';
 import { InstellingenScherm } from './ui/InstellingenScherm';
 import { ProductenScherm } from './ui/ProductenScherm';
 import { ScanScherm } from './ui/ScanScherm';
@@ -11,7 +11,7 @@ import { ControlerenScherm, aantalTeControleren } from './ui/Controleren';
 import { Stijlgids } from './ui/Stijlgids';
 import { GegevensScherm } from './ui/GegevensScherm';
 import { useQuery } from './ui/common';
-import { I } from './ui/ds';
+import { Bevestiging, I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
 import { useInstellingen } from './lib/settings';
 import { zetActie } from './lib/fouten';
@@ -34,10 +34,11 @@ type Scherm =
   | 'test-strips';
 type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 
+/** Scannen staat tweede (onder de duim) en is de enige gevulde knop. De routes blijven gelijk; alleen de namen veranderden. */
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
+  { id: 'overzicht', label: 'Lades', icoon: Archive },
   { id: 'scan', label: 'Scannen', icoon: ScanLine },
-  { id: 'overzicht', label: 'Overzicht', icoon: Rows3 },
-  { id: 'controleren', label: 'Controleren', icoon: ClipboardCheck },
+  { id: 'controleren', label: 'Waarschuwingen', icoon: TriangleAlert },
   { id: 'instellingen', label: 'Instellingen', icoon: SlidersHorizontal },
 ];
 
@@ -59,8 +60,8 @@ const SCHERMEN: Scherm[] = [
 
 const SCHERMNAAM: Record<Scherm, string> = {
   scan: 'Scannen',
-  overzicht: 'Overzicht',
-  controleren: 'Controleren',
+  overzicht: 'Lades',
+  controleren: 'Waarschuwingen',
   instellingen: 'Instellingen',
   producten: 'Productbestand',
   gegevens: 'Gegevens',
@@ -111,8 +112,8 @@ export function App() {
 
   // Statusbalk: grafiet boven de camera, papier elders
   useEffect(() => {
-    const donker = matchMedia('(prefers-color-scheme: dark)').matches;
-    const kleur = scherm === 'scan' || donker ? '#151514' : '#f7f6f3';
+    const stijl = getComputedStyle(document.documentElement);
+    const kleur = stijl.getPropertyValue(scherm === 'scan' ? '--grafiet-vol' : '--papier').trim() || '#151514';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', kleur));
   }, [scherm]);
 
@@ -138,11 +139,17 @@ export function App() {
           {scherm === 'test-strips' && <TestStrips />}
         </Foutgrens>
       </main>
+      <Bevestiging />
       <nav class={`tabbalk ${scherm === 'scan' ? 'thema-donker' : ''}`} aria-label="Hoofdmenu">
         {TABS.map((t) => {
           const n = t.id === 'controleren' ? teControleren : 0;
           return (
-            <a key={t.id} href={`#/${t.id}`} class={actief === t.id ? 'aan' : ''} aria-current={actief === t.id ? 'page' : undefined}>
+            <a
+              key={t.id}
+              href={`#/${t.id}`}
+              class={`${actief === t.id ? 'aan' : ''} ${t.id === 'scan' ? 'tab-hoofd' : ''}`}
+              aria-current={actief === t.id ? 'page' : undefined}
+            >
               <span class="tab-ic">
                 <I als={t.icoon} maat={22} />
                 {n > 0 && (

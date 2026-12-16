@@ -72,7 +72,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   const teller = page.locator('.scan-teller');
   await expect(teller).toContainText('2 doosjes', { timeout: 30_000 });
   // vakfoto → AI: nummer 1 heeft een elastiekje
-  await expect(teller).toContainText('1 aangebroken', { timeout: 30_000 });
+  await expect(teller).toContainText('1 aangebr', { timeout: 30_000 });
   expect(verzoeken).toContain('vak');
 
   // 3. Dubbele scan genegeerd: dezelfde doosjes blijven in beeld
@@ -83,8 +83,8 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await page.locator('.scan-vak').click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await zetCamerabeeld(page, 'vak2');
-  await expect(page.locator('.balk-verlopen')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.balk-verlopen')).toContainText('Fictivastatine');
+  await expect(page.locator('.kaart-verlopen')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.kaart-verlopen')).toContainText('Fictivastatine');
   await expect(teller).toContainText('1 doosje');
 
   // 5. Aangebroken doosje tellen (stripfoto → AI telt 7)
@@ -104,7 +104,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // 7. CSV-export
   await page.getByRole('button', { name: 'Exporteren' }).click();
-  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Overzicht per product/ }).click()]);
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /CSV downloaden/ }).click()]);
   const csvPad = info.outputPath('overzicht.csv');
   await csv.saveAs(csvPad);
   const inhoud = readFileSync(csvPad, 'utf8');

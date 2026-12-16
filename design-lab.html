@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ladescan — design-lab (NU vs VOORSTEL)</title>
+<!-- Alleen voor de dev-server (npm run dev → /design-lab.html). Gebruikt de echte tokens. -->
+<link rel="stylesheet" href="/src/design/tokens.css" />
+<script type="module">
+  import '@fontsource/ibm-plex-sans/latin-400.css';
+  import '@fontsource/ibm-plex-sans/latin-500.css';
+  import '@fontsource/ibm-plex-sans/latin-600.css';
+  import '@fontsource/ibm-plex-mono/latin-400.css';
+  import '@fontsource/ibm-plex-mono/latin-500.css';
+  import '@fontsource/ibm-plex-mono/latin-600.css';
+</script>
+<style>
+  /* voorgestelde aanvullingen op de tokens (zie punt 15) */
+  :root {
+    --ok: #1f7a4d; --ok-zacht: #e3f1e8;
+    --raak: 48px;
+  }
+  @media (prefers-color-scheme: dark) { :root { --ok: #6cc596; --ok-zacht: #16291f; } }
+  .thema-donker { --ok: #6cc596; --ok-zacht: #16291f; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--vlak-2); color: var(--tekst); line-height: 1.4; }
+  .lab-kop { max-width: 1180px; margin: 0 auto; padding: 32px 24px 8px; }
+  .lab-kop h1 { margin: 0 0 4px; font-size: 1.75rem; font-weight: 600; }
+  .lab-kop p { margin: 0; color: var(--tekst-2); max-width: 70ch; }
+  .lab-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+  .lab-nav a { display: inline-block; padding: 6px 10px; border: 1px solid var(--lijn-sterk); border-radius: 6px; color: var(--tekst); text-decoration: none; font-size: .875rem; background: var(--vlak); }
+  section.vgl { max-width: 1180px; margin: 0 auto; padding: 32px 24px; border-bottom: 1px solid var(--lijn-sterk); }
+  section.vgl h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 600; }
+  section.vgl > p { margin: 0 0 16px; color: var(--tekst-2); max-width: 80ch; font-size: .9375rem; }
+  .paar { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .kolom { flex: 0 0 auto; }
+  .kolom h3 { margin: 0 0 8px; font: 600 .75rem/1 var(--mono); letter-spacing: .08em; color: var(--tekst-2); }
+  .kolom.voorstel h3 { color: var(--accent-tekst); }
+  .kolom img, .tel { width: 360px; height: 779px; display: block; border: 1px solid var(--lijn-sterk); border-radius: 8px; overflow: hidden; }
+  .noten { flex: 1 1 260px; min-width: 240px; font-size: .875rem; }
+  .noten ol { margin: 0; padding-left: 20px; }
+  .noten li { margin-bottom: 8px; }
+  .noten .nr { font: 600 .75rem var(--mono); color: var(--accent-tekst); }
+
+  /* ================= mock-telefoon (VOORSTEL) ================= */
+  .tel { position: relative; background: var(--papier); color: var(--tekst); font-size: 1rem; display: flex; flex-direction: column; }
+  .tel .mono, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .ic { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .ic-s { width: 16px; height: 16px; }
+  .ic-l { width: 24px; height: 24px; }
+
+  /* tabbalk: Scannen in het midden en prominent */
+  .tabs4 { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; height: 64px; border-top: 1px solid var(--lijn); background: var(--papier); color: var(--tekst-2); flex: none; }
+  .tabs4 a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .75rem; font-weight: 500; color: inherit; text-decoration: none; position: relative; }
+  .tabs4 a.aan { color: var(--accent-tekst); }
+  .tabs4 a.scan-tab span.knopje { width: 56px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: var(--op-accent); }
+  .tabs4 a.scan-tab.aan span.knopje { outline: 2px solid var(--accent-tekst); outline-offset: 2px; }
+  .tabs4 .bdg { position: absolute; top: 6px; left: calc(50% + 4px); min-width: 20px; height: 20px; border-radius: 10px; background: var(--tekst); color: var(--papier); font: 600 .75rem/20px var(--mono); text-align: center; padding: 0 5px; }
+  .thema-donker .tabs4 { background: var(--grafiet-vol); border-top-color: var(--lijn); }
+
+  /* camera */
+  .cam { position: relative; flex: 1; background: #3a3833 url('/testbeelden/scan-vak.svg') center/cover; overflow: hidden; }
+  .cam::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.18); }
+  .rand { position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 6px solid transparent; }
+  .rand.ok { border-color: var(--ok); box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
+  .rand.amber { border-color: var(--binnenkort); }
+  .scan-kop2 { position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--grafiet); color: var(--op-grafiet); }
+  .scan-kop2 .vaknaam { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; font-weight: 500; min-height: 48px; }
+  .scan-kop2 .vaknaam span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rond-knop { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(236,235,230,.25); background: transparent; color: var(--op-grafiet); }
+  .teller2 { position: relative; z-index: 3; display: flex; gap: 16px; align-items: baseline; padding: 8px 16px 12px; background: var(--grafiet); color: var(--op-grafiet-2); border-bottom: 1px solid rgba(255,255,255,.08); font-size: .8125rem; }
+  .teller2 b { font: 600 1.75rem/1 var(--mono); color: var(--op-grafiet); margin-right: 4px; }
+  .teller2 .t-st { display: inline-flex; align-items: center; gap: 4px; font: 500 1rem var(--mono); color: var(--op-grafiet); }
+  .teller2 .t-st .ic { width: 16px; height: 16px; }
+  .teller2 .t-st.w { color: #f0a45c; }
+  .teller2 .t-st.a { color: #93b2cc; }
+  .chip-neutraal { position: absolute; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: var(--grafiet); color: var(--op-grafiet); font-size: .875rem; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(236,235,230,.2); white-space: nowrap; }
+  .onder { position: relative; z-index: 3; background: var(--grafiet-vol); color: var(--op-grafiet); }
+  .strip { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .875rem; }
+  .strip .laatst { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .strip .laatst span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .strip .ok-stip { width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: #0c1d14; display: grid; place-items: center; flex: none; }
+  .strip .ok-stip .ic { width: 14px; height: 14px; stroke-width: 2.5; }
+  .knop-undo { min-height: 48px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(236,235,230,.3); background: transparent; color: var(--op-grafiet); font: 500 .875rem var(--font); display: flex; align-items: center; gap: 6px; }
+  .bediening2 { display: flex; gap: 8px; padding: 12px 16px; align-items: center; }
+  .knop-groot { flex: 1; min-height: 56px; border: 0; border-radius: 8px; background: var(--accent); color: var(--op-accent); font: 600 1rem var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .knop-vak2 { width: 56px; height: 56px; border-radius: 8px; border: 1px solid rgba(236,235,230,.3); background: transparent; color: var(--op-grafiet); display: grid; place-items: center; flex: none; }
+
+  /* waarschuwingskaart van onderen */
+  .kaart { position: relative; z-index: 4; margin: 0; padding: 16px; background: var(--vlak); color: var(--tekst); border-top: 4px solid var(--binnenkort); }
+  .thema-donker .kaart { background: #1d1d1b; }
+  .kaart.rood { border-top-color: var(--verlopen); }
+  .kaart.neutraal { border-top-color: var(--op-grafiet-2); }
+  .kaart-kop { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--binnenkort); font-size: 1rem; }
+  .kaart.rood .kaart-kop { color: var(--verlopen); }
+  .kaart.neutraal .kaart-kop { color: var(--tekst); }
+  .kaart-naam { margin: 8px 0 4px; font-size: 1rem; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .kaart-feit { display: flex; gap: 24px; align-items: baseline; margin: 8px 0 12px; }
+  .kaart-feit .lbl { font-size: .8125rem; color: var(--tekst-2); display: block; }
+  .kaart-feit .groot { font: 600 1.75rem/1.1 var(--mono); }
+  .kaart .tijd { height: 3px; background: var(--lijn); border-radius: 2px; overflow: hidden; margin-bottom: 12px; }
+  .kaart .tijd i { display: block; height: 100%; width: 60%; background: var(--binnenkort); }
+  .kaart .knoppen2 { display: flex; gap: 8px; }
+  .knop-p { flex: 1; min-height: 48px; border: 0; border-radius: 8px; background: var(--accent); color: var(--op-accent); font: 600 1rem var(--font); }
+  .knop-s { flex: 1; min-height: 48px; border: 1px solid var(--lijn-sterk); border-radius: 8px; background: transparent; color: var(--tekst); font: 500 1rem var(--font); }
+  .draai { width: 56px; height: 56px; border-radius: 8px; display: grid; place-items: center; background: var(--vlak-2); flex: none; }
+  .draai .ic { width: 32px; height: 32px; }
+
+  /* lijstschermen */
+  .pg { flex: 1; overflow: hidden; padding: 16px 16px 0; }
+  .pg h1 { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+  .pg .meta { color: var(--tekst-2); font-size: .8125rem; margin: 4px 0 12px; }
+  .chips { display: flex; gap: 8px; overflow: hidden; margin: 0 0 12px; }
+  .chip { min-height: 40px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--lijn-sterk); background: var(--vlak); display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; white-space: nowrap; color: var(--tekst); position: relative; }
+  .chip::after { content: ''; position: absolute; inset: -4px 0; } /* tapdoel 48 hoog */
+  .chip.aan { background: var(--tekst); color: var(--papier); border-color: var(--tekst); }
+  .chip .n { font-family: var(--mono); font-size: .8125rem; opacity: .8; }
+  .chip.w .ic { color: var(--binnenkort); }
+  .chip.aan.w .ic { color: inherit; }
+  .seg2 { display: grid; grid-template-columns: 1fr 1fr; background: var(--vlak-2); border-radius: 8px; padding: 2px; margin-bottom: 12px; }
+  .seg2 span { min-height: 44px; display: grid; place-items: center; border-radius: 6px; font-size: .875rem; color: var(--tekst-2); }
+  .seg2 span.aan { background: var(--vlak); color: var(--tekst); border: 1px solid var(--lijn); }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--lijn); }
+  .prow .naam { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .prow .codes { display: flex; gap: 4px; align-items: center; font: .8125rem var(--mono); color: var(--tekst-2); }
+  .cp { min-height: 40px; padding: 0 8px; margin-left: -8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; border: 0; background: transparent; color: inherit; font: inherit; position: relative; }
+  .cp::after { content: ''; position: absolute; inset: -4px 0; }
+  .cp .ic { width: 16px; height: 16px; color: var(--tekst-3); }
+  .rechts { text-align: right; grid-row: span 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .rechts .n { font: 600 1.75rem/1 var(--mono); }
+  .rechts .e { font-size: .8125rem; color: var(--tekst-2); }
+  .rechts .los { font: 600 1rem var(--mono); color: var(--aangebroken); }
+  .labels { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lbl-st { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px; font-size: .8125rem; font-weight: 500; }
+  .lbl-st .ic { width: 14px; height: 14px; }
+  .lbl-st.binnenkort { background: var(--binnenkort-zacht); color: var(--binnenkort); }
+  .lbl-st.verlopen { background: var(--verlopen-zacht); color: var(--verlopen); }
+  .lbl-st.aangebroken { background: var(--aangebroken-zacht); color: var(--aangebroken); }
+  .lbl-st.ok { background: var(--ok-zacht); color: var(--ok); }
+  .lbl-st .mono { font-weight: 600; }
+  .actiebalk2 { padding: 12px 16px; border-top: 1px solid var(--lijn); background: var(--papier); flex: none; }
+  .actiebalk2 .knop-p { width: 100%; }
+
+  .vakrij { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--lijn); min-height: 64px; align-items: center; }
+  .vakrij .vn { font-weight: 500; }
+  .vakrij .vs { font-size: .8125rem; color: var(--tekst-2); }
+  .vakrij .vs .mono { color: var(--tekst); }
+  .vakrij .badge-w { grid-row: span 2; }
+
+  /* instellingen */
+  .grp { margin: 0 0 16px; }
+  .grp h2 { font-size: .8125rem; font-weight: 600; color: var(--tekst-2); margin: 0 0 6px; }
+  .grp .lijst { border-top: 1px solid var(--lijn); border-bottom: 1px solid var(--lijn); background: var(--vlak); }
+  .ir { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 56px; border-top: 1px solid var(--lijn); }
+  .ir:first-child { border-top: 0; }
+  .ir .t { flex: 1; min-width: 0; }
+  .ir .t small { display: block; color: var(--tekst-2); font-size: .8125rem; }
+  .stepper { display: flex; align-items: center; border: 1px solid var(--lijn-sterk); border-radius: 8px; overflow: hidden; }
+  .stepper button { width: 48px; height: 48px; border: 0; background: var(--vlak); color: var(--tekst); display: grid; place-items: center; }
+  .stepper .w { min-width: 92px; text-align: center; font: 600 1rem var(--mono); border-left: 1px solid var(--lijn); border-right: 1px solid var(--lijn); line-height: 48px; }
+  .sw { width: 52px; height: 32px; border-radius: 16px; background: var(--accent); position: relative; flex: none; }
+  .sw::after { content: ''; position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--papier); }
+  .sw.uit { background: var(--lijn-sterk); }
+  .sw.uit::after { right: auto; left: 3px; }
+  .status-ai { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 500; }
+  .stip { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .stip.uit { background: var(--tekst-3); }
+
+  /* export */
+  .stap { display: grid; grid-template-columns: 28px 1fr; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--lijn); }
+  .stap .num { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--lijn-sterk); display: grid; place-items: center; font: 600 .8125rem var(--mono); }
+  .stap .num.klaar { background: var(--ok); border-color: var(--ok); color: var(--papier); }
+  .stap .num.klaar .ic { width: 14px; height: 14px; stroke-width: 2.5; }
+  .stap .num.nu { background: var(--accent); border-color: var(--accent); color: var(--op-accent); }
+  .stap h4 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 28px; }
+  .stap p { margin: 0; color: var(--tekst-2); font-size: .875rem; grid-column: 2; }
+  .voorbeeld { grid-column: 1 / -1; margin-top: 8px; border: 1px solid var(--lijn); border-radius: 6px; background: var(--vlak); font: .8125rem var(--mono); }
+  .voorbeeld div { display: grid; grid-template-columns: 84px 1fr 44px 40px 40px; align-items: center; gap: 6px; padding: 0 0 0 8px; min-height: 44px; border-top: 1px solid var(--lijn); }
+  .voorbeeld div:first-child { border-top: 0; color: var(--tekst-2); min-height: 32px; font-family: var(--font); font-size: .75rem; font-weight: 600; }
+  .voorbeeld .nm { font-family: var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .voorbeeld .r { text-align: right; }
+  .voorbeeld button { width: 40px; height: 44px; border: 0; background: transparent; color: var(--tekst-3); display: grid; place-items: center; }
+  .toast { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--tekst); color: var(--papier); padding: 10px 14px; border-radius: 6px; font-size: .875rem; display: flex; align-items: center; gap: 8px; z-index: 5; }
+
+  .leeg2 { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; gap: 16px; }
+  .leeg2 p { margin: 0; font-size: 1rem; }
+  .skel { background: var(--vlak-2); border-radius: 4px; height: 14px; }
+  .camstart { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; color: var(--op-grafiet); font-size: 1rem; }
+  .camstart .blok { text-align: center; max-width: 260px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .offline { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--op-grafiet); background: rgba(255,255,255,.08); border-radius: 4px; padding: 2px 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+    <symbol id="i-rows" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M21 9H3M21 15H3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+    <symbol id="i-slid" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6M19.4 18.4a9 9 0 0 0 0-12.8"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-11.3-3.8M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.1-1.6M2 2l20 20"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-el" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 10.5h18M3 13.5h18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  </defs>
+</svg>
+
+<header class="lab-kop">
+  <h1>Ladescan — design-lab</h1>
+  <p>Links het scherm zoals het <strong>nu</strong> is (screenshot 390×844 uit <code>design-review/voor/</code>), rechts het <strong>voorstel</strong> als statische mock met de echte tokens. De nummers verwijzen naar de verbeterlijst in <code>design-review/VOORSTEL.md</code>. Er is nog niets aan de app veranderd.</p>
+  <ul class="lab-nav">
+    <li><a href="#scan">Scannen</a></li>
+    <li><a href="#tht">THT-waarschuwing</a></li>
+    <li><a href="#om">Verkeerd om / al gescand</a></li>
+    <li><a href="#overzicht">Overzicht per product</a></li>
+    <li><a href="#vakken">Per vak</a></li>
+    <li><a href="#export">Export</a></li>
+    <li><a href="#inst">Instellingen</a></li>
+    <li><a href="#leeg">Leeg, laden, fout</a></li>
+  </ul>
+</header>
+
+<!-- ======================= SCAN ======================= -->
+<section class="vgl" id="scan">
+  <h2>Scannen: succes</h2>
+  <p>Het belangrijkste scherm. Nu zitten de teller (13 px) en alle meldingen bovenin, buiten duimbereik. Wisselen van vak kan alleen via de kleine naam linksboven.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/06-scan-succes-390.png" alt="Scanscherm nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel thema-donker">
+        <div class="scan-kop2">
+          <div class="vaknaam"><span>Lade F – vak 3</span><svg class="ic ic-s"><use href="#i-down"/></svg></div>
+          <button class="rond-knop" aria-label="Geluid en trillen aan"><svg class="ic"><use href="#i-vol"/></svg></button>
+        </div>
+        <div class="teller2">
+          <span><b>8</b>doosjes</span>
+          <span class="t-st a"><svg class="ic"><use href="#i-el"/></svg>2</span>
+          <span class="t-st w"><svg class="ic"><use href="#i-clock"/></svg>1</span>
+        </div>
+        <div class="cam"><div class="rand ok"></div></div>
+        <div class="onder">
+          <div class="strip">
+            <div class="laatst"><span class="ok-stip"><svg class="ic"><use href="#i-check"/></svg></span><span>Ferrofumaraat Auro 200 mg · <span class="mono">07-2031</span></span></div>
+            <button class="knop-undo"><svg class="ic ic-s"><use href="#i-undo"/></svg>Ongedaan</button>
+          </div>
+          <div class="bediening2">
+            <button class="knop-vak2" aria-label="Vakfoto maken"><svg class="ic ic-l"><use href="#i-cam"/></svg></button>
+            <button class="knop-groot">Vak klaar<svg class="ic"><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <nav class="tabs4">
+          <a><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab aan"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren<span class="bdg">10</span></a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#1</span> Groene rand rond het hele beeld (200 ms) + tik + hoog piepje. Geen klein scankader: er worden meerdere codes tegelijk gelezen.</li>
+      <li><span class="nr">#1</span> Teller groot in mono: doosjes · aangebroken (elastiek) · THT (klok).</li>
+      <li><span class="nr">#3</span> Strip "laatst gescand" in één regel, met <em>Ongedaan</em> voor de laatste scan. Volledige lijst blijft via omhoog vegen én via een tik op de strip.</li>
+      <li><span class="nr">#4</span> "Vak klaar" groot onderin: opent de vakkiezer met het volgende vak al ingevuld.</li>
+      <li><span class="nr">#5</span> Geluid/trillen direct aan/uit rechtsboven (onthouden).</li>
+      <li><span class="nr">#10</span> Scannen in het midden van de tabbalk, als enige gevulde knop. "zxing" verdwijnt (staat al in Instellingen).</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= THT ======================= -->
+<section class="vgl" id="tht">
+  <h2>Scannen: THT-waarschuwing</h2>
+  <p>Nu: tot drie volle gekleurde balken bovenin, die het bovenste derde van het camerabeeld afdekken en 6 s blijven staan.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/07-scan-waarschuwing-390.png" alt="Waarschuwing nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel thema-donker">
+        <div class="scan-kop2">
+          <div class="vaknaam"><span>Lade F – vak 3</span><svg class="ic ic-s"><use href="#i-down"/></svg></div>
+          <button class="rond-knop"><svg class="ic"><use href="#i-vol"/></svg></button>
+        </div>
+        <div class="teller2">
+          <span><b>8</b>doosjes</span>
+          <span class="t-st a"><svg class="ic"><use href="#i-el"/></svg>2</span>
+          <span class="t-st w"><svg class="ic"><use href="#i-clock"/></svg>2</span>
+        </div>
+        <div class="cam"><div class="rand amber"></div></div>
+        <div class="kaart">
+          <div class="kaart-kop"><svg class="ic"><use href="#i-clock"/></svg>THT binnen 3 maanden</div>
+          <div class="kaart-naam">Fexofenadine Teva 180 mg</div>
+          <div class="kaart-feit">
+            <span><span class="lbl">THT</span><span class="groot">02-2027</span></span>
+            <span><span class="lbl">Lot</span><span class="mono" style="font-size:1rem;font-weight:500">T23A08</span></span>
+          </div>
+          <div class="tijd"><i></i></div>
+          <div class="knoppen2"><button class="knop-p">Doorgaan</button></div>
+        </div>
+        <nav class="tabs4">
+          <a><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab aan"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren<span class="bdg">10</span></a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#2</span> Eén kaart van onderen in plaats van gestapelde balken; het camerabeeld blijft vrij. Amber rand + dubbele trilling + tweetoon (bestaat al).</li>
+      <li><span class="nr">#2</span> THT groot in mono, lot ernaast. Kop zegt in woorden wat er is (icoon + tekst, niet alleen kleur).</li>
+      <li><span class="nr">#2</span> Sluit na 3 s vanzelf (balkje loopt af); scannen gaat intussen door. Meerdere waarschuwingen: wachtrij, kaart toont "+1".</li>
+      <li><span class="nr">#2</span> Verlopen: zelfde kaart met rode rand, <em>Verlopen</em> en het ban-icoon; blijft staan tot "Doorgaan" (bewust een tik).</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= OM / AL GESCAND ======================= -->
+<section class="vgl" id="om">
+  <h2>Scannen: verkeerd om en "al gescand"</h2>
+  <p>Nu: "Omdraaien" is een gestippelde balk bovenin; een dubbele scan geeft geen enkel signaal, dus je weet niet of hij meetelt.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/10-scan-offline-390.png" alt="Scan nu, offline" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel thema-donker">
+        <div class="scan-kop2">
+          <div class="vaknaam"><span>Lade F – vak 3</span><svg class="ic ic-s"><use href="#i-down"/></svg></div>
+          <span class="offline"><svg class="ic ic-s"><use href="#i-wifioff"/></svg>Offline</span>
+          <button class="rond-knop"><svg class="ic"><use href="#i-vol"/></svg></button>
+        </div>
+        <div class="teller2">
+          <span><b>8</b>doosjes</span>
+          <span class="t-st a"><svg class="ic"><use href="#i-el"/></svg>2</span>
+          <span class="t-st w"><svg class="ic"><use href="#i-clock"/></svg>1</span>
+        </div>
+        <div class="cam"><div class="chip-neutraal"><svg class="ic ic-s"><use href="#i-info"/></svg>Al gescand · telt niet dubbel</div></div>
+        <div class="kaart neutraal">
+          <div style="display:flex;gap:12px;align-items:center">
+            <span class="draai"><svg class="ic"><use href="#i-rot"/></svg></span>
+            <div>
+              <div class="kaart-kop" style="font-size:1.25rem">Draai het doosje om</div>
+              <div style="color:var(--tekst-2);font-size:.875rem">Ferrofumaraat Auro 200 mg · code niet leesbaar</div>
+            </div>
+          </div>
+          <div class="knoppen2" style="margin-top:12px"><button class="knop-s">Foto bekijken</button><button class="knop-s">Later</button></div>
+        </div>
+        <div class="onder"><div class="strip"><div class="laatst"><span style="color:var(--op-grafiet-2)">1 vakfoto wacht op verbinding</span></div></div></div>
+        <nav class="tabs4">
+          <a><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab aan"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren<span class="bdg">10</span></a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#1</span> "Al gescand": neutrale chip midden in beeld, 1,5 s, geen trilling en geen foutgeluid. Telt niet als fout.</li>
+      <li><span class="nr">#2</span> Verkeerd om: instructiekaart met groot draai-icoon en de zin "Draai het doosje om". Verdwijnt zodra de code gescand is.</li>
+      <li><span class="nr">#14</span> Offline-label in de kop; vakfoto's in de wachtrij met zichtbare status. Scannen en tellen werken gewoon door.</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= OVERZICHT ======================= -->
+<section class="vgl" id="overzicht">
+  <h2>Overzicht per product (ZI)</h2>
+  <p>Nu: namen lopen door tot 3 regels, status is een rij losse iconen zonder tekst, sortering puur alfabetisch, en "20 bijna verlopen" in de kop doet niets bij een tik.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/11-overzicht-per-product-390.png" alt="Overzicht nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel">
+        <div class="pg">
+          <h1>Telling 10-12-2026</h1>
+          <p class="meta">4 vakken · <span class="mono">66</span> doosjes · 9 producten</p>
+          <div class="seg2"><span class="aan">Per product</span><span>Per vak</span></div>
+          <div class="chips">
+            <span class="chip aan">Alles <span class="n">9</span></span>
+            <span class="chip w"><svg class="ic ic-s"><use href="#i-clock"/></svg>THT <span class="n">5</span></span>
+            <span class="chip"><svg class="ic ic-s"><use href="#i-el"/></svg>Aangebroken <span class="n">4</span></span>
+          </div>
+          <div class="prow">
+            <div class="naam">Flecaïnide Sandoz 50 mg</div>
+            <div class="rechts"><span><span class="n">3</span> <span class="e">verp.</span></span><span class="e">3 vol</span></div>
+            <div class="labels"><span class="lbl-st verlopen"><svg class="ic"><use href="#i-ban"/></svg>Verlopen <span class="mono">11-2026</span></span></div>
+            <div class="codes"><button class="cp">ZI 14868458<svg class="ic"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="prow">
+            <div class="naam">Amoxicilline/Clavulaanzuur Aurobindo 500/125 mg, filmomhulde tabletten</div>
+            <div class="rechts"><span><span class="n">1</span> <span class="e">verp.</span></span><span class="los">+7? los</span><span class="e">8 aangebr.</span></div>
+            <div class="labels"><span class="lbl-st binnenkort"><svg class="ic"><use href="#i-clock"/></svg>THT <span class="mono">12-2026</span></span><span class="lbl-st aangebroken"><svg class="ic"><use href="#i-el"/></svg>4 te tellen</span></div>
+            <div class="codes"><button class="cp">ZI 16012345<svg class="ic"><use href="#i-copy"/></svg></button></div>
+          </div>
+          <div class="prow">
+            <div class="naam">Euthyrox 100 µg</div>
+            <div class="rechts"><span><span class="n">10</span> <span class="e">verp.</span></span><span class="e">10 vol</span></div>
+            <div class="labels"><span class="lbl-st binnenkort"><svg class="ic"><use href="#i-clock"/></svg>THT <span class="mono">03-2027</span></span></div>
+          </div>
+        </div>
+        <div class="toast"><svg class="ic ic-s"><use href="#i-check"/></svg>Gekopieerd: ZI 14868458</div>
+        <div class="actiebalk2"><button class="knop-p">Exporteren</button></div>
+        <nav class="tabs4">
+          <a class="aan"><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren<span class="bdg">10</span></a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#7</span> Sortering: eerst verlopen, dan THT binnen termijn, dan alfabetisch.</li>
+      <li><span class="nr">#7</span> Filterchips Alles / THT / Aangebroken. "Te verwerken" (Pharmacom-vinkjes) blijft als vierde chip; de huidige tabs vervallen.</li>
+      <li><span class="nr">#6</span> Naam maximaal 2 regels, dan een ellips. Volledige naam bij uitklappen.</li>
+      <li><span class="nr">#7</span> Status als label met icoon + woord + THT in mono, niet als losse iconen.</li>
+      <li><span class="nr">#8</span> Kopieerknoppen en het vinkje krijgen een tapvlak van 48 px; bevestiging als toast onderin (nu: tekst op de knop zelf).</li>
+      <li><span class="nr">#9</span> De THT-chip is meteen het "waarschuwingen over alle vakken"-overzicht, zonder extra tab.</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= PER VAK ======================= -->
+<section class="vgl" id="vakken">
+  <h2>Per vak (ladeoverzicht)</h2>
+  <p>Nu: per vak alleen het totaal en een klok-icoon met getal; geen vol/aangebroken en geen tijd van de laatste scan.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/14-overzicht-per-vak-390.png" alt="Per vak nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel">
+        <div class="pg">
+          <h1>Telling 10-12-2026</h1>
+          <p class="meta">4 vakken · <span class="mono">66</span> doosjes</p>
+          <div class="seg2"><span>Per product</span><span class="aan">Per vak</span></div>
+          <div class="vakrij"><span class="vn">Lade F – vak 1</span><span class="badge-w"></span><span class="vs"><span class="mono">6</span> vol · <span class="mono">1</span> aangebr. · <span class="mono">09:12</span></span></div>
+          <div class="vakrij"><span class="vn">Lade F – vak 2</span><span class="badge-w"><span class="lbl-st binnenkort"><svg class="ic"><use href="#i-clock"/></svg>2 THT</span></span><span class="vs"><span class="mono">5</span> vol · <span class="mono">1</span> aangebr. · <span class="mono">09:20</span></span></div>
+          <div class="vakrij"><span class="vn">Lade F – vak 3</span><span class="badge-w"><span class="lbl-st verlopen"><svg class="ic"><use href="#i-ban"/></svg>1 verlopen</span></span><span class="vs"><span class="mono">6</span> vol · <span class="mono">2</span> aangebr. · <span class="mono">09:31</span></span></div>
+          <div class="vakrij" style="box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px"><span class="vn">Lade G – vak 1 <span style="font-size:.8125rem;color:var(--accent-tekst)">· nu bezig</span></span><span class="badge-w"><span class="lbl-st binnenkort"><svg class="ic"><use href="#i-clock"/></svg>18 THT</span></span><span class="vs"><span class="mono">36</span> vol · <span class="mono">8</span> aangebr. · <span class="mono">09:44</span></span></div>
+        </div>
+        <div class="actiebalk2"><button class="knop-p">Verder scannen in Lade G – vak 1</button></div>
+        <nav class="tabs4">
+          <a class="aan"><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren<span class="bdg">10</span></a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#11</span> Per vak: vol · aangebroken · tijd laatste scan (uit bestaande scantijden, geen nieuwe data).</li>
+      <li><span class="nr">#11</span> Waarschuwing als badge met tekst; de rij zelf blijft neutraal.</li>
+      <li><span class="nr">#11</span> Primaire actie in de duimzone: "Verder scannen" in het actieve vak. "Tellingen" (oud/wissen) gaat naar een eigen rij onderaan.</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= EXPORT ======================= -->
+<section class="vgl" id="export">
+  <h2>Export naar Pharmacom</h2>
+  <p>Nu: vier gelijkwaardige opties zonder voorbeeld; wat er in de CSV komt zie je pas na het downloaden.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/16-exporteren-390.png" alt="Export nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel">
+        <div class="pg">
+          <h1>Exporteren</h1>
+          <p class="meta">Telling 10-12-2026 · 9 producten</p>
+          <div class="stap"><span class="num klaar"><svg class="ic"><use href="#i-check"/></svg></span><h4>Controleren</h4><p>Alle aangebroken doosjes zijn geteld.</p></div>
+          <div class="stap"><span class="num nu">2</span><h4>Voorbeeld</h4><p>Eén regel per ZI-nummer: volle verpakkingen + losse stuks.</p>
+            <div class="voorbeeld">
+              <div><span>ZI</span><span>Product</span><span class="r">verp.</span><span class="r">los</span><span></span></div>
+              <div><span>15800563</span><span class="nm">Ferrofumaraat Auro</span><span class="r">4</span><span class="r">12</span><button aria-label="Regel kopiëren"><svg class="ic ic-s"><use href="#i-copy"/></svg></button></div>
+              <div><span>14588951</span><span class="nm">Euthyrox 100 µg</span><span class="r">10</span><span class="r">0</span><button><svg class="ic ic-s"><use href="#i-copy"/></svg></button></div>
+              <div><span>14868458</span><span class="nm">Flecaïnide Sandoz</span><span class="r">3</span><span class="r">0</span><button><svg class="ic ic-s"><use href="#i-copy"/></svg></button></div>
+              <div style="color:var(--tekst-2);font-family:var(--font)"><span></span><span>+ 6 regels</span><span></span><span></span><span></span></div>
+            </div>
+          </div>
+          <div class="stap"><span class="num">3</span><h4>Downloaden of kopiëren</h4><p>CSV met puntkomma, zoals nu.</p></div>
+        </div>
+        <div class="actiebalk2" style="display:flex;gap:8px"><button class="knop-s" style="flex:0 0 40%">Kopiëren</button><button class="knop-p"><svg class="ic" style="vertical-align:-4px"><use href="#i-dl"/></svg> CSV downloaden</button></div>
+        <nav class="tabs4">
+          <a class="aan"><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren</a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#13</span> Drie stappen. Stap 1 meldt open punten (te tellen, twijfel) met een link naar Controleren.</li>
+      <li><span class="nr">#13</span> Voorbeeld van de eerste regels vóór de download, met een kopieerknop per regel voor wie handmatig invoert.</li>
+      <li><span class="nr">#13</span> Exportindeling en kolommen blijven precies zoals nu. "Alle doosjes" en "Delen" komen onder "Meer opties".</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= INSTELLINGEN ======================= -->
+<section class="vgl" id="inst">
+  <h2>Instellingen</h2>
+  <p>Nu: de THT-termijn is een vrij getalveld van 72 px breed met een segment eronder; technische opties (scanner, drempel, Worker, verzoeken, testen) staan tussen de dagelijkse opties.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/19-instellingen-390.png" alt="Instellingen nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL</h3>
+      <div class="tel">
+        <div class="pg">
+          <h1 style="margin-bottom:16px">Instellingen</h1>
+          <div class="grp"><h2>THT-waarschuwing</h2><div class="lijst">
+            <div class="ir"><span class="t">Waarschuwen binnen</span>
+              <span class="stepper"><button aria-label="Korter"><svg class="ic"><use href="#i-min"/></svg></button><span class="w">3 mnd</span><button aria-label="Langer"><svg class="ic"><use href="#i-plus"/></svg></button></span></div>
+          </div></div>
+          <div class="grp"><h2>Scannen</h2><div class="lijst">
+            <div class="ir"><span class="t">Geluid</span><span class="sw"></span></div>
+            <div class="ir"><span class="t">Trillen<small>Niet op iPhone</small></span><span class="sw"></span></div>
+          </div></div>
+          <div class="grp"><h2>Productbestand</h2><div class="lijst">
+            <div class="ir"><span class="t">CSV importeren<small>Laatste import <span class="mono">02-12-2026</span> · 14.208 producten</small></span><svg class="ic" style="color:var(--tekst-3)"><use href="#i-next"/></svg></div>
+          </div></div>
+          <div class="grp"><h2>Tellen met AI</h2><div class="lijst">
+            <div class="ir"><span class="t">Koppeling<small>Laatst gecontroleerd 09:40</small></span><span class="status-ai"><span class="stip"></span>Verbonden</span></div>
+            <div class="ir"><span class="t">Wachtrij</span><span class="mono">0</span></div>
+          </div></div>
+          <div class="grp"><div class="lijst"><div class="ir"><span class="t">Geavanceerd<small>Scanner, camera, drempel, Worker, export, testen</small></span><svg class="ic" style="color:var(--tekst-3)"><use href="#i-down"/></svg></div></div></div>
+        </div>
+        <nav class="tabs4">
+          <a><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren</a>
+          <a class="aan"><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#12</span> Stepper (−/+) met stappen 1–4 weken en 1–12 maanden; geen vrij tekstveld meer. Waarde en eenheid blijven zoals ze nu worden opgeslagen.</li>
+      <li><span class="nr">#12</span> Datum van de laatste CSV-import: nieuw, één extra waarde in de instellingen (zie open vraag B).</li>
+      <li><span class="nr">#12</span> AI-koppeling als status in gewone taal: Verbonden / Niet ingesteld / Offline, met de wachtrij.</li>
+      <li><span class="nr">#12</span> Technische opties ingeklapt onder "Geavanceerd"; niets verdwijnt.</li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- ======================= LEEG / LADEN / FOUT ======================= -->
+<section class="vgl" id="leeg">
+  <h2>Leeg, camera laden en camerafout</h2>
+  <p>Nu: tijdens het starten van de camera zie je een volledig zwart scherm zonder tekst; bij een fout staat de uitleg midden in beeld, zonder knop om het opnieuw te proberen.</p>
+  <div class="paar">
+    <div class="kolom"><h3>NU</h3><img src="/design-review/voor/04-laden-camera-390.png" alt="Camera laden nu" /></div>
+    <div class="kolom voorstel"><h3>VOORSTEL: laden</h3>
+      <div class="tel thema-donker">
+        <div class="scan-kop2"><div class="vaknaam"><span>Lade A – vak 1</span><svg class="ic ic-s"><use href="#i-down"/></svg></div><button class="rond-knop"><svg class="ic"><use href="#i-vol"/></svg></button></div>
+        <div class="teller2"><span><b>0</b>doosjes</span></div>
+        <div class="cam" style="background:#151514"><div class="camstart"><div class="blok"><svg class="ic ic-l"><use href="#i-cam"/></svg>Camera starten…</div></div></div>
+        <div class="onder"><div class="strip"><div class="laatst"><span style="color:var(--op-grafiet-2)">Richt op de codes in het vak. Meerdere tegelijk mag.</span></div></div>
+          <div class="bediening2"><button class="knop-vak2"><svg class="ic ic-l"><use href="#i-cam"/></svg></button><button class="knop-groot" disabled style="opacity:.5">Vak klaar<svg class="ic"><use href="#i-next"/></svg></button></div></div>
+        <nav class="tabs4">
+          <a><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab aan"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren</a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="kolom voorstel"><h3>VOORSTEL: lege telling</h3>
+      <div class="tel">
+        <div class="pg">
+          <h1>Overzicht</h1>
+          <p class="meta">Nog geen telling</p>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-top:24px;opacity:.7" aria-hidden="true">
+            <div class="skel" style="width:70%"></div><div class="skel" style="width:40%"></div>
+            <div class="skel" style="width:80%;margin-top:12px"></div><div class="skel" style="width:35%"></div>
+          </div>
+        </div>
+        <div class="leeg2"><p>Scan de codes in een vak; de doosjes verschijnen hier per product.</p></div>
+        <div class="actiebalk2"><button class="knop-p">Lade scannen</button></div>
+        <nav class="tabs4">
+          <a class="aan"><svg class="ic"><use href="#i-rows"/></svg>Overzicht</a>
+          <a class="scan-tab"><span class="knopje"><svg class="ic"><use href="#i-scan"/></svg></span>Scannen</a>
+          <a><svg class="ic"><use href="#i-clip"/></svg>Controleren</a>
+          <a><svg class="ic"><use href="#i-slid"/></svg>Instellingen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="noten"><ol>
+      <li><span class="nr">#11</span> Camera laden: tekst "Camera starten…" in de zoeker; bediening en teller staan al op hun plek (geen verspringing).</li>
+      <li><span class="nr">#14</span> Camerafout: zin met oplossing + knop "Opnieuw proberen" onderin, in plaats van tekst midden in beeld.</li>
+      <li><span class="nr">#11</span> Lege staat: één zin, knop "Lade scannen" in de actiebalk onderin.</li>
+      <li>De skeleton hier is alleen ter illustratie van de laadstate van lijsten; de lijsten laden nu zo snel (lokaal) dat een skeleton zelden zichtbaar is.</li>
+    </ol></div>
+  </div>
+</section>
+</body>
+</html>

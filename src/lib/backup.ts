@@ -59,8 +59,10 @@ const ProductEditS = z.looseObject({
   zi: z.string().optional(),
   rvg: z.string().optional(),
   hpk: z.string().optional(),
+  prk: z.string().optional(),
   verpakking: getal.optional(),
   eenheid: z.enum(['stuks', 'ml', 'g']).optional(),
+  uitHandel: z.string().optional(),
 });
 
 export const BackupSchema = z

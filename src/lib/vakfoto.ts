@@ -339,7 +339,13 @@ export async function analyseerVakfoto(
     if (!r.ok) {
       await markeerOnbekend(codes.map((c) => c.doosId));
       await zetFoto({ aiStatus: 'fout', aiFout: r.fout });
-      return { ...basis, fotoId, aiStatus: 'fout', melding: `Analyse mislukt: ${r.fout}`, duurMs: performance.now() - t0 };
+      return {
+        ...basis,
+        fotoId,
+        aiStatus: 'fout',
+        melding: `Analyse lukt nu niet (${r.fout}). De doosjes zijn wel geteld; controleer aangebroken doosjes zelf.`,
+        duurMs: performance.now() - t0,
+      };
     }
     const antwoord = r.antwoord as VakAntwoord;
     const zonderCode = opslaan

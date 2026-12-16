@@ -1,3 +1,4 @@
+import { foutTekst, logRegel } from '../lib/fouten';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera as CameraIc, Minus, Plus } from 'lucide-preact';
 import { maakFoto } from '../lib/beeld';
@@ -65,10 +66,11 @@ export function TelSheet(props: {
       setRes(r);
       if (r.uitslag) setAantal(r.uitslag.aantal);
     } catch (e) {
+      logRegel('fout', `strips tellen: ${foutTekst(e)}`);
       setRes({
         aiStatus: 'fout',
         beeld: new Blob(),
-        melding: `Tellen mislukt: ${(e as Error).message}. Vul het aantal met de hand in.`,
+        melding: 'Tellen lukt nu niet. Het doosje blijft aangebroken staan: vul het aantal met de hand in of maak later een nieuwe foto.',
         duurMs: 0,
       });
     } finally {

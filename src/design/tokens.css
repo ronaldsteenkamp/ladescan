@@ -8,26 +8,24 @@
   /* ---- Typografie ---- */
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  /* schaal 12 / 13 / 14 / 16 / 20 / 28 — in rem, zodat grotere systeemtekst meeschaalt */
-  --t-12: 0.75rem;
+  /* vier maten: 13 (meta, labels) / 16 (tekst, knoppen) / 20 (koppen) / 28 (getallen) — in rem, zodat grotere systeemtekst meeschaalt */
   --t-13: 0.8125rem;
-  --t-14: 0.875rem;
   --t-16: 1rem;
   --t-20: 1.25rem;
   --t-28: 1.75rem;
   --regel: 1.4;
   --regel-strak: 1.2;
 
-  /* ---- Ruimte: 4 px-raster ---- */
+  /* ---- Ruimte: schaal 4 · 8 · 12 · 16 · 24 · 32 · 48 ---- */
   --r-1: 4px;
   --r-2: 8px;
   --r-3: 12px;
   --r-4: 16px;
-  --r-5: 20px;
   --r-6: 24px;
   --r-8: 32px;
+  --r-12: 48px;
   --rand: 16px; /* zijmarge van een scherm */
-  --raak: 44px; /* minimaal aanraakdoel */
+  --raak: 48px; /* minimaal aanraakdoel (ook met handschoenen) */
   --knop-h: 48px;
   --tab-h: 56px;
 
@@ -61,18 +59,24 @@
   --accent-zacht: #e2edeb;
   --accent-tekst: #0f5e5a;
 
+  --ok: #1f7a4d; /* gescand / in orde */
+  --ok-zacht: #e3f1e8;
   --verlopen: #b42318;
   --verlopen-zacht: #f9e8e6;
   --binnenkort: #b54708;
   --binnenkort-zacht: #fbeee2;
   --aangebroken: #3e5c76;
   --aangebroken-zacht: #e6ecf1;
-  --twijfel: #e0b23c; /* okergeel vlak */
-  --op-twijfel: #2b2000; /* donkere tekst op oker */
-  --twijfel-tekst: #7a5600; /* okertekst op papier */
+  /* twijfel is neutraal: herkenbaar aan stippellijn + vraagteken, zodat amber alleen THT betekent */
+  --twijfel: #e4e2dc; /* neutraal vlak */
+  --op-twijfel: #3a3833;
+  --twijfel-tekst: #5c5b56;
   --zonder-code: #6b6a64;
 
   --sluier: rgba(28, 28, 26, 0.42);
+  --schaduw-knop: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --lijn-neutraal: rgba(127, 127, 127, 0.25); /* rand die op licht én donker werkt */
+  --op-kleur: #ffffff; /* tekst op een volle statuskleur */
   --schaduw-sheet: 0 -1px 0 var(--lijn), 0 -8px 24px rgba(28, 28, 26, 0.08);
 }
 
@@ -93,15 +97,17 @@
     --op-accent: #0c1d1c;
     --accent-zacht: #1b2e2c;
     --accent-tekst: #7cc4bc;
+    --ok: #6cc596;
+    --ok-zacht: #16291f;
     --verlopen: #f0857a;
     --verlopen-zacht: #3a1c19;
     --binnenkort: #f0a45c;
     --binnenkort-zacht: #36250f;
     --aangebroken: #93b2cc;
     --aangebroken-zacht: #1f2a34;
-    --twijfel: #e3b74a;
-    --op-twijfel: #231a00;
-    --twijfel-tekst: #e3b74a;
+    --twijfel: #33322e;
+    --op-twijfel: #ecebe6;
+    --twijfel-tekst: #b4b2aa;
     --zonder-code: #a3a19a;
     --sluier: rgba(0, 0, 0, 0.6);
     --schaduw-sheet: 0 -1px 0 var(--lijn);
@@ -122,15 +128,17 @@
   --op-accent: #0c1d1c;
   --accent-zacht: #1b2e2c;
   --accent-tekst: #7cc4bc;
+  --ok: #6cc596;
+  --ok-zacht: #16291f;
   --verlopen: #f0857a;
   --verlopen-zacht: #3a1c19;
   --binnenkort: #f0a45c;
   --binnenkort-zacht: #36250f;
   --aangebroken: #93b2cc;
   --aangebroken-zacht: #1f2a34;
-  --twijfel: #e3b74a;
-  --op-twijfel: #231a00;
-  --twijfel-tekst: #e3b74a;
+  --twijfel: #33322e;
+  --op-twijfel: #ecebe6;
+  --twijfel-tekst: #b4b2aa;
   --zonder-code: #a3a19a;
   --sluier: rgba(0, 0, 0, 0.6);
   --schaduw-sheet: 0 -1px 0 var(--lijn);
@@ -142,4 +150,28 @@
   --grafiet-vol: #151514;
   --op-grafiet: #ecebe6;
   --op-grafiet-2: #b4b2aa;
+  /* scanrand op het camerabeeld: altijd de donkere varianten, goed zichtbaar op elk beeld */
+  --rand-ok: #6cc596;
+  --rand-binnenkort: #f0a45c;
+  --rand-verlopen: #f0857a;
+  --grafiet-lijn: #2c2b28;
+  --grafiet-rand: rgba(236, 235, 230, 0.2);
+  --grafiet-rand-zacht: rgba(255, 255, 255, 0.12);
+  --grafiet-rand-fijn: rgba(255, 255, 255, 0.06);
+  --camera-zwart: #000;
+  --camera-sluier: rgba(0, 0, 0, 0.35);
+  --foto-ring: rgba(0, 0, 0, 0.5);
+  --gids-camera: #3a3833;
+
+  /* kaders over het camerabeeld en op vakfoto's (ook gelezen door scan/overlay.ts) */
+  --overlay-ok: #6cc596; /* gescand: groen, niet het teal van acties */
+  --overlay-aangebroken: #93b2cc;
+  --overlay-twijfel: #b4b2aa; /* neutraal, gestippeld */
+  --overlay-ean: #ecebe6;
+  --overlay-genegeerd: rgba(236, 235, 230, 0.45);
+  --overlay-zonder-code: #c9c6bd;
+  --overlay-verlopen: #b42318;
+  --overlay-binnenkort: #b54708;
+  --overlay-label-bg: rgba(21, 21, 20, 0.86);
+  --overlay-label-tekst: #ecebe6;
 }

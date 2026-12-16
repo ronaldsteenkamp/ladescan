@@ -5,11 +5,16 @@ export interface Product {
   naam: string;
   zi?: string;
   rvg?: string;
+  /** handelsproduct (G-Standaard HPK); meerdere ZI-nummers/GTIN's, o.a. parallelimport, delen één HPK */
   hpk?: string;
+  /** voorschrijfproduct (G-Standaard PRK) */
+  prk?: string;
   /** verpakkingsgrootte (in `eenheid`; standaard stuks) */
   verpakking?: number;
   /** eenheid van de verpakkingsgrootte */
   eenheid?: Eenheid;
+  /** G-Standaard "datum uit de handel" (JJJJ-MM-DD); kan in de toekomst liggen */
+  uitHandel?: string;
 }
 
 export type Eenheid = 'stuks' | 'ml' | 'g';
