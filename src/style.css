@@ -2952,3 +2952,50 @@ label.vink-rij {
   padding: 0 var(--r-2);
   cursor: pointer;
 }
+
+/* ---- Assortiment (Pharmacom-rapport) zoeken ------------------------------------------ */
+.assortiment-zoeker .veld {
+  margin-top: 0;
+}
+.assortiment-treffers {
+  list-style: none;
+  margin: var(--r-2) 0 0;
+  padding: 0;
+  border: 1px solid var(--lijn);
+  border-radius: var(--rond-l);
+  max-height: 264px;
+  overflow-y: auto;
+  background: var(--vlak);
+}
+.assortiment-treffers li + li {
+  border-top: 1px solid var(--lijn);
+}
+.assortiment-treffers li.hint {
+  padding: var(--r-3);
+}
+.assortiment-treffers button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--raak);
+  padding: var(--r-2) var(--r-3);
+  border: 0;
+  background: none;
+  color: var(--tekst);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.assortiment-treffers button.gekozen {
+  background: var(--accent-zacht);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.treffer-naam {
+  font-size: var(--t-14);
+  font-weight: 500;
+}
+.treffer-codes {
+  font-size: var(--t-12);
+  color: var(--tekst-2);
+}

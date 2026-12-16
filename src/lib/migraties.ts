@@ -50,6 +50,12 @@ export const MIGRATIES: Migratie[] = [
       tx.objectStore('fotos').createIndex('telling', 'tellingId');
     },
   },
+  {
+    omschrijving: 'v3: assortiment uit een Pharmacom-rapport (zoeken op naam, koppelen aan ZI)',
+    stap(db) {
+      db.createObjectStore('assortiment', { keyPath: 'zi' }).createIndex('hpk', 'hpk');
+    },
+  },
 ];
 
 export const DB_VERSIE = MIGRATIES.length;

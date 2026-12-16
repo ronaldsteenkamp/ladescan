@@ -1,12 +1,26 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { DB_VERSIE, migreer } from './migraties';
-import type { AiTaak, Doos, Foto, ImportRapport, Product, ProductEdit, Telling, TrainingVoorbeeld, Vak, VoorraadRegel } from './types';
+import type {
+  AiTaak,
+  AssortimentArtikel,
+  Doos,
+  Foto,
+  ImportRapport,
+  Product,
+  ProductEdit,
+  Telling,
+  TrainingVoorbeeld,
+  Vak,
+  VoorraadRegel,
+} from './types';
 
 /** Losse waarden die bij de database horen (niet bij de instellingen in localStorage). */
 export interface MetaWaarden {
   laatsteImport: ImportRapport;
   /** tijdstip van de laatste back-up-export */
   laatsteBackup: number;
+  /** v3: laatste Pharmacom-rapport */
+  laatsteAssortiment: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number };
 }
 export interface MetaRecord {
   sleutel: keyof MetaWaarden;
@@ -32,6 +46,8 @@ export interface LadescanDB extends DBSchema {
   aiWachtrij: { key: string; value: AiTaak };
   /** v2: losse waarden (laatste import, laatste back-up) */
   meta: { key: string; value: MetaRecord };
+  /** v3: assortiment uit een Pharmacom-rapport */
+  assortiment: { key: string; value: AssortimentArtikel; indexes: { hpk: string } };
 }
 
 export const DB_NAAM = 'ladescan';

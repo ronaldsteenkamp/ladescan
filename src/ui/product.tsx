@@ -4,9 +4,11 @@ import { normRvg, normZi } from '../lib/csv';
 import { verwijderDoos } from '../lib/counting';
 import { bewaarProductEdit, type ProductInfo } from '../lib/products';
 import type { Doos, Eenheid } from '../lib/types';
-import { Sheet, TweeTikKnop, useVerval } from './common';
+import { Sheet, TweeTikKnop, useQuery, useVerval } from './common';
 import { I, StatusLabel, Verval } from './ds';
 import { moetOmdraaien } from '../lib/vakanalyse';
+import { assortimentAantal, zoekAssortiment } from '../lib/assortiment';
+import type { AssortimentArtikel } from '../lib/types';
 
 /** Formulier om een onbekend product aan te vullen of verpakkingsgrootte te corrigeren. */
 export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: string; onKlaar: () => void }) {
@@ -16,6 +18,16 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
   const [rvg, setRvg] = useState(p.rvg ?? props.rvgSuggestie ?? '');
   const [vp, setVp] = useState(p.verpakking ? String(p.verpakking) : '');
   const [eenheid, setEenheid] = useState<Eenheid>(p.eenheid ?? 'stuks');
+  const [gekozen, setGekozen] = useState<AssortimentArtikel>();
+
+  function neemOver(a: AssortimentArtikel) {
+    setGekozen(a);
+    setNaam(a.naam);
+    setZi(a.zi);
+    if (a.rvg) setRvg(a.rvg.split(/\/\/|=|\s/)[0]);
+    if (a.verpakking) setVp(String(a.verpakking));
+    if (a.eenheid) setEenheid(a.eenheid);
+  }
 
   async function bewaar(e: Event) {
     e.preventDefault();
@@ -36,6 +48,7 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
       onSluit={props.onKlaar}
     >
       <form class="formulier" onSubmit={bewaar}>
+        <AssortimentZoeker start={props.rvgSuggestie ?? ''} gekozen={gekozen} onKies={neemOver} />
         <label class="veld">
           Naam
           <input value={naam} onInput={(e) => setNaam(e.currentTarget.value)} placeholder="bijv. Ferrofumaraat Auro 200 mg" required />
@@ -75,6 +88,54 @@ export function ProductFormulier(props: { product: ProductInfo; rvgSuggestie?: s
         </button>
       </form>
     </Sheet>
+  );
+}
+
+/**
+ * Zoeken in het Pharmacom-assortiment (als dat is ingelezen): een treffer vult naam, ZI, RVG,
+ * verpakkingsgrootte en eenheid in. Zo ontstaat de koppeling GTIN → ZI zonder taxe met GTIN.
+ */
+function AssortimentZoeker(props: { start: string; gekozen?: AssortimentArtikel; onKies: (a: AssortimentArtikel) => void }) {
+  const aantal = useQuery(assortimentAantal, [], 0);
+  const [vraag, setVraag] = useState(props.start);
+  const treffers = useQuery(() => zoekAssortiment(vraag, 8), [vraag], [] as AssortimentArtikel[]);
+  if (!aantal) return null;
+  return (
+    <div class="assortiment-zoeker">
+      <label class="veld">
+        Zoek in het assortiment
+        <input
+          type="search"
+          value={vraag}
+          onInput={(e) => setVraag(e.currentTarget.value)}
+          placeholder="Naam, ZI, HPK of RVG, bijv. furos 40"
+          autocomplete="off"
+        />
+      </label>
+      {vraag.trim().length >= 2 && (
+        <ul class="assortiment-treffers" aria-label="Gevonden in het assortiment">
+          {treffers.map((a) => (
+            <li key={a.zi}>
+              <button
+                type="button"
+                class={props.gekozen?.zi === a.zi ? 'gekozen' : ''}
+                aria-pressed={props.gekozen?.zi === a.zi}
+                onClick={() => props.onKies(a)}
+              >
+                <span class="treffer-naam">{a.naam}</span>
+                <span class="mono treffer-codes">
+                  ZI {a.zi}
+                  {a.verpakking ? ` · ${a.verpakking} ${a.eenheid && a.eenheid !== 'stuks' ? a.eenheid : 'st'}` : ''}
+                  {a.rvg ? ` · RVG ${a.rvg}` : ''}
+                  {a.vervallen ? ` · vervallen ${a.vervallen}` : ''}
+                </span>
+              </button>
+            </li>
+          ))}
+          {treffers.length === 0 && <li class="hint">Niets gevonden.</li>}
+        </ul>
+      )}
+    </div>
   );
 }
 

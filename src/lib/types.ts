@@ -185,3 +185,23 @@ export interface TrainingVoorbeeld {
   blob: Blob;
   antwoord: unknown;
 }
+
+/**
+ * Artikel uit een Pharmacom-rapport ("Apotheek assortiment" of "Overzicht taxebestand").
+ * Zonder GTIN: dient om onbekende doosjes op naam te koppelen aan een ZI-nummer.
+ * Valt onder de licentie van Z-Index: alleen op het toestel, nooit in back-ups of de repo.
+ */
+export interface AssortimentArtikel {
+  /** sleutel: ZI-nummer (8 cijfers) */
+  zi: string;
+  hpk?: string;
+  rvg?: string;
+  naam: string;
+  etiketnaam?: string;
+  verpakking?: number;
+  eenheid?: Eenheid;
+  /** intern artikelnummer in Pharmacom */
+  intnr?: string;
+  /** "Datum uit": vervallen in de taxe */
+  vervallen?: string;
+}

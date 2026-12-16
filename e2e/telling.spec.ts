@@ -61,7 +61,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // 1. Productbestand importeren
   await page.goto('#/producten');
-  await page.locator('input[type=file]').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
   await page.getByRole('button', { name: 'Producten importeren' }).click();
   await expect(page.getByText('Import klaar')).toBeVisible();
   await expect(page.locator('.import-rapport')).toContainText('3 producten ingelezen');
