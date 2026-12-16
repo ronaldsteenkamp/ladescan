@@ -6,7 +6,7 @@ import type { ImportResultaat } from './csv';
 import type { ImportRapport, Product, ProductEdit } from './types';
 
 /** Velden die in een import en in een handmatige aanvulling kunnen staan */
-export const PRODUCTVELDEN = ['naam', 'zi', 'rvg', 'hpk', 'verpakking', 'eenheid'] as const;
+export const PRODUCTVELDEN = ['naam', 'zi', 'rvg', 'hpk', 'prk', 'verpakking', 'eenheid', 'uitHandel'] as const;
 export type ProductVeld = (typeof PRODUCTVELDEN)[number];
 
 export function zelfdeProduct(a: Product, b: Product): boolean {
