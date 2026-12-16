@@ -5,7 +5,7 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
-## [0.2.0] – nog niet uitgebracht
+## [0.2.0] – 2026-12-16
 
 ### Toegevoegd
 
