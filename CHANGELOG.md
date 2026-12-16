@@ -5,7 +5,7 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
-## [0.2.0] – nog niet uitgebracht
+## [0.2.0] – 2026-12-16
 
 ### Toegevoegd
 
@@ -19,6 +19,18 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Scherm **Diagnose**: versie, database-versie, AI-wachtrij en logboek (maximaal 500 regels, zonder foto's of tokens) om te kopiëren.
 - Melding "Nieuwe versie beschikbaar — Bijwerken". De app werkt zichzelf niet meer stilletjes bij en nooit tijdens het scannen.
 - Versienummer onderaan Instellingen.
+- Schermafbeeldingen in de handleiding, ook van het Pharmacom-assortiment.
+
+### Gewijzigd
+
+- Tabbalk: **Lades · Scannen · Waarschuwingen · Instellingen**. Scannen staat onder de duim en is de enige gevulde knop.
+- Scannen: grote teller per vak (ook aangebroken, THT en omdraaien), een gekleurde rand na elke scan, "Al gescand · telt niet dubbel", **Ongedaan** binnen 8 seconden, een grote knop **Vak klaar**, geluid en trillen direct aan of uit, en "Camera starten…" zolang de camera opstart. De scankop laat zien als je offline bent en hoeveel foto's er wachten.
+- Waarschuwingen als één kaart van onderen, met THT groot en het lot. Nieuw **THT-overzicht** over alle vakken: eerst verlopen, dan binnen de termijn, vroegste datum eerst.
+- Lades-overzicht: waarschuwingen eerst, filterchips, statuslabels met tekst, en per vak vol, aangebroken en tijd van de laatste scan, met onderin **Verder scannen in …**.
+- Export in drie stappen: controleren, voorbeeld (met kopieerknop per regel) en downloaden. De CSV-indeling is niet veranderd.
+- Instellingen opgeruimd: vervaltermijn met − en +, AI-status in gewone taal (Aan / Offline / Niet ingesteld), technische instellingen onder **Geavanceerd**.
+- Foutmeldingen in gewone taal, met wat je nu kunt doen. Technische details gaan naar het logboek.
+- Vaste kleuren, tekstmaten en ruimtes (`DESIGN.md`); tapdoelen minimaal 48 px, en knoppen stapelen bij grote tekst.
 
 ### Hersteld
 
@@ -28,12 +40,16 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Als de camera wegvalt (ander programma, scherm uit), kun je opnieuw proberen. De barcodelezer herstart bij een crash.
 - Het scherm blijft aan tijdens het scannen.
 - Bij een fout verschijnt een melding ("Je telling is bewaard") in plaats van een leeg scherm.
+- De barcodelezer kon in Safari (WebKit) de eerste opdracht missen bij het opstarten; de lezer meldt nu eerst dat hij klaar is.
+- In een privévenster van Safari kon het bewaren van foto's mislukken en het tellen blokkeren. Foto's worden nu bewaard als het lukt, en tellen gaat altijd door.
+- De deploy naar GitHub Pages vond het websitepakket niet.
 
 ### Technisch
 
 - Database-migraties per versienummer, met tests.
 - ESLint, Prettier, strikte typecheck, unittests met dekking, e2e-tests (Chromium en WebKit) met nagebootste camera en toegankelijkheidscontrole (axe).
 - CI op elke push en pull request; deploy naar GitHub Pages alleen vanaf `main` na groene CI; aparte workflow om de Worker te deployen; Dependabot.
+- Bijgewerkt: zxing-wasm 3.1.9, lucide-preact 1.90.0, Playwright 1.66.0, wrangler 4.173.1 en workers-types (Worker), en de GitHub Action upload-artifact naar v7.
 
 ## [0.1.0]
 
