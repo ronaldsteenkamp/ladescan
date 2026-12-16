@@ -215,6 +215,13 @@ export async function zoekAssortiment(vraag: string, max = 20): Promise<Assortim
   return treffers.sort((a, b) => Number(!!a.vervallen) - Number(!!b.vervallen) || a.naam.localeCompare(b.naam, 'nl')).slice(0, max);
 }
 
+/** Intern Pharmacom-nummer → ZI-nummer, uit het ingelezen assortiment (voor de voorraadvergelijking). */
+export async function intnrNaarZi(): Promise<Map<string, string>> {
+  const m = new Map<string, string>();
+  for (const a of await alle()) if (a.intnr && !m.has(a.intnr)) m.set(a.intnr, a.zi);
+  return m;
+}
+
 export async function assortimentAantal(): Promise<number> {
   return (await getDb()).count('assortiment');
 }

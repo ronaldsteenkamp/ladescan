@@ -99,8 +99,8 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await page.goto('#/overzicht');
   const testamol = page.locator('.prod', { hasText: 'Testamol' }).first();
   await expect(testamol).toContainText('90000011');
-  await expect(testamol.getByLabel('1 volle verpakkingen')).toBeVisible();
-  await expect(testamol.getByLabel('7 losse stuks')).toBeVisible();
+  await expect(testamol.getByRole('button', { name: /1 volle verpakkingen/ })).toBeVisible();
+  await expect(testamol.getByRole('button', { name: /7 losse stuks/ })).toBeVisible();
 
   // 7. CSV-export
   await page.getByRole('button', { name: 'Exporteren' }).click();
@@ -134,6 +134,6 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await expect(page.getByText(/teruggezet/)).toBeVisible();
 
   await page.goto('#/overzicht');
-  await expect(page.getByLabel('7 losse stuks')).toBeVisible();
+  await expect(page.getByRole('button', { name: /7 losse stuks/ })).toBeVisible();
   expect(fouten).toEqual([]);
 });

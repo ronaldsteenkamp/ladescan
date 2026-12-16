@@ -6,6 +6,7 @@ import type {
   Doos,
   Foto,
   ImportRapport,
+  InventarisRegel,
   Product,
   ProductEdit,
   Telling,
@@ -21,6 +22,14 @@ export interface MetaWaarden {
   laatsteBackup: number;
   /** v3: laatste Pharmacom-rapport */
   laatsteAssortiment: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number };
+  /** v4: laatste Pharmacom-inventarisatie-overzicht */
+  laatsteInventarisatie: {
+    bestand: string;
+    datum: number;
+    rapportDatum?: string;
+    aantal: number;
+    lokaties: { code: string; naam: string; artikelen: number }[];
+  };
 }
 export interface MetaRecord {
   sleutel: keyof MetaWaarden;
@@ -48,6 +57,8 @@ export interface LadescanDB extends DBSchema {
   meta: { key: string; value: MetaRecord };
   /** v3: assortiment uit een Pharmacom-rapport */
   assortiment: { key: string; value: AssortimentArtikel; indexes: { hpk: string } };
+  /** v4: voorraadstand uit een Pharmacom-inventarisatie-overzicht, per lokatie en intern nummer */
+  inventarisatie: { key: [string, string]; value: InventarisRegel; indexes: { intnr: string } };
 }
 
 export const DB_NAAM = 'ladescan';

@@ -181,3 +181,77 @@ export function pharmacomRapport(artikelen = RAPPORTARTIKELEN, soort: 'assortime
   });
   return regels.join('\r\n') + '\r\n';
 }
+
+export interface InventarisArtikel {
+  lokatie: string;
+  intnr: string;
+  kontr?: string;
+  naam: string;
+  verpakking: string;
+  vol?: number;
+  los?: number;
+  opRecept?: number;
+  min?: number;
+}
+
+/** Verzonnen voorraad; intnr/RVG passen bij RAPPORTARTIKELEN en TESTPRODUCTEN waar dat kan. */
+export const INVENTARISARTIKELEN: InventarisArtikel[] = [
+  { lokatie: 'LK', intnr: 'T0001', kontr: '99001', naam: 'TESTAMOL TABLET 500MG', verpakking: '50ST', vol: 3, los: 12 },
+  { lokatie: 'LK', intnr: 'T0002', kontr: '99002', naam: 'FICTIVASTATINE FICTIEF TABLET FILMOMHULD 20MG', verpakking: '30ST', vol: 2 },
+  {
+    lokatie: 'LK',
+    intnr: 'T0003',
+    kontr: '99004',
+    naam: 'PROEFSIROOP DRANK 5MG/ML FLACON 100ML',
+    verpakking: '100ML',
+    vol: 1,
+    opRecept: 100,
+  },
+  { lokatie: 'LK', intnr: 'T0007', kontr: '99007', naam: 'NERGENSOL TABLET 5MG', verpakking: '20ST', vol: 4, min: 2 },
+  { lokatie: 'LK', intnr: 'T0008', kontr: 'T0008', naam: 'LEGEDOOS TABLET 1MG', verpakking: '10ST' },
+  { lokatie: 'KK', intnr: 'T0009', kontr: '99009', naam: 'KOELIMAB INJVLST 1MG/ML', verpakking: '1ST', vol: 6 },
+  { lokatie: 'HV', intnr: 'T0010', kontr: 'T0010', naam: 'VERZINPLEISTER 10 STUKS', verpakking: '10ST', vol: 9, los: 3 },
+];
+
+const LOKATIENAMEN: Record<string, string> = { LK: 'LADEKAST', KK: 'KOELKAST', HV: 'HANDVERKOOP' };
+
+function getalKolom(n: number | undefined, breedte: number): string {
+  return (n ? String(n) : '').padStart(breedte);
+}
+
+/** Nagemaakt Pharmacom-inventarisatie-overzicht met dezelfde vaste kolommen, kopregels en chargeregels als het echte. */
+export function inventarisatieRapport(artikelen = INVENTARISARTIKELEN, perBlad = 4): string {
+  const kop = (blad: number) => [
+    ` **  INVENTARISATIE - OVERZICHT  **                     Testapotheek De Proef              DD. 16-12-2026  17:11    BLAD: ${String(blad).padStart(3)}`,
+    '',
+    'LOKATIES    INTERN KONTR.   NAAM                                            VERPAK. AANW ---- HOEVEELHEID ----  MIN.  BEST',
+    '            NUMMER NUMMER                                                           VOOR AANGEBROKEN OP RECEPT  VOOR WIJZE',
+    '',
+  ];
+  const regels: string[] = [
+    ...kop(1),
+    '                   Pharmacom CE        Inventarisatie overzicht',
+    '                   ESC:Afbreken',
+    ' ',
+  ];
+  let lokatie = '';
+  artikelen.forEach((a, i) => {
+    if (i % perBlad === 0) regels.push(...kop(Math.floor(i / perBlad) + 2));
+    if (a.lokatie !== lokatie) {
+      lokatie = a.lokatie;
+      regels.push(' ', `${a.lokatie.padEnd(28)}${LOKATIENAMEN[a.lokatie] ?? 'Onbekend'}`);
+    }
+    const links = `${a.lokatie.padEnd(12)}${a.intnr.padEnd(5)}  ${(a.kontr ?? a.intnr).padEnd(9)}${a.naam}`;
+    const regel =
+      links.padEnd(86 - a.verpakking.length) +
+      a.verpakking +
+      getalKolom(a.vol, 4) +
+      getalKolom(a.los, 7) +
+      getalKolom(a.opRecept, 10) +
+      (a.min ? getalKolom(a.min, 9) + '  H   1' : '');
+    regels.push(regel.trimEnd());
+    if (a.vol || a.los)
+      regels.push(`                    Charge X1234      Vervaldatum 31-12-2029 Ontvangst dd. 01-12-2026${getalKolom(a.vol, 5)}`);
+  });
+  return regels.join('\r\n') + '\r\n';
+}

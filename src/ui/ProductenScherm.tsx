@@ -1,3 +1,4 @@
+import { importeerInventarisatieBestand, isInventarisatie } from '../lib/inventarisatie';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Search } from 'lucide-preact';
 import { VELDEN, isUitHandel, type Koppeling, type Veld } from '../lib/csv';
@@ -13,7 +14,7 @@ import { I, Kop, Melding, Rij, Schakelaar, Sectie } from './ds';
 import { ProductFormulier } from './product';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
-import { importeerRapportBestand, isPharmacomRapport, laatsteAssortiment, wisAssortiment } from '../lib/assortiment';
+import { importeerRapportBestand, isPharmacomRapport, leesTekst, laatsteAssortiment, wisAssortiment } from '../lib/assortiment';
 
 const VELDNAAM: Record<string, string> = {
   naam: 'naam',
@@ -78,8 +79,9 @@ export function ProductenScherm() {
     if (!f) return;
     setResultaat(undefined);
     setAssortimentMelding(undefined);
-    // Pharmacom-rapport (assortiment of taxe-overzicht) in plaats van een CSV? Dan als assortiment inlezen.
-    if (isPharmacomRapport(await f.slice(0, 4000).text())) return kiesRapport(f);
+    // Pharmacom-rapport (assortiment, taxe- of inventarisatie-overzicht) in plaats van een CSV? Dan als rapport inlezen.
+    const begin = await f.slice(0, 4000).text();
+    if (isPharmacomRapport(begin) || isInventarisatie(begin)) return kiesRapport(f);
     setVoortgang({ klaar: 0, totaal: 0, fase: 'Bestand lezen…' });
     try {
       sessie.current ??= new ImportSessie();
@@ -104,6 +106,13 @@ export function ProductenScherm() {
     setAssortimentMelding(undefined);
     setVoortgang({ klaar: 0, totaal: 0, fase: 'Pharmacom-rapport lezen…' });
     try {
+      if (isInventarisatie(await leesTekst(f))) {
+        const inv = await importeerInventarisatieBestand(f);
+        setAssortimentMelding(
+          `Dit is een inventarisatie-overzicht: ${inv.regels.length} artikelen ingelezen om de telling mee te vergelijken (Lades → Per product).`,
+        );
+        return;
+      }
       const u = await importeerRapportBestand(f);
       setAssortimentMelding(
         `${u.artikelen.length} artikelen ingelezen uit “${f.name}”` +
