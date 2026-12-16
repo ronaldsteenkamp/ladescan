@@ -9,13 +9,18 @@ src/
   main.tsx            opstart: foutafhandeling, service worker/updates, AI-wachtrij, render
   app.tsx             hash-router (#/scan, #/overzicht, …), tabbalk, foutgrens per scherm
   ui/                 schermen en onderdelen (Preact); ds.tsx = design-system-onderdelen
-    scan/onderdelen.tsx   losse delen van het scanscherm
+    ScanScherm.tsx        scanscherm: scanlus, vakfoto-automaat, vragen en dialogen
+    scan/onderdelen.tsx   kaarten, vragen, labelmodus en de strip "Laatst gescand"
+    scan/ScanKop.tsx, CameraStatus.tsx, ScanBediening.tsx   kop, camerameldingen en knoppen
+    scan/useScanGegevens.ts   hook: telling/vak klaarzetten, doosjes en producten van het vak
   scan/               camera en barcodes
     camera.ts           camera starten/stoppen, foutteksten, scherm-aan (Wake Lock)
     scanner.ts          barcodelezer: BarcodeDetector of zxing-wasm in een Web Worker (+ herstart/time-out)
     zxing.worker.ts     de zxing-Worker
     useCamera.ts        hook: camera + scanner + leeslus + zichtbaarheid
     beslissing.ts       zuivere regels: wanneer een vakfoto, wanneer "+1?" vragen
+    vakfotoOverlay.ts   zuiver: vakfoto ↔ videobeeld, kaders voor doosjes zonder code
+    vaktellers.ts       zuiver: tellers in de scankop (aangebroken, THT, omdraaien)
     overlay.ts / feedback.ts   kaders tekenen, geluid en trillen
   import/             productimport buiten de hoofdthread
     import.worker.ts    Web Worker: CSV lezen en vergelijken
