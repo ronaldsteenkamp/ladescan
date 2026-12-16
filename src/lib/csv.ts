@@ -7,15 +7,17 @@
 import { isValidGtin, toGtin14 } from './gs1';
 import type { Eenheid, Product } from './types';
 
-export type Veld = 'gtin' | 'naam' | 'zi' | 'rvg' | 'hpk' | 'verpakking' | 'eenheid';
+export type Veld = 'gtin' | 'naam' | 'zi' | 'rvg' | 'hpk' | 'prk' | 'verpakking' | 'eenheid' | 'uitHandel';
 export const VELDEN: { veld: Veld; label: string; verplicht: boolean }[] = [
   { veld: 'gtin', label: 'GTIN / EAN', verplicht: true },
   { veld: 'naam', label: 'Productnaam', verplicht: true },
   { veld: 'zi', label: 'ZI-nummer', verplicht: false },
   { veld: 'rvg', label: 'RVG/EU-registratienummer', verplicht: false },
   { veld: 'hpk', label: 'HPK', verplicht: false },
+  { veld: 'prk', label: 'PRK', verplicht: false },
   { veld: 'verpakking', label: 'Verpakkingsgrootte', verplicht: false },
   { veld: 'eenheid', label: 'Eenheid (stuks, ml, g)', verplicht: false },
+  { veld: 'uitHandel', label: 'Datum uit de handel', verplicht: false },
 ];
 
 export type Koppeling = Partial<Record<Veld, number>>;
@@ -56,7 +58,10 @@ const SYNONIEMEN: Record<Veld, string[]> = {
     'rvgofeu',
   ],
   hpk: ['hpk', 'hpkode', 'hpkcode', 'hpknummer', 'handelsproductcode', 'hpknr'],
+  prk: ['prk', 'prkode', 'prkcode', 'prknummer', 'prknr', 'voorschrijfproductcode'],
   verpakking: [
+    // G-Standaard: totale inhoud van het artikel, bijv. "100 ST"
+    'inkoophoeveelheid',
     'verpakking',
     'verpakkingsgrootte',
     'aantal',
@@ -71,8 +76,16 @@ const SYNONIEMEN: Record<Veld, string[]> = {
     'packsize',
     'grootte',
   ],
-  eenheid: ['eenheid', 'basiseenheid', 'eenheidverpakking', 'verpakkingseenheid', 'unit', 'eh'],
+  eenheid: ['eenheid', 'basiseenheid', 'eenheidverpakking', 'verpakkingseenheid', 'hpkeenheid', 'inkoopeenheid', 'unit', 'eh'],
+  uitHandel: ['datumuitdehandel', 'uitdehandel', 'datumuithandel', 'uithandel', 'uithandeldatum', 'vervaldatumartikel'],
 };
+
+/**
+ * G-Standaard-kolommen die op een synoniem beginnen maar iets anders betekenen
+ * ("Aantal deelverpakkingen", "Hoeveelheid per deelverpakking", "Aantal DDD's per verpakking"):
+ * nooit op het begin van de naam koppelen, wel als de gebruiker ze zelf kiest.
+ */
+const NIET_OP_BEGIN = /^(aantaldeelverpakking|aantalddd|hoeveelheidperdeelverpakking)/;
 
 export function normHeader(h: string): string {
   return h
@@ -157,7 +170,10 @@ export function raadKoppeling(headers: string[]): Koppeling {
     // eerst exacte match, dan "begint met"
     let idx = norm.findIndex((h, i) => !gebruikt.has(i) && SYNONIEMEN[veld].includes(h));
     if (idx === -1)
-      idx = norm.findIndex((h, i) => !gebruikt.has(i) && h.length > 1 && SYNONIEMEN[veld].some((s) => s.length > 2 && h.startsWith(s)));
+      idx = norm.findIndex(
+        (h, i) =>
+          !gebruikt.has(i) && h.length > 1 && !NIET_OP_BEGIN.test(h) && SYNONIEMEN[veld].some((s) => s.length > 2 && h.startsWith(s)),
+      );
     if (idx !== -1) {
       k[veld] = idx;
       gebruikt.add(idx);
@@ -210,6 +226,35 @@ function getal(s: string | undefined): number | undefined {
   const n = Number(s.trim().replace(/\./g, '').replace(',', '.'));
   if (!Number.isFinite(n) || n <= 0) return undefined;
   return Math.round(n);
+}
+
+/**
+ * Hoeveelheid met eventueel de eenheid in dezelfde cel, zoals de G-Standaard die toont ("100 ST", "2,5 ML").
+ * Een kale waarde ("30") geeft alleen het getal.
+ */
+export function hoeveelheid(s: string | undefined): { n?: number; eenheid?: Eenheid } {
+  const m = /^\s*(\d[\d.]*(?:,\d+)?)\s*([A-Za-z]*)\.?\s*$/.exec(s ?? '');
+  if (!m) return {};
+  return { n: getal(m[1]), eenheid: m[2] ? normEenheid(m[2]) : undefined };
+}
+
+/** Datum als JJJJ-MM-DD uit "31-12-2026", "31/12/2026", "2026-12-31" of "20261231" (vaste-breedte-exports). */
+export function normDatum(s: string | undefined): string | undefined {
+  const t = (s ?? '').trim();
+  const nl = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
+  const iso8601 = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t) ?? /^(\d{4})(\d{2})(\d{2})$/.exec(t);
+  const delen = nl ? [nl[3], nl[2], nl[1]] : iso8601 ? [iso8601[1], iso8601[2], iso8601[3]] : undefined;
+  if (!delen) return undefined;
+  const [j, m, d] = delen;
+  if (/^0+$/.test(j + m + d)) return undefined; // lege datum in vaste breedte
+  const iso = `${j}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  const dt = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== iso ? undefined : iso;
+}
+
+/** Is het artikel op `vandaag` (JJJJ-MM-DD) uit de handel? */
+export function isUitHandel(p: { uitHandel?: string }, vandaag = new Date().toISOString().slice(0, 10)): boolean {
+  return !!p.uitHandel && p.uitHandel <= vandaag;
 }
 
 export function normZi(s: string | undefined): string | undefined {
@@ -282,10 +327,16 @@ export function maakProducten(a: Pick<CsvAnalyse, 'regels' | 'heeftKop'>, k: Kop
     if (rvg) p.rvg = rvg;
     const hpk = cel('hpk');
     if (hpk) p.hpk = hpk.replace(/\D/g, '') || hpk;
-    const vp = getal(cel('verpakking')) ?? verpakkingUitNaam(naam);
+    const prk = cel('prk');
+    if (prk) p.prk = prk.replace(/\D/g, '') || prk;
+    const hv = hoeveelheid(cel('verpakking'));
+    const vp = hv.n ?? verpakkingUitNaam(naam);
     if (vp) p.verpakking = vp;
-    const eh = normEenheid(cel('eenheid'));
+    // eigen eenheidskolom gaat vóór de eenheid in de hoeveelheidscel
+    const eh = normEenheid(cel('eenheid')) ?? hv.eenheid;
     if (eh) p.eenheid = eh;
+    const uit = normDatum(cel('uitHandel'));
+    if (uit) p.uitHandel = uit;
     if (eerder) {
       overgeslagen.push({ regel: eerder.regel, reden: `GTIN ${gtin} staat later nog eens (regel ${regel}); die telt`, soort: 'dubbel' });
       producten[eerder.idx] = p;

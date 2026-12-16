@@ -1,5 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { analyseer, maakProducten, parseCsv, raadKoppeling, raadScheidingsteken, verpakkingUitNaam } from './csv';
+import {
+  analyseer,
+  hoeveelheid,
+  isUitHandel,
+  maakProducten,
+  normDatum,
+  parseCsv,
+  raadKoppeling,
+  raadScheidingsteken,
+  verpakkingUitNaam,
+} from './csv';
+import { gtin14 } from '../test/fixtures';
+
+describe('G-Standaard-waarden', () => {
+  it.each([
+    ['100 ST', { n: 100, eenheid: 'stuks' }],
+    ['150 ML', { n: 150, eenheid: 'ml' }],
+    ['30', { n: 30, eenheid: undefined }],
+    ['1.000 ST', { n: 1000, eenheid: 'stuks' }],
+    ['', {}],
+    ['onbekend', {}],
+  ])('hoeveelheid %s', (inv, uit) => {
+    expect(hoeveelheid(inv)).toEqual(uit);
+  });
+  it.each([
+    ['31-12-2026', '2026-12-31'],
+    ['1/2/2027', '2027-02-01'],
+    ['2026-12-31', '2026-12-31'],
+    ['20261231', '2026-12-31'],
+    ['00000000', undefined],
+    ['31-02-2026', undefined],
+    ['', undefined],
+  ])('datum %s', (inv, uit) => {
+    expect(normDatum(inv)).toBe(uit);
+  });
+  it('uit de handel op of vóór vandaag', () => {
+    expect(isUitHandel({ uitHandel: '2026-12-15' }, '2026-12-15')).toBe(true);
+    expect(isUitHandel({ uitHandel: '2026-12-31' }, '2026-12-15')).toBe(false);
+    expect(isUitHandel({}, '2026-12-15')).toBe(false);
+  });
+  it('koppelt "Aantal deelverpakkingen" niet als verpakkingsgrootte', () => {
+    expect(raadKoppeling(['GTIN', 'Naam', 'Aantal deelverpakkingen', 'Hoeveelheid per deelverpakking'])).toEqual({ gtin: 0, naam: 1 });
+  });
+});
 
 describe('CSV lezen', () => {
   it('scheidingsteken herkennen', () => {
@@ -69,6 +112,32 @@ describe('producten maken', () => {
       [4, 'gtin_ongeldig'],
       [5, 'excel'],
       [6, 'geen_naam'],
+    ]);
+  });
+
+  it('G-Standaard-kolommen: PRK, "100 ST" en datum uit de handel (verzonnen gegevens)', () => {
+    const g1 = gtin14('0871000000011');
+    const g2 = gtin14('0871000000012');
+    const csv = [
+      'ZI-nummer;Artikelnaam;GTIN;HPK-code;PRK-code;Aantal deelverpakkingen;Hoeveelheid per deelverpakking;Inkoophoeveelheid;Datum uit de handel',
+      `90000110;Testamol tablet 500mg;${g1};9100011;800011;2 POT;50 ST;100 ST;`,
+      `90000127;Proefsiroop drank;${g2};9100012;800012;1 FLACON;150 ML;150 ML;31-12-2026`,
+    ].join('\n');
+    const a = analyseer(csv);
+    expect(a.koppeling).toEqual({ zi: 0, naam: 1, gtin: 2, hpk: 3, prk: 4, verpakking: 7, uitHandel: 8 });
+    const r = maakProducten(a, a.koppeling);
+    expect(r.producten).toEqual([
+      { gtin: g1, naam: 'Testamol tablet 500mg', zi: '90000110', hpk: '9100011', prk: '800011', verpakking: 100, eenheid: 'stuks' },
+      {
+        gtin: g2,
+        naam: 'Proefsiroop drank',
+        zi: '90000127',
+        hpk: '9100012',
+        prk: '800012',
+        verpakking: 150,
+        eenheid: 'ml',
+        uitHandel: '2026-12-31',
+      },
     ]);
   });
 

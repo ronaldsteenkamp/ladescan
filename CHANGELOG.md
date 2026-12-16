@@ -10,6 +10,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Toegevoegd
 
 - Productimport in de achtergrond (Web Worker) met voortgang, importrapport (nieuw / gewijzigd / vervallen / ongeldige en dubbele GTIN's) en conflicten tussen import en handmatige wijzigingen.
+- Productimport sluit aan op de G-Standaard: nieuwe velden PRK en datum uit de handel, kolomnamen zoals HPK-code, PRK-code, Inkoophoeveelheid en HPK-eenheid worden herkend, en een hoeveelheid met eenheid in één cel ("100 ST", "150 ML") wordt goed gelezen. "Aantal deelverpakkingen" en "Hoeveelheid per deelverpakking" worden niet meer per ongeluk als verpakkingsgrootte gekozen.
 - Waarschuwing als de laatste productimport ouder is dan 45 dagen.
 - Scherm **Gegevens**: opslaggebruik, vaste opslag aanvragen, back-up maken en terugzetten (zonder API-token), oude foto's opruimen.
 - Telling **afronden** (daarna alleen-lezen) en weer heropenen, met historie.
