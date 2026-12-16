@@ -11,7 +11,7 @@ import { signaal } from '../scan/feedback';
 import { tekenOverlay, type OverlayItem } from '../scan/overlay';
 import type { Detectie } from '../scan/scanner';
 import { useCamera } from '../scan/useCamera';
-import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, type EanStand } from '../scan/beslissing';
+import { ANDER_BEELD, eanMoetVragen, moetVakfotoMaken, STIL, vorigVakNegeren, type EanStand } from '../scan/beslissing';
 import { vakTellers } from '../scan/vaktellers';
 import { codeInFoto, fotoKaders, fotoNummers, zonderCodeItems, type LaatsteFoto } from '../scan/vakfotoOverlay';
 import { foutTekst, logRegel, meldFout } from '../lib/fouten';
@@ -114,6 +114,8 @@ export function ScanScherm() {
     /** melding om te tonen zodra het nieuwe vak actief is */
     meldingNaWissel: undefined as string | undefined,
     ongedaanTimer: undefined as number | undefined,
+    /** na een automatische vakwissel: het vorige vak, het beeld van dat moment en de codes die daarom worden genegeerd */
+    vorigVak: undefined as { id: string; ref: Uint8ClampedArray; sleutels: Set<string> } | undefined,
   });
   st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
@@ -226,6 +228,13 @@ export function ScanScherm() {
         s.bekend.set(sleutel, u.doos.id);
         alGescand();
       } else if (u.soort === 'ander_vak') {
+        const vorig = s.vorigVak;
+        if (vorig && vorigVakNegeren(vorig.id, u.doos.vakId, s.meter.verschilMet(vorig.ref))) {
+          // telefoon hangt nog boven het vorige vak: niet vragen
+          s.bekend.set(sleutel, 'negeer');
+          vorig.sleutels.add(sleutel);
+          return;
+        }
         if (s.dialoogOpen) return; // na de huidige vraag opnieuw proberen
         s.dialoogOpen = s.vraagKomt = true; // meteen, zodat andere codes in hetzelfde beeld wachten
         s.bekend.set(sleutel, 'negeer'); // pas weer vragen na keuze/vakwissel
@@ -244,6 +253,12 @@ export function ScanScherm() {
   function verwerk(dets: Detectie[]) {
     const s = st.current;
     if (s.labelModus || s.alleenLezen) return;
+    // Telefoon verplaatst na een automatische vakwissel: codes uit het vorige vak weer gewoon behandelen
+    const vorig = s.vorigVak;
+    if (vorig && s.meter.verschilMet(vorig.ref) > ANDER_BEELD) {
+      for (const sl of vorig.sleutels) if (s.bekend.get(sl) === 'negeer') s.bekend.delete(sl);
+      s.vorigVak = undefined;
+    }
     const nu = performance.now();
     const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
     for (const det of dets) {
@@ -507,6 +522,8 @@ export function ScanScherm() {
     }
     try {
       const doel = v.bestaand ?? (await nieuwVak(tid, v.naam));
+      const ref = st.current.meter.momentopname();
+      st.current.vorigVak = vakId && ref ? { id: vakId, ref, sleutels: new Set() } : undefined;
       st.current.meldingNaWissel = `Verder met ${doel.naam}`;
       setInstellingen({ actiefVakId: doel.id });
       signaal('nieuw');

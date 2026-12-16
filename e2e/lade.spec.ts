@@ -32,11 +32,16 @@ test('lade fotograferen en vak voor vak tellen', async ({ page }) => {
   await expect(teller).toContainText('2 doosjes', { timeout: 30_000 });
   await expect(teller).toContainText('1 aangebr', { timeout: 30_000 });
 
-  // 3. Vak klaar → volgend vak in dezelfde lade, zonder keuzescherm (vak 2 heeft andere inhoud: geen codes)
-  await zetCamerabeeld(page, 'lade');
+  // 3. Vak klaar → volgend vak in dezelfde lade, zonder keuzescherm. De camera hangt nog boven vak 1:
+  //    die doosjes geven geen vraag "Al gescand in ander vak".
   await page.getByRole('button', { name: /Vak klaar/ }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 2');
   await expect(page.locator('.scan-onder')).toContainText('Verder met Lade A–C – vak 2');
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('dialog', { name: 'Al gescand in ander vak' })).toHaveCount(0);
+  await expect(page.locator('.scan-teller')).toContainText('0 doosjes');
+  // telefoon naar vak 2 (andere inhoud: geen codes)
+  await zetCamerabeeld(page, 'lade');
 
   // 4. Vak klaar zonder vakfoto: eerst de foto, dan pas door naar vak 3
   const vakfotosVoor = verzoeken.filter((v) => v === 'vak').length;
