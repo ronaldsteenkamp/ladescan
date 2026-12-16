@@ -39,9 +39,13 @@ Herkende kolommen (hoofdletters en leestekens maken niet uit; scheidingsteken en
 | Naam | ja | naam, productnaam, omschrijving, artikelnaam, etiketnaam |
 | ZI-nummer | nee | ZI, ZI-nummer, ZINR, ATKODE |
 | RVG/EU-nummer | nee | RVG, registratienummer, EU-nummer |
-| HPK | nee | HPK, HPKODE |
-| Verpakkingsgrootte | nee | verpakkingsgrootte, aantal, inhoud (ontbreekt die, dan haalt de app hem uit de naam, bijv. "90 tabletten") |
-| Eenheid | nee | eenheid: stuks, ml of g |
+| HPK | nee | HPK, HPKODE, HPK-code |
+| PRK | nee | PRK, PRK-code |
+| Verpakkingsgrootte | nee | inkoophoeveelheid, verpakkingsgrootte, aantal, inhoud. Een waarde met eenheid zoals "100 ST" of "150 ML" mag ook. Ontbreekt die, dan haalt de app hem uit de naam, bijv. "90 tabletten" |
+| Eenheid | nee | eenheid, HPK-eenheid: stuks, ml of g |
+| Datum uit de handel | nee | datum uit de handel (31-12-2026, 2026-12-31 of 20261231) |
+
+In de G-Standaard hoort de GTIN bij het artikel (ZI-nummer). Andere verpakkingen en parallelimport hebben elk een eigen ZI-nummer en GTIN, maar delen het handelsproduct (HPK) en voorschrijfproduct (PRK). Neem HPK en PRK dus mee in de export. "Aantal deelverpakkingen" en "Hoeveelheid per deelverpakking" worden bewust niet als verpakkingsgrootte gekozen; gebruik de inkoophoeveelheid (de hele verpakking).
 
 - Heb je zelf iets aan een product aangevuld en zegt de nieuwe import iets anders, dan zie je dat onder **Conflicten**. Je kiest zelf welke waarde blijft.
 - Is de laatste import ouder dan **45 dagen**, dan waarschuwt de app bij Instellingen. Importeer dan een verse lijst.
