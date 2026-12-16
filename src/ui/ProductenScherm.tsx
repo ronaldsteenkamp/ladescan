@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Search } from 'lucide-preact';
-import { VELDEN, type Koppeling, type Veld } from '../lib/csv';
+import { VELDEN, isUitHandel, type Koppeling, type Veld } from '../lib/csv';
 import { dozenInTelling } from '../lib/counting';
 import { aantalProducten, alleProducten, getProduct, losConflictOp, productConflicten, type ProductInfo } from '../lib/products';
 import { useInstellingen } from '../lib/settings';
@@ -14,7 +14,16 @@ import { ProductFormulier } from './product';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
 
-const VELDNAAM: Record<string, string> = { naam: 'naam', zi: 'ZI', rvg: 'RVG', hpk: 'HPK', verpakking: 'verpakking', eenheid: 'eenheid' };
+const VELDNAAM: Record<string, string> = {
+  naam: 'naam',
+  zi: 'ZI',
+  rvg: 'RVG',
+  hpk: 'HPK',
+  prk: 'PRK',
+  verpakking: 'verpakking',
+  eenheid: 'eenheid',
+  uitHandel: 'uit de handel',
+};
 
 /** Productbestand (onder Instellingen): CSV importeren, onbekende producten aanvullen, zoeken. */
 export function ProductenScherm() {
@@ -235,6 +244,8 @@ export function ProductenScherm() {
             sub={
               <span class="mono">
                 ZI {p.zi ?? '—'} · RVG {p.rvg ?? '—'} · {p.gtin}
+                {p.uitHandel &&
+                  ` · ${isUitHandel(p) ? 'uit de handel sinds' : 'uit de handel per'} ${p.uitHandel.split('-').reverse().join('-')}`}
               </span>
             }
           >
@@ -272,7 +283,8 @@ export function ProductenScherm() {
         )}
       </div>
       <p class="hint pagina-hint">
-        Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, verpakkingsgrootte, eenheid. Alleen GTIN en naam zijn verplicht.
+        Kolommen: GTIN, productnaam, ZI-nummer, RVG/EU-nummer, HPK, PRK, verpakkingsgrootte, eenheid, datum uit de handel. Alleen GTIN en
+        naam zijn verplicht.
       </p>
       {edit && <ProductFormulier product={edit} onKlaar={() => setEdit(undefined)} />}
     </div>
