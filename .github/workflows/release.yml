@@ -1,0 +1,72 @@
+name: Release
+
+# Na een geslaagde "CI en deploy" op main: bestaat er nog geen tag v<versie uit package.json>,
+# dan worden de tag en een GitHub-release gemaakt, met het kopje van die versie uit CHANGELOG.md als tekst.
+# Een versie die nog "nog niet uitgebracht" heet, wordt overgeslagen.
+on:
+  workflow_run:
+    workflows: ['CI en deploy']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag en release
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Versie en releasetekst bepalen
+        id: versie
+        run: |
+          versie=$(node -p "require('./package.json').version")
+          tag="v$versie"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag bestaat al; niets te doen."
+            echo "maken=nee" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          kop=$(grep -m1 -E "^## \[$versie\]" CHANGELOG.md || true)
+          if [ -z "$kop" ]; then
+            echo "::warning::Geen kopje voor $versie in CHANGELOG.md; geen release."
+            echo "maken=nee" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$kop" | grep -qi 'nog niet uitgebracht'; then
+            echo "Versie $versie is nog niet uitgebracht; geen release."
+            echo "maken=nee" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          awk -v v="$versie" '
+            index($0, "## [" v "]") == 1 { f = 1; next }
+            /^## \[/ { f = 0 }
+            f
+          ' CHANGELOG.md > "$RUNNER_TEMP/release.md"
+          echo "maken=ja" >> "$GITHUB_OUTPUT"
+
+      - name: Tag en release maken
+        if: steps.versie.outputs.maken == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versie.outputs.tag }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "Ladescan ${TAG#v}" \
+            --notes-file "$RUNNER_TEMP/release.md"
