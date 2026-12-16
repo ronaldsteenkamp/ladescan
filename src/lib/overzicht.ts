@@ -4,7 +4,8 @@
  */
 import { formatExpiry } from './gs1';
 import type { ProductInfo } from './products';
-import type { Doos, Vak, VerwerktStand, VoorraadRegel } from './types';
+import type { Doos, Vak, VerwerktStand } from './types';
+import { verschilTekst, type PharmacomStand } from './voorraadvergelijking';
 import { moetOmdraaien } from './vakanalyse';
 
 export interface OpenPunten {
@@ -47,9 +48,8 @@ export interface ProductRegel {
   verwerkt?: VerwerktStand;
   /** afgevinkt, maar de telling is daarna veranderd */
   gewijzigd: boolean;
-  /** fase 2: stand in Pharmacom en verschil */
-  pharmacom?: number;
-  verschil?: number;
+  /** stand in Pharmacom (inventarisatie-overzicht) en het verschil, als die is ingelezen en gekoppeld */
+  pharmacom?: PharmacomStand;
 }
 
 export function regelSleutel(d: Doos, p?: ProductInfo): string {
@@ -148,15 +148,6 @@ export function openTekst(o: OpenPunten): string[] {
   return t;
 }
 
-/** Fase 2: vergelijken met een geïmporteerde Pharmacom-voorraadstand (stuks per ZI). */
-export function vergelijkMetVoorraad(regels: ProductRegel[], voorraad: VoorraadRegel[]): ProductRegel[] {
-  const perZi = new Map(voorraad.map((v) => [v.zi, v.aantal]));
-  return regels.map((r) => {
-    const ph = r.zi ? perZi.get(r.zi) : undefined;
-    return ph === undefined ? r : { ...r, pharmacom: ph, verschil: r.totaal === undefined ? undefined : r.totaal - ph };
-  });
-}
-
 // ---- Export ----------------------------------------------------------------------
 
 export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) => string | number | undefined }[] = [
@@ -178,8 +169,10 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'vakken', titel: 'Vakken', waarde: (r) => r.vakken.join(', ') },
   { id: 'open', titel: 'Open punten', waarde: (r) => openTekst(r.open).join(', ') },
   { id: 'verwerkt', titel: 'Verwerkt', waarde: (r) => (r.verwerkt ? (r.gewijzigd ? 'gewijzigd' : 'ja') : 'nee') },
-  { id: 'pharmacom', titel: 'Pharmacom', waarde: (r) => r.pharmacom },
-  { id: 'verschil', titel: 'Verschil', waarde: (r) => r.verschil },
+  { id: 'pharmacom', titel: 'Pharmacom volle verpakkingen', waarde: (r) => r.pharmacom?.vol },
+  { id: 'pharmacom_los', titel: 'Pharmacom losse eenheden', waarde: (r) => r.pharmacom?.los },
+  { id: 'op_recept', titel: 'Pharmacom op recept', waarde: (r) => r.pharmacom?.opRecept },
+  { id: 'verschil', titel: 'Verschil met Pharmacom', waarde: (r) => (r.pharmacom ? verschilTekst(r.pharmacom) : undefined) },
 ];
 
 export function csvVeld(v: string | number | undefined, scheiding: string): string {

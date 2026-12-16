@@ -66,8 +66,10 @@ export interface Telling {
   id: string;
   naam: string;
   gemaakt: number;
-  /** Fase 2: id van een geïmporteerde Pharmacom-voorraadstand om mee te vergelijken */
+  /** Fase 2: id van een geïmporteerde Pharmacom-voorraadstand om mee te vergelijken (niet gebruikt) */
   voorraadImportId?: string;
+  /** lokaties uit het Pharmacom-inventarisatie-overzicht die deze telling dekt (bijv. ["LK"]) */
+  vergelijkLokaties?: string[];
   /** per productregel (sleutel): verwerkt in Pharmacom, met de stand op dat moment */
   verwerkt?: Record<string, VerwerktStand>;
   /** tijdstip van afronden; een afgeronde telling is alleen-lezen (verwerkt-vinkjes mogen nog) */
@@ -175,6 +177,27 @@ export interface VoorraadRegel {
   zi: string;
   naam?: string;
   aantal: number;
+}
+
+/** Eén artikelregel uit het Pharmacom-inventarisatie-overzicht (voorraad op één lokatie). */
+export interface InventarisRegel {
+  lokatie: string;
+  /** intern artikelnummer in Pharmacom (5 tekens) */
+  intnr: string;
+  /** kontrolenummer: meestal het RVG-nummer, anders weer het interne nummer */
+  kontr?: string;
+  naam: string;
+  verpakking?: number;
+  eenheid?: Eenheid;
+  /** zoals in het rapport, bijv. "168ST" */
+  verpakkingTekst?: string;
+  /** AANW. VOOR: volle verpakkingen */
+  vol: number;
+  /** AANGEBROKEN: losse eenheden in een aangebroken verpakking */
+  los: number;
+  /** OP RECEPT */
+  opRecept: number;
+  minVoorraad: number;
 }
 
 /** Fase 2: trainingsvoorbeeld (gecorrigeerde foto met het juiste antwoord) */

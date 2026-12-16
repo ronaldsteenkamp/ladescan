@@ -108,6 +108,21 @@ Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog nate
 
 <img src="afbeeldingen/08-overzicht-per-product.png" alt="Overzicht per product met volle en losse aantallen" width="260">
 
+### Vergelijken met de voorraad in Pharmacom
+
+Zo zie je meteen waar de telling afwijkt van wat Pharmacom denkt dat er ligt.
+
+1. Druk in Pharmacom het rapport **Inventarisatie-overzicht** af naar een tekstbestand (`.txt`).
+2. Open **Lades → Per product** en klap **Vergelijken met Pharmacom** open. Tik op **Inventarisatie kiezen**. Kies je het rapport per ongeluk bij Producten, dan herkent de app het ook.
+3. Kies bij **Lokaties in deze telling** welke plekken je hebt geteld, bijvoorbeeld alleen **LK ladekast**. De app stelt zelf een keuze voor: de lokaties waar de getelde producten in Pharmacom staan. Wat op een andere lokatie staat, telt niet mee.
+4. Onder elk product staat nu bijvoorbeeld *Pharmacom 3 verp. + 12 · −1 verp. · −12 los*. Het verschil is **telling min Pharmacom**: −1 betekent dat je er één minder hebt geteld dan Pharmacom denkt. **Op recept** staat er ter info bij en telt niet mee.
+5. Met het filter **Verschil Pharmacom** zie je alleen de afwijkingen. Onderaan staat **In Pharmacom, niet geteld**: artikelen met voorraad op de gekozen lokaties die je niet hebt gescand.
+
+Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-nummer en het ingelezen **Pharmacom-assortiment** (zie hoofdstuk 2). Lukt dat niet, dan via het RVG-nummer met dezelfde verpakkingsgrootte, en anders via precies dezelfde naam. Bij twijfel koppelt de app niet. In de details van een product zie je hoe het gekoppeld is. Lees daarom liefst ook een volledig **Apotheek assortiment** in.
+
+- Het inventarisatie-overzicht blijft alleen op deze telefoon en zit niet in de back-up. Met een nieuw rapport vervang je het oude.
+- Zet je ze aan bij **Instellingen → Geavanceerd → Kolommen in het overzicht**, dan gaan de Pharmacom-stand en het verschil ook mee in de CSV.
+
 ## 6. Back-up
 
 Alles staat alleen op de telefoon. Gaat de telefoon stuk of wis je de browser, dan ben je de tellingen kwijt. Maak daarom regelmatig een back-up. De app herinnert je eraan.

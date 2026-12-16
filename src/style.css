@@ -3020,3 +3020,46 @@ label.vink-rij {
   font-size: var(--t-12);
   color: var(--tekst-2);
 }
+
+/* ---- Vergelijken met Pharmacom ---------------------------------------------- */
+.voorraad-paneel {
+  margin-bottom: 12px;
+}
+.voorraad-samenvatting {
+  display: block;
+  font-weight: normal;
+}
+.lokaties {
+  border: 0;
+  margin: 0;
+  padding: 8px 16px 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.lokaties legend {
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+  padding: 0;
+  margin-bottom: 4px;
+}
+.lokatie {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.prod-pharmacom {
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+  margin-top: 2px;
+}
+.pharmacom-verschil {
+  color: var(--verlopen);
+}
+.pharmacom-gelijk {
+  font-weight: normal;
+}
+.blok {
+  display: block;
+}

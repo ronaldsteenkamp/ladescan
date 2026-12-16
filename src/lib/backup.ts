@@ -30,6 +30,7 @@ const TellingS = z.looseObject({
   verwerkt: z.record(z.string(), z.object({ op: getal, vol: getal, stuks: getal })).optional(),
   afgerond: getal.optional(),
   historie: z.array(z.object({ op: getal, actie: z.enum(['afgerond', 'heropend']) })).optional(),
+  vergelijkLokaties: z.array(z.string()).optional(),
 });
 const VakS = z.looseObject({
   id: z.string().min(1),

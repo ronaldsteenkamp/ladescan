@@ -37,6 +37,9 @@ src/
     aiwachtrij.ts       offline wachtrij (max. 50, oplopende wachttijd)
     ai.ts / aiSchema.ts verbinding met de Worker; JSON-schema's (gedeeld met de Worker)
     overzicht.ts        overzicht per ZI-nummer, Pharmacom-invoer, CSV-export
+    assortiment.ts      Pharmacom-rapport "Apotheek assortiment"/"Overzicht taxebestand" lezen en zoeken
+    inventarisatie.ts   Pharmacom-rapport "Inventarisatie-overzicht" (voorraad per lokatie) lezen en bewaren
+    voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam) en verschil
     backup.ts           back-up maken, controleren (zod) en terugzetten
     opslag.ts           vaste opslag, gebruik, opruimen
     db.ts / migraties.ts   IndexedDB openen en migreren
@@ -65,15 +68,16 @@ Database `ladescan`, versie = aantal migratiestappen (`DB_VERSIE` in `migraties.
 | `vakken` | `id` | `telling` | vakken per telling |
 | `dozen` | `id` | `telling`, `vak`, `sleutel` (`[tellingId, sleutel]`) | één record per doosje; sleutel = GTIN + serienummer |
 | `fotos` | `id` | `vak`, `telling` (v2) | vak- en stripfoto's (Blob) |
-| `voorraad` | `[importId, zi]` | `import` | voor fase 2: Pharmacom-voorraadstand |
+| `voorraad` | `[importId, zi]` | `import` | ongebruikt (vroege opzet; vervangen door `inventarisatie`) |
 | `training` | `id` | `taak` | correcties als trainingsvoorbeeld (alleen als ingeschakeld) |
 | `aiWachtrij` | `id` | | vakfoto's die nog naar de AI moeten |
 | `meta` (v2) | `sleutel` | | o.a. laatste importrapport, datum laatste back-up, laatste assortiment |
 | `assortiment` (v3) | `zi` | `hpk` | artikelen uit een Pharmacom-rapport (zonder GTIN), om onbekende doosjes op naam aan een ZI-nummer te koppelen; niet in de back-up |
+| `inventarisatie` (v4) | `[lokatie, intnr]` | `intnr` | voorraadstand uit het Pharmacom-inventarisatie-overzicht, om de telling mee te vergelijken; niet in de back-up |
 
 ### Migraties
 
-`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe, stap 3 de store `assortiment`. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
+`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe, stap 3 de store `assortiment`, stap 4 de store `inventarisatie`. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
 
 - Verander nooit een bestaande stap: toestellen in het veld hebben die al uitgevoerd.
 - Een nieuwe stap komt achteraan en krijgt een test in `migraties.test.ts`, ook vanaf een gevulde database van de vorige versie.

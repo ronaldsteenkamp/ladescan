@@ -243,6 +243,11 @@ export async function dozenInTelling(tellingId: string): Promise<Doos[]> {
 
 /** Productregel afvinken als verwerkt in Pharmacom (of het vinkje weghalen). */
 /** Mag ook bij een afgeronde telling: verwerken in Pharmacom gebeurt meestal na het tellen. */
+/** Lokaties uit het Pharmacom-inventarisatie-overzicht die deze telling dekt (ook bij een afgeronde telling). */
+export async function zetVergelijkLokaties(tellingId: string, lokaties: string[]): Promise<void> {
+  await wijzigTelling(tellingId, (t) => ({ ...t, vergelijkLokaties: [...new Set(lokaties)].sort() }));
+}
+
 export async function zetVerwerkt(tellingId: string, sleutel: string, stand: import('./types').VerwerktStand | undefined): Promise<void> {
   await wijzigTelling(tellingId, (t) => {
     const verwerkt = { ...(t.verwerkt ?? {}) };
