@@ -101,7 +101,7 @@ De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.
    - **major** (**1**.0.0): wijziging die oude back-ups of werkwijzen breekt.
 3. Pas `version` aan in `package.json` (`npm version minor --no-git-tag-version`) en zet de wijzigingen onder een nieuw kopje in `CHANGELOG.md`.
 4. Merge naar `main`. Na groene CI wordt de app gedeployd naar GitHub Pages.
-5. Zet een tag: `git tag v0.3.0 && git push origin v0.3.0`.
+5. Daarna maakt de workflow **Release** vanzelf de tag (`v0.3.0`) en een GitHub-release met het kopje uit `CHANGELOG.md`. Staat er bij het kopje nog "nog niet uitgebracht", of bestaat de tag al, dan gebeurt er niets. Zet dus de datum in het kopje als je wilt uitbrengen.
 6. Op de toestellen verschijnt **Nieuwe versie beschikbaar — Bijwerken** (niet op het scanscherm). Het versienummer staat onderaan Instellingen en bij Diagnose.
 
 **Database veranderen?** Voeg een nieuwe stap toe aan `MIGRATIES` in `src/lib/migraties.ts`, met een test. Verander nooit een bestaande stap. Zie [architectuur.md](architectuur.md#indexeddb).

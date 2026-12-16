@@ -49,6 +49,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Database-migraties per versienummer, met tests.
 - ESLint, Prettier, strikte typecheck, unittests met dekking, e2e-tests (Chromium en WebKit) met nagebootste camera en toegankelijkheidscontrole (axe).
 - CI op elke push en pull request; deploy naar GitHub Pages alleen vanaf `main` na groene CI; aparte workflow om de Worker te deployen; Dependabot.
+- Workflow **Release**: na groene CI op main worden de tag en de GitHub-release vanzelf gemaakt.
 - Bijgewerkt: zxing-wasm 3.1.9, lucide-preact 1.90.0, Playwright 1.66.0, wrangler 4.173.1 en workers-types (Worker), en de GitHub Action upload-artifact naar v7.
 
 ## [0.1.0]
