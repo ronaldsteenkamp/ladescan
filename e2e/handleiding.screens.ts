@@ -3,6 +3,7 @@
  * Draaien: npm run handleiding:afbeeldingen
  */
 import { expect, test, type Page } from '@playwright/test';
+import { pharmacomRapport } from '../src/test/fixtures';
 import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
 
 const UIT = 'docs/afbeeldingen';
@@ -60,4 +61,40 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
 
   await page.goto('#/diagnose');
   await foto(page, '10-diagnose');
+});
+
+test('schermafbeeldingen assortiment', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+
+  // rapport met verzonnen artikelen inlezen, zonder productlijst: de gescande doosjes zijn dan onbekend
+  await page.goto('#/producten');
+  await page.getByLabel('Pharmacom-rapport kiezen').setInputFiles({
+    name: 'assortiment.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(pharmacomRapport(), 'latin1'),
+  });
+  await expect(page.getByText(/5 artikelen ingelezen/)).toBeVisible();
+  await page.getByText(/5 artikelen ingelezen/).scrollIntoViewIfNeeded();
+  await foto(page, '11-assortiment-ingelezen');
+
+  await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Beginnen' }).click();
+  await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
+
+  await page.goto('#/producten');
+  const onbekend = page.locator('.sectie', { hasText: 'Onbekend in deze telling' });
+  await expect(onbekend).toBeVisible();
+  await onbekend.getByText('Aanvullen').first().click();
+  await page.getByLabel('Zoek in het assortiment').fill('testam');
+  const treffer = page.getByRole('button', { name: /TESTAMOL TABLET 500MG/ });
+  await expect(treffer).toBeVisible();
+  await page.waitForTimeout(500); // sheet laten infaden
+  await page.getByLabel('Zoek in het assortiment').scrollIntoViewIfNeeded();
+  await foto(page, '12-assortiment-zoeken');
+
+  await treffer.click();
+  await expect(page.getByLabel('ZI-nummer', { exact: true })).toHaveValue('90000011');
+  await page.getByLabel('Naam', { exact: true }).scrollIntoViewIfNeeded();
+  await foto(page, '13-assortiment-overgenomen');
 });

@@ -59,7 +59,9 @@ Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assor
 2. Ga naar **Instellingen → Producten → Pharmacom-assortiment** en tik op **Rapport kiezen**. Kies je het rapport bij **CSV kiezen**, dan herkent de app het ook.
 3. Je ziet hoeveel artikelen zijn ingelezen. Regels zonder ZI-nummer, zoals dienstverlening, worden overgeslagen.
 4. Bij een onbekend doosje tik je op **Aanvullen**. Zoek daarna onder **Zoek in het assortiment** op naam, ZI-, HPK- of RVG-nummer. Kies je een treffer, dan vult de app naam, ZI-nummer, RVG-nummer en verpakkingsgrootte voor je in. Vervallen artikelen staan onderaan.
-5. Tik op **Opslaan**. Vanaf dan herkent de app dit doosje.
+5. Tik op **Product opslaan**. Vanaf dan herkent de app dit doosje.
+
+<img src="afbeeldingen/11-assortiment-ingelezen.png" alt="Producten: Pharmacom-assortiment ingelezen, 5 artikelen" width="200"> <img src="afbeeldingen/12-assortiment-zoeken.png" alt="Onbekend doosje aanvullen: zoeken in het assortiment op 'testam'" width="200"> <img src="afbeeldingen/13-assortiment-overgenomen.png" alt="Treffer gekozen: naam, ZI-nummer, RVG-nummer en verpakkingsgrootte zijn ingevuld" width="200">
 
 - Het assortiment blijft alleen op deze telefoon. Het zit niet in de back-up. Je eigen koppelingen zitten daar wel in.
 - Met een nieuw rapport vervang je het oude assortiment helemaal. Met **Assortiment wissen** haal je het weg.
