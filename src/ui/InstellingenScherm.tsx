@@ -387,8 +387,11 @@ export function InstellingenScherm() {
         <span class="mono">Alle tellingen staan alleen op dit toestel.</span>
         <span class="mono">
           Versie {APP_VERSIE}
-          {BUILD_DATUM && ` · ${new Date(BUILD_DATUM).toLocaleDateString('nl-NL')}`}
+          {BUILD_DATUM && ` · build ${new Date(BUILD_DATUM).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}`}
         </span>
+        <a class="mono" href="#/diagnose">
+          Zoeken naar updates
+        </a>
       </footer>
     </div>
   );

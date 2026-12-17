@@ -4,6 +4,7 @@ import { kopieer } from '../lib/delen';
 import { leesLog, wisLog, type LogRegel } from '../lib/fouten';
 import { DB_VERSIE } from '../lib/migraties';
 import { mb } from '../lib/opslag';
+import { werkBij, zoekUpdate } from '../lib/update';
 import { APP_VERSIE, BUILD_DATUM } from '../lib/versie';
 import { TweeTikKnop, useQuery } from './common';
 import { Kop, Melding, Rij, Sectie } from './ds';
@@ -29,6 +30,26 @@ export function DiagnoseScherm() {
   const [log, setLog] = useState(leesLog);
   const [melding, setMelding] = useState<string>();
   const wachtrij = useQuery(wachtrijItems, [], [] as WachtrijItem[]);
+  const [zoekt, setZoekt] = useState(false);
+  const [updateTekst, setUpdateTekst] = useState<string>();
+  const [nieuweVersie, setNieuweVersie] = useState(false);
+
+  async function zoek() {
+    setZoekt(true);
+    setUpdateTekst(undefined);
+    const u = await zoekUpdate();
+    setNieuweVersie(u === 'nieuw');
+    setUpdateTekst(
+      u === 'nieuw'
+        ? 'Er is een nieuwe versie. Tik op Nu bijwerken; de app start daarna opnieuw.'
+        : u === 'actueel'
+          ? 'Je hebt de nieuwste versie.'
+          : u === 'fout'
+            ? 'Zoeken lukte niet. Heb je internet?'
+            : 'Bijwerken kan hier niet (geen service worker in deze browser).',
+    );
+    setZoekt(false);
+  }
 
   async function kopieerAlles() {
     const ok = await kopieer(`${toestelInfo()}\n\n${logAlsTekst(log)}`);
@@ -51,6 +72,18 @@ export function DiagnoseScherm() {
         <Rij label="Build">
           <span class="mono">{BUILD_DATUM ? tijd(Date.parse(BUILD_DATUM)) : '—'}</span>
         </Rij>
+        <Rij label="Zoeken naar updates" sub={updateTekst}>
+          <button type="button" class="knop-tekst" disabled={zoekt} onClick={() => void zoek()}>
+            {zoekt ? 'Bezig…' : 'Zoeken'}
+          </button>
+        </Rij>
+        {nieuweVersie && (
+          <div class="knoppen knoppen-tekst">
+            <button type="button" class="knop-tekst" onClick={() => void werkBij()}>
+              Nu bijwerken
+            </button>
+          </div>
+        )}
         <Rij label="Database">
           <span class="mono">v{DB_VERSIE}</span>
         </Rij>

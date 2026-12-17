@@ -17,7 +17,7 @@ Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de
 
 <img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: Worker-adres en token, verbinding getest" width="260">
 
-**Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het scannen zie je deze melding niet, dus de app herstart nooit midden in een vak. Het versienummer staat onderaan **Instellingen**.
+**Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het scannen zie je deze melding niet, dus de app herstart nooit midden in een vak. De app kijkt bij het openen en elk uur of er een nieuwe versie is. Wil je het meteen weten, tik dan onderaan **Instellingen** op **Zoeken naar updates** (of ga naar **Instellingen → Diagnose**). Daar zie je ook de buildtijd: die verandert bij elke nieuwe versie, ook als het versienummer gelijk blijft.
 
 ## 2. Productlijst (taxe) importeren
 
