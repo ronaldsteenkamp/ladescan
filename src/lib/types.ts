@@ -28,6 +28,31 @@ export interface ProductEdit extends Partial<Product> {
    * Verandert de import daarna opnieuw, dan komt het conflict terug.
    */
   importStand?: Partial<Product>;
+  /** 'ai': automatisch gekoppeld aan de hand van de opdruk op een foto (zichtbaar en terug te draaien) */
+  bron?: 'ai';
+  /** wat de AI van de opdruk las (bij `bron: 'ai'`) */
+  aiGelezen?: GelezenOpdruk;
+}
+
+/** Wat de AI van de opdruk van een doosje las */
+export interface GelezenOpdruk {
+  naam?: string;
+  sterkte?: string;
+  verpakking?: string;
+  rvg?: string;
+}
+
+/** Voorstel om een onbekende GTIN aan een middel uit het assortiment te koppelen (twijfelgeval, wacht op bevestiging) */
+export interface GtinVoorstel {
+  gtin: string;
+  gelezen: GelezenOpdruk;
+  /** product_zekerheid van de AI (0–1) */
+  zekerheid: number;
+  /** ZI-nummers van de beste kandidaten uit het assortiment, beste eerst (kan leeg zijn) */
+  kandidaten: string[];
+  /** hoe vaak dit doosje op een foto stond */
+  keer: number;
+  laatst: number;
 }
 
 /** Rapport van een productimport (bewaard als laatste import in de meta-store) */
@@ -161,8 +186,10 @@ export interface AiTaak {
   vakId: string;
   /** geannoteerde JPEG zoals die naar de Worker gaat */
   beeld: Blob;
-  context: { nummers: { nr: number; naam?: string }[] };
+  context: { nummers: { nr: number; naam?: string; lezen?: boolean }[] };
   nrNaarDoos: Record<number, string>;
+  /** GTIN per nummer, om onbekende GTIN's na de analyse te koppelen */
+  nrNaarGtin?: Record<number, string>;
   pogingen: number;
   /** 'wacht' (standaard) of 'mislukt' na het maximum aantal pogingen */
   status?: 'wacht' | 'mislukt';

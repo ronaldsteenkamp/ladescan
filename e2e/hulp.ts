@@ -79,22 +79,31 @@ export async function zetCamerabeeld(page: Page, naam: string): Promise<void> {
 /**
  * Gemockte Worker: nummer 1 op een vakfoto heeft een elastiekje (aangebroken), de rest is vol;
  * een stripfoto heeft 7 gevulde kuipjes; op de ladevoorkant staat "A – C".
+ * Met `opdruk`: bij nummers met een onbekende GTIN ("lezen") staat dit op de doos.
  */
-export async function nepWorker(page: Page): Promise<string[]> {
+export async function nepWorker(
+  page: Page,
+  opdruk?: { naam: string; sterkte: string; verpakking: string; rvg: string; product_zekerheid: number },
+): Promise<string[]> {
   const verzoeken: string[] = [];
   await page.route(`${WORKER}/**`, async (route: Route) => {
     const req = route.request();
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (req.url().endsWith('/status')) return route.fulfill({ json: { ok: true, model: 'nepmodel', sleutel: true }, headers: cors });
-    const vraag = req.postDataJSON() as { taak: string; context?: { nummers?: { nr: number }[] } };
+    const vraag = req.postDataJSON() as { taak: string; context?: { nummers?: { nr: number; lezen?: boolean }[] } };
     verzoeken.push(vraag.taak);
     // diagnose in CI: welke taak, en hoeveel genummerde codes de app op de foto vond
     console.log(`nep-Worker: ${vraag.taak}, ${vraag.context?.nummers?.length ?? '-'} nummers`);
     let antwoord: unknown;
     if (vraag.taak === 'vak') {
       antwoord = {
-        doosjes_met_nummer: (vraag.context?.nummers ?? []).map((n) => ({ nr: n.nr, elastiek: n.nr === 1, zekerheid: 0.95 })),
+        doosjes_met_nummer: (vraag.context?.nummers ?? []).map((n) => ({
+          nr: n.nr,
+          elastiek: n.nr === 1,
+          zekerheid: 0.95,
+          ...(n.lezen && opdruk ? opdruk : {}),
+        })),
         doosjes_zonder_code: [],
         lade_label: '',
         andere_ladelabels: [],

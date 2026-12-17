@@ -14,7 +14,7 @@ vi.mock('./beeld', async (orig) => ({
   verkleind: async () => new Blob(['klein']),
 }));
 
-const { analyseerVakfoto, noemVakNaarLade, nummerVolgorde, zetHandmatig } = await import('./vakfoto');
+const { analyseerVakfoto, koppelMelding, noemVakNaarLade, nummerVolgorde, zetHandmatig } = await import('./vakfoto');
 const { wachtrijItems } = await import('./aiwachtrij');
 const { TijdelijkeFout } = await import('./ai');
 const { getDb, resetDbForTests } = await import('./db');
@@ -142,5 +142,69 @@ describe('vakfoto', () => {
     expect((await dozenInTelling(t.id))[0]).toMatchObject({ status: 'aangebroken', handmatig: true, telStatus: 'wachtrij' });
     await zetHandmatig(d.id, 'vol');
     expect((await dozenInTelling(t.id))[0]).toMatchObject({ status: 'vol', telStatus: 'niet_nodig' });
+  });
+});
+
+describe('melding na koppelen', () => {
+  it('telt gekoppelde producten en voorstellen, of niets', () => {
+    expect(koppelMelding(undefined)).toBeUndefined();
+    expect(koppelMelding({ gekoppeld: 0, voorstellen: 0 })).toBeUndefined();
+    expect(koppelMelding({ gekoppeld: 1, voorstellen: 0 })).toBe('1 onbekend product gekoppeld via de opdruk');
+    expect(koppelMelding({ gekoppeld: 2, voorstellen: 1 })).toBe(
+      '2 onbekende producten gekoppeld via de opdruk · 1 voorstel om te koppelen (Instellingen → Productbestand)',
+    );
+  });
+});
+
+describe('onbekende GTIN koppelen via de opdruk', () => {
+  const GTIN = '08712755205976'; // de GTIN in code(): staat niet in de productlijst
+  const opdruk = { naam: 'Testamol', sterkte: '500 mg', verpakking: '50 tabletten', rvg: '99001', product_zekerheid: 0.9 };
+
+  beforeEach(async () => {
+    const { resetAssortimentCache } = await import('./assortiment');
+    resetAssortimentCache();
+    await (await getDb()).put('assortiment', { zi: '90000011', rvg: '99001', naam: 'TESTAMOL TABLET 500MG', verpakking: 50 });
+  });
+
+  it('bij tellen: de AI leest de opdruk van onbekende nummers en de GTIN wordt gekoppeld', async () => {
+    const { t, v } = await opzet();
+    vraag.mockResolvedValue(vakAntwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9, ...opdruk }] }));
+    const r = await analyseerVakfoto(bron, scanner([{ text: code('A'), x: 10, y: 10 }]), { tellingId: t.id, vakId: v.id });
+    expect(vraag.mock.calls[0][2]).toEqual({ nummers: [{ nr: 1, naam: undefined, lezen: true }] });
+    expect(r.koppeling).toEqual({ gekoppeld: 1, voorstellen: 0 });
+    expect(r.melding).toContain('1 onbekend product gekoppeld');
+    const { getProduct } = await import('./products');
+    expect(await getProduct(GTIN)).toMatchObject({ zi: '90000011', naam: 'TESTAMOL TABLET 500MG' });
+  });
+
+  it('bekende GTIN (met ZI): geen "lezen", en de koppelmodus slaat de AI over', async () => {
+    await (await getDb()).put('producten', { gtin: GTIN, naam: 'Testamol', zi: '90000011' });
+    const r = await analyseerVakfoto(bron, scanner([{ text: code('A'), x: 10, y: 10 }]), { koppelen: true, alleenBijOnbekend: true });
+    expect(vraag).not.toHaveBeenCalled();
+    expect(r.melding).toBe('Alle codes op deze foto zijn al bekend.');
+    expect((await analyseerVakfoto(bron, scanner([]), { alleenBijOnbekend: true })).melding).toMatch(/Geen DataMatrix/);
+  });
+
+  it('koppelmodus zonder telling: wel koppelen; testpagina: niet', async () => {
+    vraag.mockResolvedValue(vakAntwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9, ...opdruk }] }));
+    const { getProduct } = await import('./products');
+    await analyseerVakfoto(bron, scanner([{ text: code('A'), x: 10, y: 10 }]));
+    expect((await getProduct(GTIN)).onbekend).toBe(true);
+    const r = await analyseerVakfoto(bron, scanner([{ text: code('A'), x: 10, y: 10 }]), { koppelen: true });
+    expect(r.koppeling?.gekoppeld).toBe(1);
+    expect(await (await getDb()).count('dozen')).toBe(0);
+  });
+
+  it('offline: de wachtrij onthoudt de GTIN per nummer en koppelt na de analyse', async () => {
+    const { t, v } = await opzet();
+    staat.mockReturnValue('offline');
+    await analyseerVakfoto(bron, scanner([{ text: code('A'), x: 10, y: 10 }]), { tellingId: t.id, vakId: v.id });
+    expect((await (await getDb()).getAll('aiWachtrij'))[0].nrNaarGtin).toEqual({ 1: GTIN });
+    staat.mockReturnValue('aan');
+    vraag.mockResolvedValue(vakAntwoord({ doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9, ...opdruk }] }));
+    const { verwerkWachtrij } = await import('./aiwachtrij');
+    expect(await verwerkWachtrij()).toBe(1);
+    const { getProduct } = await import('./products');
+    expect((await getProduct(GTIN)).zi).toBe('90000011');
   });
 });

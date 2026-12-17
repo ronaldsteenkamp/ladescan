@@ -67,6 +67,21 @@ Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assor
 - Met een nieuw rapport vervang je het oude assortiment helemaal. Met **Assortiment wissen** haal je het weg.
 - Het rapport bevat gegevens uit de G-Standaard en interne notities. Deel het niet en zet het nergens online.
 
+### Koppelen met foto's (de AI doet het werk)
+
+Geen zin om elk onbekend doosje met de hand op te zoeken? Laat de AI het doen. Je hebt daarvoor het ingelezen assortiment en de AI-hulp nodig.
+
+1. Fotografeer doosjes of een open lade met de gewone camera van je telefoon. Zorg dat per doosje de **DataMatrix-code** en de **opdruk** (naam, sterkte, verpakking, RVG-nummer) in beeld zijn. Een doosje schuin gefotografeerd, zodat je twee kanten ziet, werkt goed.
+2. Ga naar **Instellingen → Producten → Koppelen met foto's** en tik op **Foto's kiezen**. Kies alle foto's tegelijk. Met **Foto maken** maak je er één direct in de app.
+3. De app leest de codes. Bij doosjes die hij nog niet kent, leest de AI de opdruk en zoekt de app het middel op in het assortiment. Foto's met alleen bekende doosjes gaan niet naar de AI.
+4. Wijzen het **RVG-nummer en de verpakkingsgrootte** samen naar één artikel, dan koppelt de app de GTIN vanzelf. Die zie je onder **Automatisch gekoppeld**. Klopt er een niet, tik dan op **Ongedaan**: dan wordt het een voorstel.
+5. Twijfelgevallen komen onder **Voorstellen om te koppelen**: kies het juiste artikel (het beste staat al aangevinkt) en tik op **Koppelen**. Met **Zelf zoeken** zoek je het zelf op; met **Negeren** laat je het voorstel vallen.
+
+Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdruk van onbekende doosjes. Onderin het scanscherm zie je dan bijvoorbeeld "1 onbekend product gekoppeld via de opdruk".
+
+- Een product dat je zelf hebt aangevuld, of dat al een ZI-nummer heeft, raakt de app nooit aan.
+- Pas je een automatische koppeling zelf aan, dan geldt die daarna als jouw eigen aanvulling.
+
 ## 3. Tellen
 
 1. Open **Scannen**. De app vraagt eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.

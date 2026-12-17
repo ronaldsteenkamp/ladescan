@@ -12,6 +12,7 @@ import { meldFout } from '../lib/fouten';
 import { TweeTikKnop, useQuery } from './common';
 import { I, Kop, Melding, Rij, Schakelaar, Sectie } from './ds';
 import { ProductFormulier } from './product';
+import { GtinKoppelen } from './GtinKoppelen';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
 import { importeerRapportBestand, isPharmacomRapport, leesTekst, laatsteAssortiment, wisAssortiment } from '../lib/assortiment';
@@ -261,6 +262,8 @@ export function ProductenScherm() {
           ))}
         </Sectie>
       )}
+
+      <GtinKoppelen />
 
       <Sectie titel="Zoeken">
         <div class="rij rij-vol">

@@ -176,7 +176,8 @@ export async function laatsteAssortiment() {
   return getMeta('laatsteAssortiment');
 }
 
-async function alle(): Promise<AssortimentArtikel[]> {
+/** Alle artikelen uit het assortiment (in het geheugen bewaard tot een nieuwe import). */
+export async function alleArtikelen(): Promise<AssortimentArtikel[]> {
   cache ??= await (await getDb()).getAll('assortiment');
   return cache;
 }
@@ -198,7 +199,7 @@ function normaal(s: string): string {
 export async function zoekAssortiment(vraag: string, max = 20): Promise<AssortimentArtikel[]> {
   const q = normaal(vraag.trim());
   if (q.length < 2) return [];
-  const lijst = await alle();
+  const lijst = await alleArtikelen();
   const cijfers = q.replace(/\D/g, '');
   let treffers: AssortimentArtikel[];
   if (/^\d{8}$/.test(q)) {
@@ -218,7 +219,7 @@ export async function zoekAssortiment(vraag: string, max = 20): Promise<Assortim
 /** Intern Pharmacom-nummer → ZI-nummer, uit het ingelezen assortiment (voor de voorraadvergelijking). */
 export async function intnrNaarZi(): Promise<Map<string, string>> {
   const m = new Map<string, string>();
-  for (const a of await alle()) if (a.intnr && !m.has(a.intnr)) m.set(a.intnr, a.zi);
+  for (const a of await alleArtikelen()) if (a.intnr && !m.has(a.intnr)) m.set(a.intnr, a.zi);
   return m;
 }
 

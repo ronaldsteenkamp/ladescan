@@ -12,6 +12,13 @@ export const DoosMetNummer = z.object({
   nr: z.number().int(),
   elastiek: z.boolean(),
   zekerheid: z.number(),
+  // Alleen bij nummers met een onbekende GTIN (context `lezen`): wat er op de opdruk staat, om de GTIN aan een
+  // middel te koppelen. Optioneel, zodat een oudere Worker (zonder deze velden) blijft werken.
+  naam: z.string().optional(),
+  sterkte: z.string().optional(),
+  verpakking: z.string().optional(),
+  rvg: z.string().optional(),
+  product_zekerheid: z.number().optional(),
 });
 
 export const DoosZonderCode = z.object({
@@ -70,7 +77,8 @@ export const SCHEMAS = { vak: VakAntwoord, strips: StripsAntwoord, label: LabelA
 // ---- Context die de app meestuurt -------------------------------------------------
 
 export interface VakContext {
-  nummers: { nr: number; naam?: string }[];
+  /** `lezen`: de app kent deze GTIN niet (of heeft er geen ZI-nummer bij): lees de opdruk van dit doosje */
+  nummers: { nr: number; naam?: string; lezen?: boolean }[];
 }
 export interface StripsContext {
   naam?: string;
@@ -108,6 +116,8 @@ export function controleer(taak: Taak, data: unknown, context?: Context): string
       if (gezien.has(d.nr)) fouten.push(`nummer ${d.nr} staat er dubbel in`);
       gezien.add(d.nr);
       if (!zeker(d.zekerheid)) fouten.push(`zekerheid van nummer ${d.nr} ligt niet tussen 0 en 1`);
+      if (d.product_zekerheid !== undefined && !zeker(d.product_zekerheid))
+        fouten.push(`product_zekerheid van nummer ${d.nr} ligt niet tussen 0 en 1`);
     }
     v.doosjes_zonder_code.forEach((d, i) => {
       if (d.box.length !== 4 || d.box.some((n) => !Number.isFinite(n) || n < -1 || n > 101))

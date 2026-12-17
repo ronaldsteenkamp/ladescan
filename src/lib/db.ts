@@ -13,6 +13,7 @@ import type {
   TrainingVoorbeeld,
   Vak,
   VoorraadRegel,
+  GtinVoorstel,
 } from './types';
 
 /** Losse waarden die bij de database horen (niet bij de instellingen in localStorage). */
@@ -30,6 +31,8 @@ export interface MetaWaarden {
     aantal: number;
     lokaties: { code: string; naam: string; artikelen: number }[];
   };
+  /** voorstellen om onbekende GTIN's te koppelen, per GTIN */
+  gtinVoorstellen: Record<string, GtinVoorstel>;
 }
 export interface MetaRecord {
   sleutel: keyof MetaWaarden;

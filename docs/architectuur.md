@@ -39,6 +39,7 @@ src/
     overzicht.ts        overzicht per ZI-nummer, Pharmacom-invoer, CSV-export
     assortiment.ts      Pharmacom-rapport "Apotheek assortiment"/"Overzicht taxebestand" lezen en zoeken
     inventarisatie.ts   Pharmacom-rapport "Inventarisatie-overzicht" (voorraad per lokatie) lezen en bewaren
+    gtinkoppeling.ts    onbekende GTIN koppelen aan een artikel uit het assortiment, aan de hand van de opdruk (AI)
     voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam) en verschil
     backup.ts           back-up maken, controleren (zod) en terugzetten
     opslag.ts           vaste opslag, gebruik, opruimen
@@ -103,6 +104,9 @@ flowchart TD
   claude -->|JSON| worker
   worker -->|gecontroleerd antwoord| analyse[vakanalyse.ts<br/>elastiek, zonder code]
   analyse -->|wijzigDoos, per doosje atomair| dozen
+  worker -->|opdruk van onbekende GTIN| koppel[gtinkoppeling.ts<br/>zoeken in assortiment]
+  koppel -->|eenduidig: bron ai| producten
+  koppel -->|twijfel| voorstellen[(meta: gtinVoorstellen)]
 
   dozen --> controleren[Controleren<br/>aangebroken / twijfel]
   controleren -->|stripfoto| worker

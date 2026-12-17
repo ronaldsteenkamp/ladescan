@@ -32,7 +32,7 @@ De AI-hulp werkt pas als in **Instellingen** een Worker-adres en toegangstoken z
 3. De Worker controleert het toegangstoken en stuurt de foto door naar Claude (Anthropic).
 4. Claude geeft terug welke doosjes het ziet (vaknummer, elastiekje, aantal strips). De app zet dat bij de telling.
 
-Wat er meegaat: de foto, plus voor een vakfoto de lijst met nummers en productnamen in dat vak, zodat Claude weet wat het moet zoeken. **Geen** ZI-nummers van de hele lijst, **geen** tellingen en **geen** gegevens over de apotheek of het toestel.
+Wat er meegaat: de foto, plus voor een vakfoto de lijst met nummers en productnamen in dat vak, zodat Claude weet wat het moet zoeken. Bij doosjes die de app nog niet kent, vraagt de app Claude ook de opdruk (naam, sterkte, verpakking, RVG-nummer) te lezen; het opzoeken in het assortiment gebeurt daarna op het toestel. Bij **Koppelen met foto's** gaan de foto's die je kiest op dezelfde manier naar de Worker, maar alleen als er een onbekend doosje op staat. Fotografeer daarbij geen recepten, etiketten met patiëntnamen of andere persoonsgegevens. **Geen** ZI-nummers van de hele lijst, **geen** tellingen en **geen** gegevens over de apotheek of het toestel.
 
 Wat de Worker doet en niet doet:
 

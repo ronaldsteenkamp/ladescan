@@ -7,10 +7,11 @@ export const SYSTEEM =
 
 function vak(ctx: VakContext): string {
   const lijst = ctx.nummers.length
-    ? ctx.nummers.map((n) => `- ${n.nr}${n.naam ? `: ${n.naam}` : ''}`).join('\n')
+    ? ctx.nummers.map((n) => `- ${n.nr}${n.naam ? `: ${n.naam}` : ''}${n.lezen ? ' (onbekend: lees de opdruk)' : ''}`).join('\n')
     : '(geen genummerde doosjes)';
   return `Dit is een foto van een geopende apotheeklade (of een deel ervan), van bovenaf of schuin gefotografeerd. Er kunnen meerdere vakken in beeld zijn.
 Kijk alleen naar de geopende lade die het grootste deel van de foto vult; tel niets in dichte laden of kasten eromheen.
+Is er geen lade in beeld (bijvoorbeeld losse doosjes op een tafel), beoordeel dan alle doosjes in beeld.
 Doosjes liggen vaak plat of op hun kant, zodat je de opdruk op de zijkant ziet (naam, sterkte, fabrikant, aantal) in plaats van de code.
 Bij elke DataMatrix-code die de app kon lezen, is een nummer getekend in een geel rondje met zwarte rand. De genummerde doosjes zijn:
 ${lijst}
@@ -19,6 +20,10 @@ Opdracht a) Aangebroken doosjes herken je aan een elastiekje (rubberen band) dat
 - elastiek: true als er een elastiekje om het doosje met dat nummer zit, anders false;
 - zekerheid: 0–1, hoe zeker je oordeel is (laag als het elastiek verborgen kan zitten of het doosje slecht te zien is).
 Let op: het nummer staat op de plek van de code; beoordeel het doosje waar die code op zit.
+Staat er "(onbekend: lees de opdruk)" achter een nummer, geef voor dat nummer dan ook wat er op dat doosje staat:
+- naam (productnaam mét fabrikant), sterkte, verpakking (bijv. "90 tabletten") en rvg (alleen het nummer), zoals bij opdracht b; lees ook gedraaide tekst; anders een lege tekst;
+- product_zekerheid: 0–1, hoe zeker naam, sterkte, verpakking en rvg kloppen. Gok niet: liever een lage zekerheid.
+Laat deze velden weg bij nummers zonder die aanduiding.
 
 Opdracht b) Geef ALLE andere doosjes in de geopende lade (zonder geel nummer) in "doosjes_zonder_code", elk doosje apart, ook als er meerdere gelijke naast of op elkaar liggen. Per doosje:
 - box: [x, y, breedte, hoogte] in procenten (0–100) van de hele afbeelding, x en y van de linkerbovenhoek;
