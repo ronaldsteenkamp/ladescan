@@ -23,6 +23,7 @@ import {
   laatsteAssortiment,
   laatsteBrocacef,
   wisAssortiment,
+  type RapportUitslag,
 } from '../lib/assortiment';
 import { deelAssortiment, haalTeamAssortiment, laatsteTeamAssortiment } from '../lib/teamassortiment';
 
@@ -36,6 +37,11 @@ const VELDNAAM: Record<string, string> = {
   eenheid: 'eenheid',
   uitHandel: 'uit de handel',
 };
+
+interface TeDelen {
+  uitslag: RapportUitslag;
+  bestand: string;
+}
 
 /** Productbestand (onder Instellingen): CSV importeren, onbekende producten aanvullen, zoeken. */
 export function ProductenScherm() {
@@ -55,25 +61,56 @@ export function ProductenScherm() {
   const brocacef = useQuery(laatsteBrocacef, [], undefined);
   const [assortimentMelding, setAssortimentMelding] = useState<string>();
   const team = useQuery(laatsteTeamAssortiment, [], undefined);
+  /** ingelezen lijsten die nog niet met het team zijn gedeeld (per bron de laatste) */
+  const [teDelen, setTeDelen] = useState<{ pharmacom?: TeDelen; brocacef?: TeDelen }>({});
+  /** het wachtwoordformulier: voor ophalen of delen; het wachtwoord wordt nergens bewaard */
+  const [wachtwoordVoor, setWachtwoordVoor] = useState<'ophalen' | 'delen'>();
+  const [wachtwoord, setWachtwoord] = useState('');
 
-  async function haalTeam() {
+  function sluitWachtwoord() {
+    setWachtwoordVoor(undefined);
+    setWachtwoord('');
+  }
+
+  async function metWachtwoord(e: Event) {
+    e.preventDefault();
+    const ww = wachtwoord.trim();
+    const voor = wachtwoordVoor;
+    if (!ww || !voor) return;
+    sluitWachtwoord();
     setAssortimentMelding(undefined);
-    setVoortgang({ klaar: 0, totaal: 0, fase: 'Gedeeld assortiment ophalen…' });
     try {
-      const u = await haalTeamAssortiment();
-      setAssortimentMelding(
-        u.staat === 'bijgewerkt'
-          ? `${u.aantal} artikelen opgehaald uit het gedeelde assortiment.`
-          : u.staat === 'actueel'
-            ? 'Je hebt de nieuwste versie van het gedeelde assortiment al.'
-            : u.staat === 'geen_instelling'
-              ? 'Vul eerst het Worker-adres en het toegangstoken in (Instellingen → AI-hulp).'
-              : u.staat === 'geen_opslag'
-                ? 'De Worker heeft nog geen gedeeld assortiment.'
-                : `Ophalen mislukt: ${u.fout}`,
-      );
+      if (voor === 'ophalen') {
+        setVoortgang({ klaar: 0, totaal: 0, fase: 'Assortiment ophalen…' });
+        const u = await haalTeamAssortiment(ww);
+        setAssortimentMelding(
+          u.staat === 'bijgewerkt'
+            ? u.aantal
+              ? `${u.aantal} artikelen opgehaald. Zoek ze op naam bij een onbekend doosje.`
+              : 'Er is nog geen assortiment gedeeld.'
+            : u.staat === 'geen_opslag'
+              ? 'Er is nog geen assortiment gedeeld.'
+              : u.staat === 'fout'
+                ? `Ophalen mislukt: ${u.fout}`
+                : 'Ophalen mislukt.',
+        );
+        return;
+      }
+      const lijsten = [teDelen.pharmacom, teDelen.brocacef].filter((x): x is TeDelen => !!x);
+      const meldingen: string[] = [];
+      for (const l of lijsten) {
+        setVoortgang({ klaar: 0, totaal: 0, fase: `“${l.bestand}” delen…` });
+        const d = await deelAssortiment(l.uitslag, l.bestand, ww);
+        if (!d.ok) {
+          setAssortimentMelding(`Delen mislukt: ${d.fout}`);
+          return;
+        }
+        meldingen.push(`“${l.bestand}”`);
+      }
+      setTeDelen({});
+      setAssortimentMelding(`Gedeeld: ${meldingen.join(' en ')}. Op andere telefoons tik je op Assortiment ophalen.`);
     } catch (err) {
-      meldFout('het ophalen van het gedeelde assortiment', err, { bewaard: false });
+      meldFout(voor === 'ophalen' ? 'het ophalen van het assortiment' : 'het delen van het assortiment', err, { bewaard: false });
     } finally {
       setVoortgang(undefined);
     }
@@ -158,13 +195,8 @@ export function ProductenScherm() {
         (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
         '. Zoek ze op naam bij een onbekend doosje.';
       setAssortimentMelding(tekst);
-      if (inst.beheerToken && inst.workerUrl) {
-        setVoortgang({ klaar: 0, totaal: 0, fase: 'Delen met het team…' });
-        const d = await deelAssortiment(u, f.name);
-        setAssortimentMelding(
-          tekst + (d.ok ? ' Ook gedeeld met het team: andere toestellen halen het vanzelf op.' : ` Delen met het team mislukt: ${d.fout}`),
-        );
-      }
+      const bron = u.soort === 'brocacef' ? 'brocacef' : 'pharmacom';
+      setTeDelen((t) => ({ ...t, [bron]: { uitslag: u, bestand: f.name } }));
     } catch (err) {
       meldFout(excel ? 'het lezen van het Brocacef-assortiment' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
@@ -394,19 +426,54 @@ export function ProductenScherm() {
             }
           />
         )}
-        {inst.workerUrl && inst.token && (
+        <Rij
+          label="Assortiment ophalen"
+          sub={
+            team
+              ? `Laatst opgehaald of gedeeld op ${new Date(team.opgehaald).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}`
+              : 'Het gedeelde assortiment, met het wachtwoord van de beheerder'
+          }
+        >
+          <button type="button" class="knop-tekst" disabled={!!voortgang} onClick={() => setWachtwoordVoor('ophalen')}>
+            Ophalen
+          </button>
+        </Rij>
+        {(teDelen.pharmacom || teDelen.brocacef) && (
           <Rij
-            label="Gedeeld assortiment"
-            sub={
-              team
-                ? `Bijgewerkt op ${new Date(team.opgehaald).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}`
-                : 'Wordt vanzelf opgehaald als de beheerder het heeft gedeeld'
-            }
+            label="Delen met het team"
+            sub={[teDelen.pharmacom, teDelen.brocacef]
+              .filter(Boolean)
+              .map((l) => l!.bestand)
+              .join(' · ')}
           >
-            <button type="button" class="knop-tekst" disabled={!!voortgang} onClick={() => void haalTeam()}>
-              Nu ophalen
+            <button type="button" class="knop-tekst" disabled={!!voortgang} onClick={() => setWachtwoordVoor('delen')}>
+              Delen
             </button>
           </Rij>
+        )}
+        {wachtwoordVoor && (
+          <form class="rij rij-vol wachtwoord-formulier" onSubmit={(e) => void metWachtwoord(e)}>
+            <label for="assortiment-wachtwoord">
+              {wachtwoordVoor === 'ophalen' ? 'Wachtwoord om het assortiment op te halen' : 'Wachtwoord om het assortiment te delen'}
+            </label>
+            <input
+              id="assortiment-wachtwoord"
+              class="mono"
+              type="password"
+              autocomplete="off"
+              autoFocus
+              value={wachtwoord}
+              onInput={(e) => setWachtwoord(e.currentTarget.value)}
+            />
+            <div class="knoppen knoppen-tekst">
+              <button type="submit" class="knop-tekst" disabled={!wachtwoord.trim()}>
+                {wachtwoordVoor === 'ophalen' ? 'Ophalen' : 'Delen'}
+              </button>
+              <button type="button" class="knop-tekst" onClick={sluitWachtwoord}>
+                Annuleren
+              </button>
+            </div>
+          </form>
         )}
         {(assortiment || brocacef) && (
           <div class="knoppen knoppen-tekst">

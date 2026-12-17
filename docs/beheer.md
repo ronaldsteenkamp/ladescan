@@ -20,7 +20,7 @@ npm install
 npx wrangler login
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put TOEGANGSTOKEN
-npx wrangler secret put BEHEERTOKEN   # optioneel: gedeeld assortiment, zie hieronder
+npx wrangler secret put BEHEERTOKEN   # optioneel: wachtwoord voor het gedeelde assortiment
 npm run deploy
 ```
 
@@ -79,31 +79,29 @@ Wissel het token als een toestel kwijt is, als een medewerker vertrekt, of minst
 
 ## Gedeeld assortiment
 
-Zodat een nieuw toestel meteen onbekende doosjes op naam kan koppelen, bewaart de Worker het ingelezen Pharmacom- en Brocacef-assortiment in Cloudflare KV (binding `ASSORTIMENT` in `worker/wrangler.toml`).
+Zodat een telefoon met één knop het assortiment heeft, bewaart de Worker het gedeelde Pharmacom- en Brocacef-assortiment in Cloudflare KV (binding `ASSORTIMENT` in `worker/wrangler.toml`).
 
-- **Ophalen** (`GET /assortiment`) kan met het gewone toegangstoken. De app doet dat bij het starten, als er weer verbinding is en om de zes uur, en downloadt alleen als er een nieuwe versie is (`ETag`).
-- **Plaatsen en wissen** (`PUT`/`DELETE /assortiment/pharmacom` of `/assortiment/brocacef`) kan alleen met het **beheertoken**.
+- Het **wachtwoord** van de beheerder is het Worker-geheim `BEHEERTOKEN`. Daarmee kun je ophalen (`GET /assortiment`), plaatsen (`PUT /assortiment/pharmacom` of `/assortiment/brocacef`) en wissen (`DELETE`). Ophalen kan ook met het toegangstoken van de AI-hulp; toestellen met dat token halen een nieuwe versie vanzelf op.
+- De app bewaart het wachtwoord nergens. De beheerder tikt het in bij **Delen met het team** en, op andere telefoons, bij **Assortiment ophalen**.
+- Het Worker-adres zit in de app (`STANDAARD_WORKER` in `src/lib/teamassortiment.ts`); een ander adres onder **Instellingen → AI-hulp** gaat voor.
+- Per IP-adres zijn maximaal 20 pogingen per minuut toegestaan. Kies toch een wachtwoord van minstens 12 tekens, bijvoorbeeld drie losse woorden.
 
-Eenmalig instellen:
-
-1. Maak een beheertoken (net als het toegangstoken, maar een ander) en zet het in de Worker:
-   ```bash
-   cd worker
-   npx wrangler secret put BEHEERTOKEN
-   ```
-2. Deploy de Worker (zie hierboven).
-3. Vul in de app op jouw telefoon bij **Instellingen → Geavanceerd → AI-koppeling** het beheertoken in. Alleen op het toestel van de beheerder.
-
-Bijwerken: lees op dat toestel een nieuw rapport in (**Instellingen → Producten → Assortiment → Rapport kiezen**). De app deelt het meteen; de melding zegt of dat gelukt is. Andere toestellen halen het vanzelf op.
-
-Wissen voor iedereen (bijvoorbeeld bij het stoppen met de app):
+Wachtwoord instellen of wijzigen:
 
 ```bash
-curl -X DELETE -H "Authorization: Bearer <beheertoken>" https://<worker>/assortiment/brocacef
-curl -X DELETE -H "Authorization: Bearer <beheertoken>" https://<worker>/assortiment/pharmacom
+cd worker
+npx wrangler secret put BEHEERTOKEN
 ```
 
-Het assortiment bevat Z-Index-gegevens. Het staat alleen achter het token; wissel het toegangstoken dus ook als een medewerker vertrekt. Controleer of jullie Z-Index-licentie delen binnen de apotheek op deze manier toestaat. Het beheertoken gaat nooit mee in een back-up.
+Wissen voor iedereen:
+
+```bash
+curl -X DELETE -H "Authorization: Bearer <wachtwoord>" https://<worker>/assortiment/brocacef
+curl -X DELETE -H "Authorization: Bearer <wachtwoord>" https://<worker>/assortiment/pharmacom
+```
+
+Het assortiment bevat Z-Index-gegevens. Controleer of jullie Z-Index-licentie delen binnen de apotheek op deze manier toestaat.
+
 ## Ander AI-model kiezen
 
 1. Pas `MODEL` (en eventueel `EFFORT`) aan in `worker/wrangler.toml`.

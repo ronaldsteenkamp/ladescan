@@ -305,10 +305,17 @@ async function verwerkAssortiment(req: Request, env: Env, url: URL, token: strin
   if (!toegestaan.split(', ').includes(req.method))
     return json({ ok: false, fout: 'Methode niet toegestaan', code: 'methode' }, 405, { ...cors, Allow: `${toegestaan}, OPTIONS` });
 
+  // het beheerwachtwoord kan kort zijn: raden afremmen met dezelfde limiet per IP-adres
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
+  if (!(await binnenLimiet(env, `assortiment:${ip}`)))
+    return json({ ok: false, fout: 'Te veel pogingen; wacht een minuut', code: 'limiet' }, 429, { ...cors, 'Retry-After': '60' });
+
+  const beheer = !!env.BEHEERTOKEN && (await gelijk(token, env.BEHEERTOKEN));
+  // ophalen: met het toegangstoken of het beheerwachtwoord; plaatsen en wissen: alleen met het beheerwachtwoord
   if (deel === '') {
-    if (!(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
-  } else if (!env.BEHEERTOKEN || !(await gelijk(token, env.BEHEERTOKEN))) {
-    return json({ ok: false, fout: 'Ongeldig beheertoken', code: 'beheertoken' }, 401, cors);
+    if (!beheer && !(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Wachtwoord klopt niet', code: 'token' }, 401, cors);
+  } else if (!beheer) {
+    return json({ ok: false, fout: 'Wachtwoord klopt niet', code: 'beheertoken' }, 401, cors);
   }
   if (!env.ASSORTIMENT)
     return json({ ok: false, fout: 'Geen opslag voor het assortiment ingesteld in de Worker', code: 'geen_opslag' }, 501, cors);

@@ -19,6 +19,7 @@ function maakEnv(kv: KvOpslag = maakKv()): Env {
     TOEGANGSTOKEN: 'team-token',
     BEHEERTOKEN: 'beheer-token',
     TOEGESTANE_HERKOMST: HERKOMST,
+    MAX_PER_MINUUT: '1000',
     ASSORTIMENT: kv,
   };
 }
@@ -31,8 +32,12 @@ const BROCACEF = {
 };
 const PHARMACOM = { soort: 'assortiment', bestand: 'assortiment.txt', artikelen: [{ zi: '90000021', naam: 'Ander middel', rvg: '12345' }] };
 
-function vraag(pad: string, opts: { methode?: string; token?: string; body?: unknown; etag?: string } = {}) {
-  const headers: Record<string, string> = { Authorization: `Bearer ${opts.token ?? 'team-token'}`, Origin: HERKOMST };
+function vraag(pad: string, opts: { methode?: string; token?: string; body?: unknown; etag?: string; ip?: string } = {}) {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${opts.token ?? 'team-token'}`,
+    Origin: HERKOMST,
+    'CF-Connecting-IP': opts.ip ?? '10.0.0.1',
+  };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.etag) headers['If-None-Match'] = opts.etag;
   return new Request(`https://w.example${pad}`, {
@@ -89,6 +94,21 @@ describe('gedeeld assortiment via de Worker', () => {
     const env = { ...maakEnv(), BEHEERTOKEN: undefined };
     const p = await verwerk(vraag('/assortiment/brocacef', { methode: 'PUT', token: '', body: BROCACEF }), env);
     expect(p.status).toBe(401);
+  });
+
+  it('ophalen kan ook met het beheerwachtwoord', async () => {
+    const env = maakEnv();
+    await verwerk(vraag('/assortiment/brocacef', { methode: 'PUT', token: 'beheer-token', body: BROCACEF }), env);
+    const r = await verwerk(vraag('/assortiment', { token: 'beheer-token' }), env);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ brocacef: { artikelen: BROCACEF.artikelen } });
+  });
+
+  it('remt raden af: na de limiet per minuut 429', async () => {
+    const env = { ...maakEnv(), MAX_PER_MINUUT: '3' };
+    const ip = '10.9.9.9';
+    for (let i = 0; i < 3; i++) expect((await verwerk(vraag('/assortiment', { token: `fout${i}`, ip }), env)).status).toBe(401);
+    expect((await verwerk(vraag('/assortiment', { token: 'beheer-token', ip }), env)).status).toBe(429);
   });
 
   it('ophalen zonder geldig token wordt geweigerd', async () => {

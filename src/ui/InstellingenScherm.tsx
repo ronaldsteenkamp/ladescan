@@ -356,21 +356,6 @@ export function InstellingenScherm() {
               />
             </>
           )}
-          <Rij
-            label="Beheertoken"
-            sub="Alleen voor de beheerder. Ingevuld? Dan deelt de app elk ingelezen assortiment (Pharmacom of Brocacef) met het team."
-            for="beheertoken"
-            stapel
-          >
-            <input
-              id="beheertoken"
-              class="mono"
-              type="password"
-              autocomplete="off"
-              value={s.beheerToken}
-              onInput={(e) => setInstellingen({ beheerToken: e.currentTarget.value.trim() })}
-            />
-          </Rij>
           <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Waarschuwingen" for="drempel" stapel>
             <span class="bereik">
               <input

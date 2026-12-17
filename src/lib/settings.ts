@@ -17,8 +17,6 @@ export interface Instellingen {
   /** Worker-adres en gedeeld toegangstoken */
   workerUrl: string;
   token: string;
-  /** Alleen de beheerder: ingelezen assortiment delen met het team via de Worker */
-  beheerToken: string;
   /** Scanner: automatisch kiezen, of geforceerd */
   scanner: 'auto' | 'zxing' | 'native';
   /** deviceId van de gekozen camera; leeg = automatisch (achtercamera) */
@@ -46,7 +44,6 @@ export const STANDAARD: Instellingen = {
   trainingsdata: false,
   workerUrl: '',
   token: '',
-  beheerToken: '',
   scanner: 'auto',
   camera: '',
   geluid: true,
@@ -67,6 +64,8 @@ function load(): Instellingen {
     const raw = globalThis.localStorage?.getItem(KEY);
     if (!raw) return { ...STANDAARD };
     const s: Instellingen = { ...STANDAARD, ...JSON.parse(raw) };
+    // een beheertoken uit een kortlevende eerdere versie: het beheerwachtwoord wordt nooit meer bewaard
+    delete (s as unknown as Record<string, unknown>).beheerToken;
     // oude standaardkolommen (totaal in stuks) → Pharmacom-invoer: volle verpakkingen + losse stuks
     if (s.exportKolommen.join() === OUDE_KOLOMMEN) s.exportKolommen = [...STANDAARD.exportKolommen];
     return s;

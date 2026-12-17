@@ -1,8 +1,10 @@
 /**
  * Gedeeld assortiment: de beheerder zet het ingelezen Pharmacom- en Brocacef-assortiment in de Worker,
  * zodat elk toestel met het toegangstoken het bij de eerste start zelf ophaalt.
- * - Ophalen (GET /assortiment) met het gewone toegangstoken.
+ * - Ophalen (GET /assortiment) met het gewone toegangstoken of met BEHEERTOKEN (het wachtwoord van de beheerder,
+ *   dat die zelf op elk toestel intikt).
  * - Plaatsen (PUT /assortiment/pharmacom of /assortiment/brocacef) en wissen (DELETE) alleen met BEHEERTOKEN.
+ * - Maximaal MAX_PER_MINUUT verzoeken per minuut per IP-adres, zodat een kort wachtwoord niet te raden is.
  * - De inhoud valt onder de licentie van Z-Index: hij staat alleen in KV, achter het token, en wordt nooit gelogd.
  */
 

@@ -71,9 +71,12 @@ Je kunt ook het **Lokaal assortiment** van Brocacef gebruiken. Exporteer het in 
 
 #### Gedeeld assortiment (voor het hele team)
 
-Heeft de beheerder het assortiment gedeeld, dan hoef je zelf niets in te lezen. Vul bij **Instellingen → AI-hulp** het Worker-adres en het toegangstoken in. De app haalt het assortiment dan bij het starten vanzelf op, en daarna alleen als de beheerder een nieuwe versie heeft gedeeld. Onder **Instellingen → Producten → Assortiment** zie je wanneer het is bijgewerkt; met **Nu ophalen** haal je het meteen op.
+De beheerder kan het ingelezen assortiment delen, zodat het op andere telefoons met één knop binnen is.
 
-Voor de beheerder: vul bij **Instellingen → Geavanceerd → AI-koppeling** het **beheertoken** in. Elk rapport dat je daarna inleest (Pharmacom of Brocacef) deelt de app ook met het team. Zie [beheer.md](beheer.md#gedeeld-assortiment).
+- **Delen** (beheerder): lees het Pharmacom-rapport en de Brocacef-Excel in zoals hierboven. Daarna verschijnt **Delen met het team**. Tik op **Delen** en vul je wachtwoord in.
+- **Ophalen** (op elke andere telefoon): ga naar **Instellingen → Producten → Assortiment**, tik bij **Assortiment ophalen** op **Ophalen** en laat de beheerder het wachtwoord intikken.
+
+Het wachtwoord wordt nergens bewaard; de app vraagt het elke keer. Heeft de beheerder een nieuwe lijst gedeeld, haal hem dan op dezelfde manier opnieuw op. Zie [beheer.md](beheer.md#gedeeld-assortiment).
 
 ### Koppelen met foto's (de AI doet het werk)
 

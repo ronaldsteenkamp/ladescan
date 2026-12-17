@@ -1,7 +1,8 @@
 /**
- * Gedeeld assortiment via de Worker: de beheerder plaatst het ingelezen Pharmacom- en Brocacef-assortiment,
- * elk toestel met het toegangstoken haalt het zelf op (bij het starten en als er weer verbinding is).
- * Zo kan een nieuw toestel meteen onbekende doosjes op naam koppelen, zonder zelf bestanden in te lezen.
+ * Gedeeld assortiment via de Worker: de beheerder plaatst het ingelezen Pharmacom- en Brocacef-assortiment
+ * met zijn wachtwoord (knop "Delen met het team"), en haalt het op een ander toestel op met de knop
+ * "Assortiment ophalen" en hetzelfde wachtwoord. Het wachtwoord wordt nergens bewaard.
+ * Toestellen met een toegangstoken (AI-hulp) halen nieuwe versies daarnaast vanzelf op.
  * De inhoud valt onder de licentie van Z-Index: hij staat alleen achter het token in de Worker en op het toestel.
  */
 import { bewaarAssortiment, type RapportSoort, type RapportUitslag } from './assortiment';
@@ -32,8 +33,11 @@ export type OphaalUitslag =
   | { staat: 'geen_opslag' }
   | { staat: 'fout'; fout: string };
 
+/** De Worker van de apotheek; een ander adres onder Instellingen → AI-hulp gaat voor. */
+export const STANDAARD_WORKER = 'https://ladescan.ladescan-worker.workers.dev';
+
 function basis(): string {
-  return getInstellingen().workerUrl.replace(/\/+$/, '');
+  return (getInstellingen().workerUrl || STANDAARD_WORKER).replace(/\/+$/, '');
 }
 
 function bruikbaar(b: unknown, soorten: RapportSoort[]): b is GedeeldeBron {
@@ -62,17 +66,20 @@ let bezig: Promise<OphaalUitslag> | undefined;
  * Haalt het gedeelde assortiment op als er een nieuwere versie is dan op dit toestel.
  * Het lokaal ingelezen assortiment blijft staan tot de beheerder een nieuwe versie plaatst.
  */
-export function haalTeamAssortiment(): Promise<OphaalUitslag> {
+export function haalTeamAssortiment(wachtwoord?: string): Promise<OphaalUitslag> {
+  // met een wachtwoord (knop "Assortiment ophalen") altijd opnieuw; zonder (automatisch) alleen bij een nieuwe versie
+  if (wachtwoord) return haal(wachtwoord);
   bezig ??= haal().finally(() => (bezig = undefined));
   return bezig;
 }
 
-async function haal(): Promise<OphaalUitslag> {
+async function haal(wachtwoord?: string): Promise<OphaalUitslag> {
   const s = getInstellingen();
-  if (!s.workerUrl || !s.token) return { staat: 'geen_instelling' };
+  const token = wachtwoord ?? (s.workerUrl ? s.token : '');
+  if (!token) return { staat: 'geen_instelling' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { staat: 'fout', fout: 'Geen verbinding' };
-  const huidig = await getMeta('teamAssortiment');
-  const headers: Record<string, string> = { Authorization: `Bearer ${s.token}` };
+  const huidig = wachtwoord ? undefined : await getMeta('teamAssortiment');
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (huidig) headers['If-None-Match'] = `"${huidig.versie}"`;
   let res: Response;
   try {
@@ -103,16 +110,19 @@ async function haal(): Promise<OphaalUitslag> {
   return { staat: 'bijgewerkt', aantal };
 }
 
-/** Plaatst een ingelezen assortiment in de Worker (alleen met het beheertoken). */
-export async function deelAssortiment(uitslag: RapportUitslag, bestand: string): Promise<{ ok: true } | { ok: false; fout: string }> {
-  const s = getInstellingen();
-  if (!s.workerUrl || !s.beheerToken) return { ok: false, fout: 'Geen Worker-adres of beheertoken ingesteld' };
+/** Plaatst een ingelezen assortiment in de Worker (alleen met het wachtwoord van de beheerder; dat wordt niet bewaard). */
+export async function deelAssortiment(
+  uitslag: RapportUitslag,
+  bestand: string,
+  wachtwoord: string,
+): Promise<{ ok: true } | { ok: false; fout: string }> {
+  if (!wachtwoord) return { ok: false, fout: 'Vul het wachtwoord in' };
   const bron = uitslag.soort === 'brocacef' ? 'brocacef' : 'pharmacom';
   let res: Response;
   try {
     res = await fetch(`${basis()}/assortiment/${bron}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${s.beheerToken}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${wachtwoord}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ soort: uitslag.soort, bestand, rapportDatum: uitslag.rapportDatum, artikelen: uitslag.artikelen }),
       signal: AbortSignal.timeout(120_000),
     });

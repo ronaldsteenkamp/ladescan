@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { alleArtikelen, laatsteAssortiment, laatsteBrocacef, resetAssortimentCache, type RapportUitslag } from './assortiment';
 import { getMeta, resetDbForTests } from './db';
-import { setInstellingen } from './settings';
-import { deelAssortiment, haalTeamAssortiment } from './teamassortiment';
+import { getInstellingen, setInstellingen } from './settings';
+import { deelAssortiment, haalTeamAssortiment, STANDAARD_WORKER } from './teamassortiment';
 
 const PHARMACOM = {
   soort: 'assortiment',
@@ -31,7 +31,7 @@ beforeEach(async () => {
   resetAssortimentCache();
   antwoorden = [];
   verzoeken.length = 0;
-  setInstellingen({ workerUrl: 'https://w.example/', token: 'team-token', beheerToken: '' });
+  setInstellingen({ workerUrl: 'https://w.example/', token: 'team-token' });
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     verzoeken.push({ url, init });
     const a = antwoorden.shift() ?? { status: 500, body: { ok: false, fout: 'geen antwoord' } };
@@ -89,22 +89,41 @@ describe('gedeeld assortiment ophalen', () => {
   });
 });
 
+describe('ophalen met het wachtwoord (knop)', () => {
+  it('werkt zonder Worker-instelling: vast adres, altijd opnieuw, wachtwoord niet bewaard', async () => {
+    setInstellingen({ workerUrl: '', token: '' });
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', brocacef: BROCACEF } });
+    expect(await haalTeamAssortiment('mijn-wachtwoord')).toEqual({ staat: 'bijgewerkt', aantal: 2 });
+    expect(verzoeken[0].url).toBe(`${STANDAARD_WORKER}/assortiment`);
+    expect((verzoeken[0].init.headers as Record<string, string>).Authorization).toBe('Bearer mijn-wachtwoord');
+
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', brocacef: BROCACEF } });
+    await haalTeamAssortiment('mijn-wachtwoord');
+    expect((verzoeken[1].init.headers as Record<string, string>)['If-None-Match']).toBeUndefined();
+    expect(JSON.stringify(getInstellingen())).not.toContain('mijn-wachtwoord');
+  });
+
+  it('fout wachtwoord: melding', async () => {
+    antwoorden.push({ status: 401, body: { ok: false, fout: 'Wachtwoord klopt niet', code: 'token' } });
+    expect(await haalTeamAssortiment('fout')).toEqual({ staat: 'fout', fout: 'Wachtwoord klopt niet' });
+  });
+});
+
 describe('assortiment delen (beheerder)', () => {
   const uitslag: RapportUitslag = { soort: 'brocacef', rapportDatum: '17-12-2026 14:12', artikelen: BROCACEF.artikelen, zonderZi: 3 };
 
-  it('zonder beheertoken: niet delen', async () => {
-    expect(await deelAssortiment(uitslag, 'x.xlsx')).toMatchObject({ ok: false });
+  it('zonder wachtwoord: niet delen', async () => {
+    expect(await deelAssortiment(uitslag, 'x.xlsx', '')).toMatchObject({ ok: false });
     expect(verzoeken).toHaveLength(0);
   });
 
-  it('plaatst met het beheertoken en onthoudt de versie', async () => {
-    setInstellingen({ beheerToken: 'beheer-token' });
+  it('plaatst met het wachtwoord en onthoudt de versie', async () => {
     antwoorden.push({ status: 200, body: { ok: true, versie: 'brocacef-5', aantal: 2 } });
-    expect(await deelAssortiment(uitslag, 'Lokaal_assortiment.xlsx')).toEqual({ ok: true });
+    expect(await deelAssortiment(uitslag, 'Lokaal_assortiment.xlsx', 'beheer-ww')).toEqual({ ok: true });
     const v = verzoeken[0];
     expect(v.url).toBe('https://w.example/assortiment/brocacef');
     expect(v.init.method).toBe('PUT');
-    expect((v.init.headers as Record<string, string>).Authorization).toBe('Bearer beheer-token');
+    expect((v.init.headers as Record<string, string>).Authorization).toBe('Bearer beheer-ww');
     expect(JSON.parse(v.init.body as string)).toMatchObject({
       soort: 'brocacef',
       bestand: 'Lokaal_assortiment.xlsx',
@@ -113,9 +132,8 @@ describe('assortiment delen (beheerder)', () => {
     expect(await getMeta('teamAssortiment')).toMatchObject({ versie: 'brocacef-5' });
   });
 
-  it('meldt een geweigerd beheertoken', async () => {
-    setInstellingen({ beheerToken: 'fout' });
-    antwoorden.push({ status: 401, body: { ok: false, fout: 'Ongeldig beheertoken', code: 'beheertoken' } });
-    expect(await deelAssortiment(uitslag, 'x.xlsx')).toEqual({ ok: false, fout: 'Ongeldig beheertoken' });
+  it('meldt een fout wachtwoord', async () => {
+    antwoorden.push({ status: 401, body: { ok: false, fout: 'Wachtwoord klopt niet', code: 'beheertoken' } });
+    expect(await deelAssortiment(uitslag, 'x.xlsx', 'fout')).toEqual({ ok: false, fout: 'Wachtwoord klopt niet' });
   });
 });

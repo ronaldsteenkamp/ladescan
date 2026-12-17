@@ -827,6 +827,11 @@ h2.sectie-kop {
   padding-top: var(--r-2);
   padding-bottom: var(--r-3);
 }
+.wachtwoord-formulier {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--r-2);
+}
 .rij-actie {
   color: var(--accent-tekst);
   font-size: var(--t-16);
