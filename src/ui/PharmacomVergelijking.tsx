@@ -2,7 +2,7 @@
  * Vergelijken met de Pharmacom-voorraad: inventarisatie-overzicht inlezen, lokaties kiezen,
  * en de lijst "In Pharmacom, niet geteld". Het verschil per product staat in de productregels (Overzicht).
  */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ChevronDown } from 'lucide-preact';
 import { intnrNaarZi } from '../lib/assortiment';
 import { zetVergelijkLokaties } from '../lib/counting';
@@ -42,7 +42,11 @@ export function usePharmacomVergelijking(telling: Telling, regels: ProductRegel[
 
 /** Inlezen, stand en lokatiekeuze. */
 export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; aantalVerschil: number }) {
-  const { meta, vergelijking, lokaties } = props.g;
+  const { meta, vergelijking } = props.g;
+  // De keuze staat in de database en komt pas na het opslaan terug; tot dan geldt wat er net is aangevinkt.
+  // Anders springt een vinkje bij een tussentijdse render terug (in Safari: het vinkje reageert niet).
+  const [lokaal, setLokaal] = useState<string[]>();
+  const lokaties = lokaal ?? props.g.lokaties;
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<string>();
   /** zelf open- of dichtgeklapt; anders open als er nog niets is ingelezen */
@@ -67,10 +71,21 @@ export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; 
     }
   }
 
-  function wissel(code: string, aan: boolean) {
-    const nieuw = aan ? [...lokaties, code] : lokaties.filter((l) => l !== code);
-    void zetVergelijkLokaties(props.telling.id, nieuw);
+  async function wissel(code: string, aan: boolean) {
+    const nieuw = aan ? [...lokaties.filter((l) => l !== code), code] : lokaties.filter((l) => l !== code);
+    setLokaal(nieuw);
+    try {
+      await zetVergelijkLokaties(props.telling.id, nieuw);
+    } catch (e) {
+      meldFout('het bewaren van de lokatiekeuze', e);
+      setLokaal(undefined);
+    }
   }
+  // opgeslagen keuze is binnen: de database geldt weer
+  const opgeslagen = props.g.lokaties.join('|');
+  useEffect(() => {
+    if (lokaal && lokaal.join('|') === opgeslagen) setLokaal(undefined);
+  }, [opgeslagen, lokaal]);
 
   const kiesKnop = (
     <label class={`knop-tekst bestand-knop ${bezig ? 'uit' : ''}`}>
