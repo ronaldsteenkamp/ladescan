@@ -16,7 +16,7 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
   await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
   await page.getByRole('button', { name: 'Producten importeren' }).click();
   await expect(page.getByText('Import klaar')).toBeVisible();
-  await page.getByLabel('Pharmacom-rapport kiezen').setInputFiles({
+  await page.getByLabel('Assortiment kiezen').setInputFiles({
     name: 'assortiment.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(pharmacomRapport(), 'latin1'),

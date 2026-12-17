@@ -254,4 +254,6 @@ export interface AssortimentArtikel {
   intnr?: string;
   /** "Datum uit": vervallen in de taxe */
   vervallen?: string;
+  /** 'brocacef': uit het "Lokaal assortiment" van Brocacef; leeg: uit een Pharmacom-rapport */
+  bron?: 'brocacef';
 }

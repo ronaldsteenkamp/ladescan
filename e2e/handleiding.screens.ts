@@ -71,7 +71,7 @@ test('schermafbeeldingen assortiment', async ({ page }) => {
 
   // rapport met verzonnen artikelen inlezen, zonder productlijst: de gescande doosjes zijn dan onbekend
   await page.goto('#/producten');
-  await page.getByLabel('Pharmacom-rapport kiezen').setInputFiles({
+  await page.getByLabel('Assortiment kiezen').setInputFiles({
     name: 'assortiment.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(pharmacomRapport(), 'latin1'),

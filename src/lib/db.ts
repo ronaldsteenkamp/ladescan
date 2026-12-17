@@ -23,6 +23,8 @@ export interface MetaWaarden {
   laatsteBackup: number;
   /** v3: laatste Pharmacom-rapport */
   laatsteAssortiment: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number };
+  /** laatste "Lokaal assortiment" van Brocacef (Excel); naast het Pharmacom-rapport, niet in plaats ervan */
+  laatsteBrocacef: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number; alBekend: number };
   /** v4: laatste Pharmacom-inventarisatie-overzicht */
   laatsteInventarisatie: {
     bestand: string;

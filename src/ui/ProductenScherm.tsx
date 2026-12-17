@@ -15,7 +15,15 @@ import { ProductFormulier } from './product';
 import { GtinKoppelen } from './GtinKoppelen';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
-import { importeerRapportBestand, isPharmacomRapport, leesTekst, laatsteAssortiment, wisAssortiment } from '../lib/assortiment';
+import {
+  importeerRapportBestand,
+  isExcelBestand,
+  isPharmacomRapport,
+  leesTekst,
+  laatsteAssortiment,
+  laatsteBrocacef,
+  wisAssortiment,
+} from '../lib/assortiment';
 
 const VELDNAAM: Record<string, string> = {
   naam: 'naam',
@@ -43,6 +51,7 @@ export function ProductenScherm() {
   const [zoek, setZoek] = useState('');
   const [edit, setEdit] = useState<ProductInfo>();
   const assortiment = useQuery(laatsteAssortiment, [], undefined);
+  const brocacef = useQuery(laatsteBrocacef, [], undefined);
   const [assortimentMelding, setAssortimentMelding] = useState<string>();
 
   const onbekend = useQuery(
@@ -80,7 +89,9 @@ export function ProductenScherm() {
     if (!f) return;
     setResultaat(undefined);
     setAssortimentMelding(undefined);
-    // Pharmacom-rapport (assortiment, taxe- of inventarisatie-overzicht) in plaats van een CSV? Dan als rapport inlezen.
+    // Pharmacom-rapport (assortiment, taxe- of inventarisatie-overzicht) of Brocacef-assortiment (Excel)
+    // in plaats van een CSV? Dan als rapport inlezen.
+    if (await isExcelBestand(f)) return kiesRapport(f);
     const begin = await f.slice(0, 4000).text();
     if (isPharmacomRapport(begin) || isInventarisatie(begin)) return kiesRapport(f);
     setVoortgang({ klaar: 0, totaal: 0, fase: 'Bestand lezen…' });
@@ -105,9 +116,10 @@ export function ProductenScherm() {
 
   async function kiesRapport(f: File) {
     setAssortimentMelding(undefined);
-    setVoortgang({ klaar: 0, totaal: 0, fase: 'Pharmacom-rapport lezen…' });
+    const excel = await isExcelBestand(f);
+    setVoortgang({ klaar: 0, totaal: 0, fase: excel ? 'Brocacef-assortiment lezen…' : 'Pharmacom-rapport lezen…' });
     try {
-      if (isInventarisatie(await leesTekst(f))) {
+      if (!excel && isInventarisatie(await leesTekst(f))) {
         const inv = await importeerInventarisatieBestand(f);
         setAssortimentMelding(
           `Dit is een inventarisatie-overzicht: ${inv.regels.length} artikelen ingelezen om de telling mee te vergelijken (Lades → Per product).`,
@@ -116,12 +128,13 @@ export function ProductenScherm() {
       }
       const u = await importeerRapportBestand(f);
       setAssortimentMelding(
-        `${u.artikelen.length} artikelen ingelezen uit “${f.name}”` +
+        `${u.opgeslagen} artikelen ingelezen uit “${f.name}”` +
+          (u.alBekend ? ` · ${u.alBekend} stonden al in het Pharmacom-assortiment` : '') +
           (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
           '. Zoek ze op naam bij een onbekend doosje.',
       );
     } catch (err) {
-      meldFout('het lezen van het Pharmacom-rapport', err, { bewaard: false });
+      meldFout(excel ? 'het lezen van het Brocacef-assortiment' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
       setVoortgang(undefined);
     }
@@ -302,8 +315,8 @@ export function ProductenScherm() {
       </Sectie>
 
       <Sectie
-        titel="Pharmacom-assortiment"
-        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Blijft alleen op dit toestel."
+        titel="Assortiment"
+        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand), of het “Lokaal assortiment” uit Brokis van Brocacef (Excel). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Blijft alleen op dit toestel."
       >
         {assortimentMelding && (
           <Melding soort="info" role="status">
@@ -311,7 +324,13 @@ export function ProductenScherm() {
           </Melding>
         )}
         <Rij
-          label={assortiment ? `${assortiment.aantal} artikelen` : 'Nog geen rapport ingelezen'}
+          label={
+            assortiment
+              ? `${assortiment.aantal} artikelen uit Pharmacom`
+              : brocacef
+                ? 'Nog geen Pharmacom-rapport ingelezen'
+                : 'Nog geen rapport ingelezen'
+          }
           sub={
             assortiment ? (
               <span class="mono">
@@ -324,15 +343,26 @@ export function ProductenScherm() {
             {assortiment ? 'Vervangen' : 'Rapport kiezen'}
             <input
               type="file"
-              accept=".txt,.lst,.prn,text/plain"
-              aria-label="Pharmacom-rapport kiezen"
+              accept=".txt,.lst,.prn,text/plain,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-label="Assortiment kiezen (Pharmacom-rapport of Brocacef-Excel)"
               onChange={kiesRapportBestand}
               disabled={!!voortgang}
               hidden
             />
           </label>
         </Rij>
-        {assortiment && (
+        {brocacef && (
+          <Rij
+            label={`${brocacef.aantal} artikelen uit Brocacef`}
+            sub={
+              <span class="mono">
+                {brocacef.bestand} · {brocacef.rapportDatum ?? new Date(brocacef.datum).toLocaleDateString('nl-NL')}
+                {brocacef.alBekend ? ` · ${brocacef.alBekend} al in Pharmacom` : ''}
+              </span>
+            }
+          />
+        )}
+        {(assortiment || brocacef) && (
           <div class="knoppen knoppen-tekst">
             <TweeTikKnop class="knop-tekst gevaar" label="Assortiment wissen" bevestig="Wissen" onBevestig={wisAssortiment} />
           </div>

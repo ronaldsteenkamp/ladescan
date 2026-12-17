@@ -255,3 +255,151 @@ export function inventarisatieRapport(artikelen = INVENTARISARTIKELEN, perBlad =
   });
   return regels.join('\r\n') + '\r\n';
 }
+
+// ---- Excel (.xlsx) ------------------------------------------------------------------------
+
+function crc32(data: Uint8Array): number {
+  let c = ~0;
+  for (const b of data) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+}
+
+async function deflateRaw(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const stroom = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stroom).arrayBuffer());
+}
+
+/** Bouwt een zip-archief zoals Excel het schrijft: lokale koppen, data, centrale map, einde-record. */
+async function maakZip(bestanden: { naam: string; inhoud: string; opslaan?: boolean }[]): Promise<Uint8Array<ArrayBuffer>> {
+  const enc = new TextEncoder();
+  const delen: Uint8Array<ArrayBuffer>[] = [];
+  const centraal: Uint8Array<ArrayBuffer>[] = [];
+  let offset = 0;
+  for (const b of bestanden) {
+    const naam = enc.encode(b.naam);
+    const ruw = enc.encode(b.inhoud);
+    const data = b.opslaan ? ruw : await deflateRaw(ruw);
+    const methode = b.opslaan ? 0 : 8;
+    const crc = crc32(ruw);
+    const lokaal = new DataView(new ArrayBuffer(30));
+    lokaal.setUint32(0, 0x04034b50, true);
+    lokaal.setUint16(4, 20, true);
+    lokaal.setUint16(8, methode, true);
+    lokaal.setUint32(14, crc, true);
+    lokaal.setUint32(18, data.length, true);
+    lokaal.setUint32(22, ruw.length, true);
+    lokaal.setUint16(26, naam.length, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true);
+    c.setUint16(4, 20, true);
+    c.setUint16(6, 20, true);
+    c.setUint16(10, methode, true);
+    c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true);
+    c.setUint32(24, ruw.length, true);
+    c.setUint16(28, naam.length, true);
+    c.setUint32(42, offset, true);
+    delen.push(new Uint8Array(lokaal.buffer), naam, data);
+    centraal.push(new Uint8Array(c.buffer), naam);
+    offset += 30 + naam.length + data.length;
+  }
+  const mapGrootte = centraal.reduce((s, d) => s + d.length, 0);
+  const eind = new DataView(new ArrayBuffer(22));
+  eind.setUint32(0, 0x06054b50, true);
+  eind.setUint16(8, bestanden.length, true);
+  eind.setUint16(10, bestanden.length, true);
+  eind.setUint32(12, mapGrootte, true);
+  eind.setUint32(16, offset, true);
+  const alles = [...delen, ...centraal, new Uint8Array(eind.buffer)];
+  const uit = new Uint8Array(alles.reduce((s, d) => s + d.length, 0));
+  let p = 0;
+  for (const d of alles) {
+    uit.set(d, p);
+    p += d.length;
+  }
+  return uit;
+}
+
+const xmlTekst = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function kolomLetters(i: number): string {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/**
+ * Maakt een .xlsx met één werkblad. Tekst gaat via sharedStrings (zoals Excel), getallen als <v>.
+ * null = lege cel (wordt weggelaten, zoals Excel doet).
+ */
+export async function maakXlsx(rijen: (string | number | null)[][]): Promise<Uint8Array<ArrayBuffer>> {
+  const gedeeld: string[] = [];
+  const index = new Map<string, number>();
+  const bladRijen = rijen
+    .map((rij, r) => {
+      const cellen = rij
+        .map((v, k) => {
+          if (v === null) return '';
+          const ref = `${kolomLetters(k)}${r + 1}`;
+          if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
+          if (!index.has(v)) {
+            index.set(v, gedeeld.length);
+            gedeeld.push(v);
+          }
+          return `<c r="${ref}" t="s"><v>${index.get(v)}</v></c>`;
+        })
+        .join('');
+      return `<row r="${r + 1}">${cellen}</row>`;
+    })
+    .join('');
+  const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  return maakZip([
+    { naam: '[Content_Types].xml', inhoud: '<?xml version="1.0"?><Types/>', opslaan: true },
+    {
+      naam: 'xl/workbook.xml',
+      inhoud: `<workbook ${ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Assortiment" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    },
+    {
+      naam: 'xl/_rels/workbook.xml.rels',
+      inhoud:
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    },
+    {
+      naam: 'xl/sharedStrings.xml',
+      inhoud: `<sst ${ns} count="${gedeeld.length}">${gedeeld.map((s) => `<si><t xml:space="preserve">${xmlTekst(s)}</t></si>`).join('')}</sst>`,
+    },
+    {
+      naam: 'xl/worksheets/sheet1.xml',
+      inhoud: `<worksheet ${ns}><cols><col min="1" max="2" width="20"/></cols><sheetData>${bladRijen}</sheetData></worksheet>`,
+    },
+  ]);
+}
+
+/**
+ * Verzonnen "Lokaal assortiment" van Brocacef, met dezelfde kopregels en kolommen als de echte export.
+ * ZI-nummers zijn fictief maar hebben een geldig controlecijfer; 70000017 is een Brocacef-nummer zonder ZI.
+ */
+export const BROCACEF_RIJEN: (string | number | null)[][] = [
+  [],
+  ['Lokaal assortiment'],
+  ['Aanmaakdatum:', 46373.5921028009],
+  ['Lokatie:', 'Testapotheek De Proef, Recept-order'],
+  ['Selectie:'],
+  ['Inkoopkanaal:', '- Specialite\n- Parallel\n- Generiek\n- Overig'],
+  ['Als u dit artikel bestelt: (voorkeurcontrole)', '- Beter renderende artikelen adviseren (Ja)'],
+  ['Als u een alternatief artikel bestelt: (voorkeur)', '- Dit artikel altijd adviseren (Ja)'],
+  ['Artikelnummer', 'Artikelnaam', 'Inkoop-\nverpakking', 'Voorkeur-\ncontrole', 'Voorkeur', 'Voorkeurreden', 'Assortimentsindeling'],
+  [null, null, null, 'Ja', 'Nee', 'Niet leverbaar'],
+  ['90000013', 'Testamol tab 500mg              T0001', '50st', 'Ja', 'Standaard', 'Geen voorkeur'],
+  ['90000021', 'Probeerpril tab 10mg           12345', '30st eag', 'Merk-gebonden', 'Standaard', 'Geen voorkeur'],
+  ['90000021', 'Probeerpril tab 10mg           12345', '30st eag', 'Merk-gebonden', 'Nee', 'Niet leverbaar'],
+  ['90000048', 'Verzinzalf creme 10mg/g         nab', '30g tb', 'Nee', 'Standaard', 'Geen voorkeur'],
+  ['90000056', 'Oefenpen inj 100e/ml pen      EU/PA', '5x3ml', 'Zelfde inkoopkanaal', 'Ja', 'Parallelvoorkeur'],
+  ['90000064', 'Absortest onderleggers 60x90cm 4118', '30st', 'Ja', 'Standaard', 'Geen voorkeur'],
+  ['90000072', 'Plaktest zalf 20g', '20g', 'Ja', 'Standaard', 'Geen voorkeur'],
+  ['70000017', 'Zelftest covid pakket', '1x25st', 'Ja', 'Standaard', 'Geen voorkeur'],
+  ['8712345678906', 'Testpants comfort large      51133', '14st', 'Ja', 'Standaard', 'Geen voorkeur'],
+];

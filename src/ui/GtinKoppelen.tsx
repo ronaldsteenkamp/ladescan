@@ -112,7 +112,9 @@ export function GtinKoppelen() {
         voet="Fotografeer doosjes of een open lade, met de DataMatrix-code én de opdruk (naam, sterkte, verpakking, RVG) in beeld. Kies daarna alle foto's tegelijk. De AI leest de opdruk van doosjes die de app nog niet kent en zoekt het middel op in het assortiment. Kloppen RVG-nummer en verpakking, dan wordt de GTIN vanzelf gekoppeld; anders komt er een voorstel. Dit gebeurt ook tijdens het tellen."
       >
         {assortiment === 0 && (
-          <Melding soort="binnenkort">Lees eerst het Pharmacom-assortiment in (hieronder): daarin zoekt de app het middel op.</Melding>
+          <Melding soort="binnenkort">
+            Lees eerst het assortiment in (hieronder: Pharmacom-rapport of Brocacef-Excel): daarin zoekt de app het middel op.
+          </Melding>
         )}
         {assortiment > 0 && staat !== 'aan' && <Melding soort="binnenkort">{aiStaatTekst(staat)}</Melding>}
         <div class="knoppen">

@@ -1,5 +1,6 @@
 /**
- * Pharmacom-rapporten "Apotheek assortiment" en "Overzicht taxebestand" (afdruk als tekst, vaste kolommen).
+ * Pharmacom-rapporten "Apotheek assortiment" en "Overzicht taxebestand" (afdruk als tekst, vaste kolommen),
+ * en de Excel-export "Lokaal assortiment" van Brocacef (zie verderop).
  *
  * Deze rapporten hebben geen GTIN. Ze dienen om een onbekend doosje (GTIN niet in de productlijst) op naam
  * te zoeken en te koppelen aan een ZI-nummer. De koppeling GTIN → ZI wordt daarna als productaanvulling
@@ -14,8 +15,9 @@
 import { normEenheid } from './csv';
 import { dataChanged, getDb, getMeta, zetMeta } from './db';
 import type { AssortimentArtikel, Eenheid } from './types';
+import { excelDatum, isZip, leesXlsx } from './xlsx';
 
-export type RapportSoort = 'assortiment' | 'taxe';
+export type RapportSoort = 'assortiment' | 'taxe' | 'brocacef';
 
 export interface RapportUitslag {
   soort: RapportSoort;
@@ -124,6 +126,88 @@ export function leesPharmacomRapport(tekst: string): RapportUitslag {
   return { soort, rapportDatum, artikelen: [...perZi.values()], zonderZi };
 }
 
+// ---- Brocacef "Lokaal assortiment" (Excel-export uit Brokis) -----------------------------
+//
+// Kopregels ("Lokaal assortiment", "Aanmaakdatum:", selectie), dan de kolomkop
+//   Artikelnummer | Artikelnaam | Inkoop-verpakking | Voorkeur-controle | Voorkeur | Voorkeurreden | ...
+// Het artikelnummer is het ZI-nummer. Artikelen zonder ZI hebben een eigen Brocacef-nummer (70xxxxxx)
+// of hun EAN als nummer; die zijn niet bruikbaar om te koppelen. De artikelnaam is een kolom van
+// 35 tekens met rechts een leverancierscode ("A-CQ tab 100mg                30036").
+
+/** ZI-nummer: 8 cijfers, het laatste is een controlecijfer (elfproef, gewichten 8 t/m 2). */
+export function isGeldigZi(zi: string): boolean {
+  if (!/^\d{8}$/.test(zi)) return false;
+  let som = 0;
+  for (let i = 0; i < 7; i++) som += Number(zi[i]) * (8 - i);
+  const controle = (11 - (som % 11)) % 11;
+  return controle < 10 && controle === Number(zi[7]);
+}
+
+const BROCACEF_NAAMBREEDTE = 35;
+
+/** Haalt de leverancierscode rechts uit de Brocacef-naam. Bij twijfel blijft de naam heel. */
+export function brocacefNaam(ruw: string): string {
+  const t = ruw.trimEnd();
+  const metRuimte = /^(.*\S)\s{2,}\S+$/.exec(t);
+  if (metRuimte) return metRuimte[1];
+  // kolom precies vol en één spatie: alleen een code zonder kleine letters ("4118", "EU/PA") weghalen,
+  // niet iets als "60x90cm536092" waar de maat aan de code vastzit
+  if (t.length === BROCACEF_NAAMBREEDTE) {
+    const enkel = /^(.*\S)\s([0-9A-Z/.-]+)$/.exec(t);
+    if (enkel) return enkel[1];
+  }
+  return t.trim();
+}
+
+const kopCel = (s: string | undefined) => (s ?? '').replace(/[\s-]+/g, '').toLowerCase();
+
+function brocacefKop(rijen: string[][]): { rij: number; nummer: number; naam: number; verpakking: number } | undefined {
+  for (let i = 0; i < Math.min(rijen.length, 40); i++) {
+    const k = rijen[i].map(kopCel);
+    const nummer = k.indexOf('artikelnummer');
+    const naam = k.indexOf('artikelnaam');
+    if (nummer >= 0 && naam >= 0) return { rij: i, nummer, naam, verpakking: k.findIndex((c) => c.startsWith('inkoopverpakking')) };
+  }
+  return undefined;
+}
+
+/** Herkent de Excel-export "Lokaal assortiment" van Brocacef (Brokis). */
+export function isBrocacefAssortiment(rijen: string[][]): boolean {
+  const titel = rijen.slice(0, 10).some((r) => r.some((c) => c.trim().toLowerCase() === 'lokaal assortiment'));
+  return titel && !!brocacefKop(rijen);
+}
+
+/** Leest het lokaal assortiment van Brocacef. Gooit een fout als de kolommen ontbreken. */
+export function leesBrocacefAssortiment(rijen: string[][]): RapportUitslag {
+  const kop = brocacefKop(rijen);
+  if (!kop || !isBrocacefAssortiment(rijen)) throw new Error('Dit Excel-bestand is geen "Lokaal assortiment" van Brocacef.');
+  const aanmaak = rijen.slice(0, kop.rij).find((r) => kopCel(r[0]).startsWith('aanmaakdatum'));
+  const rapportDatum = aanmaak ? excelDatum(aanmaak.find((c, i) => i > 0 && c.trim()) ?? '') : undefined;
+
+  const perZi = new Map<string, AssortimentArtikel>();
+  let zonderZi = 0;
+  for (const r of rijen.slice(kop.rij + 1)) {
+    const nummer = (r[kop.nummer] ?? '').trim();
+    const ruweNaam = r[kop.naam] ?? '';
+    if (!nummer && !ruweNaam.trim()) continue;
+    if (!isGeldigZi(nummer)) {
+      zonderZi++;
+      continue;
+    }
+    if (perZi.has(nummer)) continue; // zelfde artikel met een andere voorkeur (bijv. parallel en niet-parallel)
+    const naam = brocacefNaam(ruweNaam);
+    const artikel: AssortimentArtikel = { zi: nummer, naam };
+    // de volledige naam met leverancierscode blijft vindbaar als etiketnaam
+    if (ruweNaam.trim() !== naam) artikel.etiketnaam = ruweNaam.trim().replace(/\s+/g, ' ');
+    const inkoop = kop.verpakking >= 0 ? (r[kop.verpakking] ?? '').trim().split(/\s+/)[0] : '';
+    const { verpakking, eenheid } = leesInkoophoeveelheid(inkoop);
+    if (verpakking !== undefined) artikel.verpakking = verpakking;
+    if (eenheid) artikel.eenheid = eenheid;
+    perZi.set(nummer, artikel);
+  }
+  return { soort: 'brocacef', rapportDatum, artikelen: [...perZi.values()], zonderZi };
+}
+
 /** Leest een bestand als tekst: UTF-8 als dat klopt, anders Windows-1252 (zoals Pharmacom het schrijft). */
 export async function leesTekst(f: Blob): Promise<string> {
   const buf = await f.arrayBuffer();
@@ -134,46 +218,91 @@ export async function leesTekst(f: Blob): Promise<string> {
   }
 }
 
-/** Leest een Pharmacom-rapport uit een bestand en bewaart het assortiment. */
-export async function importeerRapportBestand(f: File): Promise<RapportUitslag> {
-  const uitslag = leesPharmacomRapport(await leesTekst(f));
+/** Is het bestand een Excel-bestand (.xlsx)? Kijkt naar de inhoud, niet naar de naam. */
+export async function isExcelBestand(f: Blob): Promise<boolean> {
+  return isZip(new Uint8Array(await f.slice(0, 4).arrayBuffer()));
+}
+
+/** Leest een Pharmacom-rapport of het Brocacef-assortiment (.xlsx) uit een bestand en bewaart het assortiment. */
+export async function importeerRapportBestand(f: File): Promise<RapportUitslag & Bewaard> {
+  const uitslag = (await isExcelBestand(f)) ? leesBrocacefAssortiment(await leesXlsx(f)) : leesPharmacomRapport(await leesTekst(f));
   if (!uitslag.artikelen.length) throw new Error('Geen artikelen met ZI-nummer gevonden in dit rapport.');
-  await bewaarAssortiment(uitslag, f.name);
-  return uitslag;
+  return { ...uitslag, ...(await bewaarAssortiment(uitslag, f.name)) };
 }
 
 // ---- opslag ----------------------------------------------------------------------------
 
 let cache: AssortimentArtikel[] | undefined;
 
-/** Vervangt het hele assortiment in één transactie. */
-export async function bewaarAssortiment(uitslag: RapportUitslag, bestand: string): Promise<void> {
+export interface Bewaard {
+  /** aantal artikelen dat uit dit bestand is opgeslagen */
+  opgeslagen: number;
+  /** Brocacef: artikelen die al in het Pharmacom-assortiment stonden (Pharmacom heeft RVG, HPK en intern nummer) */
+  alBekend: number;
+}
+
+/**
+ * Bewaart een ingelezen assortiment in één transactie. Pharmacom en Brocacef staan naast elkaar:
+ * - een Pharmacom-rapport vervangt alle Pharmacom-artikelen (en gaat voor bij hetzelfde ZI-nummer);
+ * - een Brocacef-assortiment vervangt alleen de vorige Brocacef-import en vult aan met ZI-nummers
+ *   die niet in het Pharmacom-assortiment staan.
+ */
+export async function bewaarAssortiment(uitslag: RapportUitslag, bestand: string): Promise<Bewaard> {
+  const brocacef = uitslag.soort === 'brocacef';
   const db = await getDb();
   const tx = db.transaction('assortiment', 'readwrite');
-  await tx.store.clear();
-  for (const a of uitslag.artikelen) void tx.store.put(a);
+  const pharmacomZi = new Set<string>();
+  let cursor = await tx.store.openCursor();
+  while (cursor) {
+    const vanBrocacef = cursor.value.bron === 'brocacef';
+    if (vanBrocacef === brocacef) await cursor.delete();
+    else if (!vanBrocacef) pharmacomZi.add(cursor.value.zi);
+    cursor = await cursor.continue();
+  }
+  let opgeslagen = 0;
+  let alBekend = 0;
+  for (const a of uitslag.artikelen) {
+    if (brocacef && pharmacomZi.has(a.zi)) {
+      alBekend++;
+      continue;
+    }
+    void tx.store.put(brocacef ? { ...a, bron: 'brocacef' } : a);
+    opgeslagen++;
+  }
   await tx.done;
   cache = undefined;
-  await zetMeta('laatsteAssortiment', {
-    bestand,
-    datum: Date.now(),
-    rapportDatum: uitslag.rapportDatum,
-    soort: uitslag.soort,
-    aantal: uitslag.artikelen.length,
-  });
+  const meta = { bestand, datum: Date.now(), rapportDatum: uitslag.rapportDatum, soort: uitslag.soort };
+  if (brocacef) await zetMeta('laatsteBrocacef', { ...meta, aantal: opgeslagen, alBekend });
+  else {
+    await zetMeta('laatsteAssortiment', { ...meta, aantal: opgeslagen });
+    // een nieuw Pharmacom-rapport kan Brocacef-artikelen met hetzelfde ZI-nummer hebben overschreven
+    const b = await getMeta('laatsteBrocacef');
+    if (b) {
+      const over = (await db.getAll('assortiment')).filter((a) => a.bron === 'brocacef').length;
+      await zetMeta('laatsteBrocacef', { ...b, alBekend: b.alBekend + (b.aantal - over), aantal: over });
+    }
+  }
   dataChanged();
+  return { opgeslagen, alBekend };
 }
 
 export async function wisAssortiment(): Promise<void> {
   const db = await getDb();
   await db.clear('assortiment');
   await db.delete('meta', 'laatsteAssortiment');
+  await db.delete('meta', 'laatsteBrocacef');
   cache = undefined;
   dataChanged();
 }
 
+/** Laatste Pharmacom-rapport. */
 export async function laatsteAssortiment() {
   return getMeta('laatsteAssortiment');
+}
+
+/** Laatste "Lokaal assortiment" van Brocacef. */
+export async function laatsteBrocacef() {
+  return getMeta('laatsteBrocacef');
 }
 
 /** Alle artikelen uit het assortiment (in het geheugen bewaard tot een nieuwe import). */

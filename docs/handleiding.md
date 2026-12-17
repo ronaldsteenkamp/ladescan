@@ -51,15 +51,17 @@ In de G-Standaard hoort de GTIN bij het artikel (ZI-nummer). Andere verpakkingen
 - Is de laatste import ouder dan **45 dagen**, dan waarschuwt de app bij Instellingen. Importeer dan een verse lijst.
 - Het taxebestand valt onder de licentie van Z-Index. Deel het niet en zet het nergens online.
 
-### Pharmacom-assortiment (onbekende doosjes koppelen)
+### Assortiment uit Pharmacom of Brocacef (onbekende doosjes koppelen)
 
-Staat een doosje niet in de productlijst, dan kun je het via het Pharmacom-assortiment op naam opzoeken en aan een ZI-nummer koppelen. In de rapporten van Pharmacom staan geen GTIN's. De koppeling tussen GTIN en ZI-nummer maak je dus één keer zelf, en daarna onthoudt de app hem.
+Staat een doosje niet in de productlijst, dan kun je het via het assortiment op naam opzoeken en aan een ZI-nummer koppelen. In de rapporten van Pharmacom staan geen GTIN's. De koppeling tussen GTIN en ZI-nummer maak je dus één keer zelf, en daarna onthoudt de app hem.
 
 1. Druk in Pharmacom het rapport **Apotheek assortiment** of **Overzicht taxebestand** af naar een tekstbestand (`.txt`).
-2. Ga naar **Instellingen → Producten → Pharmacom-assortiment** en tik op **Rapport kiezen**. Kies je het rapport bij **CSV kiezen**, dan herkent de app het ook.
+2. Ga naar **Instellingen → Producten → Assortiment** en tik op **Rapport kiezen**. Kies je het rapport bij **CSV kiezen**, dan herkent de app het ook.
 3. Je ziet hoeveel artikelen zijn ingelezen. Regels zonder ZI-nummer, zoals dienstverlening, worden overgeslagen.
 4. Bij een onbekend doosje tik je op **Aanvullen**. Zoek daarna onder **Zoek in het assortiment** op naam, ZI-, HPK- of RVG-nummer. Kies je een treffer, dan vult de app naam, ZI-nummer, RVG-nummer en verpakkingsgrootte voor je in. Vervallen artikelen staan onderaan.
 5. Tik op **Product opslaan**. Vanaf dan herkent de app dit doosje.
+
+Je kunt ook het **Lokaal assortiment** van Brocacef gebruiken. Exporteer het in Brokis naar Excel (`.xlsx`) en kies het bij **Rapport kiezen**. Het artikelnummer in die lijst is het ZI-nummer. Artikelen zonder ZI-nummer (eigen Brocacef-nummers en EAN's) worden overgeslagen. Heb je ook een Pharmacom-rapport ingelezen, dan blijven beide staan: bij hetzelfde ZI-nummer gebruikt de app de gegevens uit Pharmacom, want daar staan ook RVG-, HPK- en intern nummer in. In de Brocacef-lijst staan geen RVG-nummers. Met alleen die lijst koppelt **Koppelen met foto's** dus niet vanzelf, maar krijg je voorstellen op naam om te bevestigen.
 
 <img src="afbeeldingen/11-assortiment-ingelezen.png" alt="Producten: Pharmacom-assortiment ingelezen, 5 artikelen" width="200"> <img src="afbeeldingen/12-assortiment-zoeken.png" alt="Onbekend doosje aanvullen: zoeken in het assortiment op 'testam'" width="200"> <img src="afbeeldingen/13-assortiment-overgenomen.png" alt="Treffer gekozen: naam, ZI-nummer, RVG-nummer en verpakkingsgrootte zijn ingevuld" width="200">
 

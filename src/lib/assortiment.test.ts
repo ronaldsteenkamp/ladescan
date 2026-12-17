@@ -1,11 +1,17 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  alleArtikelen,
   assortimentAantal,
   bewaarAssortiment,
+  brocacefNaam,
   importeerRapportBestand,
+  isBrocacefAssortiment,
+  isGeldigZi,
   isPharmacomRapport,
   laatsteAssortiment,
+  laatsteBrocacef,
+  leesBrocacefAssortiment,
   leesInkoophoeveelheid,
   leesTekst,
   leesPharmacomRapport,
@@ -14,7 +20,8 @@ import {
   zoekAssortiment,
 } from './assortiment';
 import { resetDbForTests } from './db';
-import { pharmacomRapport, RAPPORTARTIKELEN, testCsv } from '../test/fixtures';
+import { leesXlsx } from './xlsx';
+import { BROCACEF_RIJEN, maakXlsx, pharmacomRapport, RAPPORTARTIKELEN, testCsv } from '../test/fixtures';
 
 describe('Pharmacom-rapport lezen', () => {
   it('herkent het rapport aan de kopregel', () => {
@@ -142,5 +149,115 @@ describe('assortiment bewaren en zoeken', () => {
     expect(await assortimentAantal()).toBe(0);
     expect(await laatsteAssortiment()).toBeUndefined();
     expect(await zoekAssortiment('testamol')).toEqual([]);
+  });
+});
+
+describe('Brocacef "Lokaal assortiment" (Excel)', () => {
+  it('controleert ZI-nummers met de elfproef', () => {
+    expect(['90000013', '90000021', '90000099'].every(isGeldigZi)).toBe(true);
+    expect(isGeldigZi('90000011')).toBe(false); // fout controlecijfer
+    expect(isGeldigZi('70000017')).toBe(false); // eigen Brocacef-nummer
+    expect(isGeldigZi('8712345678906')).toBe(false); // EAN
+    expect(isGeldigZi('9000001')).toBe(false);
+  });
+
+  it('haalt de leverancierscode rechts uit de naam, maar alleen als die duidelijk los staat', () => {
+    expect(brocacefNaam('A-CQ tab 100mg                30036')).toBe('A-CQ tab 100mg');
+    expect(brocacefNaam('Aimovig inj vl 140mg/ml       EU/PA')).toBe('Aimovig inj vl 140mg/ml');
+    // precies 35 tekens: de kolom is vol, het laatste woord is de code
+    expect(brocacefNaam('Abena abrisoft ond bas 60x90cm 4118')).toBe('Abena abrisoft ond bas 60x90cm');
+    // code tegen de naam aan of korte naam: heel laten
+    expect(brocacefNaam('Absorin comf underpad 60x90cm536092')).toBe('Absorin comf underpad 60x90cm536092');
+    expect(brocacefNaam('Archiefdeksel')).toBe('Archiefdeksel');
+  });
+
+  it('herkent de export en leest ZI, naam, verpakking en aanmaakdatum', async () => {
+    const rijen = await leesXlsx(new Blob([await maakXlsx(BROCACEF_RIJEN)]));
+    expect(isBrocacefAssortiment(rijen)).toBe(true);
+    const u = leesBrocacefAssortiment(rijen);
+    expect(u.soort).toBe('brocacef');
+    expect(u.rapportDatum).toBe('17-12-2026 14:12');
+    // 7 regels met een geldig ZI, waarvan één dubbel; 70000017 en de EAN-regel hebben geen ZI
+    expect(u.artikelen.map((a) => a.zi)).toEqual(['90000013', '90000021', '90000048', '90000056', '90000064', '90000072']);
+    expect(u.zonderZi).toBe(2);
+    expect(u.artikelen[0]).toEqual({
+      zi: '90000013',
+      naam: 'Testamol tab 500mg',
+      etiketnaam: 'Testamol tab 500mg T0001',
+      verpakking: 50,
+      eenheid: 'stuks',
+    });
+    expect(u.artikelen[1]).toMatchObject({ naam: 'Probeerpril tab 10mg', verpakking: 30, eenheid: 'stuks' });
+    expect(u.artikelen[2]).toMatchObject({ naam: 'Verzinzalf creme 10mg/g', verpakking: 30, eenheid: 'g' });
+    // "5x3ml" is geen eenduidige verpakkingsgrootte: leeg laten
+    expect(u.artikelen[3]).toEqual({ zi: '90000056', naam: 'Oefenpen inj 100e/ml pen', etiketnaam: 'Oefenpen inj 100e/ml pen EU/PA' });
+    expect(u.artikelen[4].naam).toBe('Absortest onderleggers 60x90cm');
+    expect(u.artikelen[5]).toEqual({ zi: '90000072', naam: 'Plaktest zalf 20g', verpakking: 20, eenheid: 'g' });
+  });
+
+  it('weigert een ander Excel-bestand', async () => {
+    const rijen = await leesXlsx(
+      new Blob([
+        await maakXlsx([
+          ['GTIN', 'Naam'],
+          ['08712345678906', 'Testamol'],
+        ]),
+      ]),
+    );
+    expect(isBrocacefAssortiment(rijen)).toBe(false);
+    expect(() => leesBrocacefAssortiment(rijen)).toThrow(/geen "Lokaal assortiment"/);
+  });
+
+  describe('naast het Pharmacom-assortiment', () => {
+    // Pharmacom-artikelen met geldige ZI-nummers, zodat ze kunnen samenvallen met Brocacef
+    const PHARMACOM = [
+      { ...RAPPORTARTIKELEN[0], zi: '90000013', naam: 'TESTAMOL TABLET 500MG' },
+      { ...RAPPORTARTIKELEN[1], zi: '90000099', naam: 'ALLEEN IN PHARMACOM 10MG' },
+    ];
+    const brocacefBestand = async () => new File([await maakXlsx(BROCACEF_RIJEN)], 'Lokaal_assortiment.xlsx');
+
+    beforeEach(async () => {
+      await resetDbForTests();
+      resetAssortimentCache();
+      await bewaarAssortiment(leesPharmacomRapport(pharmacomRapport(PHARMACOM)), 'pharmacom.txt');
+    });
+
+    it('vult aan met wat Pharmacom niet heeft; Pharmacom gaat voor bij hetzelfde ZI', async () => {
+      const u = await importeerRapportBestand(await brocacefBestand());
+      expect(u).toMatchObject({ soort: 'brocacef', opgeslagen: 5, alBekend: 1, zonderZi: 2 });
+      expect(await assortimentAantal()).toBe(7);
+      // 90000013 blijft het Pharmacom-artikel, met intern nummer (nodig voor de voorraadvergelijking)
+      const [testamol] = await zoekAssortiment('90000013');
+      expect(testamol).toMatchObject({ naam: 'TESTAMOL TABLET 500MG', intnr: 'T0001' });
+      expect(testamol.bron).toBeUndefined();
+      expect((await zoekAssortiment('probeerpril'))[0]).toMatchObject({ zi: '90000021', bron: 'brocacef' });
+      // de leverancierscode blijft vindbaar via de etiketnaam
+      expect((await zoekAssortiment('eu/pa')).map((a) => a.zi)).toEqual(['90000056']);
+      expect(await laatsteAssortiment()).toMatchObject({ bestand: 'pharmacom.txt', aantal: 2 });
+      expect(await laatsteBrocacef()).toMatchObject({ bestand: 'Lokaal_assortiment.xlsx', soort: 'brocacef', aantal: 5, alBekend: 1 });
+    });
+
+    it('een nieuwe Brocacef-import vervangt alleen de vorige Brocacef-import', async () => {
+      await importeerRapportBestand(await brocacefBestand());
+      const klein = BROCACEF_RIJEN.slice(0, 11); // kop + alleen 90000013 (al in Pharmacom)
+      const extra: (string | number | null)[] = ['90000080', 'Nieuwtest tab 5mg', '20st', 'Ja', 'Standaard', 'Geen voorkeur'];
+      await importeerRapportBestand(new File([await maakXlsx([...klein, extra])], 'nieuw.xlsx'));
+      expect((await alleArtikelen()).map((a) => a.zi).sort()).toEqual(['90000013', '90000080', '90000099']);
+      expect(await laatsteBrocacef()).toMatchObject({ bestand: 'nieuw.xlsx', aantal: 1, alBekend: 1 });
+    });
+
+    it('een nieuw Pharmacom-rapport laat Brocacef staan en neemt overlappende ZI-nummers over', async () => {
+      await importeerRapportBestand(await brocacefBestand());
+      const nieuw = [...PHARMACOM, { ...RAPPORTARTIKELEN[2], zi: '90000021', naam: 'PROBEERPRIL TABLET 10MG' }];
+      await bewaarAssortiment(leesPharmacomRapport(pharmacomRapport(nieuw)), 'pharmacom2.txt');
+      expect(await assortimentAantal()).toBe(7);
+      const [probeer] = await zoekAssortiment('90000021');
+      expect(probeer.naam).toBe('PROBEERPRIL TABLET 10MG');
+      expect(probeer.bron).toBeUndefined();
+      expect(await laatsteBrocacef()).toMatchObject({ aantal: 4, alBekend: 2 });
+      await wisAssortiment();
+      expect(await assortimentAantal()).toBe(0);
+      expect(await laatsteBrocacef()).toBeUndefined();
+    });
   });
 });

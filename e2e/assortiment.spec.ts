@@ -30,7 +30,7 @@ test('onbekend doosje koppelen aan het assortiment', async ({ page }) => {
 
   // 1. Pharmacom-rapport inlezen (via de gewone bestandskiezer: wordt herkend)
   await page.goto('#/producten');
-  await page.getByLabel('Pharmacom-rapport kiezen').setInputFiles({
+  await page.getByLabel('Assortiment kiezen').setInputFiles({
     name: 'assortiment.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(pharmacomRapport(), 'latin1'),

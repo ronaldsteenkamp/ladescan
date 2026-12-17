@@ -36,7 +36,7 @@ test('onbekende GTIN koppelen aan de hand van de opdruk', async ({ page }) => {
   await page.fill('#token', TOKEN);
 
   await page.goto('#/producten');
-  await page.getByLabel('Pharmacom-rapport kiezen').setInputFiles({
+  await page.getByLabel('Assortiment kiezen').setInputFiles({
     name: 'assortiment.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from(pharmacomRapport(), 'latin1'),
