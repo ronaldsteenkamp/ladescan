@@ -1,0 +1,136 @@
+/**
+ * Gedeeld assortiment via de Worker: de beheerder plaatst het ingelezen Pharmacom- en Brocacef-assortiment,
+ * elk toestel met het toegangstoken haalt het zelf op (bij het starten en als er weer verbinding is).
+ * Zo kan een nieuw toestel meteen onbekende doosjes op naam koppelen, zonder zelf bestanden in te lezen.
+ * De inhoud valt onder de licentie van Z-Index: hij staat alleen achter het token in de Worker en op het toestel.
+ */
+import { bewaarAssortiment, type RapportSoort, type RapportUitslag } from './assortiment';
+import { getMeta, zetMeta } from './db';
+import { logRegel } from './fouten';
+import { getInstellingen } from './settings';
+import type { AssortimentArtikel } from './types';
+
+interface GedeeldeBron {
+  soort: RapportSoort;
+  bestand: string;
+  rapportDatum?: string;
+  geplaatst: number;
+  artikelen: AssortimentArtikel[];
+}
+
+interface GedeeldAssortiment {
+  ok: true;
+  versie: string;
+  pharmacom?: GedeeldeBron;
+  brocacef?: GedeeldeBron;
+}
+
+export type OphaalUitslag =
+  | { staat: 'bijgewerkt'; aantal: number }
+  | { staat: 'actueel' }
+  | { staat: 'geen_instelling' }
+  | { staat: 'geen_opslag' }
+  | { staat: 'fout'; fout: string };
+
+function basis(): string {
+  return getInstellingen().workerUrl.replace(/\/+$/, '');
+}
+
+function bruikbaar(b: unknown, soorten: RapportSoort[]): b is GedeeldeBron {
+  if (!b || typeof b !== 'object') return false;
+  const x = b as Partial<GedeeldeBron>;
+  return (
+    typeof x.soort === 'string' &&
+    soorten.includes(x.soort) &&
+    typeof x.bestand === 'string' &&
+    Array.isArray(x.artikelen) &&
+    x.artikelen.every((a) => a && typeof a.zi === 'string' && /^\d{8}$/.test(a.zi) && typeof a.naam === 'string')
+  );
+}
+
+/** Zet een gedeelde bron in het lokale assortiment, alsof het bestand hier was ingelezen. */
+async function neemOver(b: GedeeldeBron): Promise<number> {
+  // eventuele bron-markering van de beheerder niet overnemen: bewaarAssortiment zet die zelf
+  const artikelen = b.artikelen.map(({ bron: _bron, ...a }) => a);
+  const uitslag: RapportUitslag = { soort: b.soort, rapportDatum: b.rapportDatum, artikelen, zonderZi: 0 };
+  return (await bewaarAssortiment(uitslag, b.bestand)).opgeslagen;
+}
+
+let bezig: Promise<OphaalUitslag> | undefined;
+
+/**
+ * Haalt het gedeelde assortiment op als er een nieuwere versie is dan op dit toestel.
+ * Het lokaal ingelezen assortiment blijft staan tot de beheerder een nieuwe versie plaatst.
+ */
+export function haalTeamAssortiment(): Promise<OphaalUitslag> {
+  bezig ??= haal().finally(() => (bezig = undefined));
+  return bezig;
+}
+
+async function haal(): Promise<OphaalUitslag> {
+  const s = getInstellingen();
+  if (!s.workerUrl || !s.token) return { staat: 'geen_instelling' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { staat: 'fout', fout: 'Geen verbinding' };
+  const huidig = await getMeta('teamAssortiment');
+  const headers: Record<string, string> = { Authorization: `Bearer ${s.token}` };
+  if (huidig) headers['If-None-Match'] = `"${huidig.versie}"`;
+  let res: Response;
+  try {
+    res = await fetch(`${basis()}/assortiment`, { headers, signal: AbortSignal.timeout(120_000) });
+  } catch (e) {
+    return { staat: 'fout', fout: `Geen verbinding met de Worker (${(e as Error).name})` };
+  }
+  if (res.status === 304) return { staat: 'actueel' };
+  let body: GedeeldAssortiment | { ok: false; fout: string; code?: string };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    return { staat: 'fout', fout: `Onverwacht antwoord van de Worker (${res.status})` };
+  }
+  if (!body.ok) {
+    // oude Worker zonder assortiment, of nog geen opslag ingesteld: geen fout voor de gebruiker
+    if (body.code === 'geen_opslag' || body.code === 'pad') return { staat: 'geen_opslag' };
+    return { staat: 'fout', fout: body.fout };
+  }
+  if (huidig?.versie === body.versie) return { staat: 'actueel' };
+
+  let aantal = 0;
+  // eerst Pharmacom, dan Brocacef: Brocacef vult alleen aan wat niet in Pharmacom staat
+  if (bruikbaar(body.pharmacom, ['assortiment', 'taxe'])) aantal += await neemOver(body.pharmacom);
+  if (bruikbaar(body.brocacef, ['brocacef'])) aantal += await neemOver(body.brocacef);
+  await zetMeta('teamAssortiment', { versie: body.versie, opgehaald: Date.now(), aantal });
+  if (aantal) logRegel('info', `Gedeeld assortiment opgehaald: ${aantal} artikelen`);
+  return { staat: 'bijgewerkt', aantal };
+}
+
+/** Plaatst een ingelezen assortiment in de Worker (alleen met het beheertoken). */
+export async function deelAssortiment(uitslag: RapportUitslag, bestand: string): Promise<{ ok: true } | { ok: false; fout: string }> {
+  const s = getInstellingen();
+  if (!s.workerUrl || !s.beheerToken) return { ok: false, fout: 'Geen Worker-adres of beheertoken ingesteld' };
+  const bron = uitslag.soort === 'brocacef' ? 'brocacef' : 'pharmacom';
+  let res: Response;
+  try {
+    res = await fetch(`${basis()}/assortiment/${bron}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${s.beheerToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ soort: uitslag.soort, bestand, rapportDatum: uitslag.rapportDatum, artikelen: uitslag.artikelen }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (e) {
+    return { ok: false, fout: `Geen verbinding met de Worker (${(e as Error).name})` };
+  }
+  let body: { ok: true; versie: string } | { ok: false; fout: string };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    return { ok: false, fout: `Onverwacht antwoord van de Worker (${res.status})` };
+  }
+  if (!body.ok) return { ok: false, fout: body.fout };
+  // dit toestel heeft deze versie al: niet opnieuw ophalen
+  await zetMeta('teamAssortiment', { versie: body.versie, opgehaald: Date.now(), aantal: uitslag.artikelen.length });
+  return { ok: true };
+}
+
+export async function laatsteTeamAssortiment() {
+  return getMeta('teamAssortiment');
+}

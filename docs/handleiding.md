@@ -65,9 +65,15 @@ Je kunt ook het **Lokaal assortiment** van Brocacef gebruiken. Exporteer het in 
 
 <img src="afbeeldingen/11-assortiment-ingelezen.png" alt="Producten: Pharmacom-assortiment ingelezen, 5 artikelen" width="200"> <img src="afbeeldingen/12-assortiment-zoeken.png" alt="Onbekend doosje aanvullen: zoeken in het assortiment op 'testam'" width="200"> <img src="afbeeldingen/13-assortiment-overgenomen.png" alt="Treffer gekozen: naam, ZI-nummer, RVG-nummer en verpakkingsgrootte zijn ingevuld" width="200">
 
-- Het assortiment blijft alleen op deze telefoon. Het zit niet in de back-up. Je eigen koppelingen zitten daar wel in.
+- Het assortiment zit niet in de back-up. Je eigen koppelingen zitten daar wel in.
 - Met een nieuw rapport vervang je het oude assortiment helemaal. Met **Assortiment wissen** haal je het weg.
-- Het rapport bevat gegevens uit de G-Standaard en interne notities. Deel het niet en zet het nergens online.
+- Het rapport bevat gegevens uit de G-Standaard en interne notities. Deel het niet en zet het nergens online. Wil je het met collega's delen, gebruik dan het gedeelde assortiment hieronder.
+
+#### Gedeeld assortiment (voor het hele team)
+
+Heeft de beheerder het assortiment gedeeld, dan hoef je zelf niets in te lezen. Vul bij **Instellingen → AI-hulp** het Worker-adres en het toegangstoken in. De app haalt het assortiment dan bij het starten vanzelf op, en daarna alleen als de beheerder een nieuwe versie heeft gedeeld. Onder **Instellingen → Producten → Assortiment** zie je wanneer het is bijgewerkt; met **Nu ophalen** haal je het meteen op.
+
+Voor de beheerder: vul bij **Instellingen → Geavanceerd → AI-koppeling** het **beheertoken** in. Elk rapport dat je daarna inleest (Pharmacom of Brocacef) deelt de app ook met het team. Zie [beheer.md](beheer.md#gedeeld-assortiment).
 
 ### Koppelen met foto's (de AI doet het werk)
 

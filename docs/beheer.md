@@ -20,6 +20,7 @@ npm install
 npx wrangler login
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put TOEGANGSTOKEN
+npx wrangler secret put BEHEERTOKEN   # optioneel: gedeeld assortiment, zie hieronder
 npm run deploy
 ```
 
@@ -76,6 +77,33 @@ De Worker accepteert tijdelijk twee tokens: `TOEGANGSTOKEN` (nieuw) en `TOEGANGS
 
 Wissel het token als een toestel kwijt is, als een medewerker vertrekt, of minstens eens per jaar. Is een token uitgelekt, sla dan stap 2 over: zet direct het nieuwe token.
 
+## Gedeeld assortiment
+
+Zodat een nieuw toestel meteen onbekende doosjes op naam kan koppelen, bewaart de Worker het ingelezen Pharmacom- en Brocacef-assortiment in Cloudflare KV (binding `ASSORTIMENT` in `worker/wrangler.toml`).
+
+- **Ophalen** (`GET /assortiment`) kan met het gewone toegangstoken. De app doet dat bij het starten, als er weer verbinding is en om de zes uur, en downloadt alleen als er een nieuwe versie is (`ETag`).
+- **Plaatsen en wissen** (`PUT`/`DELETE /assortiment/pharmacom` of `/assortiment/brocacef`) kan alleen met het **beheertoken**.
+
+Eenmalig instellen:
+
+1. Maak een beheertoken (net als het toegangstoken, maar een ander) en zet het in de Worker:
+   ```bash
+   cd worker
+   npx wrangler secret put BEHEERTOKEN
+   ```
+2. Deploy de Worker (zie hierboven).
+3. Vul in de app op jouw telefoon bij **Instellingen → Geavanceerd → AI-koppeling** het beheertoken in. Alleen op het toestel van de beheerder.
+
+Bijwerken: lees op dat toestel een nieuw rapport in (**Instellingen → Producten → Assortiment → Rapport kiezen**). De app deelt het meteen; de melding zegt of dat gelukt is. Andere toestellen halen het vanzelf op.
+
+Wissen voor iedereen (bijvoorbeeld bij het stoppen met de app):
+
+```bash
+curl -X DELETE -H "Authorization: Bearer <beheertoken>" https://<worker>/assortiment/brocacef
+curl -X DELETE -H "Authorization: Bearer <beheertoken>" https://<worker>/assortiment/pharmacom
+```
+
+Het assortiment bevat Z-Index-gegevens. Het staat alleen achter het token; wissel het toegangstoken dus ook als een medewerker vertrekt. Controleer of jullie Z-Index-licentie delen binnen de apotheek op deze manier toestaat. Het beheertoken gaat nooit mee in een back-up.
 ## Ander AI-model kiezen
 
 1. Pas `MODEL` (en eventueel `EFFORT`) aan in `worker/wrangler.toml`.

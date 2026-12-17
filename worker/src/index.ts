@@ -6,11 +6,14 @@
  * - Alleen browsers van de toegestane herkomsten (TOEGESTANE_HERKOMST) krijgen CORS-toegang.
  * - Maximaal MAX_PER_MINUUT verzoeken per minuut per IP-adres; verzoeken groter dan MAX_VERZOEK_BYTES worden geweigerd.
  * - Foto's en tokens worden nooit gelogd.
+ * - Daarnaast bewaart de Worker het gedeelde assortiment (zie assortiment.ts): ophalen met het toegangstoken,
+ *   plaatsen alleen met BEHEERTOKEN.
  * - Antwoord als gestructureerde JSON, gecontroleerd; bij een ongeldig antwoord één keer opnieuw.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { controleer, SCHEMAS, type AnalyseAntwoord, type AnalyseVraag, type Context, type Taak } from '../../src/lib/aiSchema';
+import { BRONNEN, controleerUpload, haalOp, MAX_ASSORTIMENT_BYTES, plaats, wis, type KvOpslag } from './assortiment';
 import { maakPrompt, SYSTEEM } from './prompts';
 
 interface RateLimiter {
@@ -33,6 +36,10 @@ export interface Env {
   MAX_PER_MINUUT?: string;
   /** optionele Cloudflare rate-limit-binding (zie wrangler.toml) */
   LIMIET?: RateLimiter;
+  /** KV-opslag voor het gedeelde assortiment (zie wrangler.toml) */
+  ASSORTIMENT?: KvOpslag;
+  /** token waarmee alleen de beheerder het gedeelde assortiment mag plaatsen of wissen */
+  BEHEERTOKEN?: string;
 }
 
 export const STANDAARD_MODEL = 'claude-sonnet-5-5';
@@ -82,8 +89,9 @@ function corsHeaders(env: Env, origin: string | null): Record<string, string> {
   const h: Record<string, string> = { ...VEILIG, Vary: 'Origin' };
   if (origin && herkomsten(env).includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin;
-    h['Access-Control-Allow-Methods'] = 'POST, GET, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    h['Access-Control-Allow-Methods'] = 'POST, GET, PUT, DELETE, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, If-None-Match';
+    h['Access-Control-Expose-Headers'] = 'ETag';
     h['Access-Control-Max-Age'] = '86400';
   }
   return h;
@@ -224,16 +232,22 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
   const url = new URL(req.url);
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (url.pathname === '/assortiment' || url.pathname.startsWith('/assortiment/')) return verwerkAssortiment(req, env, url, token, cors);
+
   const route = url.pathname === '/status' ? 'GET' : url.pathname === '/analyse' ? 'POST' : null;
   if (!route) return json({ ok: false, fout: 'Niet gevonden', code: 'pad' }, 404, cors);
   if (req.method !== route)
     return json({ ok: false, fout: 'Methode niet toegestaan', code: 'methode' }, 405, { ...cors, Allow: `${route}, OPTIONS` });
 
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
 
   if (route === 'GET') {
-    return json({ ok: true, model: env.MODEL?.trim() || STANDAARD_MODEL, sleutel: !!env.ANTHROPIC_API_KEY }, 200, cors);
+    return json(
+      { ok: true, model: env.MODEL?.trim() || STANDAARD_MODEL, sleutel: !!env.ANTHROPIC_API_KEY, assortiment: !!env.ASSORTIMENT },
+      200,
+      cors,
+    );
   }
 
   const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
@@ -279,6 +293,53 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
     }
     logFout('intern', e);
     return json({ ok: false, fout: 'Onverwachte fout in de Worker', code: 'intern' }, 500, cors);
+  }
+}
+
+/** GET /assortiment (toegangstoken), PUT en DELETE /assortiment/{pharmacom|brocacef} (beheertoken). */
+async function verwerkAssortiment(req: Request, env: Env, url: URL, token: string, cors: Record<string, string>): Promise<Response> {
+  const deel = url.pathname.slice('/assortiment'.length).replace(/^\//, '');
+  const bron = BRONNEN.find((b) => b === deel);
+  const toegestaan = deel === '' ? 'GET' : bron ? 'PUT, DELETE' : null;
+  if (!toegestaan) return json({ ok: false, fout: 'Niet gevonden', code: 'pad' }, 404, cors);
+  if (!toegestaan.split(', ').includes(req.method))
+    return json({ ok: false, fout: 'Methode niet toegestaan', code: 'methode' }, 405, { ...cors, Allow: `${toegestaan}, OPTIONS` });
+
+  if (deel === '') {
+    if (!(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
+  } else if (!env.BEHEERTOKEN || !(await gelijk(token, env.BEHEERTOKEN))) {
+    return json({ ok: false, fout: 'Ongeldig beheertoken', code: 'beheertoken' }, 401, cors);
+  }
+  if (!env.ASSORTIMENT)
+    return json({ ok: false, fout: 'Geen opslag voor het assortiment ingesteld in de Worker', code: 'geen_opslag' }, 501, cors);
+
+  if (req.method === 'GET') {
+    const { versie, tekst } = await haalOp(env.ASSORTIMENT);
+    const etag = `"${versie}"`;
+    const h = { ...cors, ETag: etag };
+    if (req.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers: h });
+    return new Response(tekst, { status: 200, headers: { ...h, 'Content-Type': 'application/json; charset=utf-8' } });
+  }
+  if (req.method === 'DELETE') return json({ ok: true, versie: await wis(env.ASSORTIMENT, bron!, Date.now()) }, 200, cors);
+
+  const soort = (req.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (soort !== 'application/json') return json({ ok: false, fout: 'Verwacht JSON', code: 'verzoek' }, 415, cors);
+  const body = await leesBegrensd(req, MAX_ASSORTIMENT_BYTES);
+  if (body === null) return json({ ok: false, fout: 'Assortiment is te groot', code: 'te_groot' }, 413, cors);
+  let data: unknown;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return json({ ok: false, fout: 'Verzoek is geen geldige JSON', code: 'verzoek' }, 400, cors);
+  }
+  const inhoud = controleerUpload(bron!, data, Date.now());
+  if (typeof inhoud === 'string') return json({ ok: false, fout: inhoud, code: 'verzoek' }, 400, cors);
+  try {
+    const versie = await plaats(env.ASSORTIMENT, bron!, inhoud);
+    return json({ ok: true, versie, aantal: inhoud.artikelen.length }, 200, cors);
+  } catch (e) {
+    logFout('opslag', e);
+    return json({ ok: false, fout: 'Opslaan in de Worker mislukt', code: 'opslag' }, 502, cors);
   }
 }
 

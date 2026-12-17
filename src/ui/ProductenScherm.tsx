@@ -24,6 +24,7 @@ import {
   laatsteBrocacef,
   wisAssortiment,
 } from '../lib/assortiment';
+import { deelAssortiment, haalTeamAssortiment, laatsteTeamAssortiment } from '../lib/teamassortiment';
 
 const VELDNAAM: Record<string, string> = {
   naam: 'naam',
@@ -53,6 +54,30 @@ export function ProductenScherm() {
   const assortiment = useQuery(laatsteAssortiment, [], undefined);
   const brocacef = useQuery(laatsteBrocacef, [], undefined);
   const [assortimentMelding, setAssortimentMelding] = useState<string>();
+  const team = useQuery(laatsteTeamAssortiment, [], undefined);
+
+  async function haalTeam() {
+    setAssortimentMelding(undefined);
+    setVoortgang({ klaar: 0, totaal: 0, fase: 'Gedeeld assortiment ophalen…' });
+    try {
+      const u = await haalTeamAssortiment();
+      setAssortimentMelding(
+        u.staat === 'bijgewerkt'
+          ? `${u.aantal} artikelen opgehaald uit het gedeelde assortiment.`
+          : u.staat === 'actueel'
+            ? 'Je hebt de nieuwste versie van het gedeelde assortiment al.'
+            : u.staat === 'geen_instelling'
+              ? 'Vul eerst het Worker-adres en het toegangstoken in (Instellingen → AI-hulp).'
+              : u.staat === 'geen_opslag'
+                ? 'De Worker heeft nog geen gedeeld assortiment.'
+                : `Ophalen mislukt: ${u.fout}`,
+      );
+    } catch (err) {
+      meldFout('het ophalen van het gedeelde assortiment', err, { bewaard: false });
+    } finally {
+      setVoortgang(undefined);
+    }
+  }
 
   const onbekend = useQuery(
     async () => {
@@ -127,12 +152,19 @@ export function ProductenScherm() {
         return;
       }
       const u = await importeerRapportBestand(f);
-      setAssortimentMelding(
+      const tekst =
         `${u.opgeslagen} artikelen ingelezen uit “${f.name}”` +
-          (u.alBekend ? ` · ${u.alBekend} stonden al in het Pharmacom-assortiment` : '') +
-          (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
-          '. Zoek ze op naam bij een onbekend doosje.',
-      );
+        (u.alBekend ? ` · ${u.alBekend} stonden al in het Pharmacom-assortiment` : '') +
+        (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
+        '. Zoek ze op naam bij een onbekend doosje.';
+      setAssortimentMelding(tekst);
+      if (inst.beheerToken && inst.workerUrl) {
+        setVoortgang({ klaar: 0, totaal: 0, fase: 'Delen met het team…' });
+        const d = await deelAssortiment(u, f.name);
+        setAssortimentMelding(
+          tekst + (d.ok ? ' Ook gedeeld met het team: andere toestellen halen het vanzelf op.' : ` Delen met het team mislukt: ${d.fout}`),
+        );
+      }
     } catch (err) {
       meldFout(excel ? 'het lezen van het Brocacef-assortiment' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
@@ -316,7 +348,7 @@ export function ProductenScherm() {
 
       <Sectie
         titel="Assortiment"
-        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand), of het “Lokaal assortiment” uit Brokis van Brocacef (Excel). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Blijft alleen op dit toestel."
+        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand), of het “Lokaal assortiment” uit Brokis van Brocacef (Excel). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Heeft de beheerder het assortiment gedeeld, dan haalt de app het met het toegangstoken vanzelf op."
       >
         {assortimentMelding && (
           <Melding soort="info" role="status">
@@ -361,6 +393,20 @@ export function ProductenScherm() {
               </span>
             }
           />
+        )}
+        {inst.workerUrl && inst.token && (
+          <Rij
+            label="Gedeeld assortiment"
+            sub={
+              team
+                ? `Bijgewerkt op ${new Date(team.opgehaald).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}`
+                : 'Wordt vanzelf opgehaald als de beheerder het heeft gedeeld'
+            }
+          >
+            <button type="button" class="knop-tekst" disabled={!!voortgang} onClick={() => void haalTeam()}>
+              Nu ophalen
+            </button>
+          </Rij>
         )}
         {(assortiment || brocacef) && (
           <div class="knoppen knoppen-tekst">

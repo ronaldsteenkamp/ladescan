@@ -15,6 +15,13 @@ MAX_PER_MINUUT = "20"
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put TOEGANGSTOKEN
 #   npx wrangler secret put TOEGANGSTOKEN_VORIG   (alleen tijdelijk bij het wisselen van token, zie docs/beheer.md)
+#   npx wrangler secret put BEHEERTOKEN           (alleen de beheerder: gedeeld assortiment plaatsen)
+
+# Opslag voor het gedeelde assortiment (Z-Index-gegevens, alleen op te halen met het toegangstoken).
+# Aangemaakt met: npx wrangler kv namespace create ladescan-assortiment
+[[kv_namespaces]]
+binding = "ASSORTIMENT"
+id = "87575db736b74cc4b235516f031ded5f"
 
 # Limiet per minuut over alle Cloudflare-locaties heen (aanbevolen).
 [[ratelimits]]

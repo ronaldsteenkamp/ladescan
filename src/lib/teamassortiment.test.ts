@@ -1,0 +1,121 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { alleArtikelen, laatsteAssortiment, laatsteBrocacef, resetAssortimentCache, type RapportUitslag } from './assortiment';
+import { getMeta, resetDbForTests } from './db';
+import { setInstellingen } from './settings';
+import { deelAssortiment, haalTeamAssortiment } from './teamassortiment';
+
+const PHARMACOM = {
+  soort: 'assortiment',
+  bestand: 'assortiment.txt',
+  rapportDatum: '14-12-2026 14:24',
+  geplaatst: 1,
+  artikelen: [{ zi: '90000013', naam: 'Proefmiddel tab 10mg', rvg: '12345', intnr: 'A0001' }],
+};
+const BROCACEF = {
+  soort: 'brocacef',
+  bestand: 'Lokaal_assortiment.xlsx',
+  geplaatst: 2,
+  artikelen: [
+    { zi: '90000013', naam: 'Proefmiddel tab 10mg' },
+    { zi: '90000021', naam: 'Ander middel crème' },
+  ],
+};
+
+type Antwoord = { status: number; body?: unknown };
+let antwoorden: Antwoord[] = [];
+const verzoeken: { url: string; init: RequestInit }[] = [];
+
+beforeEach(async () => {
+  await resetDbForTests();
+  resetAssortimentCache();
+  antwoorden = [];
+  verzoeken.length = 0;
+  setInstellingen({ workerUrl: 'https://w.example/', token: 'team-token', beheerToken: '' });
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    verzoeken.push({ url, init });
+    const a = antwoorden.shift() ?? { status: 500, body: { ok: false, fout: 'geen antwoord' } };
+    return new Response(a.body === undefined ? null : JSON.stringify(a.body), { status: a.status });
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('gedeeld assortiment ophalen', () => {
+  it('zonder Worker-instelling: niets doen', async () => {
+    setInstellingen({ workerUrl: '', token: '' });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'geen_instelling' });
+    expect(verzoeken).toHaveLength(0);
+  });
+
+  it('neemt Pharmacom en Brocacef over, daarna alleen nog met If-None-Match', async () => {
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', pharmacom: PHARMACOM, brocacef: BROCACEF } });
+    const u = await haalTeamAssortiment();
+    expect(u).toEqual({ staat: 'bijgewerkt', aantal: 2 });
+    expect(verzoeken[0].url).toBe('https://w.example/assortiment');
+    expect((verzoeken[0].init.headers as Record<string, string>).Authorization).toBe('Bearer team-token');
+
+    const artikelen = await alleArtikelen();
+    expect(artikelen.map((a) => [a.zi, a.bron]).sort()).toEqual([
+      ['90000013', undefined],
+      ['90000021', 'brocacef'],
+    ]);
+    expect(await laatsteAssortiment()).toMatchObject({ bestand: 'assortiment.txt', aantal: 1 });
+    expect(await laatsteBrocacef()).toMatchObject({ bestand: 'Lokaal_assortiment.xlsx', aantal: 1, alBekend: 1 });
+    expect(await getMeta('teamAssortiment')).toMatchObject({ versie: 'v1', aantal: 2 });
+
+    antwoorden.push({ status: 304 });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'actueel' });
+    expect((verzoeken[1].init.headers as Record<string, string>)['If-None-Match']).toBe('"v1"');
+  });
+
+  it('Worker zonder opslag of oude Worker: geen fout', async () => {
+    antwoorden.push({ status: 501, body: { ok: false, fout: 'Geen opslag', code: 'geen_opslag' } });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'geen_opslag' });
+    antwoorden.push({ status: 404, body: { ok: false, fout: 'Niet gevonden', code: 'pad' } });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'geen_opslag' });
+  });
+
+  it('fout token: melding, lokaal assortiment blijft', async () => {
+    antwoorden.push({ status: 401, body: { ok: false, fout: 'Ongeldig toegangstoken', code: 'token' } });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'fout', fout: 'Ongeldig toegangstoken' });
+    expect(await getMeta('teamAssortiment')).toBeUndefined();
+  });
+
+  it('slaat een bron met ongeldige artikelen over', async () => {
+    const kapot = { ...BROCACEF, artikelen: [{ zi: '12', naam: 'x' }] };
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v2', brocacef: kapot } });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'bijgewerkt', aantal: 0 });
+    expect(await alleArtikelen()).toHaveLength(0);
+  });
+});
+
+describe('assortiment delen (beheerder)', () => {
+  const uitslag: RapportUitslag = { soort: 'brocacef', rapportDatum: '17-12-2026 14:12', artikelen: BROCACEF.artikelen, zonderZi: 3 };
+
+  it('zonder beheertoken: niet delen', async () => {
+    expect(await deelAssortiment(uitslag, 'x.xlsx')).toMatchObject({ ok: false });
+    expect(verzoeken).toHaveLength(0);
+  });
+
+  it('plaatst met het beheertoken en onthoudt de versie', async () => {
+    setInstellingen({ beheerToken: 'beheer-token' });
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'brocacef-5', aantal: 2 } });
+    expect(await deelAssortiment(uitslag, 'Lokaal_assortiment.xlsx')).toEqual({ ok: true });
+    const v = verzoeken[0];
+    expect(v.url).toBe('https://w.example/assortiment/brocacef');
+    expect(v.init.method).toBe('PUT');
+    expect((v.init.headers as Record<string, string>).Authorization).toBe('Bearer beheer-token');
+    expect(JSON.parse(v.init.body as string)).toMatchObject({
+      soort: 'brocacef',
+      bestand: 'Lokaal_assortiment.xlsx',
+      artikelen: BROCACEF.artikelen,
+    });
+    expect(await getMeta('teamAssortiment')).toMatchObject({ versie: 'brocacef-5' });
+  });
+
+  it('meldt een geweigerd beheertoken', async () => {
+    setInstellingen({ beheerToken: 'fout' });
+    antwoorden.push({ status: 401, body: { ok: false, fout: 'Ongeldig beheertoken', code: 'beheertoken' } });
+    expect(await deelAssortiment(uitslag, 'x.xlsx')).toEqual({ ok: false, fout: 'Ongeldig beheertoken' });
+  });
+});

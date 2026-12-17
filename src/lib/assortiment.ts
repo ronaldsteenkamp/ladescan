@@ -4,7 +4,8 @@
  *
  * Deze rapporten hebben geen GTIN. Ze dienen om een onbekend doosje (GTIN niet in de productlijst) op naam
  * te zoeken en te koppelen aan een ZI-nummer. De koppeling GTIN → ZI wordt daarna als productaanvulling
- * onthouden. De inhoud valt onder de licentie van Z-Index: alleen op het toestel, nooit in back-ups of de repo.
+ * onthouden. De inhoud valt onder de licentie van Z-Index: alleen op het toestel en (gedeeld, achter het
+ * toegangstoken) in de Worker; nooit in back-ups of de repo. Zie teamassortiment.ts.
  *
  * Indeling per artikel (posities volgens de kopregels van het rapport):
  *   Intnr Groep Memo/st  Inkoophv WOG  Etiketnaam                  Naam                     Datum uit
@@ -291,6 +292,8 @@ export async function wisAssortiment(): Promise<void> {
   await db.clear('assortiment');
   await db.delete('meta', 'laatsteAssortiment');
   await db.delete('meta', 'laatsteBrocacef');
+  // het gedeelde assortiment (als dat er is) wordt bij de volgende start weer opgehaald
+  await db.delete('meta', 'teamAssortiment');
   cache = undefined;
   dataChanged();
 }

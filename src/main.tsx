@@ -7,6 +7,7 @@ import { installeerFoutafhandeling, logRegel } from './lib/fouten';
 import { onDatabaseVerouderd } from './lib/db';
 import { APP_VERSIE } from './lib/versie';
 import { startUpdates } from './lib/update';
+import { haalTeamAssortiment } from './lib/teamassortiment';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
 import '@fontsource/ibm-plex-sans/latin-600.css';
@@ -29,5 +30,14 @@ const probeer = () => void verwerkWachtrij().catch((e) => logRegel('fout', `Wach
 addEventListener('online', probeer);
 setInterval(probeer, 60_000);
 setTimeout(probeer, 3000);
+
+// Gedeeld assortiment van de beheerder ophalen (alleen als er een nieuwere versie is)
+const haalAssortiment = () =>
+  void haalTeamAssortiment()
+    .then((u) => u.staat === 'fout' && logRegel('waarschuwing', `Gedeeld assortiment: ${u.fout}`))
+    .catch((e) => logRegel('fout', `Gedeeld assortiment: ${String(e)}`));
+addEventListener('online', haalAssortiment);
+setInterval(haalAssortiment, 6 * 60 * 60_000);
+setTimeout(haalAssortiment, 5000);
 
 render(<App />, document.getElementById('app')!);

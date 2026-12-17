@@ -17,6 +17,8 @@ export interface Instellingen {
   /** Worker-adres en gedeeld toegangstoken */
   workerUrl: string;
   token: string;
+  /** Alleen de beheerder: ingelezen assortiment delen met het team via de Worker */
+  beheerToken: string;
   /** Scanner: automatisch kiezen, of geforceerd */
   scanner: 'auto' | 'zxing' | 'native';
   /** deviceId van de gekozen camera; leeg = automatisch (achtercamera) */
@@ -44,6 +46,7 @@ export const STANDAARD: Instellingen = {
   trainingsdata: false,
   workerUrl: '',
   token: '',
+  beheerToken: '',
   scanner: 'auto',
   camera: '',
   geluid: true,

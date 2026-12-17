@@ -91,6 +91,9 @@ export async function nepWorker(
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (req.url().endsWith('/status')) return route.fulfill({ json: { ok: true, model: 'nepmodel', sleutel: true }, headers: cors });
+    // geen gedeeld assortiment in de nep-Worker
+    if (req.url().includes('/assortiment'))
+      return route.fulfill({ status: 501, json: { ok: false, fout: 'Geen opslag', code: 'geen_opslag' }, headers: cors });
     const vraag = req.postDataJSON() as { taak: string; context?: { nummers?: { nr: number; lezen?: boolean }[] } };
     verzoeken.push(vraag.taak);
     // diagnose in CI: welke taak, en hoeveel genummerde codes de app op de foto vond
