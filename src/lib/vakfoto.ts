@@ -16,6 +16,7 @@ import { bewaarFoto } from './fotobewaren';
 import { leesVakNaam, normLadeBereik, vakNaam } from './lade';
 import { kiesTeVervangen, matchProduct, nieuweZonderCode, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
 import type { Detectie, Scanner } from '../scan/scanner';
+import { koppelUitAntwoord, type Koppeltelling } from './gtinkoppeling';
 
 export interface GenummerdeCode {
   nr: number;
@@ -23,6 +24,9 @@ export interface GenummerdeCode {
   text: string;
   doosId?: string;
   naam?: string;
+  gtin?: string;
+  /** GTIN onbekend of zonder ZI-nummer: de AI leest de opdruk om te kunnen koppelen */
+  lezen?: boolean;
 }
 
 export interface ZonderCodeWeergave {
@@ -49,6 +53,8 @@ export interface VakfotoResultaat {
   antwoord?: VakAntwoord;
   duurMs: number;
   pogingen?: number;
+  /** onbekende GTIN's die na deze foto zijn gekoppeld of als voorstel klaarstaan */
+  koppeling?: Koppeltelling;
 }
 
 const WERK_MAX = 2600;
@@ -110,7 +116,15 @@ async function koppelCodes(
         doosId = eanPerGtin.get(r.data.gtin)?.shift()?.id;
       }
     }
-    uit.push({ nr: ++nr, hoeken: det.hoeken, text: det.text, doosId, naam: p.onbekend ? undefined : p.naam });
+    uit.push({
+      nr: ++nr,
+      hoeken: det.hoeken,
+      text: det.text,
+      doosId,
+      naam: p.onbekend ? undefined : p.naam,
+      gtin: r.data.gtin,
+      lezen: !p.zi || undefined,
+    });
   }
   return uit;
 }
@@ -246,7 +260,15 @@ export async function vervangZonderCode(
 export async function analyseerVakfoto(
   bron: ImageBitmap,
   scanner: Scanner,
-  opties: { tellingId?: string; vakId?: string; metAi?: boolean } = {},
+  opties: {
+    tellingId?: string;
+    vakId?: string;
+    metAi?: boolean;
+    /** onbekende GTIN's koppelen aan de hand van de opdruk (standaard: alleen als het resultaat wordt opgeslagen) */
+    koppelen?: boolean;
+    /** koppelmodus: de AI alleen vragen als er een onbekende GTIN in beeld is */
+    alleenBijOnbekend?: boolean;
+  } = {},
 ): Promise<VakfotoResultaat> {
   const t0 = performance.now();
   const beeld = await werkbeeld(bron);
@@ -254,9 +276,11 @@ export async function analyseerVakfoto(
   const codes = await koppelCodes(dets, beeld.height, opties.tellingId, opties.vakId);
   const nummers: Nummer[] = codes.map((c) => ({ nr: c.nr, hoeken: c.hoeken }));
   const geannoteerd = await annoteer(beeld, nummers);
-  const context: VakContext = { nummers: codes.map((c) => ({ nr: c.nr, naam: c.naam })) };
+  const context: VakContext = { nummers: codes.map((c) => ({ nr: c.nr, naam: c.naam, ...(c.lezen ? { lezen: true } : {}) })) };
   const nrNaarDoos: Record<number, string> = {};
   for (const c of codes) if (c.doosId) nrNaarDoos[c.nr] = c.doosId;
+  const nrNaarGtin: Record<number, string> = {};
+  for (const c of codes) if (c.gtin && c.lezen) nrNaarGtin[c.nr] = c.gtin;
 
   const basis = { breedte: beeld.width, hoogte: beeld.height, codes, zonderCode: [] as ZonderCodeWeergave[], beeld: geannoteerd.blob };
   const opslaan = !!(opties.tellingId && opties.vakId);
@@ -285,6 +309,16 @@ export async function analyseerVakfoto(
   }
   const zetFoto = (patch: Partial<Foto>) => wijzigFoto(fotoId, patch);
 
+  if (opties.alleenBijOnbekend && !codes.some((c) => c.lezen)) {
+    return {
+      ...basis,
+      fotoId,
+      aiStatus: 'geen_ai',
+      melding: codes.length ? 'Alle codes op deze foto zijn al bekend.' : 'Geen DataMatrix-code gevonden op deze foto.',
+      duurMs: performance.now() - t0,
+    };
+  }
+
   const staat = aiStaat();
   if (opties.metAi === false || staat === 'geen_instelling') {
     await markeerOnbekend(codes.map((c) => c.doosId));
@@ -311,6 +345,7 @@ export async function analyseerVakfoto(
         beeld: geannoteerd.blob,
         context,
         nrNaarDoos,
+        nrNaarGtin,
         pogingen: 0,
       };
       if (!(await wachtrijToevoegen(taak))) {
@@ -352,6 +387,8 @@ export async function analyseerVakfoto(
       ? await pasAnalyseToe(antwoord, nrNaarDoos, { tellingId: opties.tellingId, vakId: opties.vakId, fotoId })
       : zonderCodeWeergave(antwoord, [...(await alleProducten()).values()], getInstellingen().drempel);
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
+    // onbekende GTIN's koppelen aan de hand van de opdruk (bij tellen en in de koppelmodus, niet op de testpagina)
+    const koppeling = (opties.koppelen ?? opslaan) ? await koppelUitAntwoord(antwoord, nrNaarGtin, getInstellingen().drempel) : undefined;
     const lade = opslaan ? await noemVakNaarLade(opties.vakId!, antwoord.lade_label) : normLadeBereik(antwoord.lade_label);
     const ladeMelding = lade ? `Ladeletters gelezen: ${lade}${opslaan ? ` (vak heet nu Lade ${lade})` : ''}` : undefined;
     return {
@@ -361,13 +398,24 @@ export async function analyseerVakfoto(
       aiStatus: 'klaar',
       antwoord,
       pogingen: r.pogingen,
-      melding: ladeMelding,
+      koppeling,
+      melding: [ladeMelding, koppelMelding(koppeling)].filter(Boolean).join(' · ') || undefined,
       duurMs: performance.now() - t0,
     };
   } catch (e) {
     if (e instanceof TijdelijkeFout) return zetInWachtrij(e.message + '.');
     throw e;
   }
+}
+
+/** Korte melding na een vakfoto als er onbekende producten zijn gekoppeld of voorstellen klaarstaan. */
+export function koppelMelding(k?: Koppeltelling): string | undefined {
+  if (!k) return undefined;
+  const delen: string[] = [];
+  if (k.gekoppeld) delen.push(`${k.gekoppeld} onbekend${k.gekoppeld === 1 ? ' product' : 'e producten'} gekoppeld via de opdruk`);
+  if (k.voorstellen)
+    delen.push(`${k.voorstellen} ${k.voorstellen === 1 ? 'voorstel' : 'voorstellen'} om te koppelen (Instellingen → Productbestand)`);
+  return delen.join(' · ') || undefined;
 }
 
 /** Foto bijwerken in één transactie. */

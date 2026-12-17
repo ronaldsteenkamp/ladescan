@@ -48,10 +48,12 @@ export async function alleProducten(): Promise<Map<string, ProductInfo>> {
   return out;
 }
 
+/** Handmatige aanvulling bewaren. Was het een automatische koppeling (AI), dan is het daarna een gewone, handmatige. */
 export async function bewaarProductEdit(gtin: string, velden: Partial<Product>): Promise<void> {
   const db = await getDb();
   const oud = await db.get('productEdits', gtin);
-  await db.put('productEdits', { ...oud, ...velden, gtin, bijgewerkt: Date.now() });
+  const { bron: _bron, aiGelezen: _gelezen, ...rest } = oud ?? ({} as Partial<ProductEdit>);
+  await db.put('productEdits', { ...rest, ...velden, gtin, bijgewerkt: Date.now() });
   dataChanged();
 }
 
