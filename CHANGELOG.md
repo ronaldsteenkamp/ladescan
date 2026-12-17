@@ -17,6 +17,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Hersteld
 
+- Vergelijken met Pharmacom: een lokatie aan- of uitvinken sprong soms terug (vooral in Safari); het vinkje volgt nu meteen je tik.
 - De knoppen bij het fotograferen van een label lagen onder de scanbediening en waren niet aan te tikken.
 - De melding na het lezen van een label verdween meteen weer doordat het vak wisselde.
 - Kopieerknoppen in het overzicht (ZI-nummer, aantallen): de naam voor schermlezers bevat nu de zichtbare tekst (WCAG 2.5.3).
