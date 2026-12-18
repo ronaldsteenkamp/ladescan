@@ -11,8 +11,8 @@ Add-Type -AssemblyName System.Drawing
 
 # foto verkleinen tot max. 1600 px (zoals de app ongeveer doet) en als base64-JPEG
 $bron = [System.Drawing.Image]::FromFile((Resolve-Path $Foto))
-$schaal = [Math]::Min(1, 1600 / [Math]::Max($bron.Width, $bron.Height))
-$klein = New-Object System.Drawing.Bitmap([int]($bron.Width * $schaal)), ([int]($bron.Height * $schaal))
+$schaal = [Math]::Min(1.0, 1600.0 / [Math]::Max($bron.Width, $bron.Height))
+$klein = [System.Drawing.Bitmap]::new([int]($bron.Width * $schaal), [int]($bron.Height * $schaal))
 $g = [System.Drawing.Graphics]::FromImage($klein)
 $g.DrawImage($bron, 0, 0, $klein.Width, $klein.Height)
 $ms = New-Object System.IO.MemoryStream

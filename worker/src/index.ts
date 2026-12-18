@@ -67,6 +67,11 @@ export const STANDAARD_MODEL = 'claude-sonnet-5-5';
 /** getest 18-12-2026: leest naam, sterkte en verpakking van doosjes goed, ondersteunt een JSON-schema; ~70–160 neurons per foto */
 export const STANDAARD_WORKERS_AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 export const STANDAARD_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+/** pauze voor de tweede poging als Gemini overbelast is (in de tests 0) */
+export let GEMINI_PAUZE_MS = 2000;
+export function zetGeminiPauze(ms: number): void {
+  GEMINI_PAUZE_MS = ms;
+}
 const MAX_BEELD_TEKENS = 10 * 1024 * 1024; // ~7,5 MB JPEG als base64
 /** hele verzoek (foto + context), in bytes */
 export const MAX_VERZOEK_BYTES = MAX_BEELD_TEKENS + 256 * 1024;
@@ -339,10 +344,16 @@ export function maakGeminiAanroep(haal: typeof fetch = (...a) => fetch(...a)): M
       r = await vraag(true);
       // schema niet geaccepteerd: nog eens zonder (de opdracht vraagt ook om JSON, en controleer() checkt het antwoord)
       if (r.status === 400) r = await vraag(false);
+      // model even overbelast (503) of interne fout (500): na een korte pauze nog één keer
+      if (r.status === 503 || r.status === 500) {
+        await new Promise((klaar) => setTimeout(klaar, GEMINI_PAUZE_MS));
+        r = await vraag(true);
+      }
     } catch {
       throw new GeminiFout('Gemini is niet bereikbaar', false);
     }
     if (r.status === 429) throw new GeminiFout('Gemini: limiet bereikt', true);
+    if (r.status === 503) throw new GeminiFout('Gemini: te druk, probeer het zo opnieuw', true);
     if (!r.ok) throw new GeminiFout(`Gemini-fout ${r.status}`, false);
     const a = (await r.json()) as GeminiAntwoord;
     const c = a.candidates?.[0];

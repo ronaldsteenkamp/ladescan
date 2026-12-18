@@ -19,6 +19,7 @@ import {
   metReserve,
   STANDAARD_GEMINI_MODEL,
   WorkersAiFout,
+  zetGeminiPauze,
 } from './index';
 
 const env: Env = {
@@ -383,5 +384,23 @@ describe('testoptie X-Aanbieder', () => {
     const geenToken = verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '4.4.4.2', token: 'fout' });
     geenToken.headers.set('X-Aanbieder', 'gemini');
     expect((await verwerk(geenToken, { ...env, GEMINI_API_KEY: 'g' })).status).toBe(401);
+  });
+});
+
+describe('Gemini overbelast', () => {
+  it('probeert na een 503 nog één keer; blijft het 503, dan is het een limiet (vakfoto blijft bewaard)', async () => {
+    zetGeminiPauze(0);
+    const env2: Env = { ...env, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: 'g' };
+    let n = 0;
+    const eenmaal = maakGeminiAanroep(async () => {
+      n++;
+      return n === 1
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(goedVak) }] } }] }), { status: 200 });
+    });
+    expect((await eenmaal(env2, 'vak', BEELD, ctx)).data).toEqual(goedVak);
+    expect(n).toBe(2);
+    const altijd = maakGeminiAanroep(async () => new Response('{}', { status: 503 }));
+    await expect(altijd(env2, 'vak', BEELD, ctx)).rejects.toMatchObject({ limiet: true });
   });
 });
