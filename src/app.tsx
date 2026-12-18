@@ -40,7 +40,7 @@ type Tab = 'kast' | 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
   { id: 'kast', label: 'Ladekast', icoon: LayoutGrid },
   { id: 'scan', label: 'Scannen', icoon: ScanLine },
-  { id: 'controleren', label: 'Waarschuwingen', icoon: TriangleAlert },
+  { id: 'controleren', label: 'Let op', icoon: TriangleAlert },
   { id: 'overzicht', label: 'Telling', icoon: Archive },
   { id: 'instellingen', label: 'Instellingen', icoon: SlidersHorizontal },
 ];

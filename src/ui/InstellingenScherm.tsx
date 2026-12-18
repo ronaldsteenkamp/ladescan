@@ -14,18 +14,13 @@ import { cameraLijst } from '../scan/camera';
 import { KOLOMMEN } from '../lib/overzicht';
 import { APP_VERSIE, BUILD_DATUM } from '../lib/versie';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
+import { KastInstellingen } from './kast/KastInstellingen';
 
 /** Vaste stappen voor de THT-termijn; opgeslagen als waarde + eenheid zoals altijd. */
 const STAPPEN: [number, TermijnEenheid][] = [
   [1, 'weken'],
   [2, 'weken'],
-  [1, 'maanden'],
-  [2, 'maanden'],
-  [3, 'maanden'],
-  [4, 'maanden'],
-  [6, 'maanden'],
-  [9, 'maanden'],
-  [12, 'maanden'],
+  ...Array.from({ length: 12 }, (_, i): [number, TermijnEenheid] => [i + 1, 'maanden']),
 ];
 const DAGEN: Record<TermijnEenheid, number> = { dagen: 1, weken: 7, maanden: 30.4 };
 const inDagen = (w: number, e: TermijnEenheid) => w * DAGEN[e];
@@ -96,10 +91,12 @@ export function InstellingenScherm() {
         <Rij label="Geluid bij scannen" sub="Kort tikje per doosje, drie tonen bij verlopen">
           <Schakelaar label="Geluid bij scannen" aan={s.geluid} onWissel={(v) => setInstellingen({ geluid: v })} />
         </Rij>
-        <Rij label="Trillen" sub="Niet op iPhone">
-          <Schakelaar label="Trillen" aan={s.trillen} onWissel={(v) => setInstellingen({ trillen: v })} />
+        <Rij label="Haptiek" sub="Trillen bij tikken, scannen en waarschuwingen · niet op iPhone">
+          <Schakelaar label="Haptiek" aan={s.trillen} onWissel={(v) => setInstellingen({ trillen: v })} />
         </Rij>
       </Sectie>
+
+      <KastInstellingen />
 
       <Sectie
         titel="Productbestand"

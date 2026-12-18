@@ -145,6 +145,15 @@
 .pil-breed {
   width: 100%;
 }
+@media (max-width: 400px) {
+  .kop-foto-knop span {
+    display: none;
+  }
+  .kop-foto-knop {
+    width: var(--benu-raak);
+    padding: 0;
+  }
+}
 .pil-klein {
   min-height: var(--benu-raak);
   padding: 0 var(--r-4);
@@ -498,10 +507,14 @@
 .legenda-front.st-thtLetOp {
   border-color: var(--benu-tht-rand);
 }
+.legenda-front.st-thtLetOp {
+  width: auto;
+  height: auto;
+  padding: 1px 3px;
+}
 .legenda-front .mini-chip {
-  top: -8px;
-  right: -14px;
-  font-size: 9px;
+  position: static;
+  display: block;
 }
 .legenda-front.st-nietGeteld {
   border-style: dashed;
@@ -566,8 +579,18 @@
   position: absolute;
   aspect-ratio: auto;
   min-height: 0;
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: saturate(1.1);
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+/* op de foto: nummer en bereik op een wit plaatje, zodat de tekst op elke foto leesbaar blijft */
+.front-op-foto .front-nummer,
+.front-op-foto .front-bereik {
+  background: var(--benu-kaart);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.front-op-foto .front-greep {
+  display: none;
 }
 
 /* ============ Camera en hoeken (foto van de kast) ============ */
@@ -924,6 +947,7 @@
   font-size: var(--t-13);
   line-height: 1.2;
   overflow-wrap: anywhere;
+  hyphens: auto;
   min-width: 0;
 }
 .vak-sterkte {

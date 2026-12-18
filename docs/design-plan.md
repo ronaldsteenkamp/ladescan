@@ -80,3 +80,57 @@ Web, dus geen Reanimated/Skia. Alles met CSS 3D en de **Web Animations API** (dr
 7. Scan-koppeling, doos-detail, lade klaar, instellingen
 8. Foto van de kast (hoeken + raster)
 9. Polish, e2e, screenshots in `docs/screenshots/`, opname
+
+---
+
+## Stand na het bouwen (18-12-2026)
+
+Gebouwd zonder `docs/referentie/` (die map bestond niet); de opdracht was de enige leidraad.
+
+### Wat er is
+
+| Onderdeel | Waar |
+| --- | --- |
+| Datamodel, nummering, ladestand, indelingsvoorstel | `src/lib/kast.ts` (+ tests) |
+| Productnaam → middel / sterkte / merk | `src/lib/middelnaam.ts` (+ tests) |
+| Homografie, warp, scherpte (beste videoframe) | `src/lib/homografie.ts` (+ tests) |
+| Tokens | `src/design/benu.css`, BENU-kleuren in `src/design/tokens.css` |
+| Onderdelen `LadeFront`, `Lade3D`, `VakTegel` (= Vak), `DoosBlokjes`, `Stapper`, `StatusChip`, `Pil`, `KopKaart`, `RolGetal` | `src/ui/kast/` |
+| Schermen | `KastScherm` (routes), `NieuweKast`, `KastFoto`, `LadeOpen`, `DoosDetail`, `LadeKlaar`, `IndelingEditor`, `RasterAanpassen`, `KastInstellingen` |
+| Koppeling met het scanscherm | `src/ui/kast/ScanLade.tsx` + 4 regels in `ScanScherm.tsx` |
+| Screenshots, opname en fps-meting | `scripts/benu-screenshots.mjs` → `docs/screenshots/` |
+
+### Wijzigingen aan bestaande logica (gemeld)
+
+- **Herkenning en telling: niets veranderd.** Een lade scannen maakt gewone scan-vakken "Lade A-14 – vak N" aan; `registreerScan`, de AI-analyse en strips tellen zijn ongewijzigd.
+- `ScanScherm.tsx`: op de drie plekken waar de app na **Lade klaar** naar de foto van de volgende ladevoorkant ging, gaat hij nu naar *Lade klaar* in de kast **als de scan vanuit de kast gestart is** (`actieveLadeId`). Daarnaast de strook "Lade A-14 · 12 dozen · 5 van 7 vakken" met **Lade afronden** (roept dezelfde `ladeKlaar()` aan) en de scanlijn.
+- `DoosDetail` → **Klopt** zet `aantalHandmatig: true` op de aangebroken dozen van het vak (met de bestaande `updateDoos`), net als bevestigen in het telscherm.
+- Instellingen: nieuwe velden `actieveKastId`, `actieveLadeId`. Database-versie 6 (additief).
+
+### Verschillen met de opdracht, met reden
+
+- **Lade-id:** intern `${kastId}:${rij}:${kolom}`, het nummer ("A-14") is een apart veld. Zo blijft een lade dezelfde als je het raster of de nummering wijzigt (de scan-vakken verhuizen mee).
+- **Geen Skia, Reanimated of Vision Camera:** de app is een PWA (Preact). De 3D-lade is CSS 3D + Web Animations API; geen nieuwe dependencies behalve het lettertype.
+- **Foto van de kast:** hoeken verslepen + raster bevestigen + perspectief rechttrekken werkt. **Niet gebouwd:** automatische rechthoek-/lijndetectie, OCR van de labels en een panorama uit video (te zwaar voor een PWA zonder OpenCV; de labels kunnen later via de bestaande AI-Worker). *Video-pan* kiest het scherpste frame uit 3 s video. Bij een foto krijgt de kast een gelijk verdeeld raster; per lade hoekpunten verslepen kan nog niet.
+- **Camera-kaders in de live-scan:** de bestaande canvas-overlay is gebleven (met de groene tokens). Nieuwe chips per doos ("VOL", "±18 TABL"), pop-in per kader, low-pass-gladstrijken en de toast "Herkend: …" zijn **niet gebouwd**: dat zit diep in `ScanScherm` en `scan/overlay.ts` en raakt de herkenning. "12 van 14 dozen" werd "12 dozen · 5 van 7 vakken": een verwacht aantal dozen kent de app niet.
+- **"Stippen per strip"** in het doos-detail: de app weet niet hoeveel tabletten er in een strip zitten. Het zijn stippen per tablet in groepjes van 10.
+- **Haptiek:** `navigator.vibrate`, dus alleen Android; iPhone heeft in de browser geen haptiek.
+- **Startpositie van de lade:** de onderrand valt precies op het front in de kast; de bovenrand wijkt 2–4 px af door het perspectief bij 84° (de opdracht noemt ~84°).
+- **Tabbalk:** vijf tabs passen alleen met korte labels: *Let op* (was *Waarschuwingen*) en *Telling* (was *Lades*).
+- **Shared-element** vak → doos-detail via de View Transitions API (Chrome/Android, Safari 18+); waar die ontbreekt schuift de sheet gewoon omhoog.
+
+### Gemeten
+
+- Framerate (headless Chromium, 375 × 667, 28 laden, 14 dozen in de lade): uitschuiven, terugvegen en terugschuiven elk **60 fps, 0 frames boven 25 ms**. Op een echte telefoon nog meten (Chrome DevTools → Performance); live blur (`backdrop-filter`) is de zwaarste laag.
+- Startpositie vanuit alle vier de hoeken van een 7 × 4-kast en vanaf een foto-kast: binnen 1–4 px.
+- 12 × 8 en 1 × 1: past, nummers niet afgekapt; bij < 58 px breed valt het bereik op het front weg.
+- Lade met 8 + 14 vakken: de lade scrolt binnen het paneel, tekst ≥ 11 px.
+- Beweging verminderen: crossfade 150 ms, geen front, geen kanteling.
+- Unit-tests 339/339 (waarvan 27 nieuw), e2e Chromium 14/14 incl. axe.
+
+### Nog te doen / te testen op een toestel
+
+- Echte foto van een ladekast (scheef, slecht licht).
+- Fps op een echte (oudere) telefoon en een 120 Hz-scherm.
+- Het BENU-logo uit het merkpakket (eerst navragen of het in een openbare app mag).
+- E2e-test voor de ladekast-flow (nu alleen handmatig en met het screenshotscript getest).

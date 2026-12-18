@@ -39,6 +39,7 @@ export function leesRoute(hash = location.hash): Route {
   const d = pad.split('/').map(decodeURIComponent);
   const params = new URLSearchParams(query ?? '');
   if (d[1] === 'nieuw' || d[1] === 'foto' || d[1] === 'raster') return { deel: d[1], params };
+  if (d[1] === 'indeling' && !d[2]) return { deel: 'indeling', params };
   if ((d[1] === 'lade' || d[1] === 'indeling' || d[1] === 'klaar') && d[2])
     return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, params };
   return { deel: 'overzicht', params };
@@ -175,7 +176,12 @@ function KastOverzicht(props: {
         titel={kast.naam}
         sub={sub}
         rechts={
-          <button type="button" class="pil pil-zacht pil-klein" onClick={() => (location.hash = '#/kast/foto')}>
+          <button
+            type="button"
+            class="pil pil-zacht pil-klein kop-foto-knop"
+            onClick={() => (location.hash = '#/kast/foto')}
+            aria-label="Nieuwe foto van de kast"
+          >
             <I als={Camera} maat={18} />
             <span>Nieuwe foto</span>
           </button>

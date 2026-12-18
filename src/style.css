@@ -147,8 +147,8 @@ p {
   bottom: 0;
   z-index: 20;
   display: grid;
-  /* "Waarschuwingen" is het langste label: die kolom iets breder, zodat het ook op 360 px past */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* vijf tabs: Ladekast, Scannen, Let op, Telling, Instellingen; korte labels zodat het ook op 360 px past */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--papier);
