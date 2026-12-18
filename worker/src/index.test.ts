@@ -364,13 +364,14 @@ describe('Gemini als reserve', () => {
     await expect(metReserve(ongeldig, reserve)(metGemini, 'vak', BEELD, ctx)).rejects.toBeInstanceOf(OngeldigAntwoord);
   });
 
-  it('status meldt Gemini als reserve naast Workers AI, of als aanbieder zonder Workers AI', async () => {
+  it('met Gemini-sleutel gaat Gemini voor, met Workers AI als reserve', async () => {
     const ai = { run: async () => ({}) };
     const st = await verwerk(new Request('https://w.example/status', { headers: { Authorization: 'Bearer geheim-token' } }), {
       ...metGemini,
       AI: ai,
     });
-    expect(await st.json()).toMatchObject({ aanbieder: 'workers-ai', reserve: STANDAARD_GEMINI_MODEL });
+    expect(await st.json()).toMatchObject({ aanbieder: 'gemini', model: STANDAARD_GEMINI_MODEL, reserve: STANDAARD_WORKERS_AI_MODEL });
+    expect(kiesAanbieder({ ...metGemini, AI: ai, AANBIEDER: 'workers-ai' })).toBe('workers-ai');
     expect(kiesAanbieder(metGemini)).toBe('gemini');
     expect(kiesAanbieder({ ...metGemini, AI: ai, AANBIEDER: 'gemini' })).toBe('gemini');
   });

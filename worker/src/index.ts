@@ -1,9 +1,10 @@
 /**
  * Ladescan-proxy: stuurt foto's van lades en strips door naar een AI-model.
  * - Aanbieder (AANBIEDER): "claude" (Claude API, secret ANTHROPIC_API_KEY), "workers-ai" (gratis Cloudflare
- *   Workers AI via de AI-binding) of "auto" (standaard): Claude als er een API-sleutel is, anders Workers AI.
- * - Reserve: met secret GEMINI_API_KEY neemt Google Gemini (gratis niveau) het over als Workers AI faalt of de
- *   daglimiet op is.
+ *   Workers AI via de AI-binding), "gemini" of "auto" (standaard): Claude als er een API-sleutel is, anders Gemini,
+ *   anders Workers AI.
+ * - Met secret GEMINI_API_KEY gaat Google Gemini (gratis niveau) voor; Workers AI is dan de reserve bij een storing
+ *   of als de limiet op is (en andersom).
  * - De API-sleutel staat alleen hier (secret ANTHROPIC_API_KEY), nooit in de app.
  * - Alleen verzoeken met het gedeelde toegangstoken (secret TOEGANGSTOKEN) worden doorgelaten.
  *   Bij het wisselen van token blijft het vorige (TOEGANGSTOKEN_VORIG) tijdelijk ook geldig.
@@ -39,7 +40,7 @@ export interface Env {
   AI?: WorkersAi;
   /** beeldmodel van Workers AI, standaard STANDAARD_WORKERS_AI_MODEL */
   WORKERS_AI_MODEL?: string;
-  /** optioneel: Google Gemini als reserve voor Workers AI (gratis niveau) */
+  /** optioneel: Google Gemini (gratis niveau); met AANBIEDER "auto" de eerste keus als er geen Claude-sleutel is */
   GEMINI_API_KEY?: string;
   /** standaard STANDAARD_GEMINI_MODEL */
   GEMINI_MODEL?: string;
@@ -419,17 +420,25 @@ export function kiesAanbieder(env: Env): 'claude' | 'workers-ai' | 'gemini' | un
   if (keuze === 'claude') return env.ANTHROPIC_API_KEY ? 'claude' : undefined;
   if (keuze === 'gemini') return env.GEMINI_API_KEY ? 'gemini' : undefined;
   if (keuze === 'workers-ai') return env.AI ? 'workers-ai' : undefined;
+  // auto: Claude (betaald) als er een sleutel is; anders Gemini (gratis, herkent het best); anders Workers AI
   if (env.ANTHROPIC_API_KEY) return 'claude';
-  if (env.AI) return 'workers-ai';
-  return env.GEMINI_API_KEY ? 'gemini' : undefined;
+  if (env.GEMINI_API_KEY) return 'gemini';
+  return env.AI ? 'workers-ai' : undefined;
 }
 
-/** De aanroep voor een aanbieder: Workers AI krijgt Gemini als reserve als die sleutel er is. */
+/** De aanroep voor een aanbieder: Gemini en Workers AI zijn elkaars reserve (bij een storing of limiet). */
 export function aanroepVoor(env: Env, aanbieder: ReturnType<typeof kiesAanbieder>): ModelAanroep | undefined {
   if (aanbieder === 'claude') return roepClaude;
-  if (aanbieder === 'gemini') return roepGemini;
+  if (aanbieder === 'gemini') return env.AI ? metReserve(roepGemini, roepWorkersAi) : roepGemini;
   if (aanbieder === 'workers-ai') return env.GEMINI_API_KEY ? metReserve(roepWorkersAi, roepGemini) : roepWorkersAi;
   return undefined;
+}
+
+/** Het reservemodel voor de statusroute, of null. */
+function reserveModel(env: Env, aanbieder: ReturnType<typeof kiesAanbieder>): string | null {
+  if (aanbieder === 'gemini' && env.AI) return env.WORKERS_AI_MODEL?.trim() || STANDAARD_WORKERS_AI_MODEL;
+  if (aanbieder === 'workers-ai' && env.GEMINI_API_KEY) return env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL;
+  return null;
 }
 
 /** Vraagt het model en controleert het antwoord; bij een ongeldig antwoord één keer opnieuw. */
@@ -483,7 +492,7 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
         : aanbieder === 'gemini'
           ? env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL
           : env.MODEL?.trim() || STANDAARD_MODEL;
-    const reserve = aanbieder === 'workers-ai' && env.GEMINI_API_KEY ? env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL : null;
+    const reserve = reserveModel(env, aanbieder);
     // "sleutel": er is een AI om mee te analyseren (Claude-sleutel, Workers AI of Gemini)
     return json(
       { ok: true, model, aanbieder: aanbieder ?? null, reserve, sleutel: !!aanbieder, assortiment: !!env.ASSORTIMENT },

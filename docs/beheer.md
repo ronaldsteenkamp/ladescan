@@ -12,7 +12,7 @@ Voor wie Ladescan beheert: de Worker, tokens, het AI-model, kosten en nieuwe ver
 
 ## Worker opzetten (eenmalig)
 
-Benodigd: een Cloudflare-account. Een API-sleutel van Anthropic (console.anthropic.com) is optioneel: zonder sleutel gebruikt de Worker het gratis **Cloudflare Workers AI** (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)).
+Benodigd: een Cloudflare-account. Een API-sleutel van Anthropic (console.anthropic.com) is optioneel: zonder sleutel gebruikt de Worker gratis AI, het liefst Google Gemini met Workers AI als reserve (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)).
 
 ```bash
 cd worker
@@ -33,10 +33,10 @@ Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
 
 | Variabele | Betekenis |
 | --- | --- |
-| `AANBIEDER` | `auto` (standaard): Claude als `ANTHROPIC_API_KEY` is gezet, anders Workers AI; of `claude` / `workers-ai` |
+| `AANBIEDER` | `auto` (standaard): Claude als `ANTHROPIC_API_KEY` is gezet, anders Gemini als `GEMINI_API_KEY` is gezet, anders Workers AI; of `claude` / `gemini` / `workers-ai` |
 | `MODEL` | Claude-model, standaard `claude-sonnet-5-5` |
 | `WORKERS_AI_MODEL` | beeldmodel van Workers AI, standaard `@cf/meta/llama-4-scout-17b-16e-instruct` |
-| `GEMINI_MODEL` | Gemini-model voor de reserve, standaard `gemini-3.5-flash-lite` (alleen met secret `GEMINI_API_KEY`) |
+| `GEMINI_MODEL` | Gemini-model, standaard `gemini-3.5-flash-lite` (alleen met secret `GEMINI_API_KEY`) |
 | `EFFORT` | leeg = standaard van het model, of `low` / `medium` / `high` / `xhigh` / `max` |
 | `FALLBACK` | `default`: bij een weigering of overbelasting automatisch een ander model; `uit`: niet |
 | `TOEGESTANE_HERKOMST` | komma-gescheiden lijst met adressen die de Worker vanuit de browser mogen aanroepen |
@@ -114,15 +114,19 @@ Zonder `ANTHROPIC_API_KEY` analyseert de Worker met **Workers AI** van Cloudflar
 - **Terug naar Claude:** `npx wrangler secret put ANTHROPIC_API_KEY` en deployen. Met `AANBIEDER = "workers-ai"` blijft de Worker Workers AI gebruiken, ook met een sleutel.
 - **Verbruik:** dash.cloudflare.com → AI → Workers AI.
 
-### Gemini als reserve
+### Gemini (eerste keus) en Workers AI als reserve
 
-Is de daglimiet van Workers AI op (of geeft Workers AI een storing), dan kan Google **Gemini Flash-Lite** het overnemen, ook gratis. Dat is na de Workers AI-limiet goed voor naar schatting een paar honderd vakfoto's extra per dag; Google toont de precieze limiet per project in AI Studio (aistudio.google.com → *Rate limit*).
+Met een Gemini-sleutel analyseert de Worker eerst met Google **Gemini 3.5 Flash-Lite**, ook gratis. Getest op 18-12-2026 met een echte ladefoto (10 doosjes Enalapril): alle namen, fabrikanten en sterktes goed en 4 van de 5 elastiekjes, in 7 seconden. Llama 4 Scout (Workers AI) zag op dezelfde foto geen enkel elastiekje. Faalt Gemini of is de gratis limiet op, dan neemt Workers AI het over (en andersom). Google toont de precieze limiet per project in AI Studio (aistudio.google.com → *Rate limit*).
 
 1. Maak een API-sleutel in Google AI Studio (aistudio.google.com → *Get API key*). Een betaalgegeven is niet nodig.
 2. Zet hem in de Worker: `npx wrangler secret put GEMINI_API_KEY`. Opnieuw deployen hoeft niet.
-3. **Verbinding testen** in de app laat niets nieuws zien; `/status` van de Worker meldt `"reserve": "gemini-3.5-flash-lite"`.
+3. Controleer: `/status` van de Worker meldt `"aanbieder": "gemini"` en als `reserve` het Workers AI-model. Of test met een echte foto: `powershell -ExecutionPolicy Bypass -File scripts\test-aanbieder.ps1` (vraagt het toegangstoken verborgen; `-Aanbieder workers-ai` test de reserve).
 
-Let op: op het gratis niveau mag Google de verzoeken (dus de vakfoto's, zonder patiëntgegevens) gebruiken om zijn modellen te verbeteren. Wil je Gemini altijd gebruiken in plaats van Workers AI, zet dan `AANBIEDER = "gemini"`. Bij een ongeldig antwoord of een weigering valt de Worker níet terug op Gemini: dat is geen storing, en de app toont dan gewoon *mislukt* met **Opnieuw proberen**.
+- Is Gemini overbelast (503), dan probeert de Worker het na 2 seconden nog één keer, en anders Workers AI.
+- Gemini tekent vakjes als [ymin, xmin, ymax, xmax] op 0–1000; de Worker rekent dat om naar procenten.
+- Op het gratis niveau mag Google de verzoeken (dus de vakfoto's, zonder patiëntgegevens) gebruiken om zijn modellen te verbeteren.
+- Bij een ongeldig antwoord of een weigering valt de Worker níet terug op de reserve: dat is geen storing, en de app toont dan *mislukt* met **Opnieuw proberen**.
+- Liever toch Workers AI eerst? Zet `AANBIEDER = "workers-ai"`; Gemini blijft dan de reserve.
 
 ## Ander AI-model kiezen
 
@@ -136,7 +140,7 @@ De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.
 
 - **Anthropic:** console.anthropic.com → *Usage* en *Cost*. Stel daar een maandlimiet (*spend limit*) en een e-mailwaarschuwing in.
 - Elke vakfoto of stripfoto is één verzoek; een ongeldig antwoord kost hooguit één extra poging. Het antwoord van de Worker bevat het tokengebruik (`gebruik`).
-- **Workers AI:** gratis tot de daglimiet (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)); daarboven alleen kosten op het betaalde Workers-plan.
+- **Workers AI:** gratis tot de daglimiet (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)); Gemini is gratis tot de limiet in AI Studio. Daarboven alleen kosten op het betaalde Workers-plan.
 - **Cloudflare:** dash.cloudflare.com → Workers → *ladescan* → *Metrics*. Het gratis plan is ruim voldoende voor één apotheek.
 - Het aantal verzoeken is begrensd (`[[ratelimits]]` in `wrangler.toml`). Verlaag die grens als de kosten oplopen.
 - Een kleiner of goedkoper model (`MODEL`) of een lagere `EFFORT` verlaagt de kosten. Test eerst of de herkenning goed genoeg blijft.
