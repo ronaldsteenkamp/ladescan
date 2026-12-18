@@ -7,6 +7,11 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [Nog niet uitgebracht]
 
+### Gewijzigd
+
+- **Per lade: één foto per vak, analyse bij Lade klaar.** In een ladevak (*Lade A–C – vak 2*) telt de app niet meer live en is er geen **Vak klaar** meer. Je tikt op **Foto vak N**; de app bewaart de foto en gaat vanzelf naar het volgende vak. **Lade klaar** analyseert daarna alle vakfoto's van de lade na elkaar en toont per vak het aantal doosjes en de THT-waarschuwingen, met **Opnieuw proberen** als een analyse mislukt. Het lege vak na de laatste foto wordt weer opgeruimd. Vakken met een eigen naam werken zoals voorheen.
+- **Tabbalk:** Scannen · Waarschuwingen · Lades · Instellingen (Scannen links).
+
 ### Toegevoegd
 
 - **Zoeken naar updates** onder Diagnose (en als link onderaan Instellingen), met **Nu bijwerken** als er een nieuwe versie is. De app kijkt nu ook naar updates zodra hij weer op het scherm komt, en onderaan Instellingen staat de buildtijd.

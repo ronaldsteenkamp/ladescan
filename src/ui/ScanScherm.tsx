@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { nieuwVak, registreerScan, verplaatsDoos, verwijderDoos, voegEanToe } from '../lib/counting';
+import { nieuwVak, registreerScan, verplaatsDoos, verwijderDoos, verwijderVak, voegEanToe } from '../lib/counting';
 import { leesVakNaam, volgendVakInLade } from '../lib/lade';
-import { onDataChanged } from '../lib/db';
+import { getDb, onDataChanged } from '../lib/db';
 import { termijnTekst, vervalStatus } from '../lib/expiry';
 import { boxKey, formatExpiry, parseCode, type Gs1Data } from '../lib/gs1';
 import { getProduct, type ProductInfo } from '../lib/products';
@@ -21,6 +21,7 @@ import {
   AnderVakSheet,
   EanVraagKaart,
   LabelModus,
+  LadeAnalyse,
   OmdraaiKaart,
   ScanInfo,
   ScanPaneel,
@@ -28,13 +29,14 @@ import {
   type AnderVak,
   type Banner,
   type EanVraag,
+  type LadeRegel,
 } from './scan/onderdelen';
 import { CameraStatus } from './scan/CameraStatus';
 import { ScanBediening } from './scan/ScanBediening';
 import { ScanKop } from './scan/ScanKop';
 import { useScanGegevens } from './scan/useScanGegevens';
 import { aiStaat } from '../lib/ai';
-import { Bewegingsmeter, maakFoto, middelpunt, schatAfbeelding, type Punt } from '../lib/beeld';
+import { Bewegingsmeter, maakFoto, middelpunt, schatAfbeelding, verkleind, type Punt } from '../lib/beeld';
 import { analyseerVakfoto, vervangZonderCode } from '../lib/vakfoto';
 import { FotoBekijker } from './FotoBekijker';
 import { herkenVaklabel } from '../lib/vaklabel';
@@ -82,6 +84,12 @@ export function ScanScherm() {
     setLabelModus(true),
   );
   const [wachtOpFoto, setWachtOpFoto] = useState(false);
+  /** werkwijze per lade: per vak één foto, "Lade klaar" analyseert ze allemaal */
+  const ladeInfo = vak ? leesVakNaam(vak.naam) : undefined;
+  const ladeModus = !!ladeInfo && !alleenLezen;
+  const [ladeFotoAantal, setLadeFotoAantal] = useState(0);
+  const [ladeFotoBezig, setLadeFotoBezig] = useState(false);
+  const [ladeAnalyse, setLadeAnalyse] = useState<LadeRegel[]>();
 
   // ---- Scanlus -------------------------------------------------------------
   const st = useRef({
@@ -116,11 +124,18 @@ export function ScanScherm() {
     ongedaanTimer: undefined as number | undefined,
     /** na een automatische vakwissel: het vorige vak, het beeld van dat moment en de codes die daarom worden genegeerd */
     vorigVak: undefined as { id: string; ref: Uint8ClampedArray; sleutels: Set<string> } | undefined,
+    /** lademodus: geen live tellen en geen automatische vakfoto's */
+    ladeModus: false,
+    /** vakfoto's van de lade die nog geanalyseerd moeten worden (vakId → foto) */
+    ladeFotos: new Map<string, { naam: string; blob: Blob }>(),
   });
-  st.current.dialoogOpen = st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus;
+  st.current.dialoogOpen =
+    st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus || !!ladeAnalyse;
   st.current.dozen = new Map(vakDozen.map((d) => [d.id, d]));
   st.current.labelModus = labelModus;
   st.current.alleenLezen = alleenLezen;
+  // ook zolang het nieuwe vak nog laadt: anders telt de live-scanner even in het nieuwe vak
+  st.current.ladeModus = ladeModus || (!!vakId && vak?.id !== vakId);
 
   useEffect(() => onDataChanged(() => st.current.productCache.clear()), []);
   // Nieuw vak: opnieuw beoordelen wat er in beeld is
@@ -252,7 +267,7 @@ export function ScanScherm() {
 
   function verwerk(dets: Detectie[]) {
     const s = st.current;
-    if (s.labelModus || s.alleenLezen) return;
+    if (s.labelModus || s.alleenLezen || s.ladeModus) return;
     // Telefoon verplaatst na een automatische vakwissel: codes uit het vorige vak weer gewoon behandelen
     const vorig = s.vorigVak;
     if (vorig && s.meter.verschilMet(vorig.ref) > ANDER_BEELD) {
@@ -311,7 +326,7 @@ export function ScanScherm() {
     const verschil = s.meter.meet(video);
     if (verschil < STIL) s.stilSinds ??= nu;
     else s.stilSinds = undefined;
-    if (s.fotoBezig || s.dialoogOpen || s.alleenLezen) return;
+    if (s.fotoBezig || s.dialoogOpen || s.alleenLezen || s.ladeModus) return;
     if (!getInstellingen().actiefVakId) return;
     if (aiStaat() === 'geen_instelling' && !getInstellingen().fotosBewaren && !s.nuFoto) return;
     const zichtbaar = s.detecties.filter((x) => nu - x.t < 600 && s.parseCache.get(x.det.text)?.ok).map((x) => x.det.text);
@@ -532,6 +547,111 @@ export function ScanScherm() {
     }
   }
 
+  /** Lademodus: één foto van dit vak bewaren (de analyse komt bij "Lade klaar") en meteen door naar het volgende vak. */
+  async function fotografeerVak() {
+    const s = st.current;
+    const video = videoRef.current;
+    const tid = getInstellingen().actieveTellingId,
+      vid = getInstellingen().actiefVakId;
+    if (!video || !tid || !vid || !vak || ladeFotoBezig) return;
+    setLadeFotoBezig(true);
+    try {
+      const bm = await maakFoto(video, camRef.current.camera?.track);
+      // als JPEG bewaren: tien losse 12 MP-beelden in het geheugen is te veel voor een telefoon
+      const blob = await verkleind(bm, 2600, 0.92);
+      bm.close();
+      s.ladeFotos.set(vid, { naam: vak.naam, blob });
+      setLadeFotoAantal(s.ladeFotos.size);
+      signaal('nieuw');
+      flitsRand('ok');
+      const v = volgendVakInLade(vakLijst, vak);
+      if (!v) return;
+      const doel = v.bestaand ?? (await nieuwVak(tid, v.naam));
+      const nr = leesVakNaam(doel.naam)?.nr;
+      s.meldingNaWissel = `Foto van vak ${ladeInfo?.nr} gemaakt. Nu vak ${nr}.`;
+      setInstellingen({ actiefVakId: doel.id });
+    } catch (e) {
+      meldFout('het maken van de vakfoto', e);
+    } finally {
+      setLadeFotoBezig(false);
+    }
+  }
+
+  /** "Lade klaar": alle vakfoto's van de lade na elkaar analyseren. */
+  async function ladeKlaar() {
+    const s = st.current;
+    const fotos = [...s.ladeFotos.entries()];
+    // Het vak waar de app na de laatste foto naartoe ging, is nog leeg: weer weghalen
+    // (in de database kijken: de gegevens op het scherm kunnen vlak na de vakwissel nog van het vorige vak zijn)
+    const hier = getInstellingen().actiefVakId;
+    if (hier && fotos.length && !s.ladeFotos.has(hier)) {
+      try {
+        const db = await getDb();
+        const leeg = (await db.countFromIndex('dozen', 'vak', hier)) === 0 && (await db.countFromIndex('fotos', 'vak', hier)) === 0;
+        if (leeg) {
+          await verwijderVak(hier);
+          setInstellingen({ actiefVakId: fotos[fotos.length - 1][0] });
+        }
+      } catch (e) {
+        meldFout('het opruimen van het lege vak', e);
+      }
+    }
+    if (!fotos.length) {
+      setFotoMelding(undefined);
+      setLabelModus(true);
+      return;
+    }
+    s.ladeFotos.clear();
+    setLadeFotoAantal(0);
+    await analyseerLade(fotos.map(([id, f]) => ({ vakId: id, naam: f.naam, blob: f.blob, stand: 'wacht' })));
+  }
+
+  async function analyseerLade(regels: LadeRegel[]) {
+    const tid = getInstellingen().actieveTellingId;
+    const scanner = camRef.current.scanner;
+    let lijst = regels.map((r) => (r.stand === 'klaar' ? r : { ...r, stand: 'wacht' as const, melding: undefined }));
+    const zet = (i: number, r: Partial<LadeRegel>) => {
+      lijst = lijst.map((x, j) => (j === i ? { ...x, ...r } : x));
+      setLadeAnalyse(lijst);
+    };
+    setLadeAnalyse(lijst);
+    for (let i = 0; i < lijst.length; i++) {
+      const r = lijst[i];
+      if (r.stand === 'klaar' || !r.blob) continue;
+      zet(i, { stand: 'bezig' });
+      try {
+        if (!tid || !scanner) throw new Error('De camera is niet klaar.');
+        const bm = await createImageBitmap(r.blob);
+        const res = await analyseerVakfoto(bm, scanner, { tellingId: tid, vakId: r.vakId });
+        const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
+        const verval = res.codes.map((c) => {
+          const p = parseCode(c.text);
+          return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
+        });
+        zet(i, {
+          stand: 'klaar',
+          blob: undefined,
+          aantal: res.codes.length + res.zonderCode.length,
+          verlopen: verval.filter((v) => v === 'verlopen').length,
+          binnenkort: verval.filter((v) => v === 'binnenkort').length,
+          melding: res.melding,
+        });
+      } catch (e) {
+        logRegel('fout', `lade-analyse ${r.naam}: ${foutTekst(e)}`);
+        zet(i, { stand: 'fout', melding: 'Analyse lukt nu niet. Probeer het opnieuw.' });
+      }
+    }
+    signaal(
+      lijst.some((x) => x.verlopen)
+        ? 'verlopen'
+        : lijst.some((x) => x.binnenkort)
+          ? 'binnenkort'
+          : lijst.some((x) => x.stand === 'fout')
+            ? 'fout'
+            : 'nieuw',
+    );
+  }
+
   async function zaklamp() {
     if (!camera) return;
     if (await camera.zetZaklamp(!zaklampAan)) setZaklampAan(!zaklampAan);
@@ -609,8 +729,20 @@ export function ScanScherm() {
             onAnnuleer={vakId ? () => setLabelModus(false) : undefined}
           />
         )}
+        {ladeAnalyse && (
+          <LadeAnalyse
+            regels={ladeAnalyse}
+            onOpnieuw={() => void analyseerLade(ladeAnalyse)}
+            onVolgendeLade={() => {
+              setLadeAnalyse(undefined);
+              setFotoMelding(undefined);
+              setLabelModus(true);
+            }}
+            onSluit={() => setLadeAnalyse(undefined)}
+          />
+        )}
         {/* tijdens de lademodus geen scanbediening eronder: die ligt toch niet aan te tikken onder de sluier */}
-        <div class="scan-onder" hidden={labelModus}>
+        <div class="scan-onder" hidden={labelModus || !!ladeAnalyse}>
           {eanVraag ? (
             <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />
           ) : eerste ? (
@@ -638,9 +770,18 @@ export function ScanScherm() {
               st.current.nuFoto = true;
             }}
             onVakKiezen={() => setVakKiezen(true)}
-            inLade={!!vak && !!leesVakNaam(vak.naam)}
             onVakKlaar={() => vakKlaar('vak')}
-            onLadeKlaar={() => vakKlaar('lade')}
+            lade={
+              ladeModus && ladeInfo
+                ? {
+                    nr: ladeInfo.nr,
+                    fotos: ladeFotoAantal,
+                    bezig: ladeFotoBezig,
+                    onFoto: () => void fotografeerVak(),
+                    onLadeKlaar: () => void ladeKlaar(),
+                  }
+                : undefined
+            }
             wachtOpFoto={wachtOpFoto}
             zaklamp={!!camera?.zaklamp}
             zaklampAan={zaklampAan}

@@ -1,5 +1,5 @@
 /** Hulpmiddelen voor de e2e-tests: nagebootste camera, gemockte Worker en testdata. */
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 export const WORKER = 'https://ladescan-e2e.workers.dev';
@@ -139,4 +139,21 @@ export function productCsv(): Buffer {
     `${gtin14('0871000000004')};Proefsiroop 100 ml;90000042;99004;9100004;100;ML`,
   ];
   return Buffer.from(regels.join('\r\n'), 'utf8');
+}
+
+/**
+ * Werkwijze per lade: van het huidige vak één foto (de app gaat dan naar het volgende vak), daarna "Lade klaar".
+ * Wacht tot de analyse klaar is en sluit het overzicht; het actieve vak is dan weer het gefotografeerde vak.
+ */
+export async function fotografeerVakEnLadeKlaar(page: Page): Promise<void> {
+  const naam = page.locator('.scan-vak-naam');
+  await expect(naam).toHaveText(/vak \d+$/);
+  const voor = await naam.textContent();
+  await page.getByRole('button', { name: /^Foto vak \d+$/ }).click();
+  await expect(naam).not.toHaveText(voor ?? '', { timeout: 30_000 });
+  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
+  await analyse.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(naam).toHaveText(voor ?? '');
 }

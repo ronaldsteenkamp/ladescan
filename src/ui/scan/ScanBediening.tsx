@@ -1,4 +1,4 @@
-/** Knoppen onderaan het scanscherm: vakfoto, vak klaar / vak kiezen en de zaklamp. */
+/** Knoppen onderaan het scanscherm: vakfoto, vak klaar / vak kiezen en de zaklamp. In een lade: per vak één foto en "Lade klaar". */
 import { ArrowRight, Camera as CameraIc, Flashlight } from 'lucide-preact';
 import { I } from '../ds';
 
@@ -7,16 +7,48 @@ export function ScanBediening(props: {
   heeftVak: boolean;
   onVakfoto: () => void;
   onVakKiezen: () => void;
-  /** het vak hoort bij een lade ("Lade A–C – vak 2"): "Vak klaar" gaat naar het volgende vak, "Lade klaar" naar de volgende lade */
-  inLade?: boolean;
   onVakKlaar?: () => void;
-  onLadeKlaar?: () => void;
   /** er wordt eerst nog een vakfoto gemaakt */
   wachtOpFoto?: boolean;
+  /**
+   * Het vak hoort bij een lade ("Lade A–C – vak 2"): per vak één foto, daarna gaat de app vanzelf naar het volgende vak.
+   * "Lade klaar" analyseert alle foto's van de lade in één keer.
+   */
+  lade?: { nr: number; fotos: number; bezig: boolean; onFoto: () => void; onLadeKlaar: () => void };
   zaklamp: boolean;
   zaklampAan: boolean;
   onZaklamp: () => void;
 }) {
+  const lade = props.lade;
+  const zaklamp = props.zaklamp && (
+    <button
+      class={`scan-knop scan-knop-groot ${props.zaklampAan ? 'aan' : ''}`}
+      onClick={props.onZaklamp}
+      aria-label="Zaklamp"
+      aria-pressed={props.zaklampAan}
+    >
+      <I als={Flashlight} maat={24} />
+    </button>
+  );
+
+  if (lade) {
+    return (
+      <div class="scan-bediening">
+        <div class="scan-klaar-groep">
+          <button class="knop scan-klaar scan-vakfoto" onClick={lade.onFoto} disabled={lade.bezig}>
+            <I als={CameraIc} maat={20} />
+            {lade.bezig ? 'Foto maken…' : `Foto vak ${lade.nr}`}
+          </button>
+          <button class="knop-tweede scan-lade-klaar" onClick={lade.onLadeKlaar} disabled={lade.bezig}>
+            Lade klaar
+            {lade.fotos > 0 && <span class="scan-lade-aantal">{lade.fotos}</span>}
+          </button>
+        </div>
+        {zaklamp}
+      </div>
+    );
+  }
+
   return (
     <div class="scan-bediening">
       <button
@@ -28,11 +60,6 @@ export function ScanBediening(props: {
         <I als={CameraIc} maat={24} />
       </button>
       <div class="scan-klaar-groep">
-        {props.inLade && props.onLadeKlaar && (
-          <button class="knop-tweede scan-lade-klaar" onClick={props.onLadeKlaar} disabled={props.wachtOpFoto}>
-            Lade klaar
-          </button>
-        )}
         <button
           class="knop scan-klaar"
           onClick={props.heeftVak && props.onVakKlaar ? props.onVakKlaar : props.onVakKiezen}
@@ -49,16 +76,7 @@ export function ScanBediening(props: {
           )}
         </button>
       </div>
-      {props.zaklamp && (
-        <button
-          class={`scan-knop scan-knop-groot ${props.zaklampAan ? 'aan' : ''}`}
-          onClick={props.onZaklamp}
-          aria-label="Zaklamp"
-          aria-pressed={props.zaklampAan}
-        >
-          <I als={Flashlight} maat={24} />
-        </button>
-      )}
+      {zaklamp}
     </div>
   );
 }

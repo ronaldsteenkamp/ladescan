@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, nepWorker } from './hulp';
+import { beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
 
 async function geenErnstigeAxeFouten(page: Page) {
   // eerst animaties (sheet die infadet) laten uitlopen, anders meet axe halfdoorzichtige tekst
@@ -43,6 +43,7 @@ test('onbekend doosje koppelen aan het assortiment', async ({ page }) => {
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
+  await fotografeerVakEnLadeKlaar(page);
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 
   // 3. Aanvullen via zoeken in het assortiment

@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
 
 // Bij een mislukte test: stand van camera en scanner in de uitvoer (diagnose in CI)
 test.afterEach(async ({ page }, info) => {
@@ -70,22 +70,27 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
+  await fotografeerVakEnLadeKlaar(page);
   const teller = page.locator('.scan-teller');
   await expect(teller).toContainText('2 doosjes', { timeout: 30_000 });
   // vakfoto → AI: nummer 1 heeft een elastiekje
   await expect(teller).toContainText('1 aangebr', { timeout: 30_000 });
   expect(verzoeken).toContain('vak');
 
-  // 3. Dubbele scan genegeerd: dezelfde doosjes blijven in beeld
-  await page.waitForTimeout(2500);
+  // 3. Hetzelfde vak nog eens gefotografeerd: telt niet dubbel
+  await fotografeerVakEnLadeKlaar(page);
   await expect(teller).toContainText('2 doosjes');
 
   // 4. Nieuw vak met een verlopen doosje
   await page.locator('.scan-vak').click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await zetCamerabeeld(page, 'vak2');
-  await expect(page.locator('.kaart-verlopen')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.kaart-verlopen')).toContainText('Fictivastatine');
+  await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
+  await page.getByRole('button', { name: 'Foto vak 2' }).click();
+  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  await expect(analyse).toContainText('1 verlopen', { timeout: 60_000 });
+  await analyse.getByRole('button', { name: 'Sluiten' }).click();
   await expect(teller).toContainText('1 doosje');
 
   // 5. Aangebroken doosje tellen (stripfoto → AI telt 7)

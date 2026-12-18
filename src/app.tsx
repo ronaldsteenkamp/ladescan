@@ -34,11 +34,11 @@ type Scherm =
   | 'test-strips';
 type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 
-/** Scannen staat tweede (onder de duim) en is de enige gevulde knop. De routes blijven gelijk; alleen de namen veranderden. */
+/** Scannen staat links en is de enige gevulde knop. De routes blijven gelijk; alleen de namen veranderden. */
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
-  { id: 'overzicht', label: 'Lades', icoon: Archive },
   { id: 'scan', label: 'Scannen', icoon: ScanLine },
   { id: 'controleren', label: 'Waarschuwingen', icoon: TriangleAlert },
+  { id: 'overzicht', label: 'Lades', icoon: Archive },
   { id: 'instellingen', label: 'Instellingen', icoon: SlidersHorizontal },
 ];
 

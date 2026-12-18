@@ -53,7 +53,7 @@ export function vakVoorLade(vakken: Vak[], lade: string, vakNr?: number): { best
 }
 
 /**
- * "Vak klaar": het volgende vak in dezelfde lade (vaknummer + 1). Bestaat dat al, dan dat vak; anders de naam om aan te maken.
+ * Na de foto van een vak: het volgende vak in dezelfde lade (vaknummer + 1). Bestaat dat al, dan dat vak; anders de naam om aan te maken.
  * Geen ladevak (vrije naam): undefined, dan kiest de gebruiker zelf.
  */
 export function volgendVakInLade(vakken: Vak[], huidig: Vak | undefined): { bestaand?: Vak; naam: string; lade: string } | undefined {

@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
 
 const UIT = 'docs/afbeeldingen';
 const foto = (page: Page, naam: string) => page.screenshot({ path: `${UIT}/${naam}.png`, animations: 'disabled' });
@@ -33,14 +33,22 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await foto(page, '03-scan-start');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
-  await expect(page.locator('.scan-teller')).toContainText('1 aangebr', { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Foto vak 1' })).toBeVisible();
+  await page.waitForTimeout(500);
   await foto(page, '04-scan-vak');
 
-  await page.locator('.scan-vak').click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
+  // per vak één foto, daarna Lade klaar: de hele lade wordt in één keer geanalyseerd
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 2', { timeout: 30_000 });
   await zetCamerabeeld(page, 'vak2');
-  await expect(page.locator('.kaart-verlopen')).toBeVisible({ timeout: 30_000 });
-  await foto(page, '05-scan-verlopen');
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Foto vak 2' }).click();
+  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 3', { timeout: 30_000 });
+  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
+  await foto(page, '05-lade-klaar');
+  await analyse.getByRole('button', { name: 'Sluiten' }).click();
 
   await zetCamerabeeld(page, 'strips');
   await page.goto('#/controleren');
@@ -83,6 +91,7 @@ test('schermafbeeldingen assortiment', async ({ page }) => {
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
+  await fotografeerVakEnLadeKlaar(page);
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 
   await page.goto('#/producten');

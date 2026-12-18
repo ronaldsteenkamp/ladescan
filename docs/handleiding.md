@@ -96,12 +96,15 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 ## 3. Tellen
 
 1. Open **Scannen**. De app vraagt eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
-2. Houd de telefoon boven het vak. Elke gelezen code krijgt een gekleurd kader en het beeld licht kort op met een groene rand. Bovenaan zie je groot hoeveel doosjes in dit vak zijn geteld. Onderin staat de laatste scan; tik daarop voor de hele lijst. Verkeerd gescand? Tik binnen 8 seconden op **Ongedaan**.
-3. Staat het beeld even stil, dan maakt de app een **vakfoto** voor de AI-hulp. Die ziet welke doosjes een elastiekje hebben (aangebroken) en welke doosjes geen leesbare code hebben. Elk vak krijgt minstens één vakfoto.
-4. Klaar met het vak? Tik op **Vak klaar**. Heeft het vak nog geen foto, dan maakt de app die eerst (houd de telefoon stil boven het vak). Daarna ga je vanzelf door naar het **volgende vak in dezelfde lade** (vak 2, vak 3, …).
-5. Klaar met de hele lade? Tik op **Lade klaar**. De app vraagt dan om de voorkant van de volgende lade. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
+2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
+3. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's). Nu analyseert de app alle foto's van de lade in één keer: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Per vak zie je hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen.
+4. Tik op **Volgende lade**. De app vraagt om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
-<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Vak met twee gescande doosjes" width="200">
+Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. Let op: de vakfoto's van een lade blijven in het geheugen tot **Lade klaar**. Sluit de app dus niet halverwege een lade.
+
+Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeger live: houd de telefoon boven het vak, elke gelezen code krijgt een kader, en met **Vak klaar** kies je het volgende vak. Daarvoor gelden ook de punten hieronder.
+
+<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Scanscherm met de knop Foto vak 1" width="200"> <img src="afbeeldingen/05-lade-klaar.png" alt="Na Lade klaar: per vak het aantal doosjes en de THT-waarschuwingen" width="200">
 
 - **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Onderin verschijnt een kaart met de naam, de THT en het lot. Bij *THT binnen termijn* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
 - **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".
@@ -109,8 +112,6 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 - **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.
 - **Alleen een streepjescode (EAN), geen DataMatrix?** De app vraagt per doosje "+1?".
 - **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader en onderin "Draai het doosje om": draai het om en scan de code.
-
-<img src="afbeeldingen/05-scan-verlopen.png" alt="Waarschuwing voor een verlopen doosje" width="260">
 
 ## 4. Aangebroken doosjes
 

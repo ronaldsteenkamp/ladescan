@@ -148,7 +148,7 @@ p {
   z-index: 20;
   display: grid;
   /* "Waarschuwingen" is het langste label: die kolom iets breder, zodat het ook op 360 px past */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--papier);
@@ -2342,6 +2342,72 @@ h2.sectie-kop {
   text-align: center;
   font-size: var(--t-16);
   margin-bottom: var(--r-2);
+}
+/* "Lade klaar": uitkomst per vak */
+.lade-regels {
+  list-style: none;
+  margin: 0 0 var(--r-3);
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--grafiet-vol);
+}
+.lade-regel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px var(--r-2);
+  padding: var(--r-2) var(--r-3);
+  color: var(--op-grafiet);
+  font-size: var(--t-16);
+}
+.lade-regel + .lade-regel {
+  border-top: 1px solid var(--lijn);
+}
+.lade-regel-stand {
+  font-variant-numeric: tabular-nums;
+}
+.lade-regel-klaar .lade-regel-stand {
+  color: var(--ok);
+  font-weight: 600;
+}
+.lade-regel-wacht .lade-regel-stand {
+  opacity: 0.6;
+}
+.lade-regel-tht {
+  flex-basis: 100%;
+  color: var(--binnenkort);
+  font-size: var(--t-13);
+  font-weight: 600;
+}
+.lade-regel-tht.lade-regel-verlopen {
+  color: var(--verlopen);
+}
+.lade-regel-melding {
+  flex-basis: 100%;
+  font-size: var(--t-13);
+  opacity: 0.8;
+}
+.scan-vakfoto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.scan-lade-aantal {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--ok);
+  color: #fff;
+  font-size: var(--t-13);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .label-kader {
   position: absolute;

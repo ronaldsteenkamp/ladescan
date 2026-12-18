@@ -40,8 +40,8 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 
 ## Schermpatronen
 
-- **Eén primaire actie per scherm**, onderin in de duimzone (de actiebalk): "Exporteren", "Verder scannen in …", "Lade scannen", "Vak klaar".
-- **Tabbalk:** Lades · **Scannen** · Waarschuwingen · Instellingen. Scannen staat tweede en is de enige gevulde knop.
+- **Eén primaire actie per scherm**, onderin in de duimzone (de actiebalk): "Exporteren", "Verder scannen in …", "Lade scannen", "Foto vak N".
+- **Tabbalk:** **Scannen** · Waarschuwingen · Lades · Instellingen. Scannen staat links en is de enige gevulde knop.
 - **Scannen:** het camerabeeld blijft vrij. Feedback komt als korte rand rond het beeld (groen, amber, rood), een grote teller bovenin, één kaart van onderen voor een waarschuwing of instructie, en een strip met de laatste scan en 8 s **Ongedaan**.
 - **Waarschuwingen eerst:** lijsten sorteren verlopen → THT binnen termijn → alfabetisch.
 - **Filters** zijn chips met een aantal, geen tabs.

@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, productCsv } from './hulp';
+import { beeld, nepCamera, productCsv, fotografeerVakEnLadeKlaar } from './hulp';
 
 test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) => {
   await nepCamera(page, beeld('vak1'));
@@ -27,6 +27,7 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
+  await fotografeerVakEnLadeKlaar(page);
   await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
 
   // 3. Inventarisatie-overzicht inlezen bij Lades → Per product

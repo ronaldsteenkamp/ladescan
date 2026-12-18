@@ -1,7 +1,7 @@
 /** Toegankelijkheidscontrole (axe) op elk scherm, met een gevulde telling. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { beeld, nepCamera, nepWorker } from './hulp';
+import { beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
 
 const SCHERMEN = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'gegevens', 'diagnose'];
 
@@ -14,6 +14,7 @@ for (const scherm of SCHERMEN) {
     if (scherm === 'scan') {
       await page.getByRole('button', { name: 'Zelf kiezen' }).click();
       await page.getByRole('button', { name: 'Beginnen' }).click();
+      await fotografeerVakEnLadeKlaar(page);
       await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
     }
     await page.waitForTimeout(300);

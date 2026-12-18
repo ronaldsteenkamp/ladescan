@@ -111,7 +111,7 @@ export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; on
         <i />
       </div>
       <p>
-        <strong>Fotografeer de voorkant van de lade.</strong> De letters worden de naam van de lade. Een vaklabel kan ook.
+        <strong>Fotografeer de voorkant van de lade.</strong> De letters worden de naam van de lade. Daarna maak je van elk vak één foto.
       </p>
       <div class="knoppen">
         <button class="knop" onClick={props.onVastleggen} disabled={props.bezig}>
@@ -126,6 +126,74 @@ export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; on
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Eén vak in de lade-analyse na "Lade klaar". */
+export interface LadeRegel {
+  vakId: string;
+  naam: string;
+  /** de vakfoto, tot de analyse gelukt is (dan kan "Opnieuw proberen") */
+  blob?: Blob;
+  stand: 'wacht' | 'bezig' | 'klaar' | 'fout';
+  aantal?: number;
+  /** doosjes met een DataMatrix-code waarvan de THT verlopen is of binnen de termijn valt */
+  verlopen?: number;
+  binnenkort?: number;
+  melding?: string;
+}
+
+/** Na "Lade klaar": alle vakfoto's van de lade worden na elkaar geanalyseerd; daarna de uitkomst per vak. */
+export function LadeAnalyse(props: { regels: LadeRegel[]; onOpnieuw: () => void; onVolgendeLade: () => void; onSluit: () => void }) {
+  const { regels } = props;
+  const klaar = regels.every((r) => r.stand === 'klaar' || r.stand === 'fout');
+  const gedaan = regels.filter((r) => r.stand === 'klaar' || r.stand === 'fout').length;
+  const fouten = regels.filter((r) => r.stand === 'fout').length;
+  const kort = (naam: string) => naam.replace(/^Lade\s+.+?\s+[–-]\s+/i, '').replace(/^vak/, 'Vak');
+  const lade = regels[0]?.naam.match(/^Lade\s+(.+?)\s+[–-]\s+vak/i)?.[1];
+  return (
+    <div class="label-modus lade-analyse" role="dialog" aria-label="Lade analyseren">
+      <p>
+        <strong>{klaar ? `Lade ${lade ?? ''} geanalyseerd` : `Lade ${lade ?? ''} analyseren… ${gedaan + 1} van ${regels.length}`}</strong>
+      </p>
+      <ul class="lade-regels" aria-live="polite">
+        {regels.map((r) => (
+          <li key={r.vakId} class={`lade-regel lade-regel-${r.stand}`}>
+            <span class="lade-regel-naam">{kort(r.naam)}</span>
+            <span class="lade-regel-stand">
+              {r.stand === 'wacht'
+                ? 'wacht'
+                : r.stand === 'bezig'
+                  ? 'bezig…'
+                  : r.stand === 'fout'
+                    ? 'mislukt'
+                    : `${r.aantal ?? 0} ${r.aantal === 1 ? 'doosje' : 'doosjes'}`}
+            </span>
+            {!!(r.verlopen || r.binnenkort) && (
+              <span class={`lade-regel-tht ${r.verlopen ? 'lade-regel-verlopen' : ''}`}>
+                {[r.verlopen && `${r.verlopen} verlopen`, r.binnenkort && `${r.binnenkort} THT binnenkort`].filter(Boolean).join(' · ')}
+              </span>
+            )}
+            {r.melding && <span class="lade-regel-melding">{r.melding}</span>}
+          </li>
+        ))}
+      </ul>
+      {klaar && (
+        <div class="knoppen">
+          <button class="knop" onClick={props.onVolgendeLade}>
+            Volgende lade
+          </button>
+          {fouten > 0 && (
+            <button class="knop-tweede" onClick={props.onOpnieuw}>
+              Opnieuw proberen
+            </button>
+          )}
+          <button class="knop-tweede" onClick={props.onSluit}>
+            Sluiten
+          </button>
+        </div>
+      )}
     </div>
   );
 }
