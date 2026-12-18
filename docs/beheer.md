@@ -36,6 +36,7 @@ Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
 | `AANBIEDER` | `auto` (standaard): Claude als `ANTHROPIC_API_KEY` is gezet, anders Workers AI; of `claude` / `workers-ai` |
 | `MODEL` | Claude-model, standaard `claude-sonnet-5-5` |
 | `WORKERS_AI_MODEL` | beeldmodel van Workers AI, standaard `@cf/meta/llama-4-scout-17b-16e-instruct` |
+| `GEMINI_MODEL` | Gemini-model voor de reserve, standaard `gemini-3.5-flash-lite` (alleen met secret `GEMINI_API_KEY`) |
 | `EFFORT` | leeg = standaard van het model, of `low` / `medium` / `high` / `xhigh` / `max` |
 | `FALLBACK` | `default`: bij een weigering of overbelasting automatisch een ander model; `uit`: niet |
 | `TOEGESTANE_HERKOMST` | komma-gescheiden lijst met adressen die de Worker vanuit de browser mogen aanroepen |
@@ -112,6 +113,16 @@ Zonder `ANTHROPIC_API_KEY` analyseert de Worker met **Workers AI** van Cloudflar
 - **Nauwkeurigheid:** het open model (Llama 4 Scout) leest namen, sterkte en verpakking goed, maar ziet elastiekjes en kleine doosjes minder betrouwbaar dan Claude en geeft vaak een te hoge zekerheid. Controleer de eerste lades dus extra.
 - **Terug naar Claude:** `npx wrangler secret put ANTHROPIC_API_KEY` en deployen. Met `AANBIEDER = "workers-ai"` blijft de Worker Workers AI gebruiken, ook met een sleutel.
 - **Verbruik:** dash.cloudflare.com → AI → Workers AI.
+
+### Gemini als reserve
+
+Is de daglimiet van Workers AI op (of geeft Workers AI een storing), dan kan Google **Gemini Flash-Lite** het overnemen, ook gratis. Dat is na de Workers AI-limiet goed voor naar schatting een paar honderd vakfoto's extra per dag; Google toont de precieze limiet per project in AI Studio (aistudio.google.com → *Rate limit*).
+
+1. Maak een API-sleutel in Google AI Studio (aistudio.google.com → *Get API key*). Een betaalgegeven is niet nodig.
+2. Zet hem in de Worker: `npx wrangler secret put GEMINI_API_KEY`. Opnieuw deployen hoeft niet.
+3. **Verbinding testen** in de app laat niets nieuws zien; `/status` van de Worker meldt `"reserve": "gemini-3.5-flash-lite"`.
+
+Let op: op het gratis niveau mag Google de verzoeken (dus de vakfoto's, zonder patiëntgegevens) gebruiken om zijn modellen te verbeteren. Wil je Gemini altijd gebruiken in plaats van Workers AI, zet dan `AANBIEDER = "gemini"`. Bij een ongeldig antwoord of een weigering valt de Worker níet terug op Gemini: dat is geen storing, en de app toont dan gewoon *mislukt* met **Opnieuw proberen**.
 
 ## Ander AI-model kiezen
 

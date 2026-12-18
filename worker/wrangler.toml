@@ -9,13 +9,16 @@ compatibility_flags = ["nodejs_compat"]
 AANBIEDER = "auto"
 MODEL = "claude-sonnet-5-5"
 WORKERS_AI_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
+# Reserve als Workers AI faalt of de daglimiet op is (alleen met secret GEMINI_API_KEY); AANBIEDER = "gemini" kan ook.
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 EFFORT = ""
 FALLBACK = "default"
 TOEGESTANE_HERKOMST = "https://ronaldsteenkamp.github.io,http://localhost:5184,https://localhost:5184"
 MAX_PER_MINUUT = "20"
 
 # Geheimen (niet hier invullen!):
-#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put ANTHROPIC_API_KEY     (optioneel: Claude)
+#   npx wrangler secret put GEMINI_API_KEY        (optioneel: Gemini als reserve, sleutel uit aistudio.google.com)
 #   npx wrangler secret put TOEGANGSTOKEN
 #   npx wrangler secret put TOEGANGSTOKEN_VORIG   (alleen tijdelijk bij het wisselen van token, zie docs/beheer.md)
 #   npx wrangler secret put BEHEERTOKEN           (alleen de beheerder: gedeeld assortiment plaatsen)

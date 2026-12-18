@@ -2,6 +2,8 @@
  * Ladescan-proxy: stuurt foto's van lades en strips door naar een AI-model.
  * - Aanbieder (AANBIEDER): "claude" (Claude API, secret ANTHROPIC_API_KEY), "workers-ai" (gratis Cloudflare
  *   Workers AI via de AI-binding) of "auto" (standaard): Claude als er een API-sleutel is, anders Workers AI.
+ * - Reserve: met secret GEMINI_API_KEY neemt Google Gemini (gratis niveau) het over als Workers AI faalt of de
+ *   daglimiet op is.
  * - De API-sleutel staat alleen hier (secret ANTHROPIC_API_KEY), nooit in de app.
  * - Alleen verzoeken met het gedeelde toegangstoken (secret TOEGANGSTOKEN) worden doorgelaten.
  *   Bij het wisselen van token blijft het vorige (TOEGANGSTOKEN_VORIG) tijdelijk ook geldig.
@@ -37,6 +39,10 @@ export interface Env {
   AI?: WorkersAi;
   /** beeldmodel van Workers AI, standaard STANDAARD_WORKERS_AI_MODEL */
   WORKERS_AI_MODEL?: string;
+  /** optioneel: Google Gemini als reserve voor Workers AI (gratis niveau) */
+  GEMINI_API_KEY?: string;
+  /** standaard STANDAARD_GEMINI_MODEL */
+  GEMINI_MODEL?: string;
   TOEGANGSTOKEN: string;
   /** optioneel: het vorige token, tijdelijk nog geldig tijdens het wisselen (zie docs/beheer.md) */
   TOEGANGSTOKEN_VORIG?: string;
@@ -60,6 +66,7 @@ export interface Env {
 export const STANDAARD_MODEL = 'claude-sonnet-5-5';
 /** getest 18-12-2026: leest naam, sterkte en verpakking van doosjes goed, ondersteunt een JSON-schema; ~70–160 neurons per foto */
 export const STANDAARD_WORKERS_AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+export const STANDAARD_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_BEELD_TEKENS = 10 * 1024 * 1024; // ~7,5 MB JPEG als base64
 /** hele verzoek (foto + context), in bytes */
 export const MAX_VERZOEK_BYTES = MAX_BEELD_TEKENS + 256 * 1024;
@@ -287,13 +294,106 @@ export const roepWorkersAi: ModelAanroep = async (env, taak, beeld, context) => 
   };
 };
 
+/** Fout van Gemini (bijv. de gratis limiet is op). */
+export class GeminiFout extends WorkersAiFout {
+  constructor(message: string, limiet: boolean) {
+    super(message, limiet);
+    this.name = 'GeminiFout';
+  }
+}
+
+interface GeminiAntwoord {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+}
+
+/** Google Gemini (generateContent) op het gratis niveau. `haal` is te vervangen in de tests. */
+export function maakGeminiAanroep(haal: typeof fetch = (...a) => fetch(...a)): ModelAanroep {
+  return async (env, taak, beeld, context) => {
+    const sleutel = env.GEMINI_API_KEY;
+    if (!sleutel) throw new GeminiFout('Gemini-sleutel ontbreekt in de Worker', false);
+    const model = env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const vraag = (metSchema: boolean) =>
+      haal(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': sleutel },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEEM }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ inlineData: { mimeType: 'image/jpeg', data: beeld } }, { text: maakPrompt(taak, context) }],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            ...(metSchema ? { responseJsonSchema: jsonSchema(taak) } : {}),
+            maxOutputTokens: 8000,
+          },
+        }),
+      });
+    let r: Response;
+    try {
+      r = await vraag(true);
+      // schema niet geaccepteerd: nog eens zonder (de opdracht vraagt ook om JSON, en controleer() checkt het antwoord)
+      if (r.status === 400) r = await vraag(false);
+    } catch {
+      throw new GeminiFout('Gemini is niet bereikbaar', false);
+    }
+    if (r.status === 429) throw new GeminiFout('Gemini: limiet bereikt', true);
+    if (!r.ok) throw new GeminiFout(`Gemini-fout ${r.status}`, false);
+    const a = (await r.json()) as GeminiAntwoord;
+    const c = a.candidates?.[0];
+    if (!c)
+      throw new Geweigerd(
+        a.promptFeedback?.blockReason ? `Gemini weigerde de foto (${a.promptFeedback.blockReason})` : 'Gemini gaf geen antwoord',
+      );
+    if (c.finishReason === 'MAX_TOKENS') throw new OngeldigAntwoord('Antwoord afgebroken (MAX_TOKENS)');
+    const tekst = (c.content?.parts ?? [])
+      .filter((p) => !p.thought)
+      .map((p) => p.text ?? '')
+      .join('');
+    const u = a.usageMetadata;
+    return {
+      data: leesJson(tekst),
+      model,
+      gebruik: u ? { input_tokens: u.promptTokenCount ?? 0, output_tokens: u.candidatesTokenCount ?? 0 } : undefined,
+    };
+  };
+}
+export const roepGemini = maakGeminiAanroep();
+
+/** Eerst `eerste`; faalt die door een storing of limiet (niet bij een ongeldig antwoord of weigering), dan `reserve`. */
+export function metReserve(eerste: ModelAanroep, reserve: ModelAanroep): ModelAanroep {
+  return async (env, taak, beeld, context) => {
+    try {
+      return await eerste(env, taak, beeld, context);
+    } catch (e) {
+      if (!(e instanceof WorkersAiFout)) throw e;
+      return reserve(env, taak, beeld, context);
+    }
+  };
+}
+
 /** Welke aanbieder deze Worker gebruikt, of undefined als er geen AI beschikbaar is. */
-export function kiesAanbieder(env: Env): 'claude' | 'workers-ai' | undefined {
+export function kiesAanbieder(env: Env): 'claude' | 'workers-ai' | 'gemini' | undefined {
   const keuze = (env.AANBIEDER ?? 'auto').trim().toLowerCase();
   if (keuze === 'claude') return env.ANTHROPIC_API_KEY ? 'claude' : undefined;
+  if (keuze === 'gemini') return env.GEMINI_API_KEY ? 'gemini' : undefined;
   if (keuze === 'workers-ai') return env.AI ? 'workers-ai' : undefined;
   if (env.ANTHROPIC_API_KEY) return 'claude';
-  return env.AI ? 'workers-ai' : undefined;
+  if (env.AI) return 'workers-ai';
+  return env.GEMINI_API_KEY ? 'gemini' : undefined;
+}
+
+/** De aanroep voor een aanbieder: Workers AI krijgt Gemini als reserve als die sleutel er is. */
+export function aanroepVoor(env: Env, aanbieder: ReturnType<typeof kiesAanbieder>): ModelAanroep | undefined {
+  if (aanbieder === 'claude') return roepClaude;
+  if (aanbieder === 'gemini') return roepGemini;
+  if (aanbieder === 'workers-ai') return env.GEMINI_API_KEY ? metReserve(roepWorkersAi, roepGemini) : roepWorkersAi;
+  return undefined;
 }
 
 /** Vraagt het model en controleert het antwoord; bij een ongeldig antwoord één keer opnieuw. */
@@ -342,9 +442,18 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   if (route === 'GET') {
     const aanbieder = kiesAanbieder(env);
     const model =
-      aanbieder === 'workers-ai' ? env.WORKERS_AI_MODEL?.trim() || STANDAARD_WORKERS_AI_MODEL : env.MODEL?.trim() || STANDAARD_MODEL;
-    // "sleutel": er is een AI om mee te analyseren (Claude-sleutel of Workers AI)
-    return json({ ok: true, model, aanbieder: aanbieder ?? null, sleutel: !!aanbieder, assortiment: !!env.ASSORTIMENT }, 200, cors);
+      aanbieder === 'workers-ai'
+        ? env.WORKERS_AI_MODEL?.trim() || STANDAARD_WORKERS_AI_MODEL
+        : aanbieder === 'gemini'
+          ? env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL
+          : env.MODEL?.trim() || STANDAARD_MODEL;
+    const reserve = aanbieder === 'workers-ai' && env.GEMINI_API_KEY ? env.GEMINI_MODEL?.trim() || STANDAARD_GEMINI_MODEL : null;
+    // "sleutel": er is een AI om mee te analyseren (Claude-sleutel, Workers AI of Gemini)
+    return json(
+      { ok: true, model, aanbieder: aanbieder ?? null, reserve, sleutel: !!aanbieder, assortiment: !!env.ASSORTIMENT },
+      200,
+      cors,
+    );
   }
 
   const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
@@ -371,7 +480,7 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(vraag.beeld.slice(-64)))
     return json({ ok: false, fout: 'Foto is geen base64-JPEG', code: 'verzoek' }, 400, cors);
   const aanbieder = kiesAanbieder(env);
-  const aanroep = aanroepTest ?? (aanbieder === 'claude' ? roepClaude : aanbieder === 'workers-ai' ? roepWorkersAi : undefined);
+  const aanroep = aanroepTest ?? aanroepVoor(env, aanbieder);
   if (!aanroep) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
 
   try {

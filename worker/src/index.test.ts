@@ -15,6 +15,10 @@ import {
   leesJson,
   roepWorkersAi,
   STANDAARD_WORKERS_AI_MODEL,
+  maakGeminiAanroep,
+  metReserve,
+  STANDAARD_GEMINI_MODEL,
+  WorkersAiFout,
 } from './index';
 
 const env: Env = {
@@ -300,5 +304,72 @@ describe('Workers AI (gratis)', () => {
       AI: goed,
     });
     expect(await st.json()).toMatchObject({ aanbieder: 'workers-ai', sleutel: true, model: STANDAARD_WORKERS_AI_MODEL });
+  });
+});
+
+describe('Gemini als reserve', () => {
+  const metGemini: Env = { ...env, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: 'gemini-test' };
+  const geminiJson = (data: unknown, status = 200) =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(data) }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1500, candidatesTokenCount: 200 },
+      }),
+      { status, headers: { 'Content-Type': 'application/json' } },
+    );
+
+  it('stuurt foto, opdracht en JSON-schema naar generateContent met de sleutel in een header', async () => {
+    const verzoeken: { url: string; init: RequestInit }[] = [];
+    const gemini = maakGeminiAanroep(async (url, init) => {
+      verzoeken.push({ url: String(url), init: init! });
+      return geminiJson(goedVak);
+    });
+    const u = await gemini(metGemini, 'vak', BEELD, ctx);
+    expect(u.data).toEqual(goedVak);
+    expect(u.model).toBe(STANDAARD_GEMINI_MODEL);
+    expect(u.gebruik).toEqual({ input_tokens: 1500, output_tokens: 200 });
+    expect(verzoeken[0].url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${STANDAARD_GEMINI_MODEL}:generateContent`);
+    expect(verzoeken[0].url).not.toContain('gemini-test');
+    expect((verzoeken[0].init.headers as Record<string, string>)['x-goog-api-key']).toBe('gemini-test');
+    const body = JSON.parse(String(verzoeken[0].init.body));
+    expect(body.contents[0].parts[0].inlineData).toEqual({ mimeType: 'image/jpeg', data: BEELD });
+    expect(body.generationConfig.responseMimeType).toBe('application/json');
+    expect(body.generationConfig.responseJsonSchema.properties).toHaveProperty('doosjes_zonder_code');
+  });
+
+  it('probeert zonder schema als Gemini het schema weigert (400); 429 is een limiet', async () => {
+    let n = 0;
+    const gemini = maakGeminiAanroep(async (_url, init) => {
+      n++;
+      const body = JSON.parse(String(init!.body));
+      return body.generationConfig.responseJsonSchema ? new Response('{}', { status: 400 }) : geminiJson(goedVak);
+    });
+    expect((await gemini(metGemini, 'vak', BEELD, ctx)).data).toEqual(goedVak);
+    expect(n).toBe(2);
+    const vol = maakGeminiAanroep(async () => new Response('{"error":{"status":"RESOURCE_EXHAUSTED"}}', { status: 429 }));
+    await expect(vol(metGemini, 'vak', BEELD, ctx)).rejects.toMatchObject({ limiet: true });
+  });
+
+  it('Workers AI vol → Gemini neemt het over; een ongeldig antwoord valt niet terug', async () => {
+    const vol: ModelAanroep = async () => {
+      throw new WorkersAiFout('Workers AI: daglimiet bereikt of te druk', true);
+    };
+    const reserve: ModelAanroep = async () => ({ data: goedVak, model: STANDAARD_GEMINI_MODEL });
+    expect((await metReserve(vol, reserve)(metGemini, 'vak', BEELD, ctx)).model).toBe(STANDAARD_GEMINI_MODEL);
+    const ongeldig: ModelAanroep = async () => {
+      throw new OngeldigAntwoord('kapot');
+    };
+    await expect(metReserve(ongeldig, reserve)(metGemini, 'vak', BEELD, ctx)).rejects.toBeInstanceOf(OngeldigAntwoord);
+  });
+
+  it('status meldt Gemini als reserve naast Workers AI, of als aanbieder zonder Workers AI', async () => {
+    const ai = { run: async () => ({}) };
+    const st = await verwerk(new Request('https://w.example/status', { headers: { Authorization: 'Bearer geheim-token' } }), {
+      ...metGemini,
+      AI: ai,
+    });
+    expect(await st.json()).toMatchObject({ aanbieder: 'workers-ai', reserve: STANDAARD_GEMINI_MODEL });
+    expect(kiesAanbieder(metGemini)).toBe('gemini');
+    expect(kiesAanbieder({ ...metGemini, AI: ai, AANBIEDER: 'gemini' })).toBe('gemini');
   });
 });
