@@ -130,6 +130,33 @@ export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; on
   );
 }
 
+/**
+ * "Lade klaar" terwijl de analyse uit staat (geen toegangstoken): zonder AI worden alleen leesbare codes geteld,
+ * dus doosjes op hun kant en aangebroken doosjes niet. Eerst instellen; de vakfoto's blijven bewaard.
+ */
+export function AiUitVraag(props: { fotos: number; onInstellen: () => void; onZonder: () => void; onAnnuleer: () => void }) {
+  return (
+    <div class="label-modus" role="dialog" aria-label="Analyse staat uit">
+      <p>
+        <strong>De analyse staat nog uit.</strong> Zonder analyse telt de app alleen doosjes met een leesbare code: doosjes op hun kant en
+        aangebroken doosjes worden niet herkend. Vul bij Instellingen eenmalig het toegangstoken in; je{' '}
+        {props.fotos === 1 ? 'vakfoto blijft' : `${props.fotos} vakfoto’s blijven`} bewaard.
+      </p>
+      <div class="knoppen">
+        <button class="knop" onClick={props.onInstellen}>
+          Toegangstoken invullen
+        </button>
+        <button class="knop-tweede" onClick={props.onZonder}>
+          Zonder analyse verder
+        </button>
+        <button class="knop-tweede" onClick={props.onAnnuleer}>
+          Annuleren
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Eén vak in de lade-analyse na "Lade klaar". */
 export interface LadeRegel {
   vakId: string;

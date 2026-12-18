@@ -21,6 +21,7 @@ import {
   AnderVakSheet,
   EanVraagKaart,
   LabelModus,
+  AiUitVraag,
   LadeAnalyse,
   OmdraaiKaart,
   ScanInfo,
@@ -93,6 +94,8 @@ export function ScanScherm() {
   const [ladeAnalyse, setLadeAnalyse] = useState<LadeRegel[]>();
   /** aangebroken doosjes in de net geanalyseerde lade die nog geteld moeten worden */
   const [ladeTeTellen, setLadeTeTellen] = useState(0);
+  /** "Lade klaar" zonder toegangscode: vragen of de analyse eerst aan moet */
+  const [aiVraag, setAiVraag] = useState(false);
   // terug uit "Nu tellen" met "Volgende lade": meteen de voorkant van de volgende lade
   useEffect(() => {
     if (!location.hash.includes('volgende=lade')) return;
@@ -600,8 +603,13 @@ export function ScanScherm() {
     }
   }
 
-  /** "Lade klaar": alle vakfoto's van de lade na elkaar analyseren. */
-  async function ladeKlaar() {
+  /** "Lade klaar": alle vakfoto's van de lade na elkaar analyseren. Zonder AI eerst vragen om de toegangscode. */
+  async function ladeKlaar(zonderAi = false) {
+    if (!zonderAi && aiStaat() === 'geen_instelling') {
+      setAiVraag(true);
+      return;
+    }
+    setAiVraag(false);
     const tid = getInstellingen().actieveTellingId;
     if (!tid) return;
     let fotos;
@@ -767,6 +775,17 @@ export function ScanScherm() {
             onAnnuleer={vakId ? () => setLabelModus(false) : undefined}
           />
         )}
+        {aiVraag && (
+          <AiUitVraag
+            fotos={ladeFotoAantal}
+            onInstellen={() => {
+              setAiVraag(false);
+              location.hash = '#/instellingen';
+            }}
+            onZonder={() => void ladeKlaar(true)}
+            onAnnuleer={() => setAiVraag(false)}
+          />
+        )}
         {ladeAnalyse && (
           <LadeAnalyse
             regels={ladeAnalyse}
@@ -786,7 +805,7 @@ export function ScanScherm() {
           />
         )}
         {/* tijdens de lademodus geen scanbediening eronder: die ligt toch niet aan te tikken onder de sluier */}
-        <div class="scan-onder" hidden={labelModus || !!ladeAnalyse}>
+        <div class="scan-onder" hidden={labelModus || !!ladeAnalyse || aiVraag}>
           {eanVraag ? (
             <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />
           ) : eerste ? (

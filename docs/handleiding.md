@@ -13,7 +13,7 @@ Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de
 3. Open de app voortaan via het icoon. Hij werkt daarna ook zonder internet.
 4. Geef toestemming voor de camera als daarom gevraagd wordt.
 
-**AI-hulp instellen (optioneel).** Voor het herkennen van elastiekjes, doosjes zonder leesbare code en het tellen van strips: ga naar **Instellingen → Analyse**. Vul het Worker-adres en het toegangstoken in die je van de beheerder krijgt, en tik op **Verbinding testen**.
+**Analyse aanzetten (eenmalig, nodig).** De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → Analyse**. Het Worker-adres van de apotheek staat er al; vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
 
 <img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: Worker-adres en token, verbinding getest" width="260">
 

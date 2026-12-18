@@ -8,7 +8,7 @@
 import { bewaarAssortiment, type RapportSoort, type RapportUitslag } from './assortiment';
 import { getMeta, zetMeta } from './db';
 import { logRegel } from './fouten';
-import { getInstellingen } from './settings';
+import { getInstellingen, STANDAARD_WORKER } from './settings';
 import type { AssortimentArtikel } from './types';
 
 interface GedeeldeBron {
@@ -33,8 +33,7 @@ export type OphaalUitslag =
   | { staat: 'geen_opslag' }
   | { staat: 'fout'; fout: string };
 
-/** De Worker van de apotheek; een ander adres onder Instellingen → AI-hulp gaat voor. */
-export const STANDAARD_WORKER = 'https://ladescan.ladescan-worker.workers.dev';
+export { STANDAARD_WORKER } from './settings';
 
 function basis(): string {
   return (getInstellingen().workerUrl || STANDAARD_WORKER).replace(/\/+$/, '');

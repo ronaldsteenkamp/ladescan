@@ -153,6 +153,10 @@ export async function fotografeerVakEnLadeKlaar(page: Page): Promise<void> {
   await expect(naam).not.toHaveText(voor ?? '', { timeout: 30_000 });
   await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  // zonder toegangstoken vraagt de app eerst of de analyse aan moet
+  const zonder = page.getByRole('button', { name: 'Zonder analyse verder' });
+  await expect(analyse.or(zonder)).toBeVisible({ timeout: 30_000 });
+  if (await zonder.isVisible()) await zonder.click();
   await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
   await analyse.getByRole('button', { name: 'Sluiten' }).click();
   await expect(naam).toHaveText(voor ?? '');

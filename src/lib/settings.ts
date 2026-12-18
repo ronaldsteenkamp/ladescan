@@ -42,7 +42,7 @@ export const STANDAARD: Instellingen = {
   omdraaien: true,
   fotosBewaren: true,
   trainingsdata: false,
-  workerUrl: '',
+  workerUrl: 'https://ladescan.ladescan-worker.workers.dev',
   token: '',
   scanner: 'auto',
   camera: '',
@@ -53,6 +53,9 @@ export const STANDAARD: Instellingen = {
   eanCooldownMs: 2500,
   apiVerzoeken: 0,
 };
+
+/** De Worker van de apotheek; een ander adres onder Instellingen → AI-hulp gaat voor. Alleen het toegangstoken vul je zelf in. */
+export const STANDAARD_WORKER = 'https://ladescan.ladescan-worker.workers.dev';
 
 const KEY = 'ladescan.instellingen';
 const OUDE_KOLOMMEN = 'zi,rvg,naam,vol,aangebroken,totaal,vervaldatum';
@@ -68,6 +71,8 @@ function load(): Instellingen {
     delete (s as unknown as Record<string, unknown>).beheerToken;
     // oude standaardkolommen (totaal in stuks) → Pharmacom-invoer: volle verpakkingen + losse stuks
     if (s.exportKolommen.join() === OUDE_KOLOMMEN) s.exportKolommen = [...STANDAARD.exportKolommen];
+    // geen Worker-adres ingevuld: die van de apotheek (dan is alleen het toegangstoken nog nodig)
+    if (!s.workerUrl) s.workerUrl = STANDAARD.workerUrl;
     return s;
   } catch {
     return { ...STANDAARD };

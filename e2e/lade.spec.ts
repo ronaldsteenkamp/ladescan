@@ -77,3 +77,22 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   await expect(page.locator('.label-modus')).toHaveCount(0);
   await expect(vakNaam).toHaveText('Lade A–C – vak 2');
 });
+
+test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijft bewaard', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
+  await page.getByRole('button', { name: 'Beginnen' }).click();
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 2', { timeout: 30_000 });
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
+  const vraag = page.getByRole('dialog', { name: 'Analyse staat uit' });
+  await expect(vraag).toContainText('je vakfoto blijft bewaard');
+  await vraag.getByRole('button', { name: 'Toegangstoken invullen' }).click();
+  await expect(page).toHaveURL(/#\/instellingen/);
+  // het Worker-adres van de apotheek staat er al; alleen het token ontbreekt
+  await expect(page.locator('#worker')).toHaveValue('https://ladescan.ladescan-worker.workers.dev');
+  await expect(page.locator('#token')).toHaveValue('');
+  await page.goto('#/scan');
+  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1');
+});
