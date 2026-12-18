@@ -34,4 +34,10 @@ describe('vakprompt: opdruk lezen bij onbekende GTIN', () => {
       'product_zekerheid van nummer 1 ligt niet tussen 0 en 1',
     ]);
   });
+
+  it('legt uit hoe een elastiekje eruitziet en dat een los elastiekje niet telt', () => {
+    const p = maakPrompt('vak', { nummers: [] });
+    expect(p).toContain('langs de onder- en bovenrand');
+    expect(p).toContain('telt NIET');
+  });
 });
