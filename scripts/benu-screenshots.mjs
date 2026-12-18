@@ -1,3 +1,4 @@
+/* global document, requestAnimationFrame, PointerEvent -- deze stukken draaien in de pagina (page.evaluate) */
 /**
  * Screenshots van de ladekast-schermen (BENU-ontwerp) + schermopname van uitschuiven en terugschuiven.
  * Gebruik: start de dev-server (npm run dev -- --port 5186) en draai
