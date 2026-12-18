@@ -87,7 +87,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await zetCamerabeeld(page, 'vak2');
   await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
-  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
   await expect(analyse).toContainText('1 verlopen', { timeout: 60_000 });
   await analyse.getByRole('button', { name: 'Sluiten' }).click();

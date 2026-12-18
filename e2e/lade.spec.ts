@@ -42,10 +42,16 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
-  await expect(page.getByRole('button', { name: /Lade klaar/ })).toContainText('2');
+  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('2');
+
+  // App sluiten en weer openen vóór "Lade klaar": de vakfoto's zijn bewaard
+  await page.reload();
+  await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('2');
+  await expect(page.locator('.scan-onder')).toContainText('2 vakfoto’s wachten nog op Lade klaar.');
 
   // 4. Lade klaar → beide foto's worden nu geanalyseerd; het lege vak 3 verdwijnt weer
-  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
   await expect(analyse).toContainText('Lade A–C geanalyseerd', { timeout: 60_000 });
   await expect(analyse.locator('.lade-regel').first()).toContainText('Vak 1');

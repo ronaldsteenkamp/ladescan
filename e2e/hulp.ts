@@ -151,7 +151,7 @@ export async function fotografeerVakEnLadeKlaar(page: Page): Promise<void> {
   const voor = await naam.textContent();
   await page.getByRole('button', { name: /^Foto vak \d+$/ }).click();
   await expect(naam).not.toHaveText(voor ?? '', { timeout: 30_000 });
-  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
   await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
   await analyse.getByRole('button', { name: 'Sluiten' }).click();

@@ -44,7 +44,7 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 3', { timeout: 30_000 });
-  await page.getByRole('button', { name: /Lade klaar/ }).click();
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
   await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
   await foto(page, '05-lade-klaar');

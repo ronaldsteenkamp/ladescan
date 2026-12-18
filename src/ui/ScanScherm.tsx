@@ -38,6 +38,7 @@ import { useScanGegevens } from './scan/useScanGegevens';
 import { aiStaat } from '../lib/ai';
 import { Bewegingsmeter, maakFoto, middelpunt, schatAfbeelding, verkleind, type Punt } from '../lib/beeld';
 import { analyseerVakfoto, vervangZonderCode } from '../lib/vakfoto';
+import { bewaarLadeFoto, ladeFotosVan, verwijderLadeFoto } from '../lib/ladefotos';
 import { FotoBekijker } from './FotoBekijker';
 import { herkenVaklabel } from '../lib/vaklabel';
 import { VakKiezer } from './VakKiezer';
@@ -90,6 +91,21 @@ export function ScanScherm() {
   const [ladeFotoAantal, setLadeFotoAantal] = useState(0);
   const [ladeFotoBezig, setLadeFotoBezig] = useState(false);
   const [ladeAnalyse, setLadeAnalyse] = useState<LadeRegel[]>();
+  // vakfoto's die nog op "Lade klaar" wachten, ook van vóór het sluiten van de app
+  useEffect(() => {
+    if (!tellingId) return setLadeFotoAantal(0);
+    let weg = false;
+    void ladeFotosVan(tellingId)
+      .then((l) => {
+        if (weg) return;
+        setLadeFotoAantal(l.length);
+        if (l.length) setFotoMelding(`${l.length} ${l.length === 1 ? 'vakfoto wacht' : 'vakfoto’s wachten'} nog op Lade klaar.`);
+      })
+      .catch((e) => meldFout('het ophalen van de vakfoto’s', e));
+    return () => {
+      weg = true;
+    };
+  }, [tellingId]);
 
   // ---- Scanlus -------------------------------------------------------------
   const st = useRef({
@@ -126,8 +142,6 @@ export function ScanScherm() {
     vorigVak: undefined as { id: string; ref: Uint8ClampedArray; sleutels: Set<string> } | undefined,
     /** lademodus: geen live tellen en geen automatische vakfoto's */
     ladeModus: false,
-    /** vakfoto's van de lade die nog geanalyseerd moeten worden (vakId → foto) */
-    ladeFotos: new Map<string, { naam: string; blob: Blob }>(),
   });
   st.current.dialoogOpen =
     st.current.vraagKomt || !!eanVraag || !!anderVak || vakKiezen || !!productEdit || bekijk || labelModus || !!ladeAnalyse;
@@ -560,8 +574,9 @@ export function ScanScherm() {
       // als JPEG bewaren: tien losse 12 MP-beelden in het geheugen is te veel voor een telefoon
       const blob = await verkleind(bm, 2600, 0.92);
       bm.close();
-      s.ladeFotos.set(vid, { naam: vak.naam, blob });
-      setLadeFotoAantal(s.ladeFotos.size);
+      // in de database, zodat de foto er nog is als de app sluit voor "Lade klaar"
+      await bewaarLadeFoto({ vakId: vid, tellingId: tid, naam: vak.naam, blob });
+      setLadeFotoAantal((await ladeFotosVan(tid)).length);
       signaal('nieuw');
       flitsRand('ok');
       const v = volgendVakInLade(vakLijst, vak);
@@ -579,18 +594,25 @@ export function ScanScherm() {
 
   /** "Lade klaar": alle vakfoto's van de lade na elkaar analyseren. */
   async function ladeKlaar() {
-    const s = st.current;
-    const fotos = [...s.ladeFotos.entries()];
+    const tid = getInstellingen().actieveTellingId;
+    if (!tid) return;
+    let fotos;
+    try {
+      fotos = await ladeFotosVan(tid);
+    } catch (e) {
+      meldFout('het ophalen van de vakfoto’s', e);
+      return;
+    }
     // Het vak waar de app na de laatste foto naartoe ging, is nog leeg: weer weghalen
     // (in de database kijken: de gegevens op het scherm kunnen vlak na de vakwissel nog van het vorige vak zijn)
     const hier = getInstellingen().actiefVakId;
-    if (hier && fotos.length && !s.ladeFotos.has(hier)) {
+    if (hier && fotos.length && !fotos.some((f) => f.vakId === hier)) {
       try {
         const db = await getDb();
         const leeg = (await db.countFromIndex('dozen', 'vak', hier)) === 0 && (await db.countFromIndex('fotos', 'vak', hier)) === 0;
         if (leeg) {
           await verwijderVak(hier);
-          setInstellingen({ actiefVakId: fotos[fotos.length - 1][0] });
+          setInstellingen({ actiefVakId: fotos[fotos.length - 1].vakId });
         }
       } catch (e) {
         meldFout('het opruimen van het lege vak', e);
@@ -601,9 +623,7 @@ export function ScanScherm() {
       setLabelModus(true);
       return;
     }
-    s.ladeFotos.clear();
-    setLadeFotoAantal(0);
-    await analyseerLade(fotos.map(([id, f]) => ({ vakId: id, naam: f.naam, blob: f.blob, stand: 'wacht' })));
+    await analyseerLade(fotos.map((f) => ({ vakId: f.vakId, naam: f.naam, blob: f.blob, stand: 'wacht' })));
   }
 
   async function analyseerLade(regels: LadeRegel[]) {
@@ -628,6 +648,8 @@ export function ScanScherm() {
           const p = parseCode(c.text);
           return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
         });
+        // geanalyseerd: de foto hoeft niet meer te wachten (mislukt, dan blijft hij bewaard voor "Opnieuw proberen")
+        await verwijderLadeFoto(r.vakId);
         zet(i, {
           stand: 'klaar',
           blob: undefined,
@@ -641,6 +663,7 @@ export function ScanScherm() {
         zet(i, { stand: 'fout', melding: 'Analyse lukt nu niet. Probeer het opnieuw.' });
       }
     }
+    if (tid) setLadeFotoAantal((await ladeFotosVan(tid)).length);
     signaal(
       lijst.some((x) => x.verlopen)
         ? 'verlopen'

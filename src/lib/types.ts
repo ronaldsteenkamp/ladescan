@@ -176,6 +176,16 @@ export interface Foto {
   aiFout?: string;
 }
 
+/** Vakfoto van een lade die nog wacht op "Lade klaar" (per vak één; een nieuwe foto vervangt de vorige). */
+export interface LadeFoto {
+  vakId: string;
+  tellingId: string;
+  /** vaknaam op het moment van de foto ("Lade A–C – vak 2") */
+  naam: string;
+  gemaakt: number;
+  blob: Blob;
+}
+
 /** Vakfoto die nog naar de AI moet (offline gemaakt of tijdelijke fout) */
 export interface AiTaak {
   id: string;

@@ -40,6 +40,7 @@ describe('databasemigraties', () => {
       'dozen',
       'fotos',
       'inventarisatie',
+      'ladeFotos',
       'meta',
       'productEdits',
       'producten',
@@ -118,6 +119,22 @@ describe('databasemigraties', () => {
     await nu.put('inventarisatie', regel);
     expect(await nu.get('inventarisatie', ['LK', 'T0001'])).toEqual(regel);
     expect(await nu.getAllFromIndex('inventarisatie', 'intnr', 'T0001')).toHaveLength(1);
+    nu.close();
+  });
+
+  it('v4 → v5: gegevens blijven, ladeFotos-store komt erbij', async () => {
+    const naam = nieuweNaam();
+    const v4 = await openOp(naam, 4);
+    expect(v4.objectStoreNames.contains('ladeFotos')).toBe(false);
+    await v4.put('tellingen', { id: 't1', naam: 'Telling', gemaakt: 1 });
+    v4.close();
+
+    const nu = await openLadescanDb(naam);
+    expect(nu.version).toBe(DB_VERSIE);
+    expect(await nu.get('tellingen', 't1')).toMatchObject({ naam: 'Telling' });
+    const foto = { vakId: 'v1', tellingId: 't1', naam: 'Lade A – vak 1', gemaakt: 1, blob: new Blob(['x']) };
+    await nu.put('ladeFotos', foto);
+    expect(await nu.getAllFromIndex('ladeFotos', 'telling', 't1')).toHaveLength(1);
     nu.close();
   });
 

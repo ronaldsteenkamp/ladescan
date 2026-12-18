@@ -67,7 +67,8 @@ export async function hernoemTelling(id: string, naam: string): Promise<void> {
 
 export async function verwijderTelling(id: string): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'fotos'], 'readwrite');
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'fotos', 'ladeFotos'], 'readwrite');
+  for (const key of await tx.objectStore('ladeFotos').index('telling').getAllKeys(id)) await tx.objectStore('ladeFotos').delete(key);
   for (const v of await tx.objectStore('vakken').index('telling').getAll(id)) {
     for (const key of await tx.objectStore('fotos').index('vak').getAllKeys(v.id)) await tx.objectStore('fotos').delete(key);
     await tx.objectStore('vakken').delete(v.id);
@@ -104,7 +105,8 @@ export async function hernoemVak(id: string, naam: string): Promise<void> {
 export async function verwijderVak(id: string): Promise<void> {
   await magVakWijzigen(id);
   const db = await getDb();
-  const tx = db.transaction(['vakken', 'dozen', 'fotos'], 'readwrite');
+  const tx = db.transaction(['vakken', 'dozen', 'fotos', 'ladeFotos'], 'readwrite');
+  await tx.objectStore('ladeFotos').delete(id);
   for (const key of await tx.objectStore('dozen').index('vak').getAllKeys(id)) await tx.objectStore('dozen').delete(key);
   for (const key of await tx.objectStore('fotos').index('vak').getAllKeys(id)) await tx.objectStore('fotos').delete(key);
   await tx.objectStore('vakken').delete(id);

@@ -100,7 +100,7 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 3. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's). Nu analyseert de app alle foto's van de lade in één keer: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Per vak zie je hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen.
 4. Tik op **Volgende lade**. De app vraagt om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
-Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. Let op: de vakfoto's van een lade blijven in het geheugen tot **Lade klaar**. Sluit de app dus niet halverwege een lade.
+Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
 Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeger live: houd de telefoon boven het vak, elke gelezen code krijgt een kader, en met **Vak klaar** kies je het volgende vak. Daarvoor gelden ook de punten hieronder.
 

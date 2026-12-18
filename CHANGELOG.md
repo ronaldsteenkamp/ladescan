@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **Vakfoto's van een lade blijven bewaard** als de app sluit vóór **Lade klaar**. Ze staan in de database (database-versie 5, store `ladeFotos`) tot de analyse van dat vak gelukt is; een mislukte analyse blijft dus ook bewaard voor **Opnieuw proberen**. Bij het openen meldt de app hoeveel vakfoto's nog wachten. Ze verdwijnen mee met hun vak of telling, en bij het terugzetten van een back-up.
 - **Per lade: één foto per vak, analyse bij Lade klaar.** In een ladevak (*Lade A–C – vak 2*) telt de app niet meer live en is er geen **Vak klaar** meer. Je tikt op **Foto vak N**; de app bewaart de foto en gaat vanzelf naar het volgende vak. **Lade klaar** analyseert daarna alle vakfoto's van de lade na elkaar en toont per vak het aantal doosjes en de THT-waarschuwingen, met **Opnieuw proberen** als een analyse mislukt. Het lege vak na de laatste foto wordt weer opgeruimd. Vakken met een eigen naam werken zoals voorheen.
 - **Tabbalk:** Scannen · Waarschuwingen · Lades · Instellingen (Scannen links).
 

@@ -7,6 +7,7 @@ import type {
   Foto,
   ImportRapport,
   InventarisRegel,
+  LadeFoto,
   Product,
   ProductEdit,
   Telling,
@@ -66,6 +67,8 @@ export interface LadescanDB extends DBSchema {
   assortiment: { key: string; value: AssortimentArtikel; indexes: { hpk: string } };
   /** v4: voorraadstand uit een Pharmacom-inventarisatie-overzicht, per lokatie en intern nummer */
   inventarisatie: { key: [string, string]; value: InventarisRegel; indexes: { intnr: string } };
+  /** v5: vakfoto's van een lade die nog op "Lade klaar" wachten */
+  ladeFotos: { key: string; value: LadeFoto; indexes: { telling: string } };
 }
 
 export const DB_NAAM = 'ladescan';

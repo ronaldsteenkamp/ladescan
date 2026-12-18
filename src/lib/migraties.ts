@@ -62,6 +62,12 @@ export const MIGRATIES: Migratie[] = [
       db.createObjectStore('inventarisatie', { keyPath: ['lokatie', 'intnr'] }).createIndex('intnr', 'intnr');
     },
   },
+  {
+    omschrijving: 'v5: vakfoto’s van een lade die nog op "Lade klaar" wachten (blijven bewaard als de app sluit)',
+    stap(db) {
+      db.createObjectStore('ladeFotos', { keyPath: 'vakId' }).createIndex('telling', 'tellingId');
+    },
+  },
 ];
 
 export const DB_VERSIE = MIGRATIES.length;

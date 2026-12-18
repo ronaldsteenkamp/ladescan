@@ -194,13 +194,16 @@ export async function voorbeeld(b: Backup): Promise<BackupVoorbeeld> {
 
 /**
  * Zet een back-up terug. Tellingen, vakken, doosjes en handmatige aanvullingen worden vervangen (in één transactie:
- * lukt het niet, dan blijft alles zoals het was). Foto's van tellingen die niet in de back-up staan worden verwijderd.
+ * lukt het niet, dan blijft alles zoals het was). Foto's van tellingen (en wachtende ladefoto's van vakken) die niet in de
+ * back-up staan worden verwijderd.
  * Het token en toestelinstellingen (camera) blijven zoals ze zijn.
  */
 export async function zetBackupTerug(b: Backup): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'fotos', 'aiWachtrij'], 'readwrite');
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'fotos', 'aiWachtrij', 'ladeFotos'], 'readwrite');
   const tellingIds = new Set(b.tellingen.map((t) => t.id));
+  const vakIds = new Set(b.vakken.map((v) => v.id));
+  for (const f of await tx.objectStore('ladeFotos').getAll()) if (!vakIds.has(f.vakId)) void tx.objectStore('ladeFotos').delete(f.vakId);
   await Promise.all([
     tx.objectStore('tellingen').clear(),
     tx.objectStore('vakken').clear(),
