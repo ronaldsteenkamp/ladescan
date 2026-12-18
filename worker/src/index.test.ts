@@ -20,6 +20,7 @@ import {
   STANDAARD_GEMINI_MODEL,
   WorkersAiFout,
   zetGeminiPauze,
+  vanGeminiBox,
 } from './index';
 
 const env: Env = {
@@ -326,7 +327,7 @@ describe('Gemini als reserve', () => {
       return geminiJson(goedVak);
     });
     const u = await gemini(metGemini, 'vak', BEELD, ctx);
-    expect(u.data).toEqual(goedVak);
+    expect(u.data).toEqual(alsGemini(goedVak));
     expect(u.model).toBe(STANDAARD_GEMINI_MODEL);
     expect(u.gebruik).toEqual({ input_tokens: 1500, output_tokens: 200 });
     expect(verzoeken[0].url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${STANDAARD_GEMINI_MODEL}:generateContent`);
@@ -345,7 +346,7 @@ describe('Gemini als reserve', () => {
       const body = JSON.parse(String(init!.body));
       return body.generationConfig.responseJsonSchema ? new Response('{}', { status: 400 }) : geminiJson(goedVak);
     });
-    expect((await gemini(metGemini, 'vak', BEELD, ctx)).data).toEqual(goedVak);
+    expect((await gemini(metGemini, 'vak', BEELD, ctx)).data).toEqual(alsGemini(goedVak));
     expect(n).toBe(2);
     const vol = maakGeminiAanroep(async () => new Response('{"error":{"status":"RESOURCE_EXHAUSTED"}}', { status: 429 }));
     await expect(vol(metGemini, 'vak', BEELD, ctx)).rejects.toMatchObject({ limiet: true });
@@ -398,9 +399,37 @@ describe('Gemini overbelast', () => {
         ? new Response('{}', { status: 503 })
         : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(goedVak) }] } }] }), { status: 200 });
     });
-    expect((await eenmaal(env2, 'vak', BEELD, ctx)).data).toEqual(goedVak);
+    expect((await eenmaal(env2, 'vak', BEELD, ctx)).data).toEqual(alsGemini(goedVak));
     expect(n).toBe(2);
     const altijd = maakGeminiAanroep(async () => new Response('{}', { status: 503 }));
     await expect(altijd(env2, 'vak', BEELD, ctx)).rejects.toMatchObject({ limiet: true });
   });
 });
+
+describe('Gemini-vakjes', () => {
+  it('rekent [ymin, xmin, ymax, xmax] op 0–1000 om naar [x, y, b, h] in procenten', () => {
+    expect(vanGeminiBox([200, 100, 500, 350])).toEqual([10, 20, 25, 30]);
+    expect(vanGeminiBox([500, 350, 200, 100])).toEqual([10, 20, 25, 30]);
+    expect(vanGeminiBox([0, 0, 1200, 1000])).toEqual([0, 0, 100, 100]);
+    expect(vanGeminiBox('kapot')).toBe('kapot');
+  });
+
+  it('vraagt het eigen formaat en levert een antwoord dat door de controle komt', async () => {
+    zetGeminiPauze(0);
+    let prompt = '';
+    const antwoord = { ...goedVak, doosjes_zonder_code: [{ ...goedVak.doosjes_zonder_code[0], box: [200, 100, 500, 250] }] };
+    const gemini = maakGeminiAanroep(async (_u, init) => {
+      prompt = JSON.parse(String(init!.body)).contents[0].parts[1].text;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(antwoord) }] } }] }), { status: 200 });
+    });
+    const r = await analyseer({ ...env, GEMINI_API_KEY: 'g' }, { taak: 'vak', beeld: BEELD, context: ctx }, gemini);
+    expect(prompt).toContain('[ymin, xmin, ymax, xmax]');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect((r.antwoord as typeof goedVak).doosjes_zonder_code[0].box).toEqual([10, 20, 15, 30]);
+  });
+});
+
+/** Zoals de Worker een Gemini-antwoord omzet: vakjes van [ymin, xmin, ymax, xmax] op 0–1000 naar procenten. */
+function alsGemini(v: typeof goedVak): typeof goedVak {
+  return { ...v, doosjes_zonder_code: v.doosjes_zonder_code.map((d) => ({ ...d, box: vanGeminiBox(d.box) as number[] })) };
+}

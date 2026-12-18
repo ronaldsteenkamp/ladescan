@@ -313,6 +313,28 @@ interface GeminiAntwoord {
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
 }
 
+/** Gemini tekent vakjes het nauwkeurigst in zijn eigen formaat; dat rekent de Worker om (zie vanGeminiBox). */
+const GEMINI_BOX =
+  '\n\nLet op, voor "box": geef elk vakje als [ymin, xmin, ymax, xmax], genormaliseerd op 0–1000 ' +
+  '(dus NIET in procenten en NIET als x, y, breedte, hoogte).';
+
+/** [ymin, xmin, ymax, xmax] op 0–1000 → [x, y, breedte, hoogte] in procenten. */
+export function vanGeminiBox(b: unknown): unknown {
+  if (!Array.isArray(b) || b.length !== 4 || b.some((n) => typeof n !== 'number' || !Number.isFinite(n))) return b;
+  const knip = (n: number) => Math.min(1000, Math.max(0, n)) / 10;
+  const [y1, x1, y2, x2] = (b as number[]).map(knip);
+  const rond = (n: number) => Math.round(n * 10) / 10;
+  return [rond(Math.min(x1, x2)), rond(Math.min(y1, y2)), rond(Math.abs(x2 - x1)), rond(Math.abs(y2 - y1))];
+}
+
+function zetGeminiBoxenOm(taak: Taak, data: unknown): unknown {
+  if (taak !== 'vak' || !data || typeof data !== 'object') return data;
+  const d = data as { doosjes_zonder_code?: { box?: unknown }[] };
+  if (Array.isArray(d.doosjes_zonder_code))
+    for (const x of d.doosjes_zonder_code) if (x && typeof x === 'object') x.box = vanGeminiBox(x.box);
+  return data;
+}
+
 /** Google Gemini (generateContent) op het gratis niveau. `haal` is te vervangen in de tests. */
 export function maakGeminiAanroep(haal: typeof fetch = (...a) => fetch(...a)): ModelAanroep {
   return async (env, taak, beeld, context) => {
@@ -329,7 +351,10 @@ export function maakGeminiAanroep(haal: typeof fetch = (...a) => fetch(...a)): M
           contents: [
             {
               role: 'user',
-              parts: [{ inlineData: { mimeType: 'image/jpeg', data: beeld } }, { text: maakPrompt(taak, context) }],
+              parts: [
+                { inlineData: { mimeType: 'image/jpeg', data: beeld } },
+                { text: maakPrompt(taak, context) + (taak === 'vak' ? GEMINI_BOX : '') },
+              ],
             },
           ],
           generationConfig: {
@@ -368,7 +393,7 @@ export function maakGeminiAanroep(haal: typeof fetch = (...a) => fetch(...a)): M
       .join('');
     const u = a.usageMetadata;
     return {
-      data: leesJson(tekst),
+      data: zetGeminiBoxenOm(taak, leesJson(tekst)),
       model,
       gebruik: u ? { input_tokens: u.promptTokenCount ?? 0, output_tokens: u.candidatesTokenCount ?? 0 } : undefined,
     };
