@@ -665,7 +665,13 @@ export function ScanScherm() {
           const p = parseCode(c.text);
           return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
         });
-        // geanalyseerd: de foto hoeft niet meer te wachten (mislukt, dan blijft hij bewaard voor "Opnieuw proberen")
+        // De AI gaf een fout (bijv. geen API-sleutel in de Worker): foto bewaren voor "Opnieuw proberen".
+        // De codes in de foto zijn al geteld; opnieuw proberen telt ze niet dubbel.
+        if (res.aiStatus === 'fout') {
+          zet(i, { stand: 'fout', aantal: res.codes.length, melding: res.melding });
+          continue;
+        }
+        // geanalyseerd: de foto hoeft niet meer te wachten
         await verwijderLadeFoto(r.vakId);
         zet(i, {
           stand: 'klaar',

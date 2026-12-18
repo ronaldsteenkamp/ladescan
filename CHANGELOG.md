@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **Mislukte AI-analyse bij Lade klaar** (bijv. geen API-sleutel in de Worker) telt niet meer als geanalyseerd: het vak staat op *mislukt*, de vakfoto blijft bewaard en **Opnieuw proberen** werkt. Codes in de foto waren al geteld en tellen bij opnieuw proberen niet dubbel.
 - **Analyse standaard naar de Worker van de apotheek.** Het Worker-adres is vooraf ingevuld (ook bij bestaande installaties met een leeg adres); alleen het toegangstoken vul je nog eenmalig in. **Lade klaar** zonder token gaat niet meer stil door zonder analyse: de app vraagt eerst om het token (de vakfoto's blijven bewaard), met **Zonder analyse verder** als uitweg.
 - **Na Lade klaar: aangebroken doosjes meteen tellen.** Het overzicht van de lade toont hoeveel aangebroken doosjes nog geteld moeten worden, met **Nu tellen**. Waarschuwingen opent dan alleen de doosjes van die lade, één voor één, met **Volgende lade** om verder te scannen (`#/controleren?tellen=…`, `#/scan?volgende=lade`).
 - **Live tellen van strips.** In het telscherm telt de AI vanzelf zodra het camerabeeld even stilstaat en anders is dan bij de vorige telling (hoogstens eens per 3,5 s; na een limiet 20 s pauze). Het aantal staat groot in beeld; met de hand aanpassen gaat voor. De foto en het AI-aantal worden pas bij **Aantal opslaan** bewaard. Uit te zetten met **Live tellen**; **Foto maken** werkt zoals voorheen.

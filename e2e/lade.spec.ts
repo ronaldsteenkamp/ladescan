@@ -96,3 +96,29 @@ test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijf
   await page.goto('#/scan');
   await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1');
 });
+
+test('analyse mislukt (geen API-sleutel in de Worker): vakfoto blijft bewaard voor opnieuw proberen', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await page.route(`${WORKER}/**`, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }),
+    }),
+  );
+  await page.goto('#/instellingen');
+  await page.fill('#worker', WORKER);
+  await page.fill('#token', TOKEN);
+  await page.goto('#/scan');
+  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
+  await page.getByRole('button', { name: 'Beginnen' }).click();
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 2', { timeout: 30_000 });
+  await page.getByRole('button', { name: /^Lade klaar/ }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  await expect(analyse).toContainText('mislukt', { timeout: 60_000 });
+  await expect(analyse).toContainText('API-sleutel ontbreekt');
+  await expect(analyse.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible();
+  await analyse.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1');
+});
