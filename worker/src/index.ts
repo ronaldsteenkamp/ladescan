@@ -114,7 +114,7 @@ function corsHeaders(env: Env, origin: string | null): Record<string, string> {
   if (origin && herkomsten(env).includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin;
     h['Access-Control-Allow-Methods'] = 'POST, GET, PUT, DELETE, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, If-None-Match';
+    h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, If-None-Match, X-Aanbieder';
     h['Access-Control-Expose-Headers'] = 'ETag';
     h['Access-Control-Max-Age'] = '86400';
   }
@@ -479,8 +479,12 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   if (vraag.beeld.length > MAX_BEELD_TEKENS) return json({ ok: false, fout: 'Foto is te groot', code: 'te_groot' }, 413, cors);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(vraag.beeld.slice(-64)))
     return json({ ok: false, fout: 'Foto is geen base64-JPEG', code: 'verzoek' }, 400, cors);
-  const aanbieder = kiesAanbieder(env);
-  const aanroep = aanroepTest ?? aanroepVoor(env, aanbieder);
+  // Testoptie (alleen met geldig token, al gecontroleerd): header X-Aanbieder dwingt één aanbieder af, zonder reserve
+  const gevraagd = (req.headers.get('X-Aanbieder') ?? '').trim().toLowerCase();
+  const aanbieder = gevraagd ? kiesAanbieder({ ...env, AANBIEDER: gevraagd }) : kiesAanbieder(env);
+  if (gevraagd && !aanbieder) return json({ ok: false, fout: `Aanbieder ${gevraagd} is niet beschikbaar`, code: 'sleutel' }, 400, cors);
+  const aanroep =
+    aanroepTest ?? (gevraagd === 'gemini' ? roepGemini : gevraagd === 'workers-ai' ? roepWorkersAi : aanroepVoor(env, aanbieder));
   if (!aanroep) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
 
   try {

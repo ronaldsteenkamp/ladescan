@@ -373,3 +373,15 @@ describe('Gemini als reserve', () => {
     expect(kiesAanbieder({ ...metGemini, AI: ai, AANBIEDER: 'gemini' })).toBe('gemini');
   });
 });
+
+describe('testoptie X-Aanbieder', () => {
+  it('weigert een aanbieder die er niet is; zonder token helpt de header niet', async () => {
+    const zonder = verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '4.4.4.1' });
+    zonder.headers.set('X-Aanbieder', 'gemini');
+    const r = await verwerk(zonder, { ...env, ANTHROPIC_API_KEY: '' });
+    expect(r.status).toBe(400);
+    const geenToken = verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '4.4.4.2', token: 'fout' });
+    geenToken.headers.set('X-Aanbieder', 'gemini');
+    expect((await verwerk(geenToken, { ...env, GEMINI_API_KEY: 'g' })).status).toBe(401);
+  });
+});
