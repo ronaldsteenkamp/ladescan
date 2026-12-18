@@ -183,7 +183,9 @@ export interface LadeFoto {
   /** vaknaam op het moment van de foto ("Lade A–C – vak 2") */
   naam: string;
   gemaakt: number;
-  blob: Blob;
+  /** JPEG als ArrayBuffer: WebKit (Safari) kan een Blob niet altijd in IndexedDB opslaan */
+  data: ArrayBuffer;
+  type: string;
 }
 
 /** Vakfoto die nog naar de AI moet (offline gemaakt of tijdelijke fout) */

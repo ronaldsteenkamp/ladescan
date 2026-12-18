@@ -132,7 +132,7 @@ describe('databasemigraties', () => {
     const nu = await openLadescanDb(naam);
     expect(nu.version).toBe(DB_VERSIE);
     expect(await nu.get('tellingen', 't1')).toMatchObject({ naam: 'Telling' });
-    const foto = { vakId: 'v1', tellingId: 't1', naam: 'Lade A – vak 1', gemaakt: 1, blob: new Blob(['x']) };
+    const foto = { vakId: 'v1', tellingId: 't1', naam: 'Lade A – vak 1', gemaakt: 1, data: new ArrayBuffer(4), type: 'image/jpeg' };
     await nu.put('ladeFotos', foto);
     expect(await nu.getAllFromIndex('ladeFotos', 'telling', 't1')).toHaveLength(1);
     nu.close();

@@ -12,9 +12,11 @@ describe('wachtende vakfoto’s van een lade', () => {
     await bewaarLadeFoto({ vakId: 'v1', tellingId: t.id, naam: 'Lade A – vak 1', blob: new Blob(['1']) });
     await new Promise((r) => setTimeout(r, 2));
     await bewaarLadeFoto({ vakId: 'v2', tellingId: t.id, naam: 'Lade A – vak 2', blob: new Blob(['2']) });
+    await new Promise((r) => setTimeout(r, 2));
     await bewaarLadeFoto({ vakId: 'v1', tellingId: t.id, naam: 'Lade A – vak 1', blob: new Blob(['1b']) });
     const lijst = await ladeFotosVan(t.id);
     expect(lijst.map((f) => f.vakId)).toEqual(['v2', 'v1']);
+    expect(await lijst[1].blob.text()).toBe('1b');
     await verwijderLadeFoto('v2');
     expect((await ladeFotosVan(t.id)).map((f) => f.vakId)).toEqual(['v1']);
   });
