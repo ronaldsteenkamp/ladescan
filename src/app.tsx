@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Archive, ScanLine, SlidersHorizontal, TriangleAlert, type LucideIcon } from 'lucide-preact';
+import { Archive, LayoutGrid, ScanLine, SlidersHorizontal, TriangleAlert, type LucideIcon } from 'lucide-preact';
+import { KastScherm } from './ui/kast/KastScherm';
 import { InstellingenScherm } from './ui/InstellingenScherm';
 import { ProductenScherm } from './ui/ProductenScherm';
 import { ScanScherm } from './ui/ScanScherm';
@@ -21,6 +22,7 @@ import { Foutgrens } from './ui/Foutgrens';
 import { DiagnoseScherm } from './ui/DiagnoseScherm';
 
 type Scherm =
+  | 'kast'
   | 'scan'
   | 'overzicht'
   | 'controleren'
@@ -32,19 +34,21 @@ type Scherm =
   | 'gs1'
   | 'test-vak'
   | 'test-strips';
-type Tab = 'scan' | 'overzicht' | 'controleren' | 'instellingen';
+type Tab = 'kast' | 'scan' | 'overzicht' | 'controleren' | 'instellingen';
 
-/** Scannen staat links en is de enige gevulde knop. De routes blijven gelijk; alleen de namen veranderden. */
+/** De ladekast is het startscherm; Scannen blijft de enige gevulde knop. */
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
+  { id: 'kast', label: 'Ladekast', icoon: LayoutGrid },
   { id: 'scan', label: 'Scannen', icoon: ScanLine },
   { id: 'controleren', label: 'Waarschuwingen', icoon: TriangleAlert },
-  { id: 'overzicht', label: 'Lades', icoon: Archive },
+  { id: 'overzicht', label: 'Telling', icoon: Archive },
   { id: 'instellingen', label: 'Instellingen', icoon: SlidersHorizontal },
 ];
 
 /** Oude adressen blijven werken. */
 const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'controleren' };
 const SCHERMEN: Scherm[] = [
+  'kast',
   'scan',
   'overzicht',
   'controleren',
@@ -59,8 +63,9 @@ const SCHERMEN: Scherm[] = [
 ];
 
 const SCHERMNAAM: Record<Scherm, string> = {
+  kast: 'Ladekast',
   scan: 'Scannen',
-  overzicht: 'Lades',
+  overzicht: 'Telling',
   controleren: 'Waarschuwingen',
   instellingen: 'Instellingen',
   producten: 'Productbestand',
@@ -73,9 +78,9 @@ const SCHERMNAAM: Record<Scherm, string> = {
 };
 
 function uitHash(): Scherm {
-  const h = location.hash.replace('#/', '').split('?')[0];
+  const h = location.hash.replace('#/', '').split('?')[0].split('/')[0];
   if (OUD[h]) return OUD[h];
-  return (SCHERMEN as string[]).includes(h) ? (h as Scherm) : 'scan';
+  return (SCHERMEN as string[]).includes(h) ? (h as Scherm) : 'kast';
 }
 
 function tabVan(s: Scherm): Tab | undefined {
@@ -100,11 +105,14 @@ export function App() {
   const teControleren = aantalTeControleren(dozen);
 
   useEffect(() => {
+    let vorig = uitHash();
     const f = () => {
       const s = uitHash();
       setScherm(s);
       zetActie(`het scherm ${SCHERMNAAM[s]}`);
-      window.scrollTo(0, 0);
+      // binnen de ladekast niet naar boven springen: de lade schuift uit zijn eigen plek
+      if (s !== vorig || s !== 'kast') window.scrollTo(0, 0);
+      vorig = s;
     };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
@@ -113,7 +121,8 @@ export function App() {
   // Statusbalk: grafiet boven de camera, papier elders
   useEffect(() => {
     const stijl = getComputedStyle(document.documentElement);
-    const kleur = stijl.getPropertyValue(scherm === 'scan' ? '--grafiet-vol' : '--papier').trim() || '#151514';
+    const kleur =
+      stijl.getPropertyValue(scherm === 'scan' ? '--grafiet-vol' : scherm === 'kast' ? '--benu-kaart' : '--papier').trim() || '#151514';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', kleur));
   }, [scherm]);
 
@@ -126,6 +135,7 @@ export function App() {
     <div class={`app scherm-${scherm}`}>
       <main class="inhoud">
         <Foutgrens scherm={SCHERMNAAM[scherm]} key={scherm}>
+          {scherm === 'kast' && <KastScherm />}
           {scherm === 'scan' && <ScanScherm />}
           {scherm === 'overzicht' && <TellingScherm naarScan={() => ga('scan')} />}
           {scherm === 'controleren' && <ControlerenScherm />}

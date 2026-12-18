@@ -48,6 +48,7 @@ import { Info } from 'lucide-preact';
 import { I } from './ds';
 import { wachtrijLengte } from '../lib/aiwachtrij';
 import { moetOmdraaien } from '../lib/vakanalyse';
+import { LadeStrook, naarLadeKlaar } from './kast/ScanLade';
 
 const ZICHTBAAR_MS = 450;
 type RandSoort = 'ok' | 'binnenkort' | 'verlopen';
@@ -118,6 +119,8 @@ export function ScanScherm() {
   useEffect(() => {
     if (!location.hash.includes('volgende=lade')) return;
     history.replaceState(null, '', '#/scan');
+    // gestart vanuit de ladekast: na het tellen naar "Lade klaar" in de kast
+    if (naarLadeKlaar()) return;
     setLabelModus(true);
   }, []);
   // vakfoto's die nog op "Lade klaar" wachten, ook van vóór het sluiten van de app
@@ -569,6 +572,7 @@ export function ScanScherm() {
   async function klaar(na: 'vak' | 'lade') {
     if (na === 'lade') {
       setFotoMelding(undefined);
+      if (naarLadeKlaar()) return;
       setLabelModus(true);
       return;
     }
@@ -652,6 +656,7 @@ export function ScanScherm() {
     regels.sort((a, b) => (leesVakNaam(a.naam)?.nr ?? 0) - (leesVakNaam(b.naam)?.nr ?? 0));
     if (!regels.length) {
       setFotoMelding(undefined);
+      if (naarLadeKlaar()) return;
       setLabelModus(true);
       return;
     }
@@ -798,6 +803,10 @@ export function ScanScherm() {
       <div class="camera-vak">
         <video ref={videoRef} class="camera" playsInline muted />
         <canvas ref={canvasRef} class="overlay" />
+        {camera && !labelModus && <div class="scanlijn" aria-hidden="true" />}
+        {inst.actieveLadeId && !labelModus && !ladeAnalyse && (
+          <LadeStrook ladeId={inst.actieveLadeId} tellingId={tellingId} vakLijst={vakLijst} onAfronden={() => void ladeKlaar()} />
+        )}
 
         {rand.n > 0 && <div key={rand.n} class={`scan-rand scan-rand-${rand.soort}`} aria-hidden />}
         {al && (
@@ -869,6 +878,7 @@ export function ScanScherm() {
               for (const r of ladeAnalyse) if (r.stand === 'klaar') ladeUitslagen.delete(r.vakId);
               setLadeAnalyse(undefined);
               setFotoMelding(undefined);
+              if (naarLadeKlaar()) return;
               setLabelModus(true);
             }}
             onSluit={() => setLadeAnalyse(undefined)}
