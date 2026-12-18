@@ -85,7 +85,27 @@ Web, dus geen Reanimated/Skia. Alles met CSS 3D en de **Web Animations API** (dr
 
 ## Stand na het bouwen (18-12-2026)
 
-Gebouwd zonder `docs/referentie/` (die map bestond niet); de opdracht was de enige leidraad.
+Eerst gebouwd zonder `docs/referentie/` (die map bestond nog niet). De referentie kwam later op main (PR #20); daarna is de app ernaast gelegd en rechtgezet.
+
+### Vergelijking met `docs/referentie/`
+
+Overgenomen uit de referentie:
+
+- Kop: logo boven de titel, titel 22 px; bij *Nieuwe ladekast* het segment in de kop, gekozen optie donkergroen met witte tekst.
+- Ladefronten compacter (max. 64 px): groen stipje bij geteld, THT-chip naast het nummer, bereik eronder; kastframe rond 16 met 10 px rand.
+- Legenda met kleine vierkantjes; voortgang als één regel met het percentage rechts in groen.
+- Nieuwe ladekast: label *Nummering* voor de chips, voorbeeld met kop "Voorbeeld · Ladekast A / 28 laden" en gecentreerde nummers, uitleg boven de knop.
+- Foto-flow: *Video-pan* (omlijnd) links, *Foto maken* rechts; het camerabeeld is lager zodat de knoppen op een klein scherm in beeld blijven.
+- Lade-kop zonder kaart, witte ronde knoppen; lade breder (20 px vanaf de rand); vakken compact: middel + sterkte op één regel, merk + blokjes + aantal op de tweede, alles 11–12 px.
+
+Bewust anders gelaten:
+
+- **Tabbalk:** de referentie toont geen tabbalk; de app houdt hem, anders zijn Scannen, Let op en Telling niet bereikbaar.
+- **Lange namen** worden in de referentie afgekapt (…); in de app lopen ze door op een tweede regel, zodat je altijd het hele middel ziet.
+- **Tekst ≥ 11 px:** de referentie gebruikt 9–10 px voor de THT-chip en het bereik; de app houdt 11 px aan.
+- **Voortgangsbalk** onder de regel gehouden: in één oogopslag zichtbaar hoe ver je bent.
+- **Bereik op een front** staat er alleen als de lade een vakindeling heeft; de app verzint geen bereik.
+- *Raster aanpassen* en *Nieuwe ladekast* staan niet meer onder de kast maar in Instellingen, zoals in de referentie (geen links onder de kast).
 
 ### Wat er is
 

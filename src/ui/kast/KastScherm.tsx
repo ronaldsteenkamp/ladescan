@@ -226,10 +226,7 @@ function KastOverzicht(props: {
           <span class="legenda-front st-geteld" aria-hidden="true" /> Geteld
         </li>
         <li>
-          <span class="legenda-front st-thtLetOp" aria-hidden="true">
-            <span class="mini-chip">THT</span>
-          </span>{' '}
-          THT let op
+          <span class="legenda-front st-thtLetOp" aria-hidden="true" /> THT let op
         </li>
         <li>
           <span class="legenda-front st-nietGeteld" aria-hidden="true" /> Nog niet geteld
@@ -239,8 +236,8 @@ function KastOverzicht(props: {
         <p>
           <strong>
             {geteld} van {laden.length} lades geteld
-          </strong>{' '}
-          · {pct}%
+          </strong>
+          <span class="voortgang-pct">{pct}%</span>
         </p>
         <div
           class="voortgang-balk"
@@ -252,14 +249,6 @@ function KastOverzicht(props: {
         >
           <span style={{ transform: `scaleX(${pct / 100})` }} />
         </div>
-      </div>
-      <div class="kast-acties">
-        <a class="benu-link" href="#/kast/nieuw">
-          Nieuwe ladekast
-        </a>
-        <a class="benu-link" href="#/kast/raster">
-          Raster aanpassen
-        </a>
       </div>
     </div>
   );
@@ -289,9 +278,12 @@ export function LadeFront(props: {
       aria-label={ladeLabel(props.lade, props.stand)}
       style={{ '--i': props.golf ?? 0, ...props.opFoto } as CSSProperties}
     >
-      <span class="front-nummer">{props.lade.nummer}</span>
-      {b && <span class="front-bereik">{b}</span>}
-      {st === 'thtLetOp' && <span class="mini-chip">THT</span>}
+      <span class="front-top">
+        <span class="front-nummer">{props.lade.nummer}</span>
+        {st === 'geteld' && <span class="front-stip" aria-hidden="true" />}
+        {st === 'thtLetOp' && <span class="mini-chip">THT</span>}
+      </span>
+      <span class="front-bereik">{b}</span>
       <span class="front-greep" aria-hidden="true" />
     </button>
   );

@@ -44,24 +44,26 @@ export function NieuweKast(props: { letter: string; kastId?: string }) {
     <div class="benu-scherm nieuwe-kast">
       <KopKaart
         titel={props.kastId ? 'Foto van de ladekast' : 'Nieuwe ladekast'}
-        sub={props.kastId ? 'Het raster wordt gekoppeld aan de bestaande laden' : `Wordt Ladekast ${props.letter}`}
+        sub={props.kastId ? 'Het raster wordt gekoppeld aan de bestaande laden' : 'Hoe wil je de kast vastleggen?'}
         rechts={
           <a class="kop-terug" href="#/kast" aria-label="Terug naar de ladekast">
             <I als={ArrowLeft} maat={22} />
           </a>
         }
+        onder={
+          !props.kastId && (
+            <div class="benu-segment" role="radiogroup" aria-label="Hoe leg je de kast vast?">
+              <span class={`benu-segment-duim ${modus === 'zelf' ? 'rechts' : ''}`} aria-hidden="true" />
+              <button type="button" role="radio" aria-checked={modus === 'foto'} onClick={() => kies('foto')}>
+                Foto of video
+              </button>
+              <button type="button" role="radio" aria-checked={modus === 'zelf'} onClick={() => kies('zelf')}>
+                Zelf invullen
+              </button>
+            </div>
+          )
+        }
       />
-      {!props.kastId && (
-        <div class="benu-segment" role="radiogroup" aria-label="Hoe leg je de kast vast?">
-          <span class={`benu-segment-duim ${modus === 'zelf' ? 'rechts' : ''}`} aria-hidden="true" />
-          <button type="button" role="radio" aria-checked={modus === 'foto'} onClick={() => kies('foto')}>
-            Foto of video
-          </button>
-          <button type="button" role="radio" aria-checked={modus === 'zelf'} onClick={() => kies('zelf')}>
-            Zelf invullen
-          </button>
-        </div>
-      )}
       <div key={modus} class={`modus-wissel van-${richting}`}>
         {modus === 'zelf' ? (
           <div class="benu-stapel">
@@ -69,7 +71,10 @@ export function NieuweKast(props: { letter: string; kastId?: string }) {
               <Stapper label="Rijen (hoog)" waarde={rijen} min={1} max={MAX_RIJEN} onWaarde={setRijen} />
               <Stapper label="Kolommen (breed)" waarde={kolommen} min={1} max={MAX_KOLOMMEN} onWaarde={setKolommen} />
             </div>
-            <div class="benu-chips" role="radiogroup" aria-label="Nummering">
+            <div class="benu-chips nummering-rij" role="radiogroup" aria-labelledby="nummering-label">
+              <span id="nummering-label" class="nummering-label">
+                Nummering
+              </span>
               {(
                 [
                   ['rij', 'Rij voor rij'],
@@ -89,7 +94,9 @@ export function NieuweKast(props: { letter: string; kastId?: string }) {
               ))}
             </div>
             <KastVoorbeeld rijen={rijen} kolommen={kolommen} nummering={nummering} letter={props.letter} />
-            <p class="benu-hint">Per lade leg je later de vakindeling vast. Een foto van de kast kun je altijd nog toevoegen.</p>
+            <p class="benu-hint benu-hint-klein">
+              Per lade leg je later de vakindeling vast (2 kolommen, vakken per merk). Een foto van de kast kun je altijd nog toevoegen.
+            </p>
             <div class="benu-actie">
               <Pil breed onClick={() => void aanmaken()} disabled={bezig}>
                 Ladekast aanmaken
@@ -135,6 +142,10 @@ export function KastVoorbeeld(props: { rijen: number; kolommen: number; nummerin
       aria-label={`Voorbeeld: ${rijen} rijen bij ${kolommen} kolommen, ${rijen * kolommen} laden`}
       role="img"
     >
+      <div class="voorbeeld-kop" aria-hidden="true">
+        <span>Voorbeeld · Ladekast {props.letter}</span>
+        <span>{rijen * kolommen} laden</span>
+      </div>
       <div class="kast-raster" style={{ '--kolommen': k, '--rijen': r } as CSSProperties}>
         {plekken.map((p) => {
           const isWeg = weg && (p.rij >= rijen || p.kolom >= kolommen);

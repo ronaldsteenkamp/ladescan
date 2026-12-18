@@ -5,7 +5,7 @@
  */
 import type { ComponentChildren, CSSProperties } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { ArrowUp, LayoutPanelTop } from 'lucide-preact';
+import { ChevronUp, LayoutPanelTop } from 'lucide-preact';
 import { I } from '../ds';
 import { EASE, haptiek, minderBeweging, vang } from './beweging';
 
@@ -242,7 +242,7 @@ export function Lade3D(props: Lade3DProps) {
       <div class="lade-scene" onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los}>
         <header ref={kop} class="lade-kop">
           <button type="button" class="lade-terug" onClick={() => void dicht()} aria-label="Lade terugschuiven">
-            <I als={ArrowUp} maat={22} />
+            <I als={ChevronUp} maat={22} />
           </button>
           <div class="lade-kop-tekst">
             <h1>Lade {props.nummer}</h1>

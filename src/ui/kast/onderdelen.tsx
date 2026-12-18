@@ -10,32 +10,30 @@ import type { LadeStatus, VakStand } from '../../lib/kast';
 export function BenuLogo() {
   return (
     <span class="benu-logo" role="img" aria-label="BENU-logo (placeholder)" title="Placeholder: BENU-logo uit het merkpakket toevoegen">
-      <span class="benu-logo-tekst" aria-hidden="true">
-        BENU
-      </span>
-      <span class="benu-logo-merk" aria-hidden="true">
-        logo
-      </span>
+      <span aria-hidden="true">BENU-logo</span>
     </span>
   );
 }
 
-/** Witte koptekst-kaart met onderhoeken van 22. */
+/** Witte koptekst-kaart met onderhoeken van 22: logo boven de titel, actie rechts, eventueel iets eronder (segment). */
 export function KopKaart(props: {
   titel: string;
   sub?: ComponentChildren;
-  links?: ComponentChildren;
   rechts?: ComponentChildren;
+  onder?: ComponentChildren;
   class?: string;
 }) {
   return (
     <header class={`kop-kaart ${props.class ?? ''}`}>
-      {props.links ?? <BenuLogo />}
-      <div class="kop-kaart-tekst">
-        <h1>{props.titel}</h1>
-        {props.sub && <p>{props.sub}</p>}
+      <div class="kop-kaart-rij">
+        <div class="kop-kaart-tekst">
+          <BenuLogo />
+          <h1>{props.titel}</h1>
+          {props.sub && <p>{props.sub}</p>}
+        </div>
+        {props.rechts}
       </div>
-      {props.rechts}
+      {props.onder}
     </header>
   );
 }
@@ -184,8 +182,9 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
     <button type="button" class={`vak ${klasse}`} onClick={props.onClick} aria-label={sr} data-vak={s.vak.id}>
       <span class="vak-bodem" aria-hidden="true">
         <span class="vak-regel1">
-          <span class="vak-middel">{s.vak.middel || 'Middel?'}</span>
-          <span class="vak-sterkte">{s.vak.sterkte}</span>
+          <span class="vak-titel">
+            <span class="vak-middel">{s.vak.middel || 'Middel?'}</span> <span class="vak-sterkte">{s.vak.sterkte}</span>
+          </span>
           {s.thtWaarschuwing && <StatusChip soort="tht" />}
         </span>
         <span class="vak-regel2">

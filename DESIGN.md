@@ -27,13 +27,15 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 ## Vorm
 
 - Kaarten 14–22 px rond (`--rond-kaart-*`), knoppen als pil, ladefronten 7, vakken 4–8.
-- De koptekst is een witte kaart met onderhoeken van 22 en een zachte schaduw. Linksboven het BENU-logo.
+- De koptekst is een witte kaart met onderhoeken van 22 en een zachte schaduw: het BENU-logo (woordmerk, 96 × 26) boven de titel (22 px), de actie rechts, en zo nodig het segment eronder.
+- Segment: de gekozen optie is donkergroen met witte tekst.
 - **Logo:** staat niet in de repo. `BenuLogo` in `src/ui/kast/onderdelen.tsx` is een duidelijke placeholder; vervang die door de SVG uit het merkpakket (en vraag eerst bij BENU na of het logo in een openbare app mag).
 - Tapdoelen minimaal 44 × 44 (`--benu-raak`).
 
 ## De ladekast en de lade
 
-- **Ladekast:** lichtgrijs frame (`--benu-kastframe`) met witte ladefronten: nummer, bereik, greepje en een kleine schaduw eronder. Op smalle fronten (< 58 px) valt het bereik weg; het nummer blijft.
+- **Ladekast:** lichtgrijs frame (`--benu-kastframe`, rond 16) met witte ladefronten van max. 64 px hoog: bovenaan nummer + groen stipje (geteld) of THT-chip, daaronder het bereik, onderaan het greepje. Op smalle fronten (< 58 px) valt het bereik weg en schuift de THT-chip onder het nummer; het nummer blijft.
+- **Lade-kop:** geen kaart; titel en subtitel los op de scrim, met witte ronde knoppen (terug = chevron omhoog, vakindeling rechts).
 - **Lade (bovenaanzicht):** bodem in de verdelerkleur, vakken verzonken (inset-schaduw aan de binnenbovenrand), vier binnenwanden van 46 px in 3D. Altijd twee kolommen; de vakken in een kolom delen de hoogte; bij veel vakken scrolt de lade binnen het paneel.
 - **Vak:** regel 1 middel (vet) + sterkte (gedempt) + eventueel "THT"; regel 2 merk, doosblokjes (8 × 13, groen = vol, oranje = aangebroken), aantal ("3+1") en schatting ("±12"). Rand oranje bij aangebroken, rood bij THT.
 - Totalen per lade toont de app nergens.

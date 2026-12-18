@@ -204,11 +204,11 @@ function CameraStap(props: { onBeeld: (b: ImageBitmap) => void; melding?: string
       </div>
       <p class="benu-hint">Zet de hele ladekast tussen de hoeken. Past hij niet? Kies Video en loop er langzaam langs.</p>
       <div class="benu-actie benu-actie-twee">
+        <Pil soort="rand" icoon={Video} onClick={() => void videoPan()} disabled={!!fout || pan}>
+          {pan ? 'Bezig…' : 'Video-pan'}
+        </Pil>
         <Pil icoon={CameraIcoon} onClick={() => void foto()} disabled={!!fout || pan}>
           Foto maken
-        </Pil>
-        <Pil soort="zacht" icoon={Video} onClick={() => void videoPan()} disabled={!!fout || pan}>
-          {pan ? 'Bezig…' : 'Video-pan'}
         </Pil>
       </div>
       <label class="pil pil-rand pil-breed bestand-knop">
