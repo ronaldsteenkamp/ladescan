@@ -73,19 +73,36 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
 }
 
 /**
- * Wisselt het camerabeeld en wacht tot de video in de app een paar nieuwe frames heeft getoond
+ * Wisselt het camerabeeld en wacht tot de video in de app het nieuwe beeld echt laat zien
  * (in WebKit loopt de video soms ruim een halve seconde achter op de nepcamera).
  */
 export async function zetCamerabeeld(page: Page, naam: string): Promise<void> {
   await page.evaluate(async (u) => {
-    await (window as unknown as { __zetCamerabeeld: (u: string) => Promise<void> }).__zetCamerabeeld(u);
-    const video = document.querySelector('video') as (HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }) | null;
-    if (!video?.requestVideoFrameCallback) return;
-    const frame = () => new Promise<void>((klaar) => video.requestVideoFrameCallback!(() => klaar()));
-    const genoeg = (async () => {
-      for (let i = 0; i < 6; i++) await frame();
-    })();
-    await Promise.race([genoeg, new Promise((r) => setTimeout(r, 3000))]);
+    const w = window as unknown as { __zetCamerabeeld: (u: string) => Promise<void>; __img: HTMLImageElement };
+    await w.__zetCamerabeeld(u);
+    // klein grijswaardenbeeld van de bron en van de video vergelijken
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 24;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    const pixels = (bron: CanvasImageSource) => {
+      ctx.drawImage(bron, 0, 0, 32, 24);
+      const d = ctx.getImageData(0, 0, 32, 24).data;
+      const g: number[] = [];
+      for (let k = 0; k < d.length; k += 4) g.push((d[k] + d[k + 1] + d[k + 2]) / 3);
+      return g;
+    };
+    const doel = pixels(w.__img);
+    const tot = Date.now() + 10_000;
+    while (Date.now() < tot) {
+      const video = document.querySelector('video');
+      if (video && video.readyState >= 2) {
+        const nu = pixels(video);
+        const verschil = nu.reduce((som, v, k) => som + Math.abs(v - doel[k]), 0) / nu.length;
+        if (verschil < 8) return;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }, beeld(naam));
 }
 
