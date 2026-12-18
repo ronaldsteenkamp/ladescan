@@ -16,7 +16,10 @@ Doosjes liggen vaak plat of op hun kant, zodat je de opdruk op de zijkant ziet (
 Bij elke DataMatrix-code die de app kon lezen, is een nummer getekend in een geel rondje met zwarte rand. De genummerde doosjes zijn:
 ${lijst}
 
-Opdracht a) Aangebroken doosjes herken je aan een elastiekje (rubberen band) dat om de doos zit. Geef voor ELK nummer hierboven precies één item in "doosjes_met_nummer":
+Zo herken je een elastiekje (rubberen band): een dun bandje van ongeveer 2–4 mm breed, meestal beige, bruin, geelachtig of roze, strak om het doosje gespannen. Het loopt vaak niet over het midden: kijk ook langs de onder- en bovenrand, over de zijkant of schuin over de doos, en kijk bij elk doosje alle zichtbare kanten na. Soms zie je maar een kort stukje of twee banden kruisen.
+Een los elastiekje dat op de bodem van de lade ligt, telt NIET. Een elastiekje hoort alleen bij het doosje waar het omheen gespannen zit, niet bij het doosje ernaast.
+
+Opdracht a) Aangebroken doosjes herken je aan een elastiekje dat om de doos zit. Geef voor ELK nummer hierboven precies één item in "doosjes_met_nummer":
 - elastiek: true als er een elastiekje om het doosje met dat nummer zit, anders false;
 - zekerheid: 0–1, hoe zeker je oordeel is (laag als het elastiek verborgen kan zitten of het doosje slecht te zien is).
 Let op: het nummer staat op de plek van de code; beoordeel het doosje waar die code op zit.
@@ -27,7 +30,7 @@ Laat deze velden weg bij nummers zonder die aanduiding.
 
 Opdracht b) Geef ALLE andere doosjes in de geopende lade (zonder geel nummer) in "doosjes_zonder_code", elk doosje apart, ook als er meerdere gelijke naast of op elkaar liggen. Per doosje:
 - box: [x, y, breedte, hoogte] in procenten (0–100) van de hele afbeelding, x en y van de linkerbovenhoek;
-- naam: productnaam zoals op de doos, mét fabrikant (bijv. "Enalaprilmaleaat Sandoz", "Enalaprilmaleaat Teva", "Enalaprilmaleaat/Hydrochloorthiazide Mylan");
+- naam: productnaam zoals op de doos, mét fabrikant (bijv. "Enalaprilmaleaat Sandoz", "Enalaprilmaleaat Teva", "Enalaprilmaleaat/Hydrochloorthiazide Mylan"); lees naam en fabrikant van elk doosje apart van dat doosje zelf en neem ze nooit over van een doosje ernaast: gelijke stof en sterkte betekent nog niet dezelfde fabrikant. Zet de werkzame stof er altijd bij, ook als die kleiner gedrukt is dan de fabrikant;
 - sterkte (bijv. "10 mg" of "20/12,5 mg"), verpakking (bijv. "90 tabletten"), rvg (alleen het nummer, bijv. "128178"): wat je op de doos kunt lezen; lees ook gedraaide of omgekeerde tekst; anders een lege tekst;
 - product_zekerheid: 0–1, hoe zeker naam, sterkte en verpakking kloppen (laag als je moet gokken, bijvoorbeeld bij een blanco of afgedekte kant);
 - elastiek: true als er een elastiekje om dit doosje zit, anders false; zekerheid: 0–1 dat dit echt een apart doosje is.
