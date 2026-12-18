@@ -145,7 +145,15 @@ export interface LadeRegel {
 }
 
 /** Na "Lade klaar": alle vakfoto's van de lade worden na elkaar geanalyseerd; daarna de uitkomst per vak. */
-export function LadeAnalyse(props: { regels: LadeRegel[]; onOpnieuw: () => void; onVolgendeLade: () => void; onSluit: () => void }) {
+export function LadeAnalyse(props: {
+  regels: LadeRegel[];
+  /** aangebroken doosjes in deze lade die nog geteld moeten worden */
+  teTellen: number;
+  onTellen: () => void;
+  onOpnieuw: () => void;
+  onVolgendeLade: () => void;
+  onSluit: () => void;
+}) {
   const { regels } = props;
   const klaar = regels.every((r) => r.stand === 'klaar' || r.stand === 'fout');
   const gedaan = regels.filter((r) => r.stand === 'klaar' || r.stand === 'fout').length;
@@ -179,9 +187,19 @@ export function LadeAnalyse(props: { regels: LadeRegel[]; onOpnieuw: () => void;
           </li>
         ))}
       </ul>
+      {klaar && props.teTellen > 0 && (
+        <p class="lade-te-tellen">
+          {props.teTellen} aangebroken {props.teTellen === 1 ? 'doosje' : 'doosjes'} nog tellen
+        </p>
+      )}
       {klaar && (
         <div class="knoppen">
-          <button class="knop" onClick={props.onVolgendeLade}>
+          {props.teTellen > 0 && (
+            <button class="knop" onClick={props.onTellen}>
+              Nu tellen
+            </button>
+          )}
+          <button class={props.teTellen > 0 ? 'knop-tweede' : 'knop'} onClick={props.onVolgendeLade}>
             Volgende lade
           </button>
           {fouten > 0 && (

@@ -1587,6 +1587,47 @@ h2.sectie-kop {
   object-fit: contain;
   display: block;
 }
+/* live tellen: het aantal groot over het camerabeeld */
+.live-teller {
+  position: absolute;
+  left: var(--r-2);
+  bottom: var(--r-2);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--grafiet-vol);
+  color: var(--op-grafiet);
+  font-size: var(--t-16);
+}
+.live-teller strong {
+  font-size: var(--t-28);
+  line-height: 1;
+}
+.live-teller.bezig::before {
+  content: '';
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: live-puls 0.9s ease-in-out infinite alternate;
+}
+.live-opnieuw {
+  font-size: var(--t-13);
+  opacity: 0.75;
+}
+@keyframes live-puls {
+  from {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-teller.bezig::before {
+    animation: none;
+  }
+}
 .cam-fout {
   position: absolute;
   inset: 0;
@@ -2374,6 +2415,20 @@ h2.sectie-kop {
 }
 .lade-regel-wacht .lade-regel-stand {
   opacity: 0.6;
+}
+.lade-analyse p.lade-te-tellen {
+  margin: 0 0 var(--r-2);
+  color: var(--op-grafiet);
+  font-weight: 600;
+}
+.lade-tellen {
+  margin: 0 var(--rand) var(--r-3);
+  padding: var(--r-3);
+  border: 1px solid var(--lijn);
+  border-radius: 12px;
+}
+.lade-tellen p {
+  margin: 0 0 var(--r-2);
 }
 .lade-regel-tht {
   flex-basis: 100%;

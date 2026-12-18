@@ -92,6 +92,53 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   }
 }
 
+/** Uitkomst van één live telling (camera aan): nog niets opgeslagen. */
+export interface LiveTelling {
+  beeld: Blob;
+  antwoord: StripsAntwoord;
+  uitslag: StripsUitslag;
+}
+
+/**
+ * Live tellen: één videobeeld naar de AI, zonder iets op te slaan. Het resultaat wordt pas bewaard
+ * (foto + aantal van de AI) als de gebruiker het aantal opslaat, met `legLiveTellingVast`.
+ */
+export async function telStripsLive(
+  bron: ImageBitmap,
+  context?: StripsContext,
+): Promise<{ ok: true; telling: LiveTelling } | { ok: false; fout: string; limiet: boolean }> {
+  const beeld = await verkleind(bron, STRIPS_MAX, 0.85);
+  try {
+    const r = await vraagAnalyse('strips', beeld, context);
+    if (!r.ok) return { ok: false, fout: r.fout, limiet: r.code === 'limiet' || r.code === 'api_limiet' };
+    const antwoord = r.antwoord as StripsAntwoord;
+    return { ok: true, telling: { beeld, antwoord, uitslag: beoordeelStrips(antwoord, getInstellingen().drempel, context?.verpakking) } };
+  } catch (e) {
+    // limiet of storing: even wachten voor de volgende poging
+    if (e instanceof TijdelijkeFout) return { ok: false, fout: e.message, limiet: true };
+    throw e;
+  }
+}
+
+/** Live telling bewaren bij het doosje: de foto (als foto's bewaren aan staat) en het aantal van de AI. */
+export async function legLiveTellingVast(d: Doos, t: LiveTelling): Promise<void> {
+  if (getInstellingen().fotosBewaren) {
+    const foto: Foto = {
+      id: uid(),
+      tellingId: d.tellingId,
+      vakId: d.vakId,
+      gemaakt: Date.now(),
+      soort: 'strips',
+      blob: t.beeld,
+      aiStatus: 'klaar',
+      analyse: t.antwoord,
+    };
+    if (await bewaarFoto(await getDb(), foto))
+      await updateDoosVeld(d.id, (x) => ({ fotoIds: [...new Set([...(x.fotoIds ?? []), foto.id])] }));
+  }
+  await updateDoosVeld(d.id, (x) => telPatch(x, t.uitslag) ?? {});
+}
+
 function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos | undefined> {
   return wijzigDoos(id, (d) => ({ ...d, ...f(d) }), { controleerAfgerond: true });
 }

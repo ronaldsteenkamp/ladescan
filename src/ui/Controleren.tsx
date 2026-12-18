@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, Image, Trash2 } from 'lucide-preact';
 import { aiStaat } from '../lib/ai';
 import { dozenInTelling, vakken, verwijderDoos } from '../lib/counting';
@@ -32,12 +32,27 @@ export function ControlerenScherm() {
   const [open, setOpen] = useState<string>();
   const [toonGeteld, setToonGeteld] = useState(false);
   const [foto, setFoto] = useState<{ foto: Foto; doos: Doos }>();
+  // Na "Lade klaar" → "Nu tellen": alleen de aangebroken doosjes uit de vakken van die lade (#/controleren?tellen=vak1,vak2)
+  const [ladeVakken, setLadeVakken] = useState(() => {
+    const v = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tellen');
+    return v ? new Set(v.split(',').filter(Boolean)) : undefined;
+  });
+  const [ladeGestart, setLadeGestart] = useState(false);
   const l = telLijst(dozen);
+  const inLade = (d: Doos) => !ladeVakken || ladeVakken.has(d.vakId);
 
   const product = (d: Doos) => (d.gtin ? producten.get(d.gtin) : undefined);
   const naam = (d: Doos) => product(d)?.naam ?? d.gelezen?.naam ?? (d.gtin ? `Onbekend (GTIN ${d.gtin})` : 'Onbekend product');
   const vakNaam = (d: Doos) => vk.find((v) => v.id === d.vakId)?.naam ?? '';
-  const volgorde = [...l.teTellen, ...l.twijfel];
+  const volgorde = [...l.teTellen, ...l.twijfel].filter(inLade);
+  const ladeNaam = ladeVakken && vk.find((v) => ladeVakken.has(v.id))?.naam.match(/^Lade\s+(.+?)\s+[–-]\s+vak/i)?.[1];
+
+  // meteen het eerste doosje van de lade openen
+  useEffect(() => {
+    if (!ladeVakken || ladeGestart || !volgorde.length) return;
+    setLadeGestart(true);
+    setOpen(volgorde[0].id);
+  }, [volgorde.length]);
   const openDoos = dozen.find((d) => d.id === open);
   const twijfel = dozen.filter((d) => d.status === 'twijfel' && !moetOmdraaien(d));
   const zonderCode = dozen.filter(moetOmdraaien);
@@ -120,6 +135,25 @@ export function ControlerenScherm() {
     <div class={`page ${volgorde.length ? 'met-actiebalk' : ''}`}>
       <Kop titel="Waarschuwingen" meta={meta || `${dozen.length} doosjes, niets open`} />
 
+      {ladeVakken && (
+        <div class="lade-tellen" role="status">
+          <p>
+            <strong>{ladeNaam ? `Lade ${ladeNaam}` : 'Deze lade'}: </strong>
+            {volgorde.length
+              ? `${volgorde.length} aangebroken ${volgorde.length === 1 ? 'doosje' : 'doosjes'} nog tellen.`
+              : 'alle aangebroken doosjes zijn geteld.'}
+          </p>
+          <div class="knoppen">
+            <a class={volgorde.length ? 'knop-tweede' : 'knop'} href="#/scan?volgende=lade">
+              Volgende lade
+            </a>
+            <a class="knop-tekst" href="#/controleren" onClick={() => setLadeVakken(undefined)}>
+              Alles tonen
+            </a>
+          </div>
+        </div>
+      )}
+
       {niets && <Leeg>Niets te controleren. Aangebroken doosjes, twijfel en doosjes zonder code verschijnen hier vanzelf.</Leeg>}
 
       {volgorde.length > 0 && (
@@ -136,7 +170,7 @@ export function ControlerenScherm() {
           }
         >
           <ul class="lijst">
-            {l.teTellen.map((d) => (
+            {l.teTellen.filter(inLade).map((d) => (
               <li key={d.id}>
                 <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                   <span class="lijst-hoofd">
@@ -153,7 +187,7 @@ export function ControlerenScherm() {
                 </button>
               </li>
             ))}
-            {l.twijfel.map((d) => (
+            {l.twijfel.filter(inLade).map((d) => (
               <li key={d.id}>
                 <button type="button" class="lijst-rij" onClick={() => setOpen(d.id)}>
                   <span class="lijst-hoofd">

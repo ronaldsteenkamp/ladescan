@@ -98,7 +98,8 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 1. Open **Scannen**. De app vraagt eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
 2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
 3. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's). Nu analyseert de app alle foto's van de lade in één keer: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Per vak zie je hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen.
-4. Tik op **Volgende lade**. De app vraagt om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
+4. Zitten er aangebroken doosjes in de lade, dan staat er "… aangebroken doosjes nog tellen". Tik op **Nu tellen**: de app opent die doosjes één voor één (zie [Aangebroken doosjes](#4-aangebroken-doosjes)) en daarna tik je op **Volgende lade**.
+5. Tik op **Volgende lade**. De app vraagt om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
@@ -118,9 +119,14 @@ Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeg
 Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Waarschuwingen**.
 
 1. Open **Waarschuwingen**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
-2. Tik op een aangebroken doosje. Leg de strips uit dat doosje plat neer en tik op **Foto maken**.
-3. De AI telt de tabletten. Klopt het niet? Pas het aan met **−** en **+**. Tik op **Aantal opslaan**.
-4. Zonder AI-hulp vul je het aantal met de hand in.
+2. Tik op een aangebroken doosje. Haal de strips uit het doosje en leg ze plat neer, kuipjes naar boven.
+3. **Live tellen** staat aan: houd de telefoon even stil boven de strips. Het aantal tabletten verschijnt groot in beeld. Leg je een strip anders of komt er een bij, dan telt de app na een paar seconden opnieuw. Liever één foto? Zet **Live tellen** uit en tik op **Foto maken**.
+4. Klopt het aantal niet? Pas het aan met **−** en **+** (dan telt live tellen er niet meer overheen). Tik op **Aantal opslaan**.
+5. Zonder AI-hulp vul je het aantal met de hand in.
+
+Tellen in het doosje zelf (zonder de strips eruit te halen) kan niet: de AI ziet de tabletten dan niet betrouwbaar.
+
+Kwam je hier via **Nu tellen** na een lade? Dan zie je alleen de doosjes van die lade, en bovenaan staat **Volgende lade** om verder te scannen.
 
 <img src="afbeeldingen/06-controleren-lijst.png" alt="Waarschuwingen: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
 

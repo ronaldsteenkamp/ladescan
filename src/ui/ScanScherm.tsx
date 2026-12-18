@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { nieuwVak, registreerScan, verplaatsDoos, verwijderDoos, verwijderVak, voegEanToe } from '../lib/counting';
+import { dozenInVak, nieuwVak, registreerScan, verplaatsDoos, verwijderDoos, verwijderVak, voegEanToe } from '../lib/counting';
 import { leesVakNaam, volgendVakInLade } from '../lib/lade';
 import { getDb, onDataChanged } from '../lib/db';
 import { termijnTekst, vervalStatus } from '../lib/expiry';
@@ -91,6 +91,14 @@ export function ScanScherm() {
   const [ladeFotoAantal, setLadeFotoAantal] = useState(0);
   const [ladeFotoBezig, setLadeFotoBezig] = useState(false);
   const [ladeAnalyse, setLadeAnalyse] = useState<LadeRegel[]>();
+  /** aangebroken doosjes in de net geanalyseerde lade die nog geteld moeten worden */
+  const [ladeTeTellen, setLadeTeTellen] = useState(0);
+  // terug uit "Nu tellen" met "Volgende lade": meteen de voorkant van de volgende lade
+  useEffect(() => {
+    if (!location.hash.includes('volgende=lade')) return;
+    history.replaceState(null, '', '#/scan');
+    setLabelModus(true);
+  }, []);
   // vakfoto's die nog op "Lade klaar" wachten, ook van vóór het sluiten van de app
   useEffect(() => {
     if (!tellingId) return setLadeFotoAantal(0);
@@ -635,6 +643,7 @@ export function ScanScherm() {
       setLadeAnalyse(lijst);
     };
     setLadeAnalyse(lijst);
+    setLadeTeTellen(0);
     for (let i = 0; i < lijst.length; i++) {
       const r = lijst[i];
       if (r.stand === 'klaar' || !r.blob) continue;
@@ -664,6 +673,12 @@ export function ScanScherm() {
       }
     }
     if (tid) setLadeFotoAantal((await ladeFotosVan(tid)).length);
+    try {
+      const dozen = (await Promise.all(lijst.map((r) => dozenInVak(r.vakId)))).flat();
+      setLadeTeTellen(dozen.filter((d) => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel').length);
+    } catch (e) {
+      meldFout('het nalopen van aangebroken doosjes', e);
+    }
     signaal(
       lijst.some((x) => x.verlopen)
         ? 'verlopen'
@@ -755,6 +770,12 @@ export function ScanScherm() {
         {ladeAnalyse && (
           <LadeAnalyse
             regels={ladeAnalyse}
+            teTellen={ladeTeTellen}
+            onTellen={() => {
+              const ids = ladeAnalyse.map((r) => r.vakId).join(',');
+              setLadeAnalyse(undefined);
+              location.hash = `#/controleren?tellen=${ids}`;
+            }}
             onOpnieuw={() => void analyseerLade(ladeAnalyse)}
             onVolgendeLade={() => {
               setLadeAnalyse(undefined);

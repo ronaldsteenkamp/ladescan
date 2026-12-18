@@ -73,7 +73,7 @@ const SCHERMNAAM: Record<Scherm, string> = {
 };
 
 function uitHash(): Scherm {
-  const h = location.hash.replace('#/', '');
+  const h = location.hash.replace('#/', '').split('?')[0];
   if (OUD[h]) return OUD[h];
   return (SCHERMEN as string[]).includes(h) ? (h as Scherm) : 'scan';
 }

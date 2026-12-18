@@ -10,7 +10,7 @@ vi.mock('./ai', async (orig) => ({
 }));
 vi.mock('./beeld', async (orig) => ({ ...(await orig<typeof import('./beeld')>()), verkleind: async () => new Blob(['jpeg']) }));
 
-const { nietTeTellen, opnieuwTellen, telStrips, zetAantal } = await import('./stripsfoto');
+const { legLiveTellingVast, nietTeTellen, opnieuwTellen, telStrips, telStripsLive, zetAantal } = await import('./stripsfoto');
 const { TijdelijkeFout } = await import('./ai');
 const { getDb, resetDbForTests } = await import('./db');
 const { nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout } = await import('./counting');
@@ -100,5 +100,33 @@ describe('strips tellen', () => {
     expect((await (await getDb()).get('dozen', d.id))?.telStatus).toBe('wachtrij');
     await rondTellingAf(d.tellingId);
     await expect(zetAantal(d.id, 3)).rejects.toBeInstanceOf(TellingAfgerondFout);
+  });
+});
+
+describe('live tellen', () => {
+  const antwoord = { strips: [{ totaal_kuipjes: 10, gevuld: 7 }], los: 0, totaal_gevuld: 7, zekerheid: 0.95, opmerking: '' };
+
+  it('telt zonder iets op te slaan; pas bij vastleggen komen foto en aantal bij het doosje', async () => {
+    const d = await doos();
+    vraag.mockResolvedValue({ ok: true, taak: 'strips', model: 'm', pogingen: 1, antwoord });
+    const r = await telStripsLive(bron, { verpakking: 30 });
+    expect(r.ok && r.telling.uitslag.aantal).toBe(7);
+    const db = await getDb();
+    expect(await db.count('fotos')).toBe(0);
+    expect((await db.get('dozen', d.id))?.aantal).toBeUndefined();
+
+    if (!r.ok) throw new Error('verwacht ok');
+    await legLiveTellingVast(d, r.telling);
+    await zetAantal(d.id, 6);
+    const na = await db.get('dozen', d.id);
+    expect(na).toMatchObject({ aantal: 6, aantalAi: 7, telStatus: 'geteld' });
+    expect(na?.fotoIds).toHaveLength(1);
+    expect(await db.count('training')).toBe(1); // AI zat ernaast: de live foto wordt een trainingsvoorbeeld
+  });
+
+  it('limiet of storing: geen fout maar een melding om even te wachten', async () => {
+    vraag.mockRejectedValue(new TijdelijkeFout('Te veel verzoeken'));
+    const r = await telStripsLive(bron);
+    expect(r).toMatchObject({ ok: false, limiet: true });
   });
 });

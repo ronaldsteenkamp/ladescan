@@ -1,6 +1,7 @@
 /**
  * Werkwijze per lade: eerst een foto van de ladevoorkant (de letters worden de ladenaam), dan per vak één foto
- * (de app gaat vanzelf door naar het volgende vak). "Lade klaar" analyseert alle vakfoto's van de lade in één keer.
+ * (de app gaat vanzelf door naar het volgende vak). "Lade klaar" analyseert alle vakfoto's van de lade in één keer;
+ * daarna tel je de aangebroken doosjes van die lade live met de camera.
  */
 import { expect, test } from '@playwright/test';
 import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
@@ -59,9 +60,19 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   expect(verzoeken.filter((v) => v === 'vak').length).toBeGreaterThanOrEqual(1);
   await expect(vakNaam).toHaveText('Lade A–C – vak 2');
 
-  // 5. Volgende lade → foto van de voorkant (annuleren kan, want er is een vak)
-  await analyse.getByRole('button', { name: 'Volgende lade' }).click();
-  await expect(page.locator('.label-modus')).toBeVisible();
+  // 5. Aangebroken doosjes van deze lade meteen tellen, live: de camera telt zodra het beeld stil is
+  await expect(analyse).toContainText('1 aangebroken doosje nog tellen');
+  await analyse.getByRole('button', { name: 'Nu tellen' }).click();
+  await expect(page).toHaveURL(/#\/controleren\?tellen=/);
+  await zetCamerabeeld(page, 'strips');
+  await expect(page.locator('.live-teller')).toContainText('7', { timeout: 30_000 });
+  await expect(page.locator('#tel-aantal')).toHaveValue('7');
+  await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
+  await expect(page.locator('.lade-tellen')).toContainText('alle aangebroken doosjes zijn geteld');
+
+  // 6. Volgende lade → terug naar scannen met de foto van de voorkant (annuleren kan, want er is een vak)
+  await page.locator('.lade-tellen').getByRole('link', { name: 'Volgende lade' }).click();
+  await expect(page.locator('.label-modus')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Annuleren' }).click();
   await expect(page.locator('.label-modus')).toHaveCount(0);
   await expect(vakNaam).toHaveText('Lade A–C – vak 2');
