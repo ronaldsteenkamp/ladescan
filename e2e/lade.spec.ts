@@ -54,6 +54,9 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
+  // ook als de achtergrondanalyse van vak 2 al klaar is (zoals in WebKit), ruimt Lade klaar het lege vak 3 op
+  await expect.poll(() => verzoeken.filter((v) => v === 'vak').length, { timeout: 30_000 }).toBe(2);
+  await page.waitForTimeout(500);
 
   // 5. Lade klaar → overzicht van de hele lade; het lege vak 3 verdwijnt weer, niets meer te tellen
   await page.getByRole('button', { name: /^Lade klaar/ }).click();

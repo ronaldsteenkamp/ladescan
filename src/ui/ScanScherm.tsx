@@ -631,32 +631,32 @@ export function ScanScherm() {
       meldFout('het ophalen van de vakfoto’s', e);
       return;
     }
-    // Het vak waar de app na de laatste foto naartoe ging, is nog leeg: weer weghalen
-    // (in de database kijken: de gegevens op het scherm kunnen vlak na de vakwissel nog van het vorige vak zijn)
-    const hier = getInstellingen().actiefVakId;
-    if (hier && fotos.length && !fotos.some((f) => f.vakId === hier)) {
-      try {
-        const db = await getDb();
-        const leeg = (await db.countFromIndex('dozen', 'vak', hier)) === 0 && (await db.countFromIndex('fotos', 'vak', hier)) === 0;
-        if (leeg) {
-          await verwijderVak(hier);
-          setInstellingen({ actiefVakId: fotos[fotos.length - 1].vakId });
-        }
-      } catch (e) {
-        meldFout('het opruimen van het lege vak', e);
-      }
-    }
-    if (!fotos.length && ![...ladeUitslagen.values()].some((u) => leesVakNaam(u.naam)?.lade === ladeInfo?.lade)) {
-      setFotoMelding(undefined);
-      setLabelModus(true);
-      return;
-    }
     // vakken die al op de achtergrond zijn geanalyseerd, plus de foto's die nog wachten
     const wachtend = new Set(fotos.map((f) => f.vakId));
     const lade = ladeInfo?.lade;
     const eerder = [...ladeUitslagen.values()].filter((u) => !wachtend.has(u.vakId) && (!lade || leesVakNaam(u.naam)?.lade === lade));
     const regels: LadeRegel[] = [...eerder, ...fotos.map((f) => ({ vakId: f.vakId, naam: f.naam, blob: f.blob, stand: 'wacht' as const }))];
     regels.sort((a, b) => (leesVakNaam(a.naam)?.nr ?? 0) - (leesVakNaam(b.naam)?.nr ?? 0));
+    if (!regels.length) {
+      setFotoMelding(undefined);
+      setLabelModus(true);
+      return;
+    }
+    // Het vak waar de app na de laatste foto naartoe ging, is nog leeg: weer weghalen
+    // (in de database kijken: de gegevens op het scherm kunnen vlak na de vakwissel nog van het vorige vak zijn)
+    const hier = getInstellingen().actiefVakId;
+    if (hier && !regels.some((r) => r.vakId === hier)) {
+      try {
+        const db = await getDb();
+        const leeg = (await db.countFromIndex('dozen', 'vak', hier)) === 0 && (await db.countFromIndex('fotos', 'vak', hier)) === 0;
+        if (leeg) {
+          await verwijderVak(hier);
+          setInstellingen({ actiefVakId: regels[regels.length - 1].vakId });
+        }
+      } catch (e) {
+        meldFout('het opruimen van het lege vak', e);
+      }
+    }
     await analyseerLade(regels);
   }
 
