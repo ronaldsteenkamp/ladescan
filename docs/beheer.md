@@ -12,13 +12,13 @@ Voor wie Ladescan beheert: de Worker, tokens, het AI-model, kosten en nieuwe ver
 
 ## Worker opzetten (eenmalig)
 
-Benodigd: een Cloudflare-account en een API-sleutel van Anthropic (console.anthropic.com).
+Benodigd: een Cloudflare-account. Een API-sleutel van Anthropic (console.anthropic.com) is optioneel: zonder sleutel gebruikt de Worker het gratis **Cloudflare Workers AI** (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)).
 
 ```bash
 cd worker
 npm install
 npx wrangler login
-npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put ANTHROPIC_API_KEY   # optioneel: zonder sleutel gratis Workers AI
 npx wrangler secret put TOEGANGSTOKEN
 npx wrangler secret put BEHEERTOKEN   # optioneel: wachtwoord voor het gedeelde assortiment
 npm run deploy
@@ -33,7 +33,9 @@ Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
 
 | Variabele | Betekenis |
 | --- | --- |
+| `AANBIEDER` | `auto` (standaard): Claude als `ANTHROPIC_API_KEY` is gezet, anders Workers AI; of `claude` / `workers-ai` |
 | `MODEL` | Claude-model, standaard `claude-sonnet-5-5` |
+| `WORKERS_AI_MODEL` | beeldmodel van Workers AI, standaard `@cf/meta/llama-4-scout-17b-16e-instruct` |
 | `EFFORT` | leeg = standaard van het model, of `low` / `medium` / `high` / `xhigh` / `max` |
 | `FALLBACK` | `default`: bij een weigering of overbelasting automatisch een ander model; `uit`: niet |
 | `TOEGESTANE_HERKOMST` | komma-gescheiden lijst met adressen die de Worker vanuit de browser mogen aanroepen |
@@ -102,6 +104,15 @@ curl -X DELETE -H "Authorization: Bearer <wachtwoord>" https://<worker>/assortim
 
 Het assortiment bevat Z-Index-gegevens. Controleer of jullie Z-Index-licentie delen binnen de apotheek op deze manier toestaat.
 
+## Gratis AI (Cloudflare Workers AI)
+
+Zonder `ANTHROPIC_API_KEY` analyseert de Worker met **Workers AI** van Cloudflare, via de `[ai]`-binding in `wrangler.toml`. Er is geen sleutel of betaalgegeven voor nodig.
+
+- **Gratis tot 10.000 neurons per dag.** Een vakfoto kost ongeveer 70–160 neurons, een stripfoto minder: genoeg voor zo'n 60–100 vakfoto's per dag. Is de daglimiet op, dan meldt de app *limiet bereikt* en blijven de vakfoto's bewaard; de volgende dag (00:00 UTC) werkt het weer.
+- **Nauwkeurigheid:** het open model (Llama 4 Scout) leest namen, sterkte en verpakking goed, maar ziet elastiekjes en kleine doosjes minder betrouwbaar dan Claude en geeft vaak een te hoge zekerheid. Controleer de eerste lades dus extra.
+- **Terug naar Claude:** `npx wrangler secret put ANTHROPIC_API_KEY` en deployen. Met `AANBIEDER = "workers-ai"` blijft de Worker Workers AI gebruiken, ook met een sleutel.
+- **Verbruik:** dash.cloudflare.com → AI → Workers AI.
+
 ## Ander AI-model kiezen
 
 1. Pas `MODEL` (en eventueel `EFFORT`) aan in `worker/wrangler.toml`.
@@ -114,6 +125,7 @@ De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.
 
 - **Anthropic:** console.anthropic.com → *Usage* en *Cost*. Stel daar een maandlimiet (*spend limit*) en een e-mailwaarschuwing in.
 - Elke vakfoto of stripfoto is één verzoek; een ongeldig antwoord kost hooguit één extra poging. Het antwoord van de Worker bevat het tokengebruik (`gebruik`).
+- **Workers AI:** gratis tot de daglimiet (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)); daarboven alleen kosten op het betaalde Workers-plan.
 - **Cloudflare:** dash.cloudflare.com → Workers → *ladescan* → *Metrics*. Het gratis plan is ruim voldoende voor één apotheek.
 - Het aantal verzoeken is begrensd (`[[ratelimits]]` in `wrangler.toml`). Verlaag die grens als de kosten oplopen.
 - Een kleiner of goedkoper model (`MODEL`) of een lagere `EFFORT` verlaagt de kosten. Test eerst of de herkenning goed genoeg blijft.

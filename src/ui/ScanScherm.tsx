@@ -22,6 +22,7 @@ import {
   EanVraagKaart,
   LabelModus,
   AiUitVraag,
+  ElastiekKaart,
   LadeAnalyse,
   OmdraaiKaart,
   ScanInfo,
@@ -51,6 +52,13 @@ import { moetOmdraaien } from '../lib/vakanalyse';
 const ZICHTBAAR_MS = 450;
 type RandSoort = 'ok' | 'binnenkort' | 'verlopen';
 let bannerNr = 0;
+
+/**
+ * Vakfoto's worden direct na het maken op de achtergrond geanalyseerd, één tegelijk. De uitkomsten blijven bewaard
+ * zolang de app open is (ook als je even naar Waarschuwingen gaat om te tellen), voor het overzicht bij "Lade klaar".
+ */
+const ladeUitslagen = new Map<string, LadeRegel>();
+let achtergrond: Promise<void> = Promise.resolve();
 
 export function ScanScherm() {
   const inst = useInstellingen();
@@ -96,6 +104,8 @@ export function ScanScherm() {
   const [ladeTeTellen, setLadeTeTellen] = useState(0);
   /** "Lade klaar" zonder toegangscode: vragen of de analyse eerst aan moet */
   const [aiVraag, setAiVraag] = useState(false);
+  /** de achtergrondanalyse zag een elastiekje: meteen aanbieden om het losse aantal te tellen */
+  const [teTellen, setTeTellen] = useState<{ vakId: string; vakNaam: string; namen: string[] }>();
   // terug uit "Nu tellen" met "Volgende lade": meteen de voorkant van de volgende lade
   useEffect(() => {
     if (!location.hash.includes('volgende=lade')) return;
@@ -588,6 +598,8 @@ export function ScanScherm() {
       // in de database, zodat de foto er nog is als de app sluit voor "Lade klaar"
       await bewaarLadeFoto({ vakId: vid, tellingId: tid, naam: vak.naam, blob });
       setLadeFotoAantal((await ladeFotosVan(tid)).length);
+      // meteen analyseren (niet wachten op "Lade klaar"), zodat een elastiekje direct opvalt
+      if (aiStaat() === 'aan') analyseerOpAchtergrond(vid, vak.naam, blob);
       signaal('nieuw');
       flitsRand('ok');
       const v = volgendVakInLade(vakLijst, vak);
@@ -634,17 +646,72 @@ export function ScanScherm() {
         meldFout('het opruimen van het lege vak', e);
       }
     }
-    if (!fotos.length) {
+    if (!fotos.length && ![...ladeUitslagen.values()].some((u) => leesVakNaam(u.naam)?.lade === ladeInfo?.lade)) {
       setFotoMelding(undefined);
       setLabelModus(true);
       return;
     }
-    await analyseerLade(fotos.map((f) => ({ vakId: f.vakId, naam: f.naam, blob: f.blob, stand: 'wacht' })));
+    // vakken die al op de achtergrond zijn geanalyseerd, plus de foto's die nog wachten
+    const wachtend = new Set(fotos.map((f) => f.vakId));
+    const lade = ladeInfo?.lade;
+    const eerder = [...ladeUitslagen.values()].filter((u) => !wachtend.has(u.vakId) && (!lade || leesVakNaam(u.naam)?.lade === lade));
+    const regels: LadeRegel[] = [...eerder, ...fotos.map((f) => ({ vakId: f.vakId, naam: f.naam, blob: f.blob, stand: 'wacht' as const }))];
+    regels.sort((a, b) => (leesVakNaam(a.naam)?.nr ?? 0) - (leesVakNaam(b.naam)?.nr ?? 0));
+    await analyseerLade(regels);
+  }
+
+  /** Eén vakfoto analyseren; geeft de regel voor het lade-overzicht. Gelukt: de wachtende foto is weg. */
+  async function analyseerEen(r: LadeRegel): Promise<LadeRegel> {
+    const tid = getInstellingen().actieveTellingId;
+    const scanner = camRef.current.scanner;
+    try {
+      if (!tid || !scanner || !r.blob) throw new Error('De camera is niet klaar.');
+      const bm = await createImageBitmap(r.blob);
+      const res = await analyseerVakfoto(bm, scanner, { tellingId: tid, vakId: r.vakId });
+      const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
+      const verval = res.codes.map((c) => {
+        const p = parseCode(c.text);
+        return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
+      });
+      // De AI gaf een fout (bijv. geen API-sleutel in de Worker): foto bewaren voor "Opnieuw proberen".
+      // De codes in de foto zijn al geteld; opnieuw proberen telt ze niet dubbel.
+      if (res.aiStatus === 'fout') return { ...r, stand: 'fout', aantal: res.codes.length, melding: res.melding };
+      await verwijderLadeFoto(r.vakId);
+      return {
+        ...r,
+        stand: 'klaar',
+        blob: undefined,
+        aantal: res.codes.length + res.zonderCode.length,
+        verlopen: verval.filter((v) => v === 'verlopen').length,
+        binnenkort: verval.filter((v) => v === 'binnenkort').length,
+        melding: res.melding,
+      };
+    } catch (e) {
+      logRegel('fout', `lade-analyse ${r.naam}: ${foutTekst(e)}`);
+      return { ...r, stand: 'fout', melding: 'Analyse lukt nu niet. Probeer het opnieuw.' };
+    }
+  }
+
+  /** Direct na de foto: dit vak op de achtergrond analyseren. Elastiekje gezien → meteen aanbieden om te tellen. */
+  function analyseerOpAchtergrond(vakId: string, naam: string, blob: Blob) {
+    achtergrond = achtergrond.then(async () => {
+      const r = await analyseerEen({ vakId, naam, blob, stand: 'wacht' });
+      ladeUitslagen.set(vakId, r);
+      const tid = getInstellingen().actieveTellingId;
+      if (tid) setLadeFotoAantal((await ladeFotosVan(tid)).length);
+      if (r.stand !== 'klaar') return;
+      if (r.verlopen) signaal('verlopen');
+      const open = (await dozenInVak(vakId)).filter((d) => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel');
+      if (!open.length) return;
+      const namen = await Promise.all(
+        open.map(async (d) => (d.gtin ? (await product(d.gtin)).naam : (d.gelezen?.naam ?? 'Onbekend doosje'))),
+      );
+      signaal('vraag');
+      setTeTellen({ vakId, vakNaam: naam, namen });
+    });
   }
 
   async function analyseerLade(regels: LadeRegel[]) {
-    const tid = getInstellingen().actieveTellingId;
-    const scanner = camRef.current.scanner;
     let lijst = regels.map((r) => (r.stand === 'klaar' ? r : { ...r, stand: 'wacht' as const, melding: undefined }));
     const zet = (i: number, r: Partial<LadeRegel>) => {
       lijst = lijst.map((x, j) => (j === i ? { ...x, ...r } : x));
@@ -652,40 +719,21 @@ export function ScanScherm() {
     };
     setLadeAnalyse(lijst);
     setLadeTeTellen(0);
+    // eerst de analyses die al op de achtergrond liepen afmaken
+    await achtergrond;
+    for (let i = 0; i < lijst.length; i++) {
+      const al = ladeUitslagen.get(lijst[i].vakId);
+      if (al?.stand === 'klaar') zet(i, al);
+    }
     for (let i = 0; i < lijst.length; i++) {
       const r = lijst[i];
       if (r.stand === 'klaar' || !r.blob) continue;
       zet(i, { stand: 'bezig' });
-      try {
-        if (!tid || !scanner) throw new Error('De camera is niet klaar.');
-        const bm = await createImageBitmap(r.blob);
-        const res = await analyseerVakfoto(bm, scanner, { tellingId: tid, vakId: r.vakId });
-        const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
-        const verval = res.codes.map((c) => {
-          const p = parseCode(c.text);
-          return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
-        });
-        // De AI gaf een fout (bijv. geen API-sleutel in de Worker): foto bewaren voor "Opnieuw proberen".
-        // De codes in de foto zijn al geteld; opnieuw proberen telt ze niet dubbel.
-        if (res.aiStatus === 'fout') {
-          zet(i, { stand: 'fout', aantal: res.codes.length, melding: res.melding });
-          continue;
-        }
-        // geanalyseerd: de foto hoeft niet meer te wachten
-        await verwijderLadeFoto(r.vakId);
-        zet(i, {
-          stand: 'klaar',
-          blob: undefined,
-          aantal: res.codes.length + res.zonderCode.length,
-          verlopen: verval.filter((v) => v === 'verlopen').length,
-          binnenkort: verval.filter((v) => v === 'binnenkort').length,
-          melding: res.melding,
-        });
-      } catch (e) {
-        logRegel('fout', `lade-analyse ${r.naam}: ${foutTekst(e)}`);
-        zet(i, { stand: 'fout', melding: 'Analyse lukt nu niet. Probeer het opnieuw.' });
-      }
+      const u = await analyseerEen(r);
+      ladeUitslagen.set(r.vakId, u);
+      zet(i, u);
     }
+    const tid = getInstellingen().actieveTellingId;
     if (tid) setLadeFotoAantal((await ladeFotosVan(tid)).length);
     try {
       const dozen = (await Promise.all(lijst.map((r) => dozenInVak(r.vakId)))).flat();
@@ -798,11 +846,13 @@ export function ScanScherm() {
             teTellen={ladeTeTellen}
             onTellen={() => {
               const ids = ladeAnalyse.map((r) => r.vakId).join(',');
+              for (const r of ladeAnalyse) if (r.stand === 'klaar') ladeUitslagen.delete(r.vakId);
               setLadeAnalyse(undefined);
               location.hash = `#/controleren?tellen=${ids}`;
             }}
             onOpnieuw={() => void analyseerLade(ladeAnalyse)}
             onVolgendeLade={() => {
+              for (const r of ladeAnalyse) if (r.stand === 'klaar') ladeUitslagen.delete(r.vakId);
               setLadeAnalyse(undefined);
               setFotoMelding(undefined);
               setLabelModus(true);
@@ -812,7 +862,18 @@ export function ScanScherm() {
         )}
         {/* tijdens de lademodus geen scanbediening eronder: die ligt toch niet aan te tikken onder de sluier */}
         <div class="scan-onder" hidden={labelModus || !!ladeAnalyse || aiVraag}>
-          {eanVraag ? (
+          {teTellen && !eanVraag ? (
+            <ElastiekKaart
+              vakNaam={teTellen.vakNaam}
+              namen={teTellen.namen}
+              onTellen={() => {
+                const id = teTellen.vakId;
+                setTeTellen(undefined);
+                location.hash = `#/controleren?tellen=${id}&terug=scan`;
+              }}
+              onLater={() => setTeTellen(undefined)}
+            />
+          ) : eanVraag ? (
             <EanVraagKaart vraag={eanVraag} onAntwoord={beantwoordEan} />
           ) : eerste ? (
             <ThtKaart

@@ -37,6 +37,8 @@ export function ControlerenScherm() {
     const v = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tellen');
     return v ? new Set(v.split(',').filter(Boolean)) : undefined;
   });
+  /** geopend vanaf de kaart na een vakfoto: na het tellen terug naar dezelfde lade */
+  const [terugScan] = useState(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('terug') === 'scan');
   const [ladeGestart, setLadeGestart] = useState(false);
   const l = telLijst(dozen);
   const inLade = (d: Doos) => !ladeVakken || ladeVakken.has(d.vakId);
@@ -53,6 +55,10 @@ export function ControlerenScherm() {
     setLadeGestart(true);
     setOpen(volgorde[0].id);
   }, [volgorde.length]);
+  // alles geteld en vanaf het scannen gekomen: meteen verder scannen in dezelfde lade
+  useEffect(() => {
+    if (terugScan && ladeGestart && !volgorde.length && !open) location.hash = '#/scan';
+  }, [volgorde.length, open]);
   const openDoos = dozen.find((d) => d.id === open);
   const twijfel = dozen.filter((d) => d.status === 'twijfel' && !moetOmdraaien(d));
   const zonderCode = dozen.filter(moetOmdraaien);
@@ -144,9 +150,15 @@ export function ControlerenScherm() {
               : 'alle aangebroken doosjes zijn geteld.'}
           </p>
           <div class="knoppen">
-            <a class={volgorde.length ? 'knop-tweede' : 'knop'} href="#/scan?volgende=lade">
-              Volgende lade
-            </a>
+            {terugScan ? (
+              <a class={volgorde.length ? 'knop-tweede' : 'knop'} href="#/scan">
+                Verder scannen
+              </a>
+            ) : (
+              <a class={volgorde.length ? 'knop-tweede' : 'knop'} href="#/scan?volgende=lade">
+                Volgende lade
+              </a>
+            )}
             <a class="knop-tekst" href="#/controleren" onClick={() => setLadeVakken(undefined)}>
               Alles tonen
             </a>

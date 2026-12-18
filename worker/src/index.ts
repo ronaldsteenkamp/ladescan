@@ -1,5 +1,7 @@
 /**
- * Ladescan-proxy: stuurt foto's van lades en strips door naar de Claude API.
+ * Ladescan-proxy: stuurt foto's van lades en strips door naar een AI-model.
+ * - Aanbieder (AANBIEDER): "claude" (Claude API, secret ANTHROPIC_API_KEY), "workers-ai" (gratis Cloudflare
+ *   Workers AI via de AI-binding) of "auto" (standaard): Claude als er een API-sleutel is, anders Workers AI.
  * - De API-sleutel staat alleen hier (secret ANTHROPIC_API_KEY), nooit in de app.
  * - Alleen verzoeken met het gedeelde toegangstoken (secret TOEGANGSTOKEN) worden doorgelaten.
  *   Bij het wisselen van token blijft het vorige (TOEGANGSTOKEN_VORIG) tijdelijk ook geldig.
@@ -11,6 +13,7 @@
  * - Antwoord als gestructureerde JSON, gecontroleerd; bij een ongeldig antwoord één keer opnieuw.
  */
 import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { controleer, SCHEMAS, type AnalyseAntwoord, type AnalyseVraag, type Context, type Taak } from '../../src/lib/aiSchema';
 import { BRONNEN, controleerUpload, haalOp, MAX_ASSORTIMENT_BYTES, plaats, wis, type KvOpslag } from './assortiment';
@@ -20,8 +23,20 @@ interface RateLimiter {
   limit(opts: { key: string }): Promise<{ success: boolean }>;
 }
 
+/** Cloudflare Workers AI-binding (zie [ai] in wrangler.toml) */
+export interface WorkersAi {
+  run(model: string, input: unknown): Promise<unknown>;
+}
+
 export interface Env {
-  ANTHROPIC_API_KEY: string;
+  /** leeg = geen Claude; met AANBIEDER "auto" valt de Worker dan terug op Workers AI */
+  ANTHROPIC_API_KEY?: string;
+  /** "auto" (standaard), "claude" of "workers-ai" */
+  AANBIEDER?: string;
+  /** Workers AI-binding (gratis tot een daglimiet) */
+  AI?: WorkersAi;
+  /** beeldmodel van Workers AI, standaard STANDAARD_WORKERS_AI_MODEL */
+  WORKERS_AI_MODEL?: string;
   TOEGANGSTOKEN: string;
   /** optioneel: het vorige token, tijdelijk nog geldig tijdens het wisselen (zie docs/beheer.md) */
   TOEGANGSTOKEN_VORIG?: string;
@@ -43,6 +58,8 @@ export interface Env {
 }
 
 export const STANDAARD_MODEL = 'claude-sonnet-5-5';
+/** getest 18-12-2026: leest naam, sterkte en verpakking van doosjes goed, ondersteunt een JSON-schema; ~70–160 neurons per foto */
+export const STANDAARD_WORKERS_AI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const MAX_BEELD_TEKENS = 10 * 1024 * 1024; // ~7,5 MB JPEG als base64
 /** hele verzoek (foto + context), in bytes */
 export const MAX_VERZOEK_BYTES = MAX_BEELD_TEKENS + 256 * 1024;
@@ -199,6 +216,86 @@ export const roepClaude: ModelAanroep = async (env, taak, beeld, context) => {
   };
 };
 
+/** Fout van Workers AI (bijv. de gratis daglimiet is op). */
+export class WorkersAiFout extends Error {
+  constructor(
+    message: string,
+    readonly limiet: boolean,
+  ) {
+    super(message);
+    this.name = 'WorkersAiFout';
+  }
+}
+
+/** JSON uit een modelantwoord: een object, of tekst met (eventueel tussen ```-blokken) een JSON-object. */
+export function leesJson(antwoord: unknown): unknown {
+  if (antwoord && typeof antwoord === 'object') return antwoord;
+  if (typeof antwoord !== 'string') throw new OngeldigAntwoord('Geen antwoord ontvangen');
+  const begin = antwoord.indexOf('{');
+  const eind = antwoord.lastIndexOf('}');
+  if (begin < 0 || eind <= begin) throw new OngeldigAntwoord('Geen JSON in het antwoord');
+  try {
+    return JSON.parse(antwoord.slice(begin, eind + 1));
+  } catch {
+    throw new OngeldigAntwoord('Geen geldige JSON ontvangen');
+  }
+}
+
+/** JSON-schema per taak voor Workers AI (zonder $schema-veld). */
+function jsonSchema(taak: Taak): Record<string, unknown> {
+  const s = z.toJSONSchema(SCHEMAS[taak]) as Record<string, unknown>;
+  delete s.$schema;
+  return s;
+}
+
+/** Gratis Cloudflare Workers AI met een open beeldmodel. Minder nauwkeurig dan Claude, maar zonder API-sleutel. */
+export const roepWorkersAi: ModelAanroep = async (env, taak, beeld, context) => {
+  if (!env.AI) throw new WorkersAiFout('Workers AI is niet gekoppeld aan de Worker', false);
+  const model = env.WORKERS_AI_MODEL?.trim() || STANDAARD_WORKERS_AI_MODEL;
+  let r: {
+    response?: unknown;
+    choices?: { message?: { content?: unknown } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  try {
+    r = (await env.AI.run(model, {
+      messages: [
+        { role: 'system', content: SYSTEEM },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${beeld}` } },
+            { type: 'text', text: maakPrompt(taak, context) },
+          ],
+        },
+      ],
+      response_format: { type: 'json_schema', json_schema: jsonSchema(taak) },
+      max_tokens: 4000,
+      temperature: 0.1,
+    })) as typeof r;
+  } catch (e) {
+    const tekst = String(e instanceof Error ? e.message : e);
+    // 4006: gratis daglimiet (neurons) op; 3040/429: te druk
+    const limiet = /4006|neuron|daily|limit|3040|429|capacity/i.test(tekst);
+    throw new WorkersAiFout(limiet ? 'Workers AI: daglimiet bereikt of te druk' : 'Workers AI-fout', limiet);
+  }
+  const inhoud = r.response ?? r.choices?.[0]?.message?.content;
+  return {
+    data: leesJson(inhoud),
+    model,
+    gebruik: r.usage ? { input_tokens: r.usage.prompt_tokens ?? 0, output_tokens: r.usage.completion_tokens ?? 0 } : undefined,
+  };
+};
+
+/** Welke aanbieder deze Worker gebruikt, of undefined als er geen AI beschikbaar is. */
+export function kiesAanbieder(env: Env): 'claude' | 'workers-ai' | undefined {
+  const keuze = (env.AANBIEDER ?? 'auto').trim().toLowerCase();
+  if (keuze === 'claude') return env.ANTHROPIC_API_KEY ? 'claude' : undefined;
+  if (keuze === 'workers-ai') return env.AI ? 'workers-ai' : undefined;
+  if (env.ANTHROPIC_API_KEY) return 'claude';
+  return env.AI ? 'workers-ai' : undefined;
+}
+
 /** Vraagt het model en controleert het antwoord; bij een ongeldig antwoord één keer opnieuw. */
 export async function analyseer(env: Env, vraag: AnalyseVraag, aanroep: ModelAanroep = roepClaude): Promise<AnalyseAntwoord> {
   let laatsteFout = '';
@@ -224,7 +321,7 @@ export async function analyseer(env: Env, vraag: AnalyseVraag, aanroep: ModelAan
 
 // ---- HTTP ------------------------------------------------------------------------------
 
-export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = roepClaude): Promise<Response> {
+export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep): Promise<Response> {
   const origin = req.headers.get('Origin');
   const cors = corsHeaders(env, origin);
   const lijst = herkomsten(env);
@@ -243,11 +340,11 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
   if (!(await tokenGeldig(env, token))) return json({ ok: false, fout: 'Ongeldig toegangstoken', code: 'token' }, 401, cors);
 
   if (route === 'GET') {
-    return json(
-      { ok: true, model: env.MODEL?.trim() || STANDAARD_MODEL, sleutel: !!env.ANTHROPIC_API_KEY, assortiment: !!env.ASSORTIMENT },
-      200,
-      cors,
-    );
+    const aanbieder = kiesAanbieder(env);
+    const model =
+      aanbieder === 'workers-ai' ? env.WORKERS_AI_MODEL?.trim() || STANDAARD_WORKERS_AI_MODEL : env.MODEL?.trim() || STANDAARD_MODEL;
+    // "sleutel": er is een AI om mee te analyseren (Claude-sleutel of Workers AI)
+    return json({ ok: true, model, aanbieder: aanbieder ?? null, sleutel: !!aanbieder, assortiment: !!env.ASSORTIMENT }, 200, cors);
   }
 
   const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
@@ -273,12 +370,20 @@ export async function verwerk(req: Request, env: Env, aanroep: ModelAanroep = ro
   if (vraag.beeld.length > MAX_BEELD_TEKENS) return json({ ok: false, fout: 'Foto is te groot', code: 'te_groot' }, 413, cors);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(vraag.beeld.slice(-64)))
     return json({ ok: false, fout: 'Foto is geen base64-JPEG', code: 'verzoek' }, 400, cors);
-  if (!env.ANTHROPIC_API_KEY) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
+  const aanbieder = kiesAanbieder(env);
+  const aanroep = aanroepTest ?? (aanbieder === 'claude' ? roepClaude : aanbieder === 'workers-ai' ? roepWorkersAi : undefined);
+  if (!aanroep) return json({ ok: false, fout: 'API-sleutel ontbreekt in de Worker', code: 'sleutel' }, 500, cors);
 
   try {
     const r = await analyseer(env, vraag, aanroep);
     return json(r, r.ok ? 200 : 422, cors);
   } catch (e) {
+    if (e instanceof WorkersAiFout) {
+      logFout(e.limiet ? 'workers_ai_limiet' : 'workers_ai', e);
+      return e.limiet
+        ? json({ ok: false, fout: e.message, code: 'api_limiet' }, 429, { ...cors, 'Retry-After': '60' })
+        : json({ ok: false, fout: e.message, code: 'api' }, 502, cors);
+    }
     if (e instanceof Anthropic.RateLimitError) {
       logFout('api_limiet', e);
       return json({ ok: false, fout: 'Claude API: limiet bereikt', code: 'api_limiet' }, 429, { ...cors, 'Retry-After': '60' });

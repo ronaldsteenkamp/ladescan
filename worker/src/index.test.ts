@@ -11,6 +11,10 @@ import {
   type Env,
   type ModelAanroep,
   OngeldigAntwoord,
+  kiesAanbieder,
+  leesJson,
+  roepWorkersAi,
+  STANDAARD_WORKERS_AI_MODEL,
 } from './index';
 
 const env: Env = {
@@ -237,5 +241,64 @@ describe('toegangstoken', () => {
     expect(await tokenGeldig(wissel, 'iets-anders')).toBe(false);
     expect(await tokenGeldig({ ...wissel, TOEGANGSTOKEN_VORIG: undefined }, 'geheim-token')).toBe(false);
     expect(await tokenGeldig({ ...env, TOEGANGSTOKEN: '' }, '')).toBe(false);
+  });
+});
+
+describe('Workers AI (gratis)', () => {
+  const zonderSleutel: Env = { ...env, ANTHROPIC_API_KEY: '' };
+
+  it('kiest Claude met een sleutel, anders Workers AI; AANBIEDER kan het afdwingen', () => {
+    const ai = { run: async () => ({}) };
+    expect(kiesAanbieder(env)).toBe('claude');
+    expect(kiesAanbieder({ ...zonderSleutel, AI: ai })).toBe('workers-ai');
+    expect(kiesAanbieder(zonderSleutel)).toBeUndefined();
+    expect(kiesAanbieder({ ...env, AI: ai, AANBIEDER: 'workers-ai' })).toBe('workers-ai');
+    expect(kiesAanbieder({ ...zonderSleutel, AI: ai, AANBIEDER: 'claude' })).toBeUndefined();
+  });
+
+  it('stuurt de foto als data-URI met het JSON-schema en leest het antwoord', async () => {
+    let invoer: { messages: { content: unknown }[]; response_format: { type: string; json_schema: { properties: object } } } | undefined;
+    const ai = {
+      run: async (model: string, i: unknown) => {
+        expect(model).toBe(STANDAARD_WORKERS_AI_MODEL);
+        invoer = i as typeof invoer;
+        return { response: goedVak, usage: { prompt_tokens: 2000, completion_tokens: 100 } };
+      },
+    };
+    const u = await roepWorkersAi({ ...zonderSleutel, AI: ai }, 'vak', BEELD, ctx);
+    expect(u.data).toEqual(goedVak);
+    expect(u.gebruik).toEqual({ input_tokens: 2000, output_tokens: 100 });
+    expect(JSON.stringify(invoer!.messages)).toContain(`data:image/jpeg;base64,${BEELD}`);
+    expect(invoer!.response_format.type).toBe('json_schema');
+    expect(invoer!.response_format.json_schema.properties).toHaveProperty('doosjes_zonder_code');
+  });
+
+  it('leest ook JSON uit tekst met een codeblok', () => {
+    expect(leesJson('Hier is het:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(() => leesJson('geen json')).toThrow(OngeldigAntwoord);
+  });
+
+  it('zonder Claude-sleutel analyseert de Worker via Workers AI; daglimiet wordt een 429', async () => {
+    const goed = { run: async () => ({ response: JSON.stringify(goedVak) }) };
+    const r = await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '8.8.8.1' }), { ...zonderSleutel, AI: goed });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, model: STANDAARD_WORKERS_AI_MODEL });
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const op = {
+      run: async () => {
+        throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');
+      },
+    };
+    const l = await verwerk(verzoek({ taak: 'vak', beeld: BEELD, context: ctx }, { ip: '8.8.8.2' }), { ...zonderSleutel, AI: op });
+    expect(l.status).toBe(429);
+    expect(await l.json()).toMatchObject({ code: 'api_limiet' });
+    vi.restoreAllMocks();
+
+    const st = await verwerk(new Request('https://w.example/status', { headers: { Authorization: 'Bearer geheim-token' } }), {
+      ...zonderSleutel,
+      AI: goed,
+    });
+    expect(await st.json()).toMatchObject({ aanbieder: 'workers-ai', sleutel: true, model: STANDAARD_WORKERS_AI_MODEL });
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Werkwijze per lade: eerst een foto van de ladevoorkant (de letters worden de ladenaam), dan per vak één foto
- * (de app gaat vanzelf door naar het volgende vak). "Lade klaar" analyseert alle vakfoto's van de lade in één keer;
- * daarna tel je de aangebroken doosjes van die lade live met de camera.
+ * (de app gaat vanzelf door naar het volgende vak). Elke vakfoto wordt meteen geanalyseerd; ziet de AI een elastiekje,
+ * dan tel je dat aangebroken doosje direct live met de camera. "Lade klaar" geeft het overzicht van de hele lade.
  */
 import { expect, test } from '@playwright/test';
 import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
@@ -27,55 +27,49 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   await expect(page.locator('.scan-onder')).toContainText('Lade A–C: nieuw vak');
   expect(verzoeken).toContain('label');
 
-  // 2. Per vak één foto; de app gaat daarna vanzelf naar het volgende vak (geen "Vak klaar", geen live tellen)
+  // 2. Per vak één foto; de app gaat daarna vanzelf naar het volgende vak (geen "Vak klaar", geen live scannen)
   await zetCamerabeeld(page, 'vak1');
   await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
   await page.getByRole('button', { name: 'Foto vak 1' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 2', { timeout: 30_000 });
   await expect(page.locator('.scan-onder')).toContainText('Foto van vak 1 gemaakt. Nu vak 2.');
   await expect(page.locator('.scan-teller')).toContainText('0 doosjes');
-  expect(verzoeken.filter((v) => v === 'vak')).toHaveLength(0);
-  await page.waitForTimeout(1500);
-  await expect(page.getByRole('dialog', { name: 'Al gescand in ander vak' })).toHaveCount(0);
 
-  // 3. Vak 2 (andere inhoud: geen codes)
+  // 3. De foto wordt meteen geanalyseerd: er zit een elastiekje om een doosje → direct het losse aantal tellen
+  const kaart = page.getByRole('dialog', { name: 'Aangebroken doosje' });
+  await expect(kaart).toContainText('Vak 1: aangebroken doosje', { timeout: 30_000 });
+  expect(verzoeken.filter((v) => v === 'vak')).toHaveLength(1);
+  await expect(page.getByRole('dialog', { name: 'Al gescand in ander vak' })).toHaveCount(0);
+  await kaart.getByRole('button', { name: 'Nu tellen' }).click();
+  await expect(page).toHaveURL(/#\/controleren\?tellen=.*terug=scan/);
+  await zetCamerabeeld(page, 'strips');
+  await expect(page.locator('.live-teller')).toContainText('7', { timeout: 30_000 });
+  await expect(page.locator('#tel-aantal')).toHaveValue('7');
+  await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
+
+  // 4. Alles geteld → vanzelf terug naar dezelfde lade, verder met vak 2
+  await expect(page).toHaveURL(/#\/scan$/, { timeout: 30_000 });
+  await expect(vakNaam).toHaveText('Lade A–C – vak 2', { timeout: 30_000 });
   await zetCamerabeeld(page, 'lade');
-  await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
-  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('2');
 
-  // App sluiten en weer openen vóór "Lade klaar": de vakfoto's zijn bewaard
-  await page.reload();
-  await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
-  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('2');
-  await expect(page.locator('.scan-onder')).toContainText('2 vakfoto’s wachten nog op Lade klaar.');
-
-  // 4. Lade klaar → beide foto's worden nu geanalyseerd; het lege vak 3 verdwijnt weer
+  // 5. Lade klaar → overzicht van de hele lade; het lege vak 3 verdwijnt weer, niets meer te tellen
   await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
   await expect(analyse).toContainText('Lade A–C geanalyseerd', { timeout: 60_000 });
   await expect(analyse.locator('.lade-regel').first()).toContainText('Vak 1');
   await expect(analyse.locator('.lade-regel').first()).toContainText('2 doosjes');
-  expect(verzoeken.filter((v) => v === 'vak').length).toBeGreaterThanOrEqual(1);
+  await expect(analyse.locator('.lade-regel')).toHaveCount(2);
+  await expect(analyse).not.toContainText('nog tellen');
   await expect(vakNaam).toHaveText('Lade A–C – vak 2');
 
-  // 5. Aangebroken doosjes van deze lade meteen tellen, live: de camera telt zodra het beeld stil is
-  await expect(analyse).toContainText('1 aangebroken doosje nog tellen');
-  await analyse.getByRole('button', { name: 'Nu tellen' }).click();
-  await expect(page).toHaveURL(/#\/controleren\?tellen=/);
-  await zetCamerabeeld(page, 'strips');
-  await expect(page.locator('.live-teller')).toContainText('7', { timeout: 30_000 });
-  await expect(page.locator('#tel-aantal')).toHaveValue('7');
-  await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
-  await expect(page.locator('.lade-tellen')).toContainText('alle aangebroken doosjes zijn geteld');
-
-  // 6. Volgende lade → terug naar scannen met de foto van de voorkant (annuleren kan, want er is een vak)
-  await page.locator('.lade-tellen').getByRole('link', { name: 'Volgende lade' }).click();
+  // 6. Volgende lade → de foto van de voorkant (annuleren kan, want er is een vak)
+  await analyse.getByRole('button', { name: 'Volgende lade' }).click();
   await expect(page.locator('.label-modus')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Annuleren' }).click();
   await expect(page.locator('.label-modus')).toHaveCount(0);
-  await expect(vakNaam).toHaveText('Lade A–C – vak 2');
 });
 
 test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijft bewaard', async ({ page }) => {
@@ -93,8 +87,11 @@ test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijf
   // het Worker-adres van de apotheek staat er al; alleen het token ontbreekt
   await expect(page.locator('#worker')).toHaveValue('https://ladescan.ladescan-worker.workers.dev');
   await expect(page.locator('#token')).toHaveValue('');
+  // ook na het sluiten van de app is de vakfoto er nog
   await page.goto('#/scan');
-  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1', { timeout: 30_000 });
+  await expect(page.locator('.scan-onder')).toContainText('1 vakfoto wacht nog op Lade klaar.');
 });
 
 test('analyse mislukt (geen API-sleutel in de Worker): vakfoto blijft bewaard voor opnieuw proberen', async ({ page }) => {

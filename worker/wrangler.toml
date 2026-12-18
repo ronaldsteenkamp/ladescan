@@ -5,7 +5,10 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 # Model en instellingen (geen geheimen). Aanpassen en opnieuw `npm run deploy`.
+# AANBIEDER: "auto" = Claude als ANTHROPIC_API_KEY is gezet, anders gratis Workers AI; of "claude" / "workers-ai".
+AANBIEDER = "auto"
 MODEL = "claude-sonnet-5-5"
+WORKERS_AI_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 EFFORT = ""
 FALLBACK = "default"
 TOEGESTANE_HERKOMST = "https://ronaldsteenkamp.github.io,http://localhost:5184,https://localhost:5184"
@@ -16,6 +19,10 @@ MAX_PER_MINUUT = "20"
 #   npx wrangler secret put TOEGANGSTOKEN
 #   npx wrangler secret put TOEGANGSTOKEN_VORIG   (alleen tijdelijk bij het wisselen van token, zie docs/beheer.md)
 #   npx wrangler secret put BEHEERTOKEN           (alleen de beheerder: gedeeld assortiment plaatsen)
+
+# Gratis Cloudflare Workers AI (10.000 neurons per dag; een vakfoto kost ~70–160).
+[ai]
+binding = "AI"
 
 # Opslag voor het gedeelde assortiment (Z-Index-gegevens, alleen op te halen met het toegangstoken).
 # Aangemaakt met: npx wrangler kv namespace create ladescan-assortiment

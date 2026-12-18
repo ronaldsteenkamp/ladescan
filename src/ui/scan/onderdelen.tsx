@@ -157,6 +157,31 @@ export function AiUitVraag(props: { fotos: number; onInstellen: () => void; onZo
   );
 }
 
+/** De analyse van een net gemaakte vakfoto zag een elastiekje: meteen het losse aantal tellen of later. */
+export function ElastiekKaart(props: { vakNaam: string; namen: string[]; onTellen: () => void; onLater: () => void }) {
+  const kort = props.vakNaam.replace(/^Lade\s+.+?\s+[–-]\s+/i, '').replace(/^vak/, 'Vak');
+  const n = props.namen.length;
+  return (
+    <div class="scan-kaart kaart-omdraaien kaart-elastiek" role="dialog" aria-label="Aangebroken doosje">
+      <p class="kaart-kop">
+        {kort}: {n === 1 ? 'aangebroken doosje' : `${n} aangebroken doosjes`}
+      </p>
+      <p class="kaart-sub">
+        {props.namen.slice(0, 3).join(' · ')}
+        {n > 3 ? ` · +${n - 3}` : ''} · elastiekje gezien. Haal de strips eruit en tel het losse aantal.
+      </p>
+      <div class="knoppen">
+        <button class="knop-tweede" onClick={props.onLater}>
+          Later
+        </button>
+        <button class="knop" onClick={props.onTellen}>
+          Nu tellen
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Eén vak in de lade-analyse na "Lade klaar". */
 export interface LadeRegel {
   vakId: string;
