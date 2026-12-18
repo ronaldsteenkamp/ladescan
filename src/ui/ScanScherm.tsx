@@ -58,7 +58,15 @@ let bannerNr = 0;
  * zolang de app open is (ook als je even naar Waarschuwingen gaat om te tellen), voor het overzicht bij "Lade klaar".
  */
 const ladeUitslagen = new Map<string, LadeRegel>();
-let achtergrond: Promise<void> = Promise.resolve();
+/** Alle vakfoto-analyses in één rij, nooit twee tegelijk (en nooit dezelfde foto dubbel). */
+let analyseRij: Promise<unknown> = Promise.resolve();
+function inRij<T>(taak: () => Promise<T>): Promise<T> {
+  const p = analyseRij.then(taak, taak);
+  analyseRij = p.catch(() => undefined);
+  return p;
+}
+/** De vakfoto die nu wordt gemaakt en opgeslagen; "Lade klaar" wacht daarop. */
+let lopendeFoto: Promise<void> = Promise.resolve();
 
 export function ScanScherm() {
   const inst = useInstellingen();
@@ -590,6 +598,8 @@ export function ScanScherm() {
       vid = getInstellingen().actiefVakId;
     if (!video || !tid || !vid || !vak || ladeFotoBezig) return;
     setLadeFotoBezig(true);
+    let klaar = () => {};
+    lopendeFoto = new Promise((r) => (klaar = r));
     try {
       const bm = await maakFoto(video, camRef.current.camera?.track);
       // als JPEG bewaren: tien losse 12 MP-beelden in het geheugen is te veel voor een telefoon
@@ -612,6 +622,7 @@ export function ScanScherm() {
       meldFout('het maken van de vakfoto', e);
     } finally {
       setLadeFotoBezig(false);
+      klaar();
     }
   }
 
@@ -622,6 +633,8 @@ export function ScanScherm() {
       return;
     }
     setAiVraag(false);
+    // een vakfoto die nog wordt opgeslagen, hoort er ook bij
+    await lopendeFoto;
     const tid = getInstellingen().actieveTellingId;
     if (!tid) return;
     let fotos;
@@ -694,7 +707,8 @@ export function ScanScherm() {
 
   /** Direct na de foto: dit vak op de achtergrond analyseren. Elastiekje gezien → meteen aanbieden om te tellen. */
   function analyseerOpAchtergrond(vakId: string, naam: string, blob: Blob) {
-    achtergrond = achtergrond.then(async () => {
+    void inRij(async () => {
+      if (ladeUitslagen.get(vakId)?.stand === 'klaar') return; // al gedaan door "Lade klaar"
       const r = await analyseerEen({ vakId, naam, blob, stand: 'wacht' });
       ladeUitslagen.set(vakId, r);
       const tid = getInstellingen().actieveTellingId;
@@ -719,18 +733,18 @@ export function ScanScherm() {
     };
     setLadeAnalyse(lijst);
     setLadeTeTellen(0);
-    // eerst de analyses die al op de achtergrond liepen afmaken
-    await achtergrond;
-    for (let i = 0; i < lijst.length; i++) {
-      const al = ladeUitslagen.get(lijst[i].vakId);
-      if (al?.stand === 'klaar') zet(i, al);
-    }
     for (let i = 0; i < lijst.length; i++) {
       const r = lijst[i];
       if (r.stand === 'klaar' || !r.blob) continue;
       zet(i, { stand: 'bezig' });
-      const u = await analyseerEen(r);
-      ladeUitslagen.set(r.vakId, u);
+      // in de rij: wacht op een analyse die al op de achtergrond loopt, en gebruik die uitslag als hij gelukt is
+      const u = await inRij(async () => {
+        const al = ladeUitslagen.get(r.vakId);
+        if (al?.stand === 'klaar') return al;
+        const nieuw = await analyseerEen(r);
+        ladeUitslagen.set(r.vakId, nieuw);
+        return nieuw;
+      });
       zet(i, u);
     }
     const tid = getInstellingen().actieveTellingId;
