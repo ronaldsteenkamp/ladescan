@@ -56,7 +56,7 @@ let bannerNr = 0;
 
 /**
  * Vakfoto's worden direct na het maken op de achtergrond geanalyseerd, één tegelijk. De uitkomsten blijven bewaard
- * zolang de app open is (ook als je even naar Waarschuwingen gaat om te tellen), voor het overzicht bij "Lade klaar".
+ * zolang de app open is (ook als je even naar Let op gaat om te tellen), voor het overzicht bij "Lade klaar".
  */
 const ladeUitslagen = new Map<string, LadeRegel>();
 /** Alle vakfoto-analyses in één rij, nooit twee tegelijk (en nooit dezelfde foto dubbel). */

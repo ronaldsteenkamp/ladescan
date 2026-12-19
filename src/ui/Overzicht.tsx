@@ -437,7 +437,7 @@ export function ExportSheet(props: {
               </span>{' '}
               (te tellen, twijfel, zonder code). Je kunt toch exporteren; die regels zijn dan nog niet compleet.{' '}
               <a href="#/controleren" onClick={props.onSluit}>
-                Naar Waarschuwingen
+                Naar Let op
               </a>
             </p>
           )}
