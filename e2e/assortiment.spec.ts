@@ -6,11 +6,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
 
 async function geenErnstigeAxeFouten(page: Page) {
   // eerst animaties (sheet die infadet) laten uitlopen, anders meet axe halfdoorzichtige tekst
-  await page.waitForTimeout(500);
+  await animatiesKlaar(page);
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const ernstig = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(

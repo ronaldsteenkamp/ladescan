@@ -10,100 +10,153 @@ export function beeld(naam: string): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 }
 
-/** Vervangt getUserMedia door een canvas-stream met een vooraf gemaakt beeld; `zetCamerabeeld` wisselt het beeld. */
+/**
+ * Vervangt getUserMedia door een canvas-stream met een vooraf gemaakt beeld; `zetCamerabeeld` wisselt het beeld.
+ *
+ * Foto's: in Chromium haalt de app ze uit de video (zoals op een iPhone). In headless WebKit bleef de video van
+ * het scanscherm soms seconden op een oud frame staan, waardoor de app het vorige beeld fotografeerde; daar krijgt
+ * de app een nep-ImageCapture (zoals Chrome op Android heeft) die precies het ingestelde beeld als foto geeft.
+ */
 export async function nepCamera(page: Page, start: string): Promise<void> {
-  await page.addInitScript((url: string) => {
-    const w = window as unknown as { __img: HTMLImageElement; __zetCamerabeeld: (u: string) => Promise<void> };
-    w.__img = new Image();
-    w.__img.src = url;
-    w.__zetCamerabeeld = async (u: string) => {
-      const img = new Image();
-      img.src = u;
-      await img.decode();
-      w.__img = img;
-    };
-    const nepGetUserMedia = async () => {
-      (window as unknown as { __gumAangeroepen: number }).__gumAangeroepen =
-        ((window as unknown as { __gumAangeroepen?: number }).__gumAangeroepen ?? 0) + 1;
-      await w.__img.decode().catch(() => {});
-      const c = document.createElement('canvas');
-      c.width = 1280;
-      c.height = 960;
-      // in de pagina zetten: headless WebKit levert anders geen frames uit captureStream
-      c.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:3px;opacity:0.01;pointer-events:none;z-index:-1';
-      document.documentElement.appendChild(c);
-      const ctx = c.getContext('2d')!;
-      // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
-      const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
-      teken();
-      setInterval(teken, 66);
-      const stream = c.captureStream(15);
-      (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
-      return stream;
-    };
-    const nepApparaten = async () => [
-      { kind: 'videoinput', deviceId: 'nep', label: 'Nepcamera', groupId: '', toJSON() {} } as MediaDeviceInfo,
-    ];
-    // Zowel op het prototype als op het object zelf: WebKit nam alleen een toewijzing aan het object niet over
-    const proto = (window as unknown as { MediaDevices?: { prototype: MediaDevices } }).MediaDevices?.prototype;
-    for (const doel of [proto, navigator.mediaDevices].filter(Boolean) as MediaDevices[]) {
-      Object.defineProperty(doel, 'getUserMedia', { value: nepGetUserMedia, configurable: true, writable: true });
-      Object.defineProperty(doel, 'enumerateDevices', { value: nepApparaten, configurable: true, writable: true });
-    }
-    if (!navigator.mediaDevices) {
-      // headless WebKit kan mediaDevices helemaal missen; dan zelf aanbieden (op het object, anders op het prototype)
-      const nep = { getUserMedia: nepGetUserMedia, enumerateDevices: nepApparaten };
-      try {
-        Object.defineProperty(navigator, 'mediaDevices', { value: nep, configurable: true });
-      } catch {
-        Object.defineProperty(Object.getPrototypeOf(navigator) as object, 'mediaDevices', { get: () => nep, configurable: true });
+  const fotoUitBeeld = page.context().browser()?.browserType().name() === 'webkit';
+  await page.addInitScript(
+    ({ url, fotoUitBeeld }: { url: string; fotoUitBeeld: boolean }) => {
+      const w = window as unknown as {
+        __img: HTMLImageElement;
+        __zetCamerabeeld: (u: string) => Promise<void>;
+        __fotoUitBeeld?: boolean;
+      };
+      w.__img = new Image();
+      w.__img.src = url;
+      w.__zetCamerabeeld = async (u: string) => {
+        const img = new Image();
+        img.src = u;
+        await img.decode();
+        w.__img = img;
+      };
+      const nepGetUserMedia = async () => {
+        (window as unknown as { __gumAangeroepen: number }).__gumAangeroepen =
+          ((window as unknown as { __gumAangeroepen?: number }).__gumAangeroepen ?? 0) + 1;
+        await w.__img.decode().catch(() => {});
+        const c = document.createElement('canvas');
+        c.width = 1280;
+        c.height = 960;
+        // In de pagina zetten (headless WebKit levert anders geen frames uit captureStream) en bovenop houden:
+        // onder een scherm of dialoog van de app bleven de frames in WebKit vaker uit.
+        c.style.cssText = 'position:fixed;right:0;bottom:0;width:4px;height:3px;opacity:0.01;pointer-events:none;z-index:2147483647';
+        c.setAttribute('aria-hidden', 'true');
+        document.documentElement.appendChild(c);
+        const ctx = c.getContext('2d')!;
+        // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
+        const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
+        teken();
+        setInterval(teken, 66);
+        const stream = c.captureStream(15);
+        (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
+        return stream;
+      };
+      const nepApparaten = async () => [
+        { kind: 'videoinput', deviceId: 'nep', label: 'Nepcamera', groupId: '', toJSON() {} } as MediaDeviceInfo,
+      ];
+      // Zowel op het prototype als op het object zelf: WebKit nam alleen een toewijzing aan het object niet over
+      const proto = (window as unknown as { MediaDevices?: { prototype: MediaDevices } }).MediaDevices?.prototype;
+      for (const doel of [proto, navigator.mediaDevices].filter(Boolean) as MediaDevices[]) {
+        Object.defineProperty(doel, 'getUserMedia', { value: nepGetUserMedia, configurable: true, writable: true });
+        Object.defineProperty(doel, 'enumerateDevices', { value: nepApparaten, configurable: true, writable: true });
       }
-    }
-    // diagnose: mislukte play()-aanroepen onthouden
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-      return play.call(this).catch((e: unknown) => {
-        (window as unknown as { __playFout?: string }).__playFout = String(e);
-        throw e;
-      });
-    };
-    // ImageCapture zou het canvas niet scherper maken; frame uit de video volstaat
-    delete (window as unknown as { ImageCapture?: unknown }).ImageCapture;
-  }, start);
+      if (!navigator.mediaDevices) {
+        // headless WebKit kan mediaDevices helemaal missen; dan zelf aanbieden (op het object, anders op het prototype)
+        const nep = { getUserMedia: nepGetUserMedia, enumerateDevices: nepApparaten };
+        try {
+          Object.defineProperty(navigator, 'mediaDevices', { value: nep, configurable: true });
+        } catch {
+          Object.defineProperty(Object.getPrototypeOf(navigator) as object, 'mediaDevices', { get: () => nep, configurable: true });
+        }
+      }
+      // diagnose: mislukte play()-aanroepen onthouden
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        return play.call(this).catch((e: unknown) => {
+          (window as unknown as { __playFout?: string }).__playFout = String(e);
+          throw e;
+        });
+      };
+      const venster = window as unknown as { ImageCapture?: unknown };
+      if (fotoUitBeeld) {
+        w.__fotoUitBeeld = true;
+        venster.ImageCapture = class {
+          takePhoto(): Promise<Blob> {
+            const c = document.createElement('canvas');
+            c.width = 1280;
+            c.height = 960;
+            c.getContext('2d')!.drawImage(w.__img, 0, 0, 1280, 960);
+            return new Promise((ok, fout) => c.toBlob((b) => (b ? ok(b) : fout(new Error('geen foto'))), 'image/png'));
+          }
+        };
+      } else {
+        // foto's uit de video halen (de route van iOS Safari, dat geen ImageCapture heeft)
+        delete venster.ImageCapture;
+      }
+    },
+    { url: start, fotoUitBeeld },
+  );
 }
 
 /**
  * Wisselt het camerabeeld en wacht tot de video in de app het nieuwe beeld echt laat zien
  * (in WebKit loopt de video soms ruim een halve seconde achter op de nepcamera).
+ * Het videobeeld wijkt door de videocodering altijd wat af (bij fijne codes tot ~10 grijswaarden),
+ * dus niet met een vaste drempel vergelijken: het beeld moet duidelijk dichter bij het nieuwe dan bij
+ * het oude beeld liggen, twee keer achter elkaar. Lukt dat niet binnen 10 s, dan faalt de test hier.
+ * `voor: 'foto'`: het beeld is alleen voor de volgende foto; met een nep-ImageCapture (WebKit) hoeft de video
+ * dan niet bij te zijn.
  */
-export async function zetCamerabeeld(page: Page, naam: string): Promise<void> {
-  await page.evaluate(async (u) => {
-    const w = window as unknown as { __zetCamerabeeld: (u: string) => Promise<void>; __img: HTMLImageElement };
-    await w.__zetCamerabeeld(u);
-    // klein grijswaardenbeeld van de bron en van de video vergelijken
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 24;
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    const pixels = (bron: CanvasImageSource) => {
-      ctx.drawImage(bron, 0, 0, 32, 24);
-      const d = ctx.getImageData(0, 0, 32, 24).data;
-      const g: number[] = [];
-      for (let k = 0; k < d.length; k += 4) g.push((d[k] + d[k + 1] + d[k + 2]) / 3);
-      return g;
-    };
-    const doel = pixels(w.__img);
-    const tot = Date.now() + 10_000;
-    while (Date.now() < tot) {
-      const video = document.querySelector('video');
-      if (video && video.readyState >= 2) {
-        const nu = pixels(video);
-        const verschil = nu.reduce((som, v, k) => som + Math.abs(v - doel[k]), 0) / nu.length;
-        if (verschil < 8) return;
+export async function zetCamerabeeld(page: Page, naam: string, voor: 'live' | 'foto' = 'live'): Promise<void> {
+  await page.evaluate(
+    async ({ u, voor }) => {
+      const w = window as unknown as {
+        __zetCamerabeeld: (u: string) => Promise<void>;
+        __img: HTMLImageElement;
+        __fotoUitBeeld?: boolean;
+      };
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 12;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      // klein grijswaardenbeeld: fijne details (en codeerruis) vallen weg, de opbouw van het beeld blijft
+      const pixels = (bron: CanvasImageSource) => {
+        ctx.clearRect(0, 0, 16, 12);
+        ctx.drawImage(bron, 0, 0, 16, 12);
+        const d = ctx.getImageData(0, 0, 16, 12).data;
+        const g: number[] = [];
+        for (let k = 0; k < d.length; k += 4) g.push((d[k] + d[k + 1] + d[k + 2]) / 3);
+        return g;
+      };
+      const verschil = (a: number[], b: number[]) => a.reduce((som, v, k) => som + Math.abs(v - b[k]), 0) / a.length;
+      const oud = pixels(w.__img);
+      await w.__zetCamerabeeld(u);
+      if (voor === 'foto' && w.__fotoUitBeeld) return;
+      const nieuw = pixels(w.__img);
+      if (verschil(oud, nieuw) < 1) return; // hetzelfde beeld
+      let goed = 0;
+      let laatst = '';
+      const tot = Date.now() + 10_000;
+      while (Date.now() < tot) {
+        const video = document.querySelector('video');
+        if (video && video.readyState >= 2) {
+          const nu = pixels(video);
+          const dNieuw = verschil(nu, nieuw);
+          const dOud = verschil(nu, oud);
+          laatst = `nieuw ${dNieuw.toFixed(1)}, oud ${dOud.toFixed(1)}`;
+          goed = dNieuw < dOud / 2 ? goed + 1 : 0;
+          if (goed >= 2) return;
+        }
+        await new Promise((r) => setTimeout(r, 100));
       }
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }, beeld(naam));
+      throw new Error(`De video toont het nieuwe camerabeeld niet (${laatst || 'geen videobeeld'})`);
+    },
+    { u: beeld(naam), voor },
+  );
 }
 
 /**
@@ -153,6 +206,24 @@ export async function nepWorker(
     return route.fulfill({ json: { ok: true, taak: vraag.taak, antwoord, model: 'nepmodel', pogingen: 1 }, headers: cors });
   });
   return verzoeken;
+}
+
+/**
+ * Wacht tot alle eindige animaties en overgangen klaar zijn (bijv. een sheet die infadet), zodat axe
+ * geen halfdoorzichtige tekst meet. Een vaste wachttijd was in WebKit op CI soms te kort.
+ */
+export async function animatiesKlaar(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let ronde = 0; ronde < 5; ronde++) {
+      const lopend = document
+        .getAnimations()
+        .filter((a) => a.playState !== 'finished' && a.effect?.getComputedTiming().iterations !== Infinity);
+      if (!lopend.length) break;
+      await Promise.all(lopend.map((a) => a.finished.catch(() => undefined)));
+    }
+    // nog twee frames, zodat de eindstand ook getekend is
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
 }
 
 /** Verzonnen productbestand (zelfde producten als src/test/fixtures.ts). */

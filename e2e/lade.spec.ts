@@ -28,8 +28,7 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   expect(verzoeken).toContain('label');
 
   // 2. Per vak één foto; de app gaat daarna vanzelf naar het volgende vak (geen "Vak klaar", geen live scannen)
-  await zetCamerabeeld(page, 'vak1');
-  await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
+  await zetCamerabeeld(page, 'vak1', 'foto');
   await page.getByRole('button', { name: 'Foto vak 1' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 2', { timeout: 30_000 });
   await expect(page.locator('.scan-onder')).toContainText('Foto van vak 1 gemaakt. Nu vak 2.');
@@ -50,8 +49,7 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   // 4. Alles geteld → vanzelf terug naar dezelfde lade, verder met vak 2
   await expect(page).toHaveURL(/#\/scan$/, { timeout: 30_000 });
   await expect(vakNaam).toHaveText('Lade A–C – vak 2', { timeout: 30_000 });
-  await zetCamerabeeld(page, 'lade');
-  await page.waitForTimeout(500);
+  await zetCamerabeeld(page, 'lade', 'foto');
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await expect(vakNaam).toHaveText('Lade A–C – vak 3', { timeout: 30_000 });
   // ook als de achtergrondanalyse van vak 2 al klaar is (zoals in WebKit), ruimt Lade klaar het lege vak 3 op
