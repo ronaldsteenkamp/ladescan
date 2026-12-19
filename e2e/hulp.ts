@@ -2,7 +2,8 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-export const WORKER = 'https://ladescan-e2e.workers.dev';
+/** Het vaste adres uit de app; alle verzoeken hierheen gaan naar de nep-Worker. */
+export const WORKER = 'https://ladescan.ladescan-worker.workers.dev';
 export const TOKEN = 'e2e-token';
 
 export function beeld(naam: string): string {

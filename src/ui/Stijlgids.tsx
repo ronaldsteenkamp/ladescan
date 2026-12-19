@@ -338,7 +338,7 @@ export function Stijlgids() {
   return (
     <div class="page stijlgids">
       <Kop
-        terug={{ href: '#/instellingen', tekst: 'Instellingen' }}
+        terug={{ href: '#/diagnose', tekst: 'Diagnose' }}
         titel={<span class="woordmerk woordmerk-groot">Ladescan</span>}
         meta="Stijlgids. Tokens staan in src/design/tokens.css, componenten in src/ui/ds.tsx."
       />

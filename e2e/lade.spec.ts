@@ -11,7 +11,6 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   const verzoeken = await nepWorker(page);
 
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.goto('#/producten');
   await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
@@ -85,8 +84,6 @@ test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijf
   await expect(vraag).toContainText('je vakfoto blijft bewaard');
   await vraag.getByRole('button', { name: 'Toegangstoken invullen' }).click();
   await expect(page).toHaveURL(/#\/instellingen/);
-  // het Worker-adres van de apotheek staat er al; alleen het token ontbreekt
-  await expect(page.locator('#worker')).toHaveValue('https://ladescan.ladescan-worker.workers.dev');
   await expect(page.locator('#token')).toHaveValue('');
   // ook na het sluiten van de app is de vakfoto er nog
   await page.goto('#/scan');
@@ -105,7 +102,6 @@ test('analyse mislukt (geen API-sleutel in de Worker): vakfoto blijft bewaard vo
     }),
   );
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();

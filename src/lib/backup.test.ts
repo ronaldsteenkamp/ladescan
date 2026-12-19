@@ -15,7 +15,7 @@ const data = (sn: string) => {
 
 beforeEach(async () => {
   await resetDbForTests();
-  setInstellingen({ token: 'GEHEIM-TOKEN-123', workerUrl: 'https://w.example', termijnWaarde: 3 });
+  setInstellingen({ token: 'GEHEIM-TOKEN-123', termijnWaarde: 3 });
 });
 
 async function vulTelling() {
@@ -36,7 +36,7 @@ describe('back-up', () => {
     expect(b.vakken).toHaveLength(1);
     expect(b.dozen).toHaveLength(2);
     expect(b.productEdits).toHaveLength(1);
-    expect(b.instellingen.workerUrl).toBe('https://w.example');
+    expect(b.instellingen.termijnWaarde).toBe(3);
     expect(b.instellingen).not.toHaveProperty('token');
     expect(JSON.stringify(b)).not.toContain('GEHEIM-TOKEN-123');
   });

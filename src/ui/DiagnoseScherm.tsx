@@ -163,6 +163,12 @@ export function DiagnoseScherm() {
           }}
         />
       </div>
+      <Sectie titel="Testen" voet="Voor de beheerder: de herkenning proberen zonder iets op te slaan.">
+        <Rij label="Vakfoto" href="#/test-vak" />
+        <Rij label="Strips" href="#/test-strips" />
+        <Rij label="GS1-code ontleden" href="#/gs1" />
+        <Rij label="Stijlgids" href="#/stijlgids" />
+      </Sectie>
     </div>
   );
 }

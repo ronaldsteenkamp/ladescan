@@ -18,9 +18,9 @@ Op een iPhone heeft de app op het beginscherm eigen gegevens, los van Safari. Ze
 
 <img src="afbeeldingen/16-welkom.png" alt="Eerste start: wachtwoord invullen en het assortiment ophalen" width="260">
 
-**Analyse aanzetten (eenmalig, nodig).** Heb je bij de eerste start het toegangstoken als wachtwoord ingevuld, dan staat de analyse al aan en kun je dit overslaan. De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → Analyse**. Het Worker-adres van de apotheek staat er al; vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
+**Analyse aanzetten (eenmalig, nodig).** Heb je bij de eerste start het toegangstoken als wachtwoord ingevuld, dan staat de analyse al aan en kun je dit overslaan. De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → AI-hulp**. Vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
 
-<img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: Worker-adres en token, verbinding getest" width="260">
+<img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: toegangstoken ingevuld, verbinding getest" width="260">
 
 **Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het scannen zie je deze melding niet, dus de app herstart nooit midden in een vak. De app kijkt bij het openen en elk uur of er een nieuwe versie is. Wil je het meteen weten, tik dan onderaan **Instellingen** op **Zoeken naar updates** (of ga naar **Instellingen → Diagnose**). Daar zie je ook de buildtijd: die verandert bij elke nieuwe versie, ook als het versienummer gelijk blijft.
 
@@ -163,7 +163,7 @@ Zo zie je meteen waar de telling afwijkt van wat Pharmacom denkt dat er ligt.
 Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-nummer en het ingelezen **Pharmacom-assortiment** (zie hoofdstuk 2). Lukt dat niet, dan via het RVG-nummer met dezelfde verpakkingsgrootte, en anders via precies dezelfde naam. Bij twijfel koppelt de app niet. In de details van een product zie je hoe het gekoppeld is. Lees daarom liefst ook een volledig **Apotheek assortiment** in.
 
 - Het inventarisatie-overzicht blijft alleen op deze telefoon en zit niet in de back-up. Met een nieuw rapport vervang je het oude.
-- Zet je ze aan bij **Instellingen → Geavanceerd → Kolommen in het overzicht**, dan gaan de Pharmacom-stand en het verschil ook mee in de CSV.
+- Zet je ze aan bij **Exporteren → Kolommen kiezen**, dan gaan de Pharmacom-stand en het verschil ook mee in de CSV.
 
 ## 6. Back-up
 
@@ -187,7 +187,7 @@ Op hetzelfde scherm:
 | --- | --- |
 | **Camera blijft zwart** of "camera wordt al gebruikt" | Sluit andere apps die de camera gebruiken (videobellen, camera-app). Tik op **Opnieuw proberen**. |
 | **Geen toestemming voor de camera** | Geef de app of de browser toegang tot de camera in de instellingen van de telefoon en open de app opnieuw. |
-| **Codes worden slecht gelezen** | Zorg voor genoeg licht, houd de telefoon 15–25 cm boven het vak, en kies eventueel een andere achtercamera bij **Instellingen → Camera**. |
+| **Codes worden slecht gelezen** | Zorg voor genoeg licht, houd de telefoon 15–25 cm boven het vak, en kies eventueel een andere achtercamera bij **Instellingen → Geavanceerd → Camera**. |
 | **"Verbinding testen" mislukt** | Kijk of het Worker-adres en het token goed zijn ingevuld (zonder spatie). Werkt het nog steeds niet, vraag de beheerder of het token is gewisseld. |
 | **Geen internet** | Tellen gaat gewoon door. Vakfoto's wachten in de wachtrij (maximaal 50) en worden later verstuurd. |
 | **Doosje heeft geen naam / ZI-nummer** | Het staat niet in de productlijst. Vul het zelf aan of importeer een nieuwere lijst. |

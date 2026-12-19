@@ -4,7 +4,7 @@ import type { LabelAntwoord } from '../lib/aiSchema';
 import { middelpunt, verkleind } from '../lib/beeld';
 import { parseCode } from '../lib/gs1';
 import { normLadeBereik } from '../lib/lade';
-import { useInstellingen } from '../lib/settings';
+import { DREMPEL, useInstellingen } from '../lib/settings';
 import { analyseerVakfoto, werkbeeld, type VakfotoResultaat } from '../lib/vakfoto';
 import { oordeelNaarStatus } from '../lib/vakanalyse';
 import { Scanner } from '../scan/scanner';
@@ -59,7 +59,7 @@ export function TestVak() {
     }
   }
 
-  const drempel = inst.drempel;
+  const drempel = DREMPEL;
   return (
     <div class="page">
       <h1>Testpagina herkenning</h1>

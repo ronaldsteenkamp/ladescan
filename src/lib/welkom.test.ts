@@ -16,7 +16,7 @@ let worker: (url: string) => { status: number; body: unknown };
 beforeEach(async () => {
   await resetDbForTests();
   resetAssortimentCache();
-  setInstellingen({ workerUrl: 'https://w.example', token: '', welkomKlaar: undefined });
+  setInstellingen({ token: '', welkomKlaar: undefined });
   vi.stubGlobal('fetch', async (url: string) => {
     const a = worker(url);
     return new Response(JSON.stringify(a.body), { status: a.status });

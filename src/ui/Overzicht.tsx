@@ -5,12 +5,12 @@ import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
 import { formatExpiry } from '../lib/gs1';
-import { doosjesCsv, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
+import { doosjesCsv, KOLOMMEN, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
-import { useInstellingen } from '../lib/settings';
+import { EXPORT_SCHEIDING, getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { Sheet, useVerval } from './common';
-import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Sectie, StatusLabel, Verval } from './ds';
+import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Schakelaar, Sectie, StatusLabel, Verval } from './ds';
 import { DoosRegel } from './product';
 import { heeftVerschil, metStand, verschilTekst, type PharmacomStand } from '../lib/voorraadvergelijking';
 import { NietGeteldLijst, usePharmacomVergelijking, VoorraadPaneel } from './PharmacomVergelijking';
@@ -389,6 +389,16 @@ function ProductDetail(props: {
   );
 }
 
+const MET_INVENTARISATIE = ['pharmacom', 'pharmacom_los', 'op_recept', 'verschil'];
+
+/** Kolom in het overzicht aan- of uitzetten; de vaste volgorde blijft. */
+function zetKolom(id: string, aan: boolean) {
+  const nu = getInstellingen().exportKolommen;
+  setInstellingen({
+    exportKolommen: aan ? KOLOMMEN.map((x) => x.id).filter((x) => x === id || nu.includes(x)) : nu.filter((x) => x !== id),
+  });
+}
+
 /** Exporteren: CSV downloaden, kopiëren voor Excel of delen. */
 export function ExportSheet(props: {
   telling: Telling;
@@ -403,7 +413,7 @@ export function ExportSheet(props: {
   const regels = metStand(basis, usePharmacomVergelijking(props.telling, basis).vergelijking);
 
   async function exporteer(soort: 'overzicht' | 'doosjes', hoe: 'download' | 'delen') {
-    const s = inst.exportScheiding;
+    const s = EXPORT_SCHEIDING;
     const inhoud =
       soort === 'overzicht' ? overzichtCsv(regels, inst.exportKolommen, s) : doosjesCsv(props.dozen, props.producten, props.vakken, s);
     const f = csvBestand(inhoud, bestandsnaam(props.telling.naam, soort));
@@ -414,7 +424,6 @@ export function ExportSheet(props: {
     const ok = await kopieer(overzichtCsv(regels, inst.exportKolommen, '\t'));
     setMelding(ok ? 'Gekopieerd. Plak het overzicht in Excel.' : 'Kopiëren lukt niet in deze browser. Gebruik de CSV.');
   }
-  const scheiding = inst.exportScheiding === ';' ? 'puntkomma' : inst.exportScheiding === ',' ? 'komma' : 'tab';
   const metOpen = regels.filter((r) => r.aantalOpen > 0);
   const voorbeeld = regels.slice(0, 5);
   const delen = kanDelen(csvBestand('', 'x.csv'));
@@ -497,12 +506,21 @@ export function ExportSheet(props: {
               {melding}
             </p>
           )}
-          <p class="hint export-voet">
-            Scheidingsteken: {scheiding}. Kolommen en scheidingsteken stel je in bij <a href="#/instellingen">Instellingen</a> →
-            Geavanceerd.
-          </p>
+          <p class="hint export-voet">Met puntkomma als scheidingsteken; dat past bij Nederlandse Excel.</p>
         </li>
       </ol>
+      <details class="geavanceerd export-meer">
+        <summary>
+          Kolommen kiezen <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />
+        </summary>
+        <Sectie>
+          {KOLOMMEN.map((k) => (
+            <Rij key={k.id} label={k.titel} sub={MET_INVENTARISATIE.includes(k.id) ? 'Alleen met een ingelezen inventarisatie' : undefined}>
+              <Schakelaar label={k.titel} aan={inst.exportKolommen.includes(k.id)} onWissel={(aan) => zetKolom(k.id, aan)} />
+            </Rij>
+          ))}
+        </Sectie>
+      </details>
       <details class="geavanceerd export-meer">
         <summary>
           Meer opties <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />

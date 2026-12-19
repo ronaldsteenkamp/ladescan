@@ -17,7 +17,8 @@ export interface Detectie {
   hoeken: Punt[];
 }
 
-export type ScannerKeuze = 'auto' | 'zxing' | 'native';
+/** 'auto' = systeemscanner als die DataMatrix leest, anders zxing */
+export type ScannerKeuze = 'auto' | 'zxing';
 
 /** Formaten die op vaklabels kunnen staan */
 export const LABEL_FORMATEN = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF'];
@@ -61,7 +62,6 @@ export class Scanner {
   static async maak(keuze: ScannerKeuze): Promise<Scanner> {
     const s = new Scanner();
     if (keuze !== 'zxing') s.native = await maakNative();
-    if (keuze === 'native' && !s.native) console.warn('Native BarcodeDetector met DataMatrix niet beschikbaar; zxing wordt gebruikt');
     s.naam = s.native ? 'native' : 'zxing';
     return s;
   }

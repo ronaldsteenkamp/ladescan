@@ -26,7 +26,7 @@ npm run deploy
 
 - Een goed token maak je zo: `node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"` (minstens 32 tekens).
 - Pas in `worker/wrangler.toml` bij `TOEGESTANE_HERKOMST` de adressen aan waar de app draait. Alleen die adressen krijgen toegang vanuit de browser. Staat er niets, dan krijgt geen enkele browser toegang.
-- Vul in de app bij **Instellingen → Analyse** het Worker-adres en het token in en tik op **Verbinding testen**.
+- Een eigen Worker? Zet het adres in `STANDAARD_WORKER` in `src/lib/settings.ts` en bouw de app opnieuw. Vul in de app bij **Instellingen → AI-hulp** het token in en tik op **Verbinding testen**.
 - Draait de Worker niet op `*.workers.dev` maar op een eigen domein? Bouw de app dan met `LADESCAN_WORKER_HERKOMST=https://jouw.domein`. Anders blokkeert de Content-Security-Policy de verbinding.
 
 Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
@@ -72,7 +72,7 @@ De Worker accepteert tijdelijk twee tokens: `TOEGANGSTOKEN` (nieuw) en `TOEGANGS
    npx wrangler secret put TOEGANGSTOKEN         # plak het NIEUWE token
    ```
    Beide tokens werken nu.
-4. Vul het nieuwe token op elk toestel in (**Instellingen → Analyse**) en tik op **Verbinding testen**.
+4. Vul het nieuwe token op elk toestel in (**Instellingen → Geavanceerd → AI-koppeling**) en tik op **Verbinding testen**.
 5. Werken alle toestellen met het nieuwe token? Haal dan het oude weg:
    ```bash
    npx wrangler secret delete TOEGANGSTOKEN_VORIG
@@ -87,7 +87,7 @@ Zodat een telefoon met één knop het assortiment heeft, bewaart de Worker het g
 - Het **wachtwoord** van de beheerder is het Worker-geheim `BEHEERTOKEN`. Daarmee kun je ophalen (`GET /assortiment`), plaatsen (`PUT /assortiment/pharmacom` of `/assortiment/brocacef`) en wissen (`DELETE`). Ophalen kan ook met het toegangstoken van de AI-hulp; toestellen met dat token halen een nieuwe versie vanzelf op.
 - Bij de **eerste start** vraagt de app om een wachtwoord en haalt dan meteen het assortiment op. Geef collega's daarvoor het **toegangstoken** (`TOEGANGSTOKEN`), niet het beheerderswachtwoord: met het beheerderswachtwoord kun je het assortiment ook overschrijven en wissen. Met het toegangstoken staat de analyse ook meteen aan; de app bewaart dat token op het toestel.
 - De app bewaart het wachtwoord van de beheerder nergens. De beheerder tikt het in bij **Delen met het team** en, op andere telefoons, bij **Assortiment ophalen**.
-- Het Worker-adres zit in de app (`STANDAARD_WORKER` in `src/lib/teamassortiment.ts`); een ander adres onder **Instellingen → AI-hulp** gaat voor.
+- Het Worker-adres zit in de app (`STANDAARD_WORKER` in `src/lib/settings.ts`).
 - Per IP-adres zijn maximaal 20 pogingen per minuut toegestaan. Kies toch een wachtwoord van minstens 12 tekens, bijvoorbeeld drie losse woorden.
 
 Wachtwoord instellen of wijzigen:
@@ -132,7 +132,7 @@ Met een Gemini-sleutel analyseert de Worker eerst met Google **Gemini 3.5 Flash-
 ## Ander AI-model kiezen
 
 1. Pas `MODEL` (en eventueel `EFFORT`) aan in `worker/wrangler.toml`.
-2. Test eerst met de testpagina's in de app (`#/test-vak` en `#/test-strips`) en een paar echte foto's.
+2. Test eerst met de testpagina's in de app (**Instellingen → Diagnose → Testen**) en een paar echte foto's.
 3. Deploy de Worker (zie hierboven) en noteer het in `CHANGELOG.md`.
 
 De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.ts`. Een model dat zich daar niet aan houdt, geeft "ongeldig antwoord" en geen verkeerde tellingen.

@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
 
 /** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
 const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });
@@ -47,7 +47,6 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.goto('#/producten');
   await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
@@ -230,7 +229,6 @@ test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verde
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await maakKast(page);
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
