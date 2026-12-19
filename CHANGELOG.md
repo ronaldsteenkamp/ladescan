@@ -35,6 +35,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Hersteld
 
+- **Assortiment delen kan ook later nog.** De knop *Delen met het team* verdween zodra je het scherm verliet, waardoor je het rapport opnieuw moest inlezen. Hij blijft nu staan zolang er een assortiment op het toestel staat.
 - **Tekst op *Lade klaar* bij de eerste scan.** Zonder vakindeling staat er nu bijvoorbeeld *2 merken gevonden · nog geen vakindeling* in plaats van *0 van 0 vakken gevuld · 2 nieuw merk*. Enkelvoud en meervoud kloppen nu ook.
 - **THT-waarschuwing bij de eerste scan.** *Lade klaar* waarschuwt nu ook voor doosjes zonder vak in de indeling; bij de eerste scan van een lade bleef een verlopen doosje daar onvermeld.
 - **Lade bleef soms hangen bij het terugschuiven.** Chromium meldde het einde van de animatie soms niet, waardoor een onzichtbare laag over de ladekast bleef liggen. De app wacht nu nooit langer dan de animatie duurt. Ook hebben de tabletstippen in het doos-detail nu een label dat schermlezers voorlezen.

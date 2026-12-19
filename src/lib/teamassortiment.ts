@@ -5,7 +5,14 @@
  * Toestellen met een toegangstoken (AI-hulp) halen nieuwe versies daarnaast vanzelf op.
  * De inhoud valt onder de licentie van Z-Index: hij staat alleen achter het token in de Worker en op het toestel.
  */
-import { bewaarAssortiment, type RapportSoort, type RapportUitslag } from './assortiment';
+import {
+  alleArtikelen,
+  bewaarAssortiment,
+  laatsteAssortiment,
+  laatsteBrocacef,
+  type RapportSoort,
+  type RapportUitslag,
+} from './assortiment';
 import { getMeta, zetMeta } from './db';
 import { logRegel } from './fouten';
 import { getInstellingen, STANDAARD_WORKER } from './settings';
@@ -107,6 +114,21 @@ async function haal(wachtwoord?: string): Promise<OphaalUitslag> {
   await zetMeta('teamAssortiment', { versie: body.versie, opgehaald: Date.now(), aantal });
   if (aantal) logRegel('info', `Gedeeld assortiment opgehaald: ${aantal} artikelen`);
   return { staat: 'bijgewerkt', aantal };
+}
+
+/**
+ * De lijsten op dit toestel, klaar om te delen; ook als ze eerder of via een ander toestel zijn binnengekomen.
+ * Brocacef-artikelen die al in Pharmacom staan zijn bij het inlezen weggelaten. Deel daarom altijd alle lijsten samen.
+ */
+export async function lijstenOmTeDelen(): Promise<{ uitslag: RapportUitslag; bestand: string }[]> {
+  const [artikelen, pharmacom, brocacef] = await Promise.all([alleArtikelen(), laatsteAssortiment(), laatsteBrocacef()]);
+  const lijst = (meta: typeof pharmacom, vanBrocacef: boolean) => {
+    const eigen = artikelen.filter((a) => (a.bron === 'brocacef') === vanBrocacef).map(({ bron: _bron, ...a }) => a);
+    if (!meta || !eigen.length) return [];
+    const uitslag = { soort: meta.soort as RapportSoort, rapportDatum: meta.rapportDatum, artikelen: eigen, zonderZi: 0 };
+    return [{ uitslag, bestand: meta.bestand }];
+  };
+  return [...lijst(pharmacom, false), ...lijst(brocacef, true)];
 }
 
 /** Plaatst een ingelezen assortiment in de Worker (alleen met het wachtwoord van de beheerder; dat wordt niet bewaard). */
