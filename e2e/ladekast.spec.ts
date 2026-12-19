@@ -256,9 +256,10 @@ test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verde
 
   // terug naar de kast, en verder bij het vak waar je was
   await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
-  await verwachtToegankelijk(page, 'ladekast met verder-knop');
+  // eerst moet de kast er staan: anders ziet animatiesKlaar nog geen animatie en meet axe de infadende laden
   const verder = page.getByRole('button', { name: 'Verder met lade A-02' });
   await expect(verder).toBeInViewport({ ratio: 1 });
+  await verwachtToegankelijk(page, 'ladekast met verder-knop');
   await verder.click();
   await expect(vakNaam).toHaveText('Lade A-02 – vak 2');
   await expect(page.locator('.scan-lade-strook')).toContainText('Lade A-02 · 2 dozen');
