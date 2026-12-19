@@ -42,6 +42,8 @@ async function maakKast(page: Page): Promise<void> {
 }
 
 test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }) => {
+  // de langste test: op een trage CI-machine in WebKit bijna 90 s
+  test.setTimeout(180_000);
   const fouten: string[] = [];
   page.on('pageerror', (e) => fouten.push(e.message));
   await nepCamera(page, beeld('vak1'));
