@@ -14,7 +14,12 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
   const { lade, gegevens } = props;
   const stand = gegevens.standen.get(lade.id);
   const vakken = stand ? [...stand.kolommen[0], ...stand.kolommen[1]] : [];
-  const tht = vakken.filter((v) => v.thtWaarschuwing);
+  const ladeUrl = `#/kast/lade/${encodeURIComponent(lade.nummer)}`;
+  // ook doosjes zonder vak: bij de eerste scan is er nog geen vakindeling
+  const tht = [
+    ...vakken.map((v) => ({ ...v, delen: v.vak, url: `${ladeUrl}/vak/${encodeURIComponent(v.vak.id)}` })),
+    ...(stand?.voorstellen ?? []).map((v) => ({ ...v, url: ladeUrl })),
+  ].filter((v) => v.thtWaarschuwing);
   const volgorde = [...gegevens.laden].sort((a, b) => a.nummer.localeCompare(b.nummer, 'nl', { numeric: true }));
   const volgende = volgorde[volgorde.findIndex((l) => l.id === lade.id) + 1];
 
@@ -23,7 +28,7 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
     haptiek(tht.length ? 'waarschuwing' : 'succes');
   }, []);
 
-  const terugNaarKast = () => (location.hash = `#/kast/lade/${encodeURIComponent(lade.nummer)}?terug=1`);
+  const terugNaarKast = () => (location.hash = `${ladeUrl}?terug=1`);
 
   return (
     <div class="benu-scherm lade-klaar">
@@ -45,15 +50,15 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
           </h2>
           <ul>
             {tht.map((v) => (
-              <li key={v.vak.id}>
+              <li key={`${v.url}|${v.delen.middel}|${v.delen.sterkte}|${v.delen.merk}`}>
                 <span>
                   <strong>
-                    {v.vak.middel} {v.vak.sterkte}
+                    {v.delen.middel} {v.delen.sterkte}
                   </strong>{' '}
-                  {v.vak.merk}
+                  {v.delen.merk}
                 </span>
                 <StatusChip soort="tht">{`THT ${v.tht ? formatTht(v.tht) : ''}`}</StatusChip>
-                <a class="benu-link" href={`#/kast/lade/${encodeURIComponent(lade.nummer)}/vak/${encodeURIComponent(v.vak.id)}`}>
+                <a class="benu-link" href={v.url}>
                   Bekijk
                 </a>
               </li>

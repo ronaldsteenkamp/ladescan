@@ -128,6 +128,22 @@ describe('ladestand', () => {
     expect(s.kolommen[0][0].thtWaarschuwing).toBe(true);
     expect(s.status).toBe('thtLetOp');
   });
+  it('THT binnen de termijn zonder vakindeling (eerste scan): waarschuwing bij het voorstel', () => {
+    const leeg: Lade = { ...lade(), kolommen: [{ vakken: [] }, { vakken: [] }] };
+    const s = ladeStand(
+      leeg,
+      [doos('g1', { expiry: '2029-01-01' }), doos('g1', { expiry: '2025-01-31' }), doos('g3', { expiry: '2029-01-01' })],
+      productVan,
+      termijn,
+      true,
+      nu,
+    );
+    expect(s.voorstellen.map((v) => [v.tht, v.thtWaarschuwing])).toEqual([
+      ['2025-01-31', true],
+      ['2029-01-01', false],
+    ]);
+    expect(s.status).toBe('thtLetOp');
+  });
   it('geteld zonder waarschuwing', () => {
     expect(ladeStand(lade(), [doos('g1', { expiry: '2029-01-01' })], productVan, termijn, true, nu).status).toBe('geteld');
   });
