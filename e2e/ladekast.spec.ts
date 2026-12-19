@@ -271,7 +271,10 @@ test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verde
     .or(page.getByRole('button', { name: 'Per vak' }))
     .click();
   await page.getByRole('button', { name: 'Ander of nieuw vak scannen' }).click();
-  await page.getByLabel('Nieuw vak').fill('Koelkast');
+  // eerst het naamvoorstel afwachten: komt dat tijdens het invullen binnen, dan staan beide namen achter elkaar
+  const nieuwVak = page.getByLabel('Nieuw vak');
+  await expect(nieuwVak).toHaveValue('Lade A-02 – vak 3');
+  await nieuwVak.fill('Koelkast');
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(vakNaam).toHaveText('Koelkast');
   await expect(page.locator('.scan-lade-strook')).toHaveCount(0);
