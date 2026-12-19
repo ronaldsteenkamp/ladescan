@@ -147,8 +147,8 @@ p {
   bottom: 0;
   z-index: 20;
   display: grid;
-  /* vijf tabs: Ladekast, Scannen, Let op, Telling, Instellingen; korte labels zodat het ook op 360 px past */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* drie tabs: Ladekast, Let op, Telling */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--papier);
@@ -215,30 +215,6 @@ p {
     opacity: 0;
   }
 }
-/* Scannen: de hoofdactie, als enige gevuld */
-.tabbalk a.tab-hoofd .tab-ic {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 15px;
-  background: var(--accent);
-  color: var(--op-accent);
-}
-.tabbalk a.tab-hoofd.aan::before {
-  display: none;
-}
-.tabbalk a.tab-hoofd .tab-label {
-  color: var(--tekst);
-}
-.tabbalk.thema-donker a.tab-hoofd .tab-label {
-  color: var(--op-grafiet);
-}
-.tabbalk.thema-donker {
-  background: var(--grafiet-vol);
-  border-top-color: var(--grafiet-lijn);
-}
-
 /* actiebalk: de ene primaire knop, vast boven de tabbalk */
 .actiebalk {
   position: fixed;
@@ -1924,6 +1900,10 @@ h2.sectie-kop {
   background: var(--camera-zwart);
   color: var(--op-grafiet);
   overflow: hidden;
+}
+/* scannen vult het hele scherm: geen tabbalk, dus ook geen ruimte ervoor */
+.scherm-scan {
+  --tab-h: 0px;
 }
 .scherm-scan .inhoud {
   background: var(--camera-zwart);

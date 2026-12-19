@@ -11,9 +11,10 @@
  */
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Camera, Plus } from 'lucide-preact';
+import { Plus, ScanLine, Settings } from 'lucide-preact';
 import { bereikVan, type LadeStand } from '../../lib/kast';
-import { setInstellingen } from '../../lib/settings';
+import { meldFout } from '../../lib/fouten';
+import { setInstellingen, useInstellingen } from '../../lib/settings';
 import type { Kast, Lade } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek, vang } from './beweging';
@@ -25,7 +26,7 @@ import { NieuweKast } from './NieuweKast';
 import { RasterAanpassen } from './RasterAanpassen';
 import { KopKaart, Pil, statusTekst } from './onderdelen';
 import { tijdOfDatum } from './tekst';
-import { useKast } from './useKast';
+import { useKast, verderMetLade } from './useKast';
 
 interface Route {
   deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar';
@@ -130,15 +131,27 @@ function volgendeLetter(kasten: Kast[]): string {
   return 'Z';
 }
 
+/** Tandwiel rechts in de kop: Instellingen heeft geen eigen tab. */
+function InstellingenKnop() {
+  return (
+    <a class="pil pil-zacht kop-instellingen" href="#/instellingen" aria-label="Instellingen">
+      <I als={Settings} maat={22} />
+    </a>
+  );
+}
+
 function GeenKast() {
   return (
     <div class="benu-scherm">
-      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" />
+      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" rechts={<InstellingenKnop />} />
       <div class="benu-kaart geen-kast">
         <h2>Nog geen ladekast</h2>
         <p>Maak eerst de ladekast aan: met een foto, of door zelf het aantal rijen en kolommen in te vullen.</p>
         <Pil breed icoon={Plus} onClick={() => (location.hash = '#/kast/nieuw')}>
           Nieuwe ladekast
+        </Pil>
+        <Pil breed soort="zacht" icoon={ScanLine} onClick={() => (location.hash = '#/scan')}>
+          Scannen zonder ladekast
         </Pil>
       </div>
     </div>
@@ -154,6 +167,9 @@ function KastOverzicht(props: {
   golf: boolean;
 }) {
   const { kast, laden, standen } = props;
+  const { actieveLadeId } = useInstellingen();
+  /** halverwege gestopt met scannen: deze lade is nog niet afgerond */
+  const bezig = laden.find((l) => l.id === actieveLadeId);
   const geteld = laden.filter((l) => standen.get(l.id)?.status !== 'nietGeteld').length;
   const pct = laden.length ? Math.round((geteld / laden.length) * 100) : 0;
   const fotoUrl = useMemo(
@@ -172,21 +188,12 @@ function KastOverzicht(props: {
 
   return (
     <div class="benu-scherm kast-overzicht">
-      <KopKaart
-        titel={kast.naam}
-        sub={sub}
-        rechts={
-          <button
-            type="button"
-            class="pil pil-zacht pil-klein kop-foto-knop"
-            onClick={() => (location.hash = '#/kast/foto')}
-            aria-label="Nieuwe foto van de kast"
-          >
-            <I als={Camera} maat={18} />
-            <span>Nieuwe foto</span>
-          </button>
-        }
-      />
+      <KopKaart titel={kast.naam} sub={sub} rechts={<InstellingenKnop />} />
+      {bezig && (
+        <Pil breed icoon={ScanLine} onClick={() => void verderMetLade(bezig).catch((e) => meldFout('het verder scannen van de lade', e))}>
+          Verder met lade {bezig.nummer}
+        </Pil>
+      )}
       {props.kasten.length > 1 && (
         <div class="benu-chips" role="radiogroup" aria-label="Ladekast kiezen">
           {props.kasten.map((k) => (

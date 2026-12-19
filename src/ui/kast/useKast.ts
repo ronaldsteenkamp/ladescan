@@ -4,6 +4,7 @@ import { dozenInTelling, nieuweTelling, nieuwVak, tellingen, vakken } from '../.
 import { alleKasten, ladenVan, ladeStand, scanVakkenVan, type DoosProduct, type LadeStand } from '../../lib/kast';
 import { alleProducten, type ProductInfo } from '../../lib/products';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
+import { leesVakNaam } from '../../lib/lade';
 import type { Doos, Kast, Lade, Vak } from '../../lib/types';
 import { useQuery, vandaagNaam } from '../common';
 
@@ -76,5 +77,25 @@ export async function startLadeScan(lade: Lade): Promise<void> {
   const bestaand = scanVakkenVan(await vakken(tid!), lade.nummer);
   const eerste = bestaand.sort((a, b) => a.volgorde - b.volgorde)[0] ?? (await nieuwVak(tid!, `Lade ${lade.nummer} – vak 1`));
   setInstellingen({ actieveTellingId: tid, actiefVakId: eerste.id, actieveLadeId: lade.id, actieveKastId: lade.kastId });
+  location.hash = '#/scan';
+}
+
+/** "Verder met lade A-02": terug naar het vak waar je was; staat er een ander vak actief, dan vanaf het eerste vak van de lade. */
+export async function verderMetLade(lade: Lade): Promise<void> {
+  const { actieveTellingId: tid, actiefVakId } = getInstellingen();
+  const inLade = tid ? scanVakkenVan(await vakken(tid), lade.nummer) : [];
+  if (inLade.some((v) => v.id === actiefVakId)) location.hash = '#/scan';
+  else await startLadeScan(lade);
+}
+
+/**
+ * Scannen vanuit Telling. Hoort het vak bij een lade van een ladekast, dan is dat de lade die je scant (met *Lade afronden*);
+ * een los vak hoort bij geen lade, ook niet bij de lade waar je eerder mee bezig was.
+ */
+export async function startVakScan(vak?: Vak): Promise<void> {
+  const nummer = vak && leesVakNaam(vak.naam)?.lade.toLowerCase();
+  const laden = nummer ? (await Promise.all((await alleKasten()).map((k) => ladenVan(k.id)))).flat() : [];
+  const lade = laden.find((l) => l.nummer.toLowerCase() === nummer);
+  setInstellingen({ actiefVakId: vak?.id, actieveLadeId: lade?.id, ...(lade && { actieveKastId: lade.kastId }) });
   location.hash = '#/scan';
 }

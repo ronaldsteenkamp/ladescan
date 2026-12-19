@@ -101,7 +101,7 @@ export function ScanInfo(props: { melding: string; onSluit: () => void }) {
   );
 }
 
-export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; onZelfKiezen: () => void; onAnnuleer?: () => void }) {
+export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; onZelfKiezen: () => void; onAnnuleer: () => void }) {
   return (
     <div class="label-modus">
       <div class="label-kader" aria-hidden>
@@ -120,11 +120,9 @@ export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; on
         <button class="knop-tweede" onClick={props.onZelfKiezen} disabled={props.bezig}>
           Zelf kiezen
         </button>
-        {props.onAnnuleer && (
-          <button class="knop-tweede" onClick={props.onAnnuleer} disabled={props.bezig}>
-            Annuleren
-          </button>
-        )}
+        <button class="knop-tweede" onClick={props.onAnnuleer} disabled={props.bezig}>
+          Annuleren
+        </button>
       </div>
     </div>
   );

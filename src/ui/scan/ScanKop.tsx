@@ -1,10 +1,12 @@
 /** Kop van het scanscherm: vak, netwerkstatus, geluid, teller en de chip van de laatste vakfoto. */
-import { ChevronDown, Clock, Images, RotateCcw, Volume2, VolumeX, WifiOff } from 'lucide-preact';
+import { ChevronDown, ChevronLeft, Clock, Images, RotateCcw, Volume2, VolumeX, WifiOff } from 'lucide-preact';
 import type { Vak } from '../../lib/types';
 import { Elastiek, I } from '../ds';
 import type { LaatsteFoto } from '../../scan/vakfotoOverlay';
 
 export function ScanKop(props: {
+  /** zonder tabbalk is dit de weg terug: naar de ladekast of naar de telling */
+  terug: { href: string; label: string };
   vak?: Vak;
   online: boolean;
   wachtend: number;
@@ -25,6 +27,9 @@ export function ScanKop(props: {
     <div class="scan-boven">
       <div class="scan-kop">
         <div class="scan-kop-rij">
+          <a class="scan-knop scan-terug" href={props.terug.href} aria-label={props.terug.label}>
+            <I als={ChevronLeft} maat={22} />
+          </a>
           <button class="scan-vak" onClick={props.onVakKiezen} aria-label={`Vak: ${vak?.naam ?? 'geen'}. Ander vak kiezen`}>
             <span class="scan-vak-naam">{vak?.naam ?? 'Kies een vak'}</span>
             <I als={ChevronDown} maat={18} />

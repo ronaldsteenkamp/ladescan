@@ -798,6 +798,11 @@ export function ScanScherm() {
     if (zonderCodeOpen < omdraaiLater) setOmdraaiLater(zonderCodeOpen);
   }, [zonderCodeOpen]);
 
+  const terug =
+    inst.actieveLadeId || !tellingId
+      ? { href: '#/kast', label: 'Terug naar de ladekast' }
+      : { href: '#/overzicht', label: 'Terug naar de telling' };
+
   return (
     <div class="scan thema-donker">
       <div class="camera-vak">
@@ -817,6 +822,7 @@ export function ScanScherm() {
         )}
 
         <ScanKop
+          terug={terug}
           vak={vak}
           online={online}
           wachtend={wachtend}
@@ -849,7 +855,7 @@ export function ScanScherm() {
               setLabelModus(false);
               setVakKiezen(true);
             }}
-            onAnnuleer={vakId ? () => setLabelModus(false) : undefined}
+            onAnnuleer={() => (vakId ? setLabelModus(false) : (location.hash = terug.href))}
           />
         )}
         {aiVraag && (

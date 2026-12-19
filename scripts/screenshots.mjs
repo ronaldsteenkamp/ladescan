@@ -175,11 +175,11 @@ async function main() {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('pagina:', e.message));
     await page.goto(`${BASIS}/#/instellingen`);
-    await page.waitForSelector('.tabbalk');
+    await page.waitForSelector('.app');
     await vul(page);
     await page.addInitScript(NEPCAMERA);
     await page.reload(); // init-script geldt pas na een echte laadbeurt
-    await page.waitForSelector('.tabbalk');
+    await page.waitForSelector('.app');
     const foto = async (naam, opties = {}) => {
       await page.waitForTimeout(350);
       await page.screenshot({ path: `${UIT}/${naam}-${thema}.png`, ...opties });
@@ -187,7 +187,7 @@ async function main() {
     };
     const ga = async (hash) => {
       await page.goto(`${BASIS}/${hash}`);
-      await page.waitForSelector('.tabbalk');
+      await page.waitForSelector('.app');
       await page.waitForTimeout(500);
     };
 
@@ -206,12 +206,12 @@ async function main() {
     await page.click('.prod-codes .kopieer');
     await foto('04-overzicht-uitgeklapt');
     await page.reload();
-    await page.waitForSelector('.tabbalk');
+    await page.waitForSelector('.app');
     await page.click('.segment button >> text=Per vak');
     await page.click('.vak-rij >> text=vak 2');
     await foto('05-overzicht-per-vak');
     await page.reload();
-    await page.waitForSelector('.tabbalk');
+    await page.waitForSelector('.app');
     await page.click('.actiebalk .knop');
     await foto('06-exporteren');
 

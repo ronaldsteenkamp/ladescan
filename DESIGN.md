@@ -51,7 +51,8 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 
 ## Schermpatronen
 
-- **Tabbalk:** Ladekast · Scannen · Let op · Telling · Instellingen. Ladekast is het startscherm; Scannen blijft de enige gevulde knop.
+- **Tabbalk:** Ladekast · Let op · Telling: lade kiezen en scannen, nalopen, resultaat. Ladekast is het startscherm. Instellingen is het tandwiel rechts in de kop van de ladekast.
+- **Scannen** start vanuit een lade (of vanuit Telling voor een los vak) en vult het hele scherm zonder tabbalk; linksboven staat de terugknop. Is een lade nog niet afgerond, dan toont de ladekast *Verder met lade …* als primaire actie.
 - Eén primaire actie per scherm, onderin als pil over de volle breedte.
 - Teksten in apotheektaal: ladekast, lade, kolom, vak, merk, doos, aangebroken, THT, strip, tabletten.
 
