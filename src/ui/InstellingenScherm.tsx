@@ -8,7 +8,7 @@ import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/pro
 import { PROFIELNAMEN } from '../import/client';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/aiwachtrij';
 import { useQuery } from './common';
-import { I, Rij, Schakelaar, Sectie, Segment } from './ds';
+import { I, Kop, Rij, Schakelaar, Sectie, Segment } from './ds';
 import { Installeer } from './Installeer';
 import { cameraLijst } from '../scan/camera';
 import { KOLOMMEN } from '../lib/overzicht';
@@ -59,11 +59,7 @@ export function InstellingenScherm() {
 
   return (
     <div class="page instellingen">
-      <header class="kop">
-        <div class="kop-rij">
-          <h1>Instellingen</h1>
-        </div>
-      </header>
+      <Kop terug={{ href: '#/kast', tekst: 'Ladekast' }} titel="Instellingen" />
 
       <Installeer />
 

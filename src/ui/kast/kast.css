@@ -65,7 +65,8 @@
   color: var(--benu-tekst-2);
   line-height: 1;
 }
-.kop-terug,
+/* alleen in de ladekast: elders (Kop in ds.tsx) is .kop-terug een tekstlink met pijl */
+.benu-scherm .kop-terug,
 .lade-terug,
 .lade-indeling-knop {
   flex: none;
@@ -143,14 +144,11 @@
 .pil-breed {
   width: 100%;
 }
-@media (max-width: 340px) {
-  .kop-foto-knop span {
-    display: none;
-  }
-  .kop-foto-knop {
-    width: var(--benu-raak);
-    padding: 0;
-  }
+.kop-instellingen {
+  flex: none;
+  width: var(--benu-raak);
+  min-height: var(--benu-raak);
+  padding: 0;
 }
 .pil-klein {
   min-height: var(--benu-raak);

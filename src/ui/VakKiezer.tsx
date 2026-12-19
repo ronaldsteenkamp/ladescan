@@ -14,7 +14,7 @@ export function volgendeNaam(laatste?: string): string {
   return m ? `${m[1]}${Number(m[2]) + 1}${m[3]}` : `${laatste} 2`;
 }
 
-export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLabelScan?: () => void }) {
+export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLabelScan?: () => void; onGekozen?: (v: Vak) => void }) {
   const inst = useInstellingen();
   const lijst = useQuery(() => vakken(props.tellingId), [props.tellingId], [] as Vak[]);
   const [naam, setNaam] = useState<string>();
@@ -31,13 +31,18 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
     : 0;
   const voorstel = naam ?? (ladeInfo ? vakNaam(ladeInfo.lade, hoogsteNr + 1) : volgendeNaam(huidig?.naam));
 
+  function kies(v: Vak) {
+    setInstellingen({ actiefVakId: v.id });
+    props.onSluit();
+    props.onGekozen?.(v);
+  }
+
   async function maak(e: Event) {
     e.preventDefault();
     const n = voorstel.trim();
     if (!n) return;
     const v = await nieuwVak(props.tellingId, n);
-    setInstellingen({ actiefVakId: v.id });
-    props.onSluit();
+    kies(v);
   }
 
   return (
@@ -71,10 +76,7 @@ export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLab
               type="button"
               class={`rij rij-tik ${v.id === inst.actiefVakId ? 'gekozen' : ''}`}
               aria-current={v.id === inst.actiefVakId ? 'true' : undefined}
-              onClick={() => {
-                setInstellingen({ actiefVakId: v.id });
-                props.onSluit();
-              }}
+              onClick={() => kies(v)}
             >
               <span class="rij-tekst">
                 <span class="rij-label">{v.naam}</span>

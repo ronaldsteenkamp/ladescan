@@ -31,7 +31,7 @@ export function CameraStatus(props: {
           <I als={Info} />
           <p>
             “{props.tellingNaam}” is afgerond en kan niet meer worden gewijzigd. Heropen de telling of begin een nieuwe bij{' '}
-            <a href="#/overzicht">Lades</a>.
+            <a href="#/overzicht">Telling</a>.
           </p>
         </div>
       )}

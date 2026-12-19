@@ -77,12 +77,12 @@ export function ControlerenScherm() {
         <Kop titel="Waarschuwingen" />
         <Leeg
           actie={
-            <a class="knop-tweede" href="#/scan">
-              Naar scannen
+            <a class="knop-tweede" href="#/kast">
+              Naar de ladekast
             </a>
           }
         >
-          Er is nog geen telling. Begin met scannen.
+          Er is nog geen telling. Kies eerst een lade om te scannen.
         </Leeg>
       </div>
     );

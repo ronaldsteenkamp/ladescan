@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Ban, ClipboardCheck, Clock, Download, Info, RotateCcw, Rows3, ScanLine, SlidersHorizontal } from 'lucide-preact';
+import { Archive, Ban, Clock, Download, Info, LayoutGrid, RotateCcw, TriangleAlert } from 'lucide-preact';
 import type { ProductRegel } from '../lib/overzicht';
 import type { Doos } from '../lib/types';
 import { TweeTikKnop } from './common';
@@ -316,14 +316,13 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
       <h2 class="sectie-kop">Navigatie</h2>
       <nav class="tabbalk tabbalk-voorbeeld" aria-label="Voorbeeld">
         {[
-          [ScanLine, 'Scannen', 0],
-          [Rows3, 'Overzicht', 0],
-          [ClipboardCheck, 'Controleren', 5],
-          [SlidersHorizontal, 'Instellingen', 0],
+          [LayoutGrid, 'Ladekast', 0],
+          [TriangleAlert, 'Let op', 5],
+          [Archive, 'Telling', 0],
         ].map(([ic, l, n], i) => (
-          <a key={l as string} class={i === 1 ? 'aan' : ''} href="#/stijlgids">
+          <a key={l as string} class={i === 0 ? 'aan' : ''} href="#/stijlgids">
             <span class="tab-ic">
-              <I als={ic as typeof ScanLine} maat={22} />
+              <I als={ic as typeof LayoutGrid} maat={22} />
               {(n as number) > 0 && <span class="badge">{n as number}</span>}
             </span>
             <span class="tab-label">{l as string}</span>

@@ -10,7 +10,7 @@ for (const scherm of SCHERMEN) {
     await nepCamera(page, beeld('vak1'));
     await nepWorker(page);
     await page.goto(`#/${scherm}`);
-    await page.waitForSelector('.tabbalk');
+    await page.waitForSelector('.app');
     if (scherm === 'scan') {
       await page.getByRole('button', { name: 'Zelf kiezen' }).click();
       await page.getByRole('button', { name: 'Beginnen' }).click();

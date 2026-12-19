@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Archive, LayoutGrid, ScanLine, SlidersHorizontal, TriangleAlert, type LucideIcon } from 'lucide-preact';
+import { Archive, LayoutGrid, TriangleAlert, type LucideIcon } from 'lucide-preact';
 import { KastScherm } from './ui/kast/KastScherm';
 import { InstellingenScherm } from './ui/InstellingenScherm';
 import { ProductenScherm } from './ui/ProductenScherm';
@@ -34,15 +34,16 @@ type Scherm =
   | 'gs1'
   | 'test-vak'
   | 'test-strips';
-type Tab = 'kast' | 'scan' | 'overzicht' | 'controleren' | 'instellingen';
+type Tab = 'kast' | 'controleren' | 'overzicht';
 
-/** De ladekast is het startscherm; Scannen blijft de enige gevulde knop. */
+/**
+ * In de volgorde van het werk: lade kiezen en scannen, nalopen, resultaat. Scannen start vanuit een lade (of Telling)
+ * en vult het hele scherm; Instellingen zit achter het tandwiel op de ladekast.
+ */
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
   { id: 'kast', label: 'Ladekast', icoon: LayoutGrid },
-  { id: 'scan', label: 'Scannen', icoon: ScanLine },
   { id: 'controleren', label: 'Let op', icoon: TriangleAlert },
   { id: 'overzicht', label: 'Telling', icoon: Archive },
-  { id: 'instellingen', label: 'Instellingen', icoon: SlidersHorizontal },
 ];
 
 /** Oude adressen blijven werken. */
@@ -83,18 +84,9 @@ function uitHash(): Scherm {
   return (SCHERMEN as string[]).includes(h) ? (h as Scherm) : 'kast';
 }
 
-function tabVan(s: Scherm): Tab | undefined {
-  if (
-    s === 'producten' ||
-    s === 'gegevens' ||
-    s === 'diagnose' ||
-    s === 'stijlgids' ||
-    s === 'test-vak' ||
-    s === 'test-strips' ||
-    s === 'gs1'
-  )
-    return 'instellingen';
-  return s as Tab;
+/** Instellingen en alles daaronder open je vanaf de ladekast. */
+function tabVan(s: Scherm): Tab {
+  return s === 'controleren' || s === 'overzicht' ? s : 'kast';
 }
 
 export function App() {
@@ -126,9 +118,6 @@ export function App() {
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', kleur));
   }, [scherm]);
 
-  const ga = (t: Tab) => {
-    location.hash = `#/${t}`;
-  };
   const actief = tabVan(scherm);
 
   return (
@@ -137,7 +126,7 @@ export function App() {
         <Foutgrens scherm={SCHERMNAAM[scherm]} key={scherm}>
           {scherm === 'kast' && <KastScherm />}
           {scherm === 'scan' && <ScanScherm />}
-          {scherm === 'overzicht' && <TellingScherm naarScan={() => ga('scan')} />}
+          {scherm === 'overzicht' && <TellingScherm />}
           {scherm === 'controleren' && <ControlerenScherm />}
           {scherm === 'instellingen' && <InstellingenScherm />}
           {scherm === 'producten' && <ProductenScherm />}
@@ -150,30 +139,27 @@ export function App() {
         </Foutgrens>
       </main>
       <Bevestiging />
-      <nav class={`tabbalk ${scherm === 'scan' ? 'thema-donker' : ''}`} aria-label="Hoofdmenu">
-        {TABS.map((t) => {
-          const n = t.id === 'controleren' ? teControleren : 0;
-          return (
-            <a
-              key={t.id}
-              href={`#/${t.id}`}
-              class={`${actief === t.id ? 'aan' : ''} ${t.id === 'scan' ? 'tab-hoofd' : ''}`}
-              aria-current={actief === t.id ? 'page' : undefined}
-            >
-              <span class="tab-ic">
-                <I als={t.icoon} maat={22} />
-                {n > 0 && (
-                  <span class="badge" key={n} aria-hidden="true">
-                    {n > 99 ? '99+' : n}
-                  </span>
-                )}
-              </span>
-              <span class="tab-label">{t.label}</span>
-              {n > 0 && <span class="sr-only">, {n} open</span>}
-            </a>
-          );
-        })}
-      </nav>
+      {scherm !== 'scan' && (
+        <nav class="tabbalk" aria-label="Hoofdmenu">
+          {TABS.map((t) => {
+            const n = t.id === 'controleren' ? teControleren : 0;
+            return (
+              <a key={t.id} href={`#/${t.id}`} class={actief === t.id ? 'aan' : ''} aria-current={scherm === t.id ? 'page' : undefined}>
+                <span class="tab-ic">
+                  <I als={t.icoon} maat={22} />
+                  {n > 0 && (
+                    <span class="badge" key={n} aria-hidden="true">
+                      {n > 99 ? '99+' : n}
+                    </span>
+                  )}
+                </span>
+                <span class="tab-label">{t.label}</span>
+                {n > 0 && <span class="sr-only">, {n} open</span>}
+              </a>
+            );
+          })}
+        </nav>
+      )}
       <UpdateMelding verbergen={scherm === 'scan'} />
       <Toasts />
     </div>

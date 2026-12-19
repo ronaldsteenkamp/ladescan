@@ -136,7 +136,7 @@ Bewust anders gelaten:
 - **"Stippen per strip"** in het doos-detail: de app weet niet hoeveel tabletten er in een strip zitten. Het zijn stippen per tablet in groepjes van 10.
 - **Haptiek:** `navigator.vibrate`, dus alleen Android; iPhone heeft in de browser geen haptiek.
 - **Startpositie van de lade:** de onderrand valt precies op het front in de kast; de bovenrand wijkt 2–4 px af door het perspectief bij 84° (de opdracht noemt ~84°).
-- **Tabbalk:** vijf tabs passen alleen met korte labels: *Let op* (was *Waarschuwingen*) en *Telling* (was *Lades*).
+- **Tabbalk:** sinds 19-12 drie tabs: *Ladekast*, *Let op* (was *Waarschuwingen*) en *Telling* (was *Lades*). Scannen start vanuit de lade, Instellingen zit achter het tandwiel op de ladekast.
 - **Shared-element** vak → doos-detail via de View Transitions API (Chrome/Android, Safari 18+); waar die ontbreekt schuift de sheet gewoon omhoog.
 
 ### Gemeten

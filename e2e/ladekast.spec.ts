@@ -225,3 +225,56 @@ test('vakindeling bewerken en raster wijzigen: de indeling blijft bij de lade', 
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Ome, nog niet geteld');
   await expect(front(page, 'A-04')).toHaveAccessibleName('Lade A-04, nog niet geteld');
 });
+
+test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verder', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+  await page.goto('#/instellingen');
+  await page.fill('#worker', WORKER);
+  await page.fill('#token', TOKEN);
+  await maakKast(page);
+  const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
+  await expect(menu.locator('.tab-label')).toHaveText(['Ladekast', 'Let op', 'Telling']);
+  await expect(page.getByRole('button', { name: /^Verder met lade/ })).toHaveCount(0);
+
+  // Instellingen zit achter het tandwiel, en gaat terug naar de kast
+  await page.getByRole('link', { name: 'Instellingen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Instellingen', exact: true })).toBeVisible();
+  await page.locator('.kop-terug').click();
+  await expect(page).toHaveURL(/#\/kast$/);
+
+  // scannen vult het scherm: geen tabbalk, wel een terugknop
+  await front(page, 'A-02').click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  const vakNaam = page.locator('.scan-vak-naam');
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 2', { timeout: 30_000 });
+  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
+
+  // terug naar de kast, en verder bij het vak waar je was
+  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
+  await verwachtToegankelijk(page, 'ladekast met verder-knop');
+  const verder = page.getByRole('button', { name: 'Verder met lade A-02' });
+  await expect(verder).toBeInViewport({ ratio: 1 });
+  await verder.click();
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 2');
+  await expect(page.locator('.scan-lade-strook')).toContainText('Lade A-02 · 2 dozen');
+
+  // een los vak scan je vanuit Telling; dat hoort niet bij de lade
+  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
+  await menu.getByRole('link', { name: 'Telling' }).click();
+  await page
+    .getByRole('radio', { name: 'Per vak' })
+    .or(page.getByRole('button', { name: 'Per vak' }))
+    .click();
+  await page.getByRole('button', { name: 'Ander of nieuw vak scannen' }).click();
+  await page.getByLabel('Nieuw vak').fill('Koelkast');
+  await page.getByRole('button', { name: 'Beginnen' }).click();
+  await expect(vakNaam).toHaveText('Koelkast');
+  await expect(page.locator('.scan-lade-strook')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Terug naar de telling' }).click();
+  await expect(page).toHaveURL(/#\/overzicht$/);
+});
