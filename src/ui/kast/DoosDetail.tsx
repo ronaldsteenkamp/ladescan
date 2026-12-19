@@ -7,7 +7,7 @@ import { scanVakkenVan, type LadeStand } from '../../lib/kast';
 import { vakken } from '../../lib/counting';
 import { getInstellingen } from '../../lib/settings';
 import type { Lade } from '../../lib/types';
-import { EASE, haptiek, minderBeweging, spring, vang } from './beweging';
+import { EASE, haptiek, minderBeweging, naAnimaties, spring, vang } from './beweging';
 import { aantalTekst, DoosBlokjes, Pil, StatusChip } from './onderdelen';
 import { formatTht } from './tekst';
 import type { KastGegevens } from './useKast';
@@ -50,11 +50,12 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
     if (!d || !el) return;
     const h = el.offsetHeight;
     if (d.v > 0.6 || d.dy > h * 0.4) {
-      el.animate([{ transform: `translateY(${d.dy}px)` }, { transform: 'translateY(100%)' }], {
+      const weg = el.animate([{ transform: `translateY(${d.dy}px)` }, { transform: 'translateY(100%)' }], {
         duration: 220,
         easing: EASE,
         fill: 'forwards',
-      }).finished.then(terug, terug);
+      });
+      void naAnimaties([weg], 220).then(terug);
     } else {
       el.style.transform = '';
       el.animate([{ transform: `translateY(${d.dy}px)` }, { transform: 'translateY(0)' }], spring('snappy'));
@@ -130,6 +131,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
                   <div
                     key={a.doosId}
                     class="detail-stippen"
+                    role="img"
                     aria-label={`Doos ${i + 1}: ${a.geschatAantal ?? 'nog niet geteld'}${a.geschatAantal !== undefined ? ' tabletten' : ''}`}
                   >
                     {a.geschatAantal === undefined ? (

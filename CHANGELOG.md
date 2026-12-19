@@ -35,6 +35,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Hersteld
 
+- **Lade bleef soms hangen bij het terugschuiven.** Chromium meldde het einde van de animatie soms niet, waardoor een onzichtbare laag over de ladekast bleef liggen. De app wacht nu nooit langer dan de animatie duurt. Ook hebben de tabletstippen in het doos-detail nu een label dat schermlezers voorlezen.
 - Vergelijken met Pharmacom: een lokatie aan- of uitvinken sprong soms terug (vooral in Safari); het vinkje volgt nu meteen je tik.
 - De knoppen bij het fotograferen van een label lagen onder de scanbediening en waren niet aan te tikken.
 - De melding na het lezen van een label verdween meteen weer doordat het vak wisselde.
@@ -42,6 +43,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Technisch
 
+- E2e-tests voor de ladekast (`e2e/ladekast.spec.ts`): van lege kast tot getelde lade, terugschuiven, vakindeling en raster, met axe.
 - `ScanScherm.tsx` opgesplitst in kleinere onderdelen, zonder gedragsverandering.
 - De ongebruikte opzet `vergelijkMetVoorraad` (stuks per ZI) is vervangen.
 

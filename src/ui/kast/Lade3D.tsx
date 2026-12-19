@@ -7,7 +7,7 @@ import type { ComponentChildren, CSSProperties } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ChevronUp, LayoutPanelTop } from 'lucide-preact';
 import { I } from '../ds';
-import { EASE, haptiek, minderBeweging, vang } from './beweging';
+import { EASE, haptiek, minderBeweging, naAnimaties, vang } from './beweging';
 
 const DUUR = 950;
 const HOEK_START = 84;
@@ -28,12 +28,12 @@ class Tijdlijn {
     }
   }
   speel(richting: 1 | -1, snelheid = 1): Promise<void> {
-    const klaar = this.animaties.map((a) => {
+    const rest = richting === 1 ? DUUR - this.tijd : this.tijd;
+    for (const a of this.animaties) {
       a.playbackRate = richting * snelheid;
       a.play();
-      return a.finished.catch(() => undefined);
-    });
-    return Promise.all(klaar).then(() => undefined);
+    }
+    return naAnimaties(this.animaties, rest / snelheid);
   }
   stop() {
     for (const a of this.animaties) a.cancel();
@@ -133,7 +133,7 @@ export function Lade3D(props: Lade3DProps) {
       easing: 'ease-out',
       direction: richting === 1 ? 'normal' : 'reverse',
     });
-    return a.finished.then(() => undefined).catch(() => undefined);
+    return naAnimaties([a], 150);
   }
 
   async function open() {
