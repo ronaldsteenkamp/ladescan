@@ -7,7 +7,7 @@ import type { Lade } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek } from './beweging';
 import { KopKaart, Pil, StatusChip } from './onderdelen';
-import { formatTht } from './tekst';
+import { formatTht, ladeKlaarTekst } from './tekst';
 import { startLadeScan, type KastGegevens } from './useKast';
 
 export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
@@ -38,10 +38,7 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
           <I als={Check} maat={40} />
         </span>
         <h2>Lade geteld</h2>
-        <p>
-          {vakken.filter((v) => v.dozen.length).length} van {vakken.length} vakken gevuld
-          {stand?.voorstellen.length ? ` · ${stand.voorstellen.length} nieuw merk` : ''}
-        </p>
+        <p>{ladeKlaarTekst(vakken.filter((v) => v.dozen.length).length, vakken.length, stand?.voorstellen.length ?? 0)}</p>
       </div>
       {tht.length > 0 && (
         <div class="benu-kaart klaar-tht">

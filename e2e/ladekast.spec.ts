@@ -94,6 +94,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page).toHaveURL(/#\/kast\/klaar\/A-02$/);
   await expect(page.getByRole('heading', { name: 'Lade A-02 klaar' })).toBeVisible();
   await expect(page.getByText('3 dozen geteld')).toBeVisible();
+  await expect(page.getByText('2 merken gevonden · nog geen vakindeling')).toBeVisible();
   // ook zonder vakindeling: het verlopen doosje wordt gemeld, Testamol (06-2031) niet
   const tht = page.locator('.klaar-tht');
   await expect(tht).toContainText('1 THT-waarschuwing');
