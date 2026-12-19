@@ -269,3 +269,63 @@ export interface AssortimentArtikel {
   /** 'brocacef': uit het "Lokaal assortiment" van Brocacef; leeg: uit een Pharmacom-rapport */
   bron?: 'brocacef';
 }
+
+/* ---------- Ladekast (BENU-ontwerp) ---------- */
+
+/** Een ladekast: een raster van laden (rijen × kolommen), genummerd A-01, A-02, … */
+export interface Kast {
+  id: string;
+  /** "Ladekast A" */
+  naam: string;
+  /** letter van de ladenummers ("A" → A-01) */
+  letter: string;
+  bron: 'foto' | 'handmatig';
+  /** rechtgetrokken foto van de kast (JPEG als ArrayBuffer, zoals LadeFoto) */
+  foto?: ArrayBuffer;
+  fotoType?: string;
+  fotoDatum?: number;
+  rijen: number;
+  kolommen: number;
+  nummering: 'rij' | 'kolom';
+  gemaakt: number;
+}
+
+/** Hoekpunt in procenten (0–100) van de foto */
+export interface FotoPunt {
+  x: number;
+  y: number;
+}
+
+/** Een lade in de kast, met de vaste vakindeling (één keer vastgelegd, daarna hergebruikt). */
+export interface Lade {
+  /** vaste sleutel: `${kastId}:${rij}:${kolom}` */
+  id: string;
+  kastId: string;
+  /** ladenummer zoals op de kast: "A-14" (bij de scan-vakken: "Lade A-14 – vak 1") */
+  nummer: string;
+  /** alfabetisch bereik, bijv. "Mel–Ome"; leeg = afgeleid uit de indeling */
+  bereik: string;
+  rij: number;
+  kolom: number;
+  /** alleen bij een kast met foto: 4 hoekpunten (lb, rb, ro, lo) in procenten van de rechtgetrokken foto */
+  kaderInFoto?: [FotoPunt, FotoPunt, FotoPunt, FotoPunt];
+  /** altijd precies 2 */
+  kolommen: [Kolom, Kolom];
+}
+
+export interface Kolom {
+  vakken: LadeVak[];
+}
+
+/** Vak in de vaste indeling: precies één middel + sterkte van één merk. */
+export interface LadeVak {
+  id: string;
+  volgorde: number;
+  middel: string;
+  sterkte: string;
+  merk: string;
+  /** GTIN's die in dit vak horen (geleerd bij het scannen) */
+  gtins: string[];
+  zi?: string;
+  hpk?: string;
+}

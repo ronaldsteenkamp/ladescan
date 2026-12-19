@@ -1,0 +1,150 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { resetDbForTests } from './db';
+import { nieuweTelling, nieuwVak, vakken } from './counting';
+import {
+  bereikUitIndeling,
+  getLade,
+  ladenVan,
+  ladePlekken,
+  ladeStand,
+  maakKast,
+  scanVakkenVan,
+  voorstelIndeling,
+  vrijeLetter,
+  wijzigRaster,
+  type DoosProduct,
+} from './kast';
+import type { Doos, Lade } from './types';
+
+beforeEach(resetDbForTests);
+
+const termijn = { waarde: 3, eenheid: 'maanden' as const };
+const nu = new Date('2026-12-18T12:00:00');
+let n = 0;
+const doos = (gtin: string, extra: Partial<Doos> = {}): Doos => ({
+  id: `d${++n}`,
+  tellingId: 't',
+  vakId: 'v',
+  soort: 'gs1',
+  gtin,
+  status: 'vol',
+  telStatus: 'niet_nodig',
+  gescand: n,
+  ...extra,
+});
+const PRODUCTEN: Record<string, DoosProduct> = {
+  g1: { gtin: 'g1', naam: 'OMEPRAZOL SANDOZ CAPSULE MSR 20MG', zi: 'z1' },
+  g2: { gtin: 'g2', naam: 'OMEPRAZOL TEVA CAPSULE MSR 20MG', zi: 'z2' },
+  g3: { gtin: 'g3', naam: 'MELOXICAM AUROBINDO TABLET 15MG', zi: 'z3' },
+  g4: { gtin: 'g4', naam: 'OMEPRAZOL SANDOZ CAPSULE MSR 20MG', zi: 'z1' },
+};
+const productVan = (d: Doos) => (d.gtin ? PRODUCTEN[d.gtin] : undefined);
+
+describe('nummering', () => {
+  it('rij voor rij', () => {
+    const p = ladePlekken(2, 3, 'rij', 'A');
+    expect(p.map((x) => x.nummer)).toEqual(['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06']);
+  });
+  it('kolom voor kolom', () => {
+    const p = ladePlekken(2, 3, 'kolom', 'A');
+    expect(p.map((x) => x.nummer)).toEqual(['A-01', 'A-03', 'A-05', 'A-02', 'A-04', 'A-06']);
+  });
+  it('1×1 en 12×8', () => {
+    expect(ladePlekken(1, 1, 'rij', 'B')).toEqual([{ nummer: 'B-01', rij: 0, kolom: 0 }]);
+    expect(ladePlekken(12, 8, 'rij', 'A').at(-1)?.nummer).toBe('A-96');
+  });
+  it('vrije letter', () => {
+    expect(vrijeLetter([])).toBe('A');
+    expect(vrijeLetter(['A', 'C'])).toBe('B');
+  });
+});
+
+describe('kast in de database', () => {
+  it('aanmaken en raster wijzigen behoudt indeling en hernoemt scan-vakken', async () => {
+    const kast = await maakKast({ rijen: 2, kolommen: 2, nummering: 'rij' });
+    expect(kast.naam).toBe('Ladekast A');
+    const laden = await ladenVan(kast.id);
+    expect(laden.map((l) => l.nummer)).toEqual(['A-01', 'A-02', 'A-03', 'A-04']);
+    const l2 = laden[1];
+    l2.kolommen[0].vakken.push({ id: 'x', volgorde: 0, middel: 'Omeprazol', sterkte: '20 mg', merk: 'Sandoz', gtins: [] });
+    const { bewaarLade } = await import('./kast');
+    await bewaarLade(l2);
+    const t = await nieuweTelling('t');
+    await nieuwVak(t.id, 'Lade A-02 – vak 1');
+    await wijzigRaster(kast.id, 3, 2, 'kolom');
+    const zelfde = await getLade(l2.id);
+    expect(zelfde?.nummer).toBe('A-04');
+    expect(zelfde?.kolommen[0].vakken).toHaveLength(1);
+    expect((await ladenVan(kast.id)).length).toBe(6);
+    expect((await vakken(t.id))[0].naam).toBe('Lade A-04 – vak 1');
+    const k2 = await maakKast({ rijen: 1, kolommen: 1, nummering: 'rij' });
+    expect(k2.letter).toBe('B');
+  });
+});
+
+describe('ladestand', () => {
+  const lade = (): Lade => ({
+    id: 'l',
+    kastId: 'k',
+    nummer: 'A-14',
+    bereik: '',
+    rij: 0,
+    kolom: 0,
+    kolommen: [
+      { vakken: [{ id: 'v1', volgorde: 0, middel: 'Omeprazol', sterkte: '20 mg', merk: 'Sandoz', gtins: ['g1'], zi: 'z1' }] },
+      { vakken: [{ id: 'v2', volgorde: 0, middel: 'Omeprazol', sterkte: '20 mg', merk: 'Teva', gtins: [] }] },
+    ],
+  });
+  it('niet geteld zonder scan-vakken', () => {
+    expect(ladeStand(lade(), [], productVan, termijn, false, nu).status).toBe('nietGeteld');
+  });
+  it('telt vol en aangebroken per vak, koppelt op GTIN, ZI en naam', () => {
+    const s = ladeStand(
+      lade(),
+      [doos('g1'), doos('g4'), doos('g1', { status: 'aangebroken', aantal: 12 }), doos('g2'), doos('g3', { expiry: '2027-01-31' })],
+      productVan,
+      termijn,
+      true,
+      nu,
+    );
+    expect(s.kolommen[0][0].vol).toBe(2);
+    expect(s.kolommen[0][0].aangebroken).toEqual([{ doosId: expect.any(String), geschatAantal: 12 }]);
+    expect(s.kolommen[1][0].vol).toBe(1);
+    expect(s.voorstellen).toHaveLength(1);
+    expect(s.voorstellen[0].delen.middel).toBe('Meloxicam');
+    expect(s.status).toBe('thtLetOp');
+  });
+  it('THT binnen de termijn in een vak', () => {
+    const s = ladeStand(
+      lade(),
+      [doos('g1', { expiry: '2027-02-28' }), doos('g1', { expiry: '2029-01-01' })],
+      productVan,
+      termijn,
+      true,
+      nu,
+    );
+    expect(s.kolommen[0][0].tht).toBe('2027-02-28');
+    expect(s.kolommen[0][0].thtWaarschuwing).toBe(true);
+    expect(s.status).toBe('thtLetOp');
+  });
+  it('geteld zonder waarschuwing', () => {
+    expect(ladeStand(lade(), [doos('g1', { expiry: '2029-01-01' })], productVan, termijn, true, nu).status).toBe('geteld');
+  });
+});
+
+describe('voorstel en bereik', () => {
+  it('groepeert per merk, alfabetisch, over 2 kolommen', () => {
+    const k = voorstelIndeling([doos('g3'), doos('g2'), doos('g1'), doos('g4')], productVan);
+    const namen = [...k[0].vakken, ...k[1].vakken].map((v) => `${v.middel} ${v.merk}`);
+    expect(namen).toEqual(['Meloxicam Aurobindo', 'Omeprazol Sandoz', 'Omeprazol Teva']);
+    expect(k[0].vakken).toHaveLength(2);
+    expect(k[0].vakken[1].gtins).toEqual(['g1', 'g4']);
+    const l = { kolommen: k } as Lade;
+    expect(bereikUitIndeling(l)).toBe('Mel–Ome');
+  });
+  it('scan-vakken van een lade', () => {
+    const v = (naam: string) => ({ id: naam, tellingId: 't', naam, volgorde: 0, gemaakt: 0 });
+    expect(scanVakkenVan([v('Lade A-14 – vak 1'), v('Lade A-1 – vak 1'), v('Lade A-14 – vak 2')], 'A-14')).toHaveLength(2);
+  });
+});

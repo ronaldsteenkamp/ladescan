@@ -33,6 +33,9 @@ export interface Instellingen {
   /** Actieve telling en vak */
   actieveTellingId?: string;
   actiefVakId?: string;
+  /** Ladekast: gekozen kast en de lade die nu gescand wordt (na Lade klaar terug naar de kast) */
+  actieveKastId?: string;
+  actieveLadeId?: string;
 }
 
 export const STANDAARD: Instellingen = {

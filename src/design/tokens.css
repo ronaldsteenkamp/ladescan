@@ -6,7 +6,7 @@
 
 :root {
   /* ---- Typografie ---- */
-  --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   /* vier maten: 13 (meta, labels) / 16 (tekst, knoppen) / 20 (koppen) / 28 (getallen) — in rem, zodat grotere systeemtekst meeschaalt */
   --t-13: 0.8125rem;
@@ -44,27 +44,27 @@
 :root,
 .thema-licht {
   color-scheme: light;
-  --papier: #f7f6f3; /* achtergrond */
-  --vlak: #fcfbf9; /* rijen, velden, sheets */
-  --vlak-2: #efede8; /* ingedrukt, segment-achtergrond */
-  --tekst: #1c1c1a;
-  --tekst-2: #5c5b56; /* metadata (7:1 op papier) */
-  --tekst-3: #75736c; /* hints, iconen (4.6:1) */
-  --lijn: #e2e0da;
-  --lijn-sterk: #c9c6bd;
+  --papier: #f4f7f1; /* achtergrond (BENU) */
+  --vlak: #ffffff; /* rijen, velden, sheets, kaarten */
+  --vlak-2: #eef4e8; /* ingedrukt, segment-achtergrond (lichtgroen) */
+  --tekst: #1d2b14;
+  --tekst-2: #4b5a43; /* metadata (7:1 op papier) */
+  --tekst-3: #5f6d57; /* hints, iconen (≥4.5:1) */
+  --lijn: #dfe5d8;
+  --lijn-sterk: #c9d1c2;
 
-  --accent: #0f5e5a;
-  --accent-druk: #0b4a47;
-  --op-accent: #f7f6f3;
-  --accent-zacht: #e2edeb;
-  --accent-tekst: #0f5e5a;
+  --accent: #437f12; /* BENU donkergroen: knoppen, wit erop haalt het contrast */
+  --accent-druk: #2e5a0b;
+  --op-accent: #ffffff;
+  --accent-zacht: #eef4e8;
+  --accent-tekst: #2e5a0b;
 
-  --ok: #1f7a4d; /* gescand / in orde */
-  --ok-zacht: #e3f1e8;
-  --verlopen: #b42318;
-  --verlopen-zacht: #f9e8e6;
-  --binnenkort: #b54708;
-  --binnenkort-zacht: #fbeee2;
+  --ok: #437f12; /* gescand / in orde */
+  --ok-zacht: #eef4e8;
+  --verlopen: #a3122b;
+  --verlopen-zacht: #fde7ea;
+  --binnenkort: #8a4b00;
+  --binnenkort-zacht: #fdf0dd;
   --aangebroken: #3e5c76;
   --aangebroken-zacht: #e6ecf1;
   /* twijfel is neutraal: herkenbaar aan stippellijn + vraagteken, zodat amber alleen THT betekent */
@@ -92,11 +92,11 @@
     --tekst-3: #8c8a83;
     --lijn: #2c2b28;
     --lijn-sterk: #403f3a;
-    --accent: #5fb3aa;
-    --accent-druk: #4c9f96;
-    --op-accent: #0c1d1c;
-    --accent-zacht: #1b2e2c;
-    --accent-tekst: #7cc4bc;
+    --accent: #8cc95a;
+    --accent-druk: #76b444;
+    --op-accent: #13200a;
+    --accent-zacht: #1f2c16;
+    --accent-tekst: #a5d97a;
     --ok: #6cc596;
     --ok-zacht: #16291f;
     --verlopen: #f0857a;
@@ -123,11 +123,11 @@
   --tekst-3: #8c8a83;
   --lijn: #2c2b28;
   --lijn-sterk: #403f3a;
-  --accent: #5fb3aa;
-  --accent-druk: #4c9f96;
-  --op-accent: #0c1d1c;
-  --accent-zacht: #1b2e2c;
-  --accent-tekst: #7cc4bc;
+  --accent: #8cc95a;
+  --accent-druk: #76b444;
+  --op-accent: #13200a;
+  --accent-zacht: #1f2c16;
+  --accent-tekst: #a5d97a;
   --ok: #6cc596;
   --ok-zacht: #16291f;
   --verlopen: #f0857a;

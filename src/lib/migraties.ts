@@ -68,6 +68,13 @@ export const MIGRATIES: Migratie[] = [
       db.createObjectStore('ladeFotos', { keyPath: 'vakId' }).createIndex('telling', 'tellingId');
     },
   },
+  {
+    omschrijving: 'v6: ladekasten en laden met de vaste vakindeling',
+    stap(db) {
+      db.createObjectStore('kasten', { keyPath: 'id' });
+      db.createObjectStore('laden', { keyPath: 'id' }).createIndex('kast', 'kastId');
+    },
+  },
 ];
 
 export const DB_VERSIE = MIGRATIES.length;
