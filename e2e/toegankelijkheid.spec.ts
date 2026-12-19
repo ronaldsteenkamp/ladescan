@@ -1,7 +1,7 @@
 /** Toegankelijkheidscontrole (axe) op elk scherm, met een gevulde telling. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
 
 const SCHERMEN = ['scan', 'overzicht', 'controleren', 'instellingen', 'producten', 'gegevens', 'diagnose'];
 
@@ -17,7 +17,7 @@ for (const scherm of SCHERMEN) {
       await fotografeerVakEnLadeKlaar(page);
       await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
     }
-    await page.waitForTimeout(300);
+    await animatiesKlaar(page);
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     const ernstig = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(

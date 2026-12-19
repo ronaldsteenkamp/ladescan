@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepWorker, TOKEN, WORKER } from './hulp';
+import { animatiesKlaar, beeld, nepWorker, TOKEN, WORKER } from './hulp';
 
 /** Het testbeeld als PNG (zoals een foto uit de galerij), gerasterd in de browser. */
 async function alsPng(page: Page, naam: string): Promise<Buffer> {
@@ -58,6 +58,7 @@ test('onbekende GTIN koppelen aan de hand van de opdruk', async ({ page }) => {
   await expect(auto).toContainText('TESTAMOL TABLET 500MG');
   await expect(auto).toContainText('ZI 90000011');
 
+  await animatiesKlaar(page);
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
 

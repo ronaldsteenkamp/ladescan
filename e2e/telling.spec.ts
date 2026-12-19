@@ -84,8 +84,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   // 4. Nieuw vak met een verlopen doosje
   await page.locator('.scan-vak').click();
   await page.getByRole('button', { name: 'Beginnen' }).click();
-  await zetCamerabeeld(page, 'vak2');
-  await page.waitForTimeout(500); // de nepcamera toont het nieuwe beeld pas na een paar frames
+  await zetCamerabeeld(page, 'vak2', 'foto');
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
@@ -94,7 +93,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await expect(teller).toContainText('1 doosje');
 
   // 5. Aangebroken doosje tellen (stripfoto → AI telt 7)
-  await zetCamerabeeld(page, 'strips');
+  await zetCamerabeeld(page, 'strips', 'foto'); // de foto volgt op het telscherm
   await page.goto('#/controleren');
   await page.locator('.lijst-rij', { hasText: 'Testamol' }).first().click();
   await page.getByRole('button', { name: /Foto maken/ }).click();

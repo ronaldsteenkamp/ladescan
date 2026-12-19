@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, productCsv, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, productCsv, fotografeerVakEnLadeKlaar } from './hulp';
 
 test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) => {
   await nepCamera(page, beeld('vak1'));
@@ -66,7 +66,7 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
   await expect(page.getByRole('checkbox', { name: /KK koelkast/ })).toBeChecked();
 
   // toegankelijkheid
-  await page.waitForTimeout(500);
+  await animatiesKlaar(page);
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(
     axe.violations
