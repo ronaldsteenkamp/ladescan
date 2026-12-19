@@ -8,10 +8,9 @@ import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/pro
 import { PROFIELNAMEN } from '../import/client';
 import { verwerkWachtrij, wachtrijLengte } from '../lib/aiwachtrij';
 import { useQuery } from './common';
-import { I, Kop, Rij, Schakelaar, Sectie, Segment } from './ds';
+import { I, Kop, Rij, Schakelaar, Sectie } from './ds';
 import { Installeer } from './Installeer';
 import { cameraLijst } from '../scan/camera';
-import { KOLOMMEN } from '../lib/overzicht';
 import { APP_VERSIE, BUILD_DATUM } from '../lib/versie';
 import { setInstellingen, useInstellingen, type TermijnEenheid } from '../lib/settings';
 import { KastInstellingen } from './kast/KastInstellingen';
@@ -27,7 +26,7 @@ const inDagen = (w: number, e: TermijnEenheid) => w * DAGEN[e];
 
 /** AI-status in gewone taal; volgt online/offline. */
 function useAiStaat(): AiStaat {
-  useInstellingen(); // opnieuw tekenen als Worker-adres of token verandert
+  useInstellingen(); // opnieuw tekenen als het token verandert
   const [, setTik] = useState(0);
   useEffect(() => {
     const f = () => setTik((n) => n + 1);
@@ -50,12 +49,35 @@ export function InstellingenScherm() {
   const imp = useQuery(laatsteImport, [], undefined);
   const backup = useQuery(backupNodig, [], { nodig: false });
   const ai = useAiStaat();
-  /** bij het openen nog niet ingesteld: de koppelvelden bovenaan houden zolang dit scherm open is */
+  /** bij het openen nog niet ingesteld: het token bovenaan houden zolang dit scherm open is */
   const [koppelBoven] = useState(ai === 'geen_instelling');
   const nu = inDagen(s.termijnWaarde, s.termijnEenheid);
   const lager = [...STAPPEN].reverse().find(([w, e]) => inDagen(w, e) < nu - 0.5);
   const hoger = STAPPEN.find(([w, e]) => inDagen(w, e) > nu + 0.5);
   const zet = (st?: [number, TermijnEenheid]) => st && setInstellingen({ termijnWaarde: st[0], termijnEenheid: st[1] });
+
+  const koppeling = (
+    <>
+      <Rij label="Toegangstoken" for="token" stapel>
+        <input
+          id="token"
+          class="mono"
+          type="password"
+          autocomplete="off"
+          value={s.token}
+          onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })}
+        />
+      </Rij>
+      <Rij
+        label="Verbinding testen"
+        sub={test}
+        onKlik={async () => {
+          setTest('Bezig…');
+          setTest(await testVerbinding());
+        }}
+      />
+    </>
+  );
 
   return (
     <div class="page instellingen">
@@ -130,7 +152,7 @@ export function InstellingenScherm() {
       </Sectie>
 
       <Sectie titel="Gegevens">
-        <Rij label="Diagnose" sub="Versie, foutenlogboek en AI-wachtrij" href="#/diagnose" />
+        <Rij label="Diagnose" sub="Versie, foutenlogboek, AI-wachtrij en testpagina’s" href="#/diagnose" />
         <Rij
           label="Opslag, back-up en opruimen"
           sub={backup.nodig ? <span class="tekst-binnenkort">Maak een back-up: “{backup.telling}” is afgerond</span> : undefined}
@@ -149,60 +171,19 @@ export function InstellingenScherm() {
               ? 'Vakfoto’s worden geanalyseerd.'
               : ai === 'offline'
                 ? 'Geen internet. Vakfoto’s wachten en gaan vanzelf mee zodra er verbinding is.'
-                : 'Vul hieronder het Worker-adres en het toegangstoken in.'
+                : 'Vul hieronder het toegangstoken in.'
           }
         >
           <span class={`ai-staat ai-${ai}`}>{ai === 'aan' ? 'Aan' : ai === 'offline' ? 'Offline' : 'Niet ingesteld'}</span>
         </Rij>
-        {koppelBoven && (
-          <>
-            <Rij label="Worker-adres" for="worker" stapel>
-              <input
-                id="worker"
-                class="mono"
-                type="url"
-                placeholder="https://ladescan.<naam>.workers.dev"
-                value={s.workerUrl}
-                onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })}
-              />
-            </Rij>
-            <Rij label="Toegangstoken" for="token" stapel>
-              <input
-                id="token"
-                class="mono"
-                type="password"
-                autocomplete="off"
-                value={s.token}
-                onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })}
-              />
-            </Rij>
-            <Rij
-              label="Verbinding testen"
-              sub={test}
-              onKlik={async () => {
-                setTest('Bezig…');
-                setTest(await testVerbinding());
-              }}
-            />
-          </>
-        )}
+        {koppelBoven && koppeling}
         {wachtrij > 0 && (
           <Rij label="Wachtende vakfoto's" sub="Worden verstuurd zodra er verbinding is" onKlik={() => void verwerkWachtrij()}>
             <span class="mono">{wachtrij}</span>
           </Rij>
         )}
-        <Rij label="Om omdraaien vragen" sub="Bij doosjes zonder leesbare code">
-          <Schakelaar label="Om omdraaien vragen" aan={s.omdraaien} onWissel={(v) => setInstellingen({ omdraaien: v })} />
-        </Rij>
         <Rij label="Vakfoto's bewaren" sub="Alleen op dit toestel">
           <Schakelaar label="Vakfoto's bewaren" aan={s.fotosBewaren} onWissel={(v) => setInstellingen({ fotosBewaren: v })} />
-        </Rij>
-        <Rij label="Correcties bewaren als trainingsdata" sub="Fase 2">
-          <Schakelaar
-            label="Correcties bewaren als trainingsdata"
-            aan={s.trainingsdata}
-            onWissel={(v) => setInstellingen({ trainingsdata: v })}
-          />
         </Rij>
       </Sectie>
 
@@ -210,50 +191,7 @@ export function InstellingenScherm() {
         <summary>
           Geavanceerd <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />
         </summary>
-        <p class="hint">Scanner, camera, export, AI-koppeling en testpagina’s. Meestal hoef je hier niets te veranderen.</p>
-        <Sectie titel="Eigen THT-termijn" voet="Voor een termijn die niet in de stappen staat.">
-          <Rij label="Waarschuwen binnen" for="termijn">
-            <input
-              id="termijn"
-              class="getal-veld mono"
-              type="number"
-              min={0}
-              inputMode="numeric"
-              value={s.termijnWaarde}
-              onInput={(e) => {
-                const n = Number(e.currentTarget.value);
-                if (n >= 0) setInstellingen({ termijnWaarde: n });
-              }}
-            />
-          </Rij>
-          <div class="rij rij-vol">
-            <Segment
-              label="Eenheid"
-              class="segment-breed"
-              waarde={s.termijnEenheid}
-              onKies={(w: TermijnEenheid) => setInstellingen({ termijnEenheid: w })}
-              opties={[
-                ['dagen', 'Dagen'],
-                ['weken', 'Weken'],
-                ['maanden', 'Maanden'],
-              ]}
-            />
-          </div>
-        </Sectie>
-
-        <Sectie titel="Scanner en camera">
-          <Rij label="Scanner" sub="Automatisch: systeemscanner als die DataMatrix leest, anders zxing" for="scanner">
-            <select
-              id="scanner"
-              class="select-kort"
-              value={s.scanner}
-              onChange={(e) => setInstellingen({ scanner: e.currentTarget.value as typeof s.scanner })}
-            >
-              <option value="auto">Automatisch</option>
-              <option value="zxing">Altijd zxing</option>
-              <option value="native">Systeemscanner</option>
-            </select>
-          </Rij>
+        <Sectie titel="Camera">
           <Rij label="Camera" sub="Automatisch = achtercamera, volledig uitgezoomd. Kies hier eventueel de groothoekcamera." for="camera">
             <select id="camera" class="select-kort" value={s.camera} onChange={(e) => setInstellingen({ camera: e.currentTarget.value })}>
               <option value="">Automatisch</option>
@@ -264,115 +202,8 @@ export function InstellingenScherm() {
               ))}
             </select>
           </Rij>
-          <Rij label="Wachttijd na “+1?”" sub="Seconden voordat dezelfde EAN opnieuw vraagt" for="ean-wacht">
-            <input
-              id="ean-wacht"
-              class="getal-veld mono"
-              type="number"
-              min={0}
-              step={0.5}
-              value={s.eanCooldownMs / 1000}
-              onInput={(e) => setInstellingen({ eanCooldownMs: Math.max(0, Number(e.currentTarget.value) * 1000) })}
-            />
-          </Rij>
         </Sectie>
-        <Sectie titel="Export">
-          <Rij label="Scheidingsteken" for="scheiding">
-            <select
-              id="scheiding"
-              class="select-kort"
-              value={s.exportScheiding}
-              onChange={(e) => setInstellingen({ exportScheiding: e.currentTarget.value as ';' | ',' | '	' })}
-            >
-              <option value=";">puntkomma ;</option>
-              <option value=",">komma ,</option>
-              <option value={'	'}>tab</option>
-            </select>
-          </Rij>
-        </Sectie>
-        <Sectie titel="Kolommen in het overzicht" voet="Puntkomma past bij Nederlandse Excel.">
-          {KOLOMMEN.map((k) => (
-            <Rij
-              key={k.id}
-              label={k.titel}
-              sub={
-                ['pharmacom', 'pharmacom_los', 'op_recept', 'verschil'].includes(k.id)
-                  ? 'Alleen met een ingelezen inventarisatie'
-                  : undefined
-              }
-            >
-              <Schakelaar
-                label={k.titel}
-                aan={s.exportKolommen.includes(k.id)}
-                onWissel={(aan) =>
-                  setInstellingen({
-                    exportKolommen: aan
-                      ? KOLOMMEN.map((x) => x.id).filter((id) => id === k.id || s.exportKolommen.includes(id))
-                      : s.exportKolommen.filter((id) => id !== k.id),
-                  })
-                }
-              />
-            </Rij>
-          ))}
-        </Sectie>
-
-        <Sectie titel="AI-koppeling">
-          {!koppelBoven && (
-            <>
-              <Rij label="Worker-adres" for="worker" stapel>
-                <input
-                  id="worker"
-                  class="mono"
-                  type="url"
-                  placeholder="https://ladescan.<naam>.workers.dev"
-                  value={s.workerUrl}
-                  onInput={(e) => setInstellingen({ workerUrl: e.currentTarget.value.trim() })}
-                />
-              </Rij>
-              <Rij label="Toegangstoken" for="token" stapel>
-                <input
-                  id="token"
-                  class="mono"
-                  type="password"
-                  autocomplete="off"
-                  value={s.token}
-                  onInput={(e) => setInstellingen({ token: e.currentTarget.value.trim() })}
-                />
-              </Rij>
-              <Rij
-                label="Verbinding testen"
-                sub={test}
-                onKlik={async () => {
-                  setTest('Bezig…');
-                  setTest(await testVerbinding());
-                }}
-              />
-            </>
-          )}
-          <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Let op" for="drempel" stapel>
-            <span class="bereik">
-              <input
-                id="drempel"
-                type="range"
-                min={0.3}
-                max={0.95}
-                step={0.05}
-                value={s.drempel}
-                onInput={(e) => setInstellingen({ drempel: Number(e.currentTarget.value) })}
-              />
-              <span class="mono">{Math.round(s.drempel * 100)}%</span>
-            </span>
-          </Rij>
-          <Rij label="Verzoeken verstuurd" sub="Tik om op nul te zetten" onKlik={() => setInstellingen({ apiVerzoeken: 0 })}>
-            <span class="mono">{s.apiVerzoeken}</span>
-          </Rij>
-        </Sectie>
-        <Sectie titel="Testen">
-          <Rij label="Vakfoto" href="#/test-vak" />
-          <Rij label="Strips" href="#/test-strips" />
-          <Rij label="GS1-code ontleden" href="#/gs1" />
-          <Rij label="Stijlgids" href="#/stijlgids" />
-        </Sectie>
+        {!koppelBoven && <Sectie titel="AI-koppeling">{koppeling}</Sectie>}
       </details>
 
       <footer class="colofon">

@@ -38,7 +38,7 @@ beforeEach(async () => {
   resetAssortimentCache();
   antwoorden = [];
   verzoeken.length = 0;
-  setInstellingen({ workerUrl: 'https://w.example/', token: 'team-token' });
+  setInstellingen({ token: 'team-token' });
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     verzoeken.push({ url, init });
     const a = antwoorden.shift() ?? { status: 500, body: { ok: false, fout: 'geen antwoord' } };
@@ -49,7 +49,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('gedeeld assortiment ophalen', () => {
   it('zonder Worker-instelling: niets doen', async () => {
-    setInstellingen({ workerUrl: '', token: '' });
+    setInstellingen({ token: '' });
     expect(await haalTeamAssortiment()).toEqual({ staat: 'geen_instelling' });
     expect(verzoeken).toHaveLength(0);
   });
@@ -58,7 +58,7 @@ describe('gedeeld assortiment ophalen', () => {
     antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', pharmacom: PHARMACOM, brocacef: BROCACEF } });
     const u = await haalTeamAssortiment();
     expect(u).toEqual({ staat: 'bijgewerkt', aantal: 2 });
-    expect(verzoeken[0].url).toBe('https://w.example/assortiment');
+    expect(verzoeken[0].url).toBe(`${STANDAARD_WORKER}/assortiment`);
     expect((verzoeken[0].init.headers as Record<string, string>).Authorization).toBe('Bearer team-token');
 
     const artikelen = await alleArtikelen();
@@ -98,7 +98,7 @@ describe('gedeeld assortiment ophalen', () => {
 
 describe('ophalen met het wachtwoord (knop)', () => {
   it('werkt zonder Worker-instelling: vast adres, altijd opnieuw, wachtwoord niet bewaard', async () => {
-    setInstellingen({ workerUrl: '', token: '' });
+    setInstellingen({ token: '' });
     antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', brocacef: BROCACEF } });
     expect(await haalTeamAssortiment('mijn-wachtwoord')).toEqual({ staat: 'bijgewerkt', aantal: 2 });
     expect(verzoeken[0].url).toBe(`${STANDAARD_WORKER}/assortiment`);
@@ -128,7 +128,7 @@ describe('assortiment delen (beheerder)', () => {
     antwoorden.push({ status: 200, body: { ok: true, versie: 'brocacef-5', aantal: 2 } });
     expect(await deelAssortiment(uitslag, 'Lokaal_assortiment.xlsx', 'beheer-ww')).toEqual({ ok: true });
     const v = verzoeken[0];
-    expect(v.url).toBe('https://w.example/assortiment/brocacef');
+    expect(v.url).toBe(`${STANDAARD_WORKER}/assortiment/brocacef`);
     expect(v.init.method).toBe('PUT');
     expect((v.init.headers as Record<string, string>).Authorization).toBe('Bearer beheer-ww');
     expect(JSON.parse(v.init.body as string)).toMatchObject({

@@ -44,7 +44,7 @@ beforeEach(async () => {
   await resetDbForTests();
   vraag.mockReset();
   staat.mockReturnValue('aan');
-  setInstellingen({ fotosBewaren: true, drempel: 0.7 });
+  setInstellingen({ fotosBewaren: true });
   vi.stubGlobal('createImageBitmap', async () => ({ width: 10, height: 10, close() {} }));
 });
 

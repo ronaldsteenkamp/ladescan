@@ -143,7 +143,7 @@ export interface Doos {
   aantal?: number;
   /** zekerheid van de AI-telling (0–1) */
   aantalZekerheid?: number;
-  /** wat de AI telde, als de gebruiker het aantal heeft aangepast (trainingsdata) */
+  /** wat de AI telde, als de gebruiker het aantal heeft aangepast */
   aantalAi?: number;
   /** aantal is met de hand ingevuld of bevestigd */
   aantalHandmatig?: boolean;

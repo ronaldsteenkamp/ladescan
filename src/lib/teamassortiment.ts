@@ -43,7 +43,7 @@ export type OphaalUitslag =
 export { STANDAARD_WORKER } from './settings';
 
 function basis(): string {
-  return (getInstellingen().workerUrl || STANDAARD_WORKER).replace(/\/+$/, '');
+  return STANDAARD_WORKER;
 }
 
 function bruikbaar(b: unknown, soorten: RapportSoort[]): b is GedeeldeBron {
@@ -80,8 +80,7 @@ export function haalTeamAssortiment(wachtwoord?: string): Promise<OphaalUitslag>
 }
 
 async function haal(wachtwoord?: string): Promise<OphaalUitslag> {
-  const s = getInstellingen();
-  const token = wachtwoord ?? (s.workerUrl ? s.token : '');
+  const token = wachtwoord ?? getInstellingen().token;
   if (!token) return { staat: 'geen_instelling' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { staat: 'fout', fout: 'Geen verbinding' };
   const huidig = wachtwoord ? undefined : await getMeta('teamAssortiment');

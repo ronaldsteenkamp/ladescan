@@ -99,7 +99,7 @@ export function GegevensScherm() {
         {gebruik && (
           <Rij
             label="Waarvan foto’s"
-            sub={`${gebruik.fotos.aantal} vakfoto’s en stripfoto’s · ${gebruik.training.aantal} trainingsvoorbeelden · ${gebruik.wachtrij.aantal} in wachtrij`}
+            sub={`${gebruik.fotos.aantal} vakfoto’s en stripfoto’s${gebruik.training.aantal ? ` · ${gebruik.training.aantal} trainingsvoorbeelden` : ''} · ${gebruik.wachtrij.aantal} in wachtrij`}
           >
             <span class="mono">{mb(gebruik.fotos.bytes + gebruik.training.bytes + gebruik.wachtrij.bytes)}</span>
           </Rij>
@@ -185,12 +185,18 @@ export function GegevensScherm() {
             <option value={180}>180 dagen</option>
           </select>
         </Rij>
-        <Rij label="Alle trainingsdata">
-          <Schakelaar label="Alle trainingsdata" aan={keuze.training} onWissel={(v) => setKeuze({ ...keuze, training: v })} />
-        </Rij>
+        {!!gebruik?.training.aantal && (
+          <Rij label="Alle trainingsdata" sub="Uit een eerdere versie; de app gebruikt ze niet">
+            <Schakelaar label="Alle trainingsdata" aan={keuze.training} onWissel={(v) => setKeuze({ ...keuze, training: v })} />
+          </Rij>
+        )}
         <Rij
           label={plan && (plan.fotoIds.length || plan.trainingIds.length) ? `Opruimen: ${mb(plan.bytes)} vrij` : 'Niets op te ruimen'}
-          sub={plan ? `${plan.fotoIds.length} foto’s · ${plan.trainingIds.length} trainingsvoorbeelden` : undefined}
+          sub={
+            plan
+              ? `${plan.fotoIds.length} foto’s${plan.trainingIds.length ? ` · ${plan.trainingIds.length} trainingsvoorbeelden` : ''}`
+              : undefined
+          }
           onKlik={
             plan && (plan.fotoIds.length || plan.trainingIds.length)
               ? async () => {

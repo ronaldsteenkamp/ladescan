@@ -11,7 +11,7 @@ import { foutTekst, logRegel } from './fouten';
 import type { AiTaak } from './types';
 import { noemVakNaarLade, pasAnalyseToe, wijzigFoto } from './vakfoto';
 import { koppelUitAntwoord } from './gtinkoppeling';
-import { getInstellingen } from './settings';
+import { DREMPEL } from './settings';
 
 export const WACHTRIJ_MAX = 50;
 export const MAX_POGINGEN = 6;
@@ -68,7 +68,7 @@ export async function verwerkWachtrij(nu = Date.now()): Promise<number> {
         if (r.ok) {
           const antwoord = r.antwoord as VakAntwoord;
           await pasAnalyseToe(antwoord, t.nrNaarDoos, { tellingId: t.tellingId, vakId: t.vakId, fotoId: t.fotoId || undefined });
-          if (t.nrNaarGtin) await koppelUitAntwoord(antwoord, t.nrNaarGtin, getInstellingen().drempel);
+          if (t.nrNaarGtin) await koppelUitAntwoord(antwoord, t.nrNaarGtin, DREMPEL);
           await noemVakNaarLade(t.vakId, antwoord.lade_label);
           await wijzigFoto(t.fotoId || undefined, { aiStatus: 'klaar', analyse: antwoord });
         } else {

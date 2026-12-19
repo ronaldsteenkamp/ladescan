@@ -4,12 +4,11 @@
  */
 import { aiStaat, TijdelijkeFout, vraagAnalyse } from './ai';
 import { bewaarFoto } from './fotobewaren';
-import { foutTekst, logRegel } from './fouten';
 import type { StripsAntwoord, StripsContext } from './aiSchema';
 import { verkleind } from './beeld';
 import { wijzigDoos } from './counting';
 import { getDb, uid } from './db';
-import { getInstellingen } from './settings';
+import { DREMPEL, getInstellingen } from './settings';
 import { beoordeelStrips, handmatigPatch, telPatch, type StripsUitslag } from './strips';
 import type { Doos, Foto } from './types';
 
@@ -79,7 +78,7 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
       return klaar({ aiStatus: 'fout', melding: `Tellen mislukt: ${r.fout}. Vul het aantal met de hand in.` });
     }
     const antwoord = r.antwoord as StripsAntwoord;
-    const uitslag = beoordeelStrips(antwoord, getInstellingen().drempel, opties.context?.verpakking);
+    const uitslag = beoordeelStrips(antwoord, DREMPEL, opties.context?.verpakking);
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
     if (d) await updateDoosVeld(d.id, (x) => telPatch(x, uitslag) ?? {});
     return klaar({ aiStatus: 'klaar', antwoord, uitslag, melding: antwoord.opmerking || undefined });
@@ -112,7 +111,7 @@ export async function telStripsLive(
     const r = await vraagAnalyse('strips', beeld, context);
     if (!r.ok) return { ok: false, fout: r.fout, limiet: r.code === 'limiet' || r.code === 'api_limiet' };
     const antwoord = r.antwoord as StripsAntwoord;
-    return { ok: true, telling: { beeld, antwoord, uitslag: beoordeelStrips(antwoord, getInstellingen().drempel, context?.verpakking) } };
+    return { ok: true, telling: { beeld, antwoord, uitslag: beoordeelStrips(antwoord, DREMPEL, context?.verpakking) } };
   } catch (e) {
     // limiet of storing: even wachten voor de volgende poging
     if (e instanceof TijdelijkeFout) return { ok: false, fout: e.message, limiet: true };
@@ -143,26 +142,9 @@ function updateDoosVeld(id: string, f: (d: Doos) => Partial<Doos>): Promise<Doos
   return wijzigDoos(id, (d) => ({ ...d, ...f(d) }), { controleerAfgerond: true });
 }
 
-/** Aantal invullen of bevestigen. Wijkt het af van de AI en staat trainingsdata aan, dan wordt het voorbeeld bewaard. */
+/** Aantal invullen of bevestigen. */
 export async function zetAantal(doosId: string, aantal: number): Promise<void> {
-  const nieuw = await updateDoosVeld(doosId, (d) => handmatigPatch(d, aantal));
-  if (!nieuw || nieuw.aantalAi === undefined || !getInstellingen().trainingsdata) return;
-  const db = await getDb();
-  const fotoId = nieuw.fotoIds?.slice().reverse().find(Boolean);
-  const foto = fotoId ? await db.get('fotos', fotoId) : undefined;
-  if (foto?.soort !== 'strips') return;
-  try {
-    await db.put('training', {
-      id: uid(),
-      taak: 'kuipjes',
-      gemaakt: Date.now(),
-      blob: foto.blob,
-      antwoord: { ai: nieuw.aantalAi, juist: aantal, analyse: foto.analyse },
-    });
-  } catch (e) {
-    // trainingsvoorbeeld is een extraatje; het aantal is al opgeslagen
-    logRegel('waarschuwing', `Trainingsvoorbeeld niet bewaard: ${foutTekst(e)}`);
-  }
+  await updateDoosVeld(doosId, (d) => handmatigPatch(d, aantal));
 }
 
 export async function nietTeTellen(doosId: string): Promise<void> {

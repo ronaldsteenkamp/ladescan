@@ -9,7 +9,7 @@ import { registreerScan, updateDoos, wijzigDoos } from './counting';
 import { dataChanged, getDb, uid } from './db';
 import { boxKey, parseCode } from './gs1';
 import { alleProducten, getProduct, type ProductInfo } from './products';
-import { getInstellingen } from './settings';
+import { DREMPEL, getInstellingen } from './settings';
 import type { AiTaak, Doos, Foto } from './types';
 import { zetInWachtrij as wachtrijToevoegen } from './aiwachtrij';
 import { bewaarFoto } from './fotobewaren';
@@ -183,7 +183,7 @@ export async function pasAnalyseToe(
   opties: { tellingId?: string; vakId?: string; fotoId?: string },
 ): Promise<ZonderCodeWeergave[]> {
   const db = await getDb();
-  const drempel = getInstellingen().drempel;
+  const drempel = DREMPEL;
   for (const o of a.doosjes_met_nummer) {
     const id = nrNaarDoos[o.nr];
     if (!id) continue;
@@ -385,10 +385,10 @@ export async function analyseerVakfoto(
     const antwoord = r.antwoord as VakAntwoord;
     const zonderCode = opslaan
       ? await pasAnalyseToe(antwoord, nrNaarDoos, { tellingId: opties.tellingId, vakId: opties.vakId, fotoId })
-      : zonderCodeWeergave(antwoord, [...(await alleProducten()).values()], getInstellingen().drempel);
+      : zonderCodeWeergave(antwoord, [...(await alleProducten()).values()], DREMPEL);
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
     // onbekende GTIN's koppelen aan de hand van de opdruk (bij tellen en in de koppelmodus, niet op de testpagina)
-    const koppeling = (opties.koppelen ?? opslaan) ? await koppelUitAntwoord(antwoord, nrNaarGtin, getInstellingen().drempel) : undefined;
+    const koppeling = (opties.koppelen ?? opslaan) ? await koppelUitAntwoord(antwoord, nrNaarGtin, DREMPEL) : undefined;
     const lade = opslaan ? await noemVakNaarLade(opties.vakId!, antwoord.lade_label) : normLadeBereik(antwoord.lade_label);
     const ladeMelding = lade ? `Ladeletters gelezen: ${lade}${opslaan ? ` (vak heet nu Lade ${lade})` : ''}` : undefined;
     return {

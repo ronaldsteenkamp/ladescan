@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiStaat, aiStaatTekst, testVerbinding, TijdelijkeFout, vraagAnalyse } from './ai';
-import { getInstellingen, setInstellingen } from './settings';
+import { getInstellingen, setInstellingen, STANDAARD_WORKER } from './settings';
 
 const leegVak = { doosjes_met_nummer: [], doosjes_zonder_code: [], lade_label: '', andere_ladelabels: [], opmerking: '' };
 const fetchMock = vi.fn();
@@ -9,7 +9,7 @@ const antwoord = (status: number, body: unknown) => ({ status, json: async () =>
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
-  setInstellingen({ workerUrl: 'https://w.example/', token: 'tok', apiVerzoeken: 0 });
+  setInstellingen({ token: 'tok', apiVerzoeken: 0 });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -28,7 +28,7 @@ describe('AI-verbinding', () => {
     const r = await vraagAnalyse('vak', new Blob(['abc']), { nummers: [] });
     expect(r.ok).toBe(true);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://w.example/analyse');
+    expect(url).toBe(`${STANDAARD_WORKER}/analyse`);
     expect(init.headers.Authorization).toBe('Bearer tok');
     expect(JSON.parse(init.body)).toMatchObject({ taak: 'vak', beeld: btoa('abc') });
     expect(getInstellingen().apiVerzoeken).toBe(2);

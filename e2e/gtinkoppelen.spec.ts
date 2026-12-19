@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { animatiesKlaar, beeld, nepWorker, TOKEN, WORKER } from './hulp';
+import { animatiesKlaar, beeld, nepWorker, TOKEN } from './hulp';
 
 /** Het testbeeld als PNG (zoals een foto uit de galerij), gerasterd in de browser. */
 async function alsPng(page: Page, naam: string): Promise<Buffer> {
@@ -32,7 +32,6 @@ test('onbekende GTIN koppelen aan de hand van de opdruk', async ({ page }) => {
     product_zekerheid: 0.9,
   });
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
 
   await page.goto('#/producten');

@@ -5,12 +5,11 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cameraFoutTekst, SchermAan, startCamera, type Camera } from './camera';
-import { Scanner, type Detectie, type ScannerKeuze } from './scanner';
+import { Scanner, type Detectie } from './scanner';
 import { ontgrendelGeluid } from './feedback';
 
 export interface CameraOpties {
   videoRef: RefObject<HTMLVideoElement | null>;
-  scannerKeuze: ScannerKeuze;
   cameraId: string;
   /** na elke leesronde (~11× per seconde) */
   opDetecties: (dets: Detectie[]) => void;
@@ -55,7 +54,7 @@ export function useCamera(o: CameraOpties): CameraStaat {
         }
         setCamera(cam);
         setFout(undefined);
-        scanner = await Scanner.maak(cb.current.scannerKeuze);
+        scanner = await Scanner.maak('auto');
         scannerRef.current = scanner;
         setScannerNaam(scanner.naam);
         void schermAan.aan();
@@ -107,7 +106,7 @@ export function useCamera(o: CameraOpties): CameraStaat {
       document.removeEventListener('visibilitychange', zichtbaarheid);
       document.removeEventListener('pointerdown', ontgrendel);
     };
-  }, [o.scannerKeuze, o.cameraId, poging]);
+  }, [o.cameraId, poging]);
 
   return {
     camera,

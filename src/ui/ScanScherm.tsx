@@ -5,7 +5,7 @@ import { getDb, onDataChanged } from '../lib/db';
 import { termijnTekst, vervalStatus } from '../lib/expiry';
 import { boxKey, formatExpiry, parseCode, type Gs1Data } from '../lib/gs1';
 import { getProduct, type ProductInfo } from '../lib/products';
-import { getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
+import { EAN_WACHT_MS, getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos } from '../lib/types';
 import { signaal } from '../scan/feedback';
 import { tekenOverlay, type OverlayItem } from '../scan/overlay';
@@ -420,7 +420,7 @@ export function ScanScherm() {
       setFoto(lf);
       s.fotoVakken.add(vid);
       setFotoMelding(res.melding);
-      if (res.zonderCode.some((z) => !z.herkend) && getInstellingen().omdraaien) signaal('vraag');
+      if (res.zonderCode.some((z) => !z.herkend)) signaal('vraag');
     } catch (e) {
       meldFout('het maken van de vakfoto', e);
       setFotoMelding('Analyse lukt nu niet. De doosjes zijn wel geteld; maak straks opnieuw een vakfoto.');
@@ -453,7 +453,7 @@ export function ScanScherm() {
     const items = s.detecties.map((x) => x.item);
     // Doosjes zonder code uit de laatste vakfoto, zolang het beeld ongeveer hetzelfde is
     const f = s.foto;
-    if (f?.ref && getInstellingen().omdraaien && s.meter.verschilMet(f.ref) <= ANDER_BEELD) {
+    if (f?.ref && s.meter.verschilMet(f.ref) <= ANDER_BEELD) {
       items.push(...zonderCodeItems(f, s.dozen));
     }
     if (canvasRef.current && videoRef.current) tekenOverlay(canvasRef.current, videoRef.current, items);
@@ -462,7 +462,6 @@ export function ScanScherm() {
   // Camera en scanner (starten, stoppen bij achtergrond, scherm aan houden)
   const cam = useCamera({
     videoRef,
-    scannerKeuze: inst.scanner,
     cameraId: inst.camera,
     opDetecties: (dets) => {
       verwerk(dets);
@@ -486,7 +485,7 @@ export function ScanScherm() {
     const v = eanVraag;
     if (!v) return;
     setEanVraag(undefined);
-    st.current.ean.set(v.data.gtin, { tot: Date.now() + getInstellingen().eanCooldownMs, gezien: performance.now(), weg: false });
+    st.current.ean.set(v.data.gtin, { tot: Date.now() + EAN_WACHT_MS, gezien: performance.now(), weg: false });
     const tid = getInstellingen().actieveTellingId,
       vid = getInstellingen().actiefVakId;
     if (ja && tid && vid) {
@@ -786,7 +785,7 @@ export function ScanScherm() {
   const wachtend = useQuery(wachtrijLengte, [], 0);
   const volgendeWaarsch = () => setWaarsch((oud) => oud.slice(1));
   const eerste = waarsch[0];
-  const toonOmdraaien = inst.omdraaien && zonderCodeOpen > omdraaiLater;
+  const toonOmdraaien = zonderCodeOpen > omdraaiLater;
 
   // THT binnen termijn: kaart sluit na 3 s vanzelf; verlopen blijft staan tot "Doorgaan"
   useEffect(() => {

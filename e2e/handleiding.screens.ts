@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
 
 const UIT = 'docs/afbeeldingen';
 const foto = (page: Page, naam: string) => page.screenshot({ path: `${UIT}/${naam}.png`, animations: 'disabled' });
@@ -14,11 +14,10 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await nepWorker(page);
 
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.getByRole('button', { name: /Verbinding testen/ }).click();
   await expect(page.getByText(/Verbonden/)).toBeVisible();
-  await page.locator('#worker').scrollIntoViewIfNeeded();
+  await page.locator('#token').scrollIntoViewIfNeeded();
   await foto(page, '01-instellingen-worker');
 
   await page.goto('#/producten');
@@ -77,7 +76,6 @@ test('schermafbeeldingen ladekast', async ({ page }) => {
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.goto('#/producten');
   await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });

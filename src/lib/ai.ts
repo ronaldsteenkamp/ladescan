@@ -1,13 +1,13 @@
 /** Verbinding met de Ladescan-Worker. Werkt de AI niet, dan blijft de rest van de app gewoon werken. */
 import { controleer, type AnalyseAntwoord, type Context, type Taak } from './aiSchema';
 import { blobNaarBase64 } from './beeld';
-import { getInstellingen, setInstellingen } from './settings';
+import { getInstellingen, setInstellingen, STANDAARD_WORKER } from './settings';
 
 export type AiStaat = 'aan' | 'geen_instelling' | 'offline';
 
 export function aiStaat(): AiStaat {
   const s = getInstellingen();
-  if (!s.workerUrl || !s.token) return 'geen_instelling';
+  if (!s.token) return 'geen_instelling';
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
   return 'aan';
 }
@@ -24,12 +24,12 @@ export function aiStaatTekst(st: AiStaat): string {
 export class TijdelijkeFout extends Error {}
 
 function basis(): string {
-  return getInstellingen().workerUrl.replace(/\/+$/, '');
+  return STANDAARD_WORKER;
 }
 
 export async function vraagAnalyse(taak: Taak, beeld: Blob, context?: Context): Promise<AnalyseAntwoord> {
   const s = getInstellingen();
-  if (!s.workerUrl || !s.token) return { ok: false, fout: 'Geen Worker ingesteld', code: 'geen_instelling' };
+  if (!s.token) return { ok: false, fout: 'Geen Worker ingesteld', code: 'geen_instelling' };
   let res: Response;
   try {
     res = await fetch(`${basis()}/analyse`, {
@@ -73,7 +73,7 @@ export async function tokenWerkt(token: string): Promise<boolean> {
 
 export async function testVerbinding(): Promise<string> {
   const s = getInstellingen();
-  if (!s.workerUrl || !s.token) return 'Vul eerst het Worker-adres en het toegangstoken in.';
+  if (!s.token) return 'Vul eerst het toegangstoken in.';
   try {
     const res = await fetch(`${basis()}/status`, { headers: { Authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(15_000) });
     const b = (await res.json()) as { ok: boolean; model?: string; sleutel?: boolean; fout?: string };

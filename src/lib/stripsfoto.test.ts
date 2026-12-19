@@ -40,7 +40,7 @@ beforeEach(async () => {
   await resetDbForTests();
   vraag.mockReset();
   staat.mockReturnValue('aan');
-  setInstellingen({ fotosBewaren: true, trainingsdata: true, drempel: 0.7 });
+  setInstellingen({ fotosBewaren: true });
 });
 
 describe('strips tellen', () => {
@@ -61,7 +61,7 @@ describe('strips tellen', () => {
     expect((await (await getDb()).get('fotos', na!.fotoIds![0]))?.aiStatus).toBe('klaar');
   });
 
-  it('handmatig corrigeren met trainingsdata aan: voorbeeld bewaard', async () => {
+  it('handmatig corrigeren gaat voor het aantal van de AI', async () => {
     const d = await doos();
     vraag.mockResolvedValue({
       ok: true,
@@ -74,7 +74,6 @@ describe('strips tellen', () => {
     await zetAantal(d.id, 9);
     const db = await getDb();
     expect(await db.get('dozen', d.id)).toMatchObject({ aantal: 9, aantalHandmatig: true });
-    expect(await db.count('training')).toBe(1);
   });
 
   it('zonder AI, offline, fout of tijdelijke fout: met de hand invullen', async () => {
@@ -121,7 +120,6 @@ describe('live tellen', () => {
     const na = await db.get('dozen', d.id);
     expect(na).toMatchObject({ aantal: 6, aantalAi: 7, telStatus: 'geteld' });
     expect(na?.fotoIds).toHaveLength(1);
-    expect(await db.count('training')).toBe(1); // AI zat ernaast: de live foto wordt een trainingsvoorbeeld
   });
 
   it('limiet of storing: geen fout maar een melding om even te wachten', async () => {

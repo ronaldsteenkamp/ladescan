@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
+import { beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
 
 // Bij een mislukte test: stand van camera en scanner in de uitvoer (diagnose in CI)
 test.afterEach(async ({ page }, info) => {
@@ -54,7 +54,6 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // Worker instellen
   await page.goto('#/instellingen');
-  await page.fill('#worker', WORKER);
   await page.fill('#token', TOKEN);
   await page.getByRole('button', { name: /Verbinding testen/ }).click();
   await expect(page.getByText('Verbonden. Model: nepmodel.')).toBeVisible();
@@ -109,11 +108,18 @@ test('van productimport tot back-up', async ({ page }, info) => {
 
   // 7. CSV-export
   await page.getByRole('button', { name: 'Exporteren' }).click();
+  // kolommen kies je in het exportvenster zelf
+  await page.getByText('Kolommen kiezen').click();
+  const kolom = page.getByRole('switch', { name: 'RVG', exact: true });
+  await expect(kolom).toBeChecked();
+  await kolom.click();
+  await expect(kolom).not.toBeChecked();
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /CSV downloaden/ }).click()]);
   const csvPad = info.outputPath('overzicht.csv');
   await csv.saveAs(csvPad);
   const inhoud = readFileSync(csvPad, 'utf8');
   expect(inhoud.charCodeAt(0)).toBe(0xfeff);
+  expect(inhoud.split('\n')[0]).not.toContain('RVG');
   expect(inhoud).toContain('90000011');
   expect(inhoud).toContain('Fictivastatine');
   await page.keyboard.press('Escape');
