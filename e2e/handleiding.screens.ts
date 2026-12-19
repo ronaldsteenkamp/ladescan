@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
 
 const UIT = 'docs/afbeeldingen';
 const foto = (page: Page, naam: string) => page.screenshot({ path: `${UIT}/${naam}.png`, animations: 'disabled' });
@@ -71,6 +71,44 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
 
   await page.goto('#/diagnose');
   await foto(page, '10-diagnose');
+});
+
+test('schermafbeeldingen ladekast', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+  await page.goto('#/instellingen');
+  await page.fill('#worker', WORKER);
+  await page.fill('#token', TOKEN);
+  await page.goto('#/producten');
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByRole('button', { name: 'Producten importeren' }).click();
+  await expect(page.getByText('Import klaar')).toBeVisible();
+  await page.goto('#/kast');
+  await page.getByRole('button', { name: 'Nieuwe ladekast' }).click();
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+
+  // lade A-02 tellen: vak 1 met een vol en een aangebroken doosje, vak 2 met een verlopen doosje
+  const lade = page.getByRole('button', { name: /^Lade A-02,/ });
+  await lade.click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
+  await zetCamerabeeld(page, 'vak2', 'foto');
+  await page.getByRole('button', { name: 'Foto vak 2' }).click();
+  await expect(page.locator('.scan-lade-strook')).toContainText('3 dozen', { timeout: 30_000 });
+
+  // halverwege terug: de ladekast met "Verder met lade A-02"
+  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
+  await expect(page.getByRole('button', { name: 'Verder met lade A-02' })).toBeVisible();
+  await foto(page, '14-ladekast');
+
+  await lade.click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
+  await expect(page.getByRole('button', { name: /^Testamol 500 mg/ })).toBeVisible();
+  await animatiesKlaar(page);
+  await foto(page, '15-lade-open');
 });
 
 test('schermafbeeldingen assortiment', async ({ page }) => {

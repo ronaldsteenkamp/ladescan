@@ -103,6 +103,8 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
+<img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een THT-waarschuwing" width="200">
+
 **Even weg tijdens het scannen?** Tik linksboven op de pijl terug. Op de ladekast staat dan **Verder met lade …**: daarmee ga je verder bij het vak waar je was.
 
 Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeger live: houd de telefoon boven het vak, elke gelezen code krijgt een kader, en met **Vak klaar** kies je het volgende vak. Zo'n vak begin je bij **Telling → Per vak → Ander of nieuw vak scannen**. Daarvoor gelden ook de punten hieronder.
@@ -130,7 +132,7 @@ Tellen in het doosje zelf (zonder de strips eruit te halen) kan niet: de AI ziet
 
 Kwam je hier via **Nu tellen** na een lade? Dan zie je alleen de doosjes van die lade, en bovenaan staat **Volgende lade** om verder te scannen.
 
-<img src="afbeeldingen/06-controleren-lijst.png" alt="Waarschuwingen: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
+<img src="afbeeldingen/06-controleren-lijst.png" alt="Let op: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
 
 ## 5. Verwerken in Pharmacom
 
