@@ -53,6 +53,21 @@ export function haptiek(soort: 'tik' | 'licht' | 'medium' | 'waarschuwing' | 'su
   }
 }
 
+/**
+ * Wacht op het einde van animaties, maar nooit langer dan hun duur plus een kleine marge. Chromium verwerkt het einde
+ * van een (teruglopende) animatie soms niet: `finished` en het finish-event blijven dan uit, en een gesloten lade
+ * bleef als onzichtbare laag over de kast liggen.
+ */
+export function naAnimaties(animaties: Animation[], duur: number): Promise<void> {
+  return new Promise((klaar) => {
+    const t = setTimeout(klaar, duur + 100);
+    void Promise.allSettled(animaties.map((a) => a.finished)).then(() => {
+      clearTimeout(t);
+      klaar();
+    });
+  });
+}
+
 /** Pointer vasthouden voor een sleepgebaar; mag mislukken (bijv. als de pointer al los is). */
 export function vang(el: EventTarget | null, pointerId: number): void {
   try {

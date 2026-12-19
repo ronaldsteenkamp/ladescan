@@ -1,0 +1,220 @@
+/**
+ * De ladekast: kast aanmaken → lade uitschuiven → scannen vanuit de lade → Lade klaar → lade schuift terug →
+ * vakindeling voorstellen → doos-detail → opnieuw scannen met THT-waarschuwing. Daarnaast de manieren om een lade
+ * terug te schuiven, de vakindeling bewerken en het raster wijzigen.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+
+/** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
+const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });
+/** De uitgeschoven lade */
+const lade = (page: Page, nummer: string) => page.getByRole('dialog', { name: new RegExp(`^Lade ${nummer},`) });
+
+/**
+ * Een vak toont "1+1 ±7" en heet voor schermlezers "1 vol, 1 aangebroken, ongeveer 7 tabletten". Dat is met opzet
+ * duidelijker, maar axe (experimentele regel) wil de zichtbare tekst letterlijk in het label.
+ */
+const VAK_LABEL = ['label-content-name-mismatch'];
+
+async function verwachtToegankelijk(page: Page, scherm: string, zonderRegels: string[] = []): Promise<void> {
+  await animatiesKlaar(page);
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(zonderRegels).analyze();
+  const ernstig = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(
+    ernstig.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+    `toegankelijkheid: ${scherm}`,
+  ).toEqual([]);
+}
+
+/** Nieuwe kast via het scherm: 2 rijen × 3 kolommen (standaard staat op 7 × 4). */
+async function maakKast(page: Page): Promise<void> {
+  await page.goto('#/kast');
+  await page.getByRole('button', { name: 'Nieuwe ladekast' }).click();
+  await expect(page.getByRole('heading', { name: 'Nieuwe ladekast' })).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Rijen (hoog): minder' }).click();
+  await page.getByRole('button', { name: 'Kolommen (breed): minder' }).click();
+  await expect(page.getByRole('img', { name: 'Voorbeeld: 2 rijen bij 3 kolommen, 6 laden' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await expect(page.getByRole('heading', { name: 'Ladekast A' })).toBeVisible();
+  await expect(page.locator('.lade-front')).toHaveCount(6);
+}
+
+test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }) => {
+  const fouten: string[] = [];
+  page.on('pageerror', (e) => fouten.push(e.message));
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+  await page.goto('#/instellingen');
+  await page.fill('#worker', WORKER);
+  await page.fill('#token', TOKEN);
+  await page.goto('#/producten');
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByRole('button', { name: 'Producten importeren' }).click();
+  await expect(page.getByText('Import klaar')).toBeVisible();
+
+  // 1. Kast aanmaken: alle laden nog niet geteld
+  await maakKast(page);
+  await expect(page.getByText('0 van 6 lades geteld')).toBeVisible();
+  await verwachtToegankelijk(page, 'ladekast');
+
+  // 2. Lade A-02 openen en van daaruit scannen
+  await front(page, 'A-02').click();
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+  await expect(lade(page, 'A-02')).toContainText('nog geen vakindeling');
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  const vakNaam = page.locator('.scan-vak-naam');
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
+  const strook = page.locator('.scan-lade-strook');
+  await expect(strook).toContainText('Lade A-02 · 0 dozen');
+
+  // 3. Vak 1: twee doosjes Testamol, waarvan één aangebroken (7 stuks); daarna terug in dezelfde lade
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 2', { timeout: 30_000 });
+  const kaart = page.getByRole('dialog', { name: 'Aangebroken doosje' });
+  await expect(kaart).toContainText('Vak 1: aangebroken doosje', { timeout: 30_000 });
+  await kaart.getByRole('button', { name: 'Nu tellen' }).click();
+  await zetCamerabeeld(page, 'strips');
+  await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
+  await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
+  await expect(page).toHaveURL(/#\/scan$/, { timeout: 30_000 });
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 2');
+  await expect(strook).toContainText('Lade A-02 · 2 dozen');
+
+  // 4. Vak 2: een verlopen doosje; Lade afronden → overzicht van de analyse → Lade klaar
+  await zetCamerabeeld(page, 'vak2', 'foto');
+  await page.getByRole('button', { name: 'Foto vak 2' }).click();
+  await expect(vakNaam).toHaveText('Lade A-02 – vak 3', { timeout: 30_000 });
+  await strook.getByRole('button', { name: 'Lade afronden' }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
+  await expect(analyse).toContainText('Lade A-02 geanalyseerd', { timeout: 60_000 });
+  await analyse.getByRole('button', { name: 'Volgende lade' }).click();
+  await expect(page).toHaveURL(/#\/kast\/klaar\/A-02$/);
+  await expect(page.getByRole('heading', { name: 'Lade A-02 klaar' })).toBeVisible();
+  await expect(page.getByText('3 dozen geteld')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volgende lade: A-03' })).toBeVisible();
+  await verwachtToegankelijk(page, 'lade klaar');
+
+  // 5. Terug naar de kast: de lade schuift dicht en staat op geteld
+  await page.getByRole('button', { name: 'Terug naar de kast' }).click();
+  await expect(page).toHaveURL(/#\/kast\?gloei=/);
+  await expect(lade(page, 'A-02')).toHaveCount(0);
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, geteld, THT let op');
+  await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
+
+  // 6. Vakindeling voorstellen uit de scan: één vak per middel, alfabetisch over twee kolommen
+  await front(page, 'A-02').click();
+  await expect(lade(page, 'A-02')).toContainText('3 doosjes gescand, van 2 merken.');
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
+  const kolommen = page.locator('.lade-kolom');
+  const fictiva = kolommen.nth(0).getByRole('button', { name: /^Fictivastatine 20 mg/ });
+  const testamol = kolommen.nth(1).getByRole('button', { name: /^Testamol 500 mg/ });
+  await expect(fictiva).toHaveAccessibleName(/THT let op: 01-25/);
+  await expect(testamol).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 7 tabletten/);
+  await verwachtToegankelijk(page, 'open lade', VAK_LABEL);
+
+  // 7. Doos-detail openen en bevestigen; de lade blijft open
+  await testamol.click();
+  const detail = page.getByRole('dialog', { name: /^Testamol 500 mg/ });
+  await expect(detail).toContainText('1 aangebroken');
+  await expect(detail).toContainText('±7');
+  await expect(detail).toContainText('06-31');
+  await verwachtToegankelijk(page, 'doos-detail', VAK_LABEL);
+  await detail.getByRole('button', { name: 'Klopt' }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+  await expect(lade(page, 'A-02')).toBeVisible();
+
+  // 8. Opnieuw scannen en afronden: Lade klaar kent nu de vakken en waarschuwt voor de THT
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Lade opnieuw scannen' }).click();
+  await expect(strook).toContainText('Lade A-02 · 3 dozen · 2 van 2 vakken');
+  await strook.getByRole('button', { name: 'Lade afronden' }).click();
+  await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
+  await expect(page.locator('.klaar-tht')).toContainText('1 THT-waarschuwing');
+  await expect(page.locator('.klaar-tht')).toContainText('Fictivastatine');
+
+  // 9. Door naar de volgende lade; alles staat er na herladen nog
+  await page.getByRole('button', { name: 'Volgende lade: A-03' }).click();
+  await expect(vakNaam).toHaveText('Lade A-03 – vak 1');
+  await page.goto('#/kast');
+  await page.reload();
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, THT let op');
+  await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
+  expect(fouten).toEqual([]);
+});
+
+for (const beweging of ['no-preference', 'reduce'] as const) {
+  test(`lade terugschuiven met knop, browser-terug en vegen (beweging: ${beweging})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: beweging });
+    await maakKast(page);
+    const open = lade(page, 'A-05');
+    const uit = async () => {
+      await front(page, 'A-05').click();
+      await expect(open).toBeVisible();
+      await animatiesKlaar(page);
+    };
+    const dicht = async () => {
+      await expect(open).toHaveCount(0);
+      await expect(page).toHaveURL(/#\/kast$/);
+      // het front staat weer in de kast
+      await expect(front(page, 'A-05')).not.toHaveClass(/lade-is-uit/);
+    };
+
+    await uit();
+    await page.getByRole('button', { name: 'Lade terugschuiven' }).click();
+    await dicht();
+
+    await uit();
+    await page.goBack();
+    await dicht();
+
+    // zonder beweging is er geen tijdlijn om met de vinger te volgen
+    if (beweging === 'reduce') return;
+    const veeg = async (afstand: number) => {
+      const b = (await page.locator('.lade-obj').boundingBox())!;
+      const x = b.x + b.width / 2;
+      const y = b.y + 40;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + afstand, { steps: 12 });
+      return () => page.mouse.up();
+    };
+    await uit();
+    const hoogte = (await page.locator('.lade-obj').boundingBox())!.height;
+    const los = await veeg(hoogte * 0.7);
+    await expect(page.locator('.lade-laag')).toHaveClass(/lade-sleept/);
+    await los();
+    await dicht();
+  });
+}
+
+test('vakindeling bewerken en raster wijzigen: de indeling blijft bij de lade', async ({ page }) => {
+  await maakKast(page);
+  await front(page, 'A-04').click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Vakindeling bewerken' }).click();
+  await expect(page.getByRole('heading', { name: 'Vakindeling A-04' })).toBeVisible();
+  const kolom2 = page.locator('.indeling-kolom').nth(1);
+  await kolom2.getByRole('button', { name: 'Vak toevoegen' }).click();
+  await kolom2.getByLabel('Middel').fill('Omeprazol');
+  await kolom2.getByLabel('Sterkte').fill('20 mg');
+  await kolom2.getByLabel('Merk').fill('Sandoz');
+  await verwachtToegankelijk(page, 'vakindeling');
+  await page.getByRole('button', { name: 'Indeling bewaren' }).click();
+  await expect(page.locator('.lade-kolom').nth(1).getByRole('button', { name: 'Omeprazol 20 mg, Sandoz, nog niet geteld' })).toBeVisible();
+
+  // Kolom voor kolom nummeren: de eerste lade van rij 2 heet dan A-02 in plaats van A-04
+  await page.goto('#/instellingen');
+  await page.getByRole('button', { name: /Raster aanpassen/ }).click();
+  await page.getByRole('radio', { name: 'Kolom voor kolom' }).click();
+  await page.getByRole('button', { name: 'Kolommen (breed): meer' }).click();
+  await verwachtToegankelijk(page, 'raster aanpassen');
+  await page.getByRole('button', { name: 'Raster bewaren' }).click();
+  await expect(page.locator('.lade-front')).toHaveCount(8);
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Ome, nog niet geteld');
+  await expect(front(page, 'A-04')).toHaveAccessibleName('Lade A-04, nog niet geteld');
+});
