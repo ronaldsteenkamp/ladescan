@@ -85,17 +85,15 @@ export async function maakKast(k: { rijen: number; kolommen: number; nummering: 
   const tx = db.transaction(['kasten', 'laden'], 'readwrite');
   await tx.objectStore('kasten').put(kast);
   for (const p of ladePlekken(kast.rijen, kast.kolommen, kast.nummering, letter))
-    await tx
-      .objectStore('laden')
-      .put({
-        id: ladeId(kast.id, p.rij, p.kolom),
-        kastId: kast.id,
-        nummer: p.nummer,
-        bereik: '',
-        rij: p.rij,
-        kolom: p.kolom,
-        kolommen: legeKolommen(),
-      });
+    await tx.objectStore('laden').put({
+      id: ladeId(kast.id, p.rij, p.kolom),
+      kastId: kast.id,
+      nummer: p.nummer,
+      bereik: '',
+      rij: p.rij,
+      kolom: p.kolom,
+      kolommen: legeKolommen(),
+    });
   await tx.done;
   dataChanged();
   return kast;
