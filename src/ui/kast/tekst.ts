@@ -12,3 +12,13 @@ export function tijdOfDatum(ms: number, nu = new Date()): string {
     ? d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
 }
+
+/** Samenvatting op "Lade klaar". Bij de eerste scan is er nog geen vakindeling; dan zegt "0 van 0 vakken" niets. */
+export function ladeKlaarTekst(gevuld: number, vakken: number, zonderVak: number): string {
+  if (!vakken) {
+    const merken = zonderVak ? `${zonderVak} ${zonderVak === 1 ? 'merk' : 'merken'} gevonden · ` : '';
+    return merken ? `${merken}nog geen vakindeling` : 'Nog geen vakindeling';
+  }
+  const nieuw = zonderVak ? ` · ${zonderVak} ${zonderVak === 1 ? 'nieuw merk' : 'nieuwe merken'}` : '';
+  return `${gevuld} van ${vakken} ${vakken === 1 ? 'vak' : 'vakken'} gevuld${nieuw}`;
+}
