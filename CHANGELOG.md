@@ -35,6 +35,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Hersteld
 
+- **THT-waarschuwing bij de eerste scan.** *Lade klaar* waarschuwt nu ook voor doosjes zonder vak in de indeling; bij de eerste scan van een lade bleef een verlopen doosje daar onvermeld.
 - **Lade bleef soms hangen bij het terugschuiven.** Chromium meldde het einde van de animatie soms niet, waardoor een onzichtbare laag over de ladekast bleef liggen. De app wacht nu nooit langer dan de animatie duurt. Ook hebben de tabletstippen in het doos-detail nu een label dat schermlezers voorlezen.
 - Vergelijken met Pharmacom: een lokatie aan- of uitvinken sprong soms terug (vooral in Safari); het vinkje volgt nu meteen je tik.
 - De knoppen bij het fotograferen van een label lagen onder de scanbediening en waren niet aan te tikken.

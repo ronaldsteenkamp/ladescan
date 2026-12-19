@@ -221,7 +221,7 @@ export interface LadeStand {
   status: LadeStatus;
   kolommen: [VakStand[], VakStand[]];
   /** doosjes zonder vak in de indeling, gegroepeerd: voorstel voor nieuwe vakken */
-  voorstellen: { delen: MiddelDelen; dozen: Doos[]; gtins: string[]; zi?: string; hpk?: string }[];
+  voorstellen: { delen: MiddelDelen; dozen: Doos[]; gtins: string[]; zi?: string; hpk?: string; tht?: string; thtWaarschuwing: boolean }[];
   laatstGeteld?: number;
   aantalDozen: number;
 }
@@ -259,35 +259,37 @@ export function ladeStand(
     }
     const delen = delenVan(d, p);
     const k = middelSleutel(delen);
-    const g = los.get(k) ?? { delen, dozen: [], gtins: [], zi: p?.zi, hpk: p?.hpk };
+    const g = los.get(k) ?? { delen, dozen: [], gtins: [], zi: p?.zi, hpk: p?.hpk, thtWaarschuwing: false };
     g.dozen.push(d);
     if (d.gtin && !g.gtins.includes(d.gtin)) g.gtins.push(d.gtin);
     los.set(k, g);
   }
   let tht = false;
+  const vroegsteTht = (dz: Doos[]) => {
+    const vroegst = dz
+      .map((d) => d.expiry)
+      .filter((e): e is string => !!e)
+      .sort()[0];
+    const waarschuwing = !!vroegst && vervalStatus(vroegst, termijn, now) !== 'ok';
+    if (waarschuwing) tht = true;
+    return { tht: vroegst, thtWaarschuwing: waarschuwing };
+  };
   const kolommen = lade.kolommen.map((kol, ki) =>
     [...kol.vakken]
       .sort((a, b) => a.volgorde - b.volgorde)
       .map((vak): VakStand => {
         const dz = perVak.get(vak.id) ?? [];
-        const vroegst = dz
-          .map((d) => d.expiry)
-          .filter((e): e is string => !!e)
-          .sort()[0];
-        const w = !!vroegst && vervalStatus(vroegst, termijn, now) !== 'ok';
-        if (w) tht = true;
         return {
           vak,
           kolom: ki as 0 | 1,
           dozen: dz,
           vol: dz.filter((d) => !isAangebroken(d)).length,
           aangebroken: dz.filter(isAangebroken).map((d) => ({ doosId: d.id, geschatAantal: d.aantal })),
-          tht: vroegst,
-          thtWaarschuwing: w,
+          ...vroegsteTht(dz),
         };
       }),
   ) as [VakStand[], VakStand[]];
-  for (const g of los.values()) if (g.dozen.some((d) => d.expiry && vervalStatus(d.expiry, termijn, now) !== 'ok')) tht = true;
+  for (const g of los.values()) Object.assign(g, vroegsteTht(g.dozen));
   const laatst = dozen.reduce((m, d) => Math.max(m, d.gescand), 0);
   return {
     status: !geteld && !dozen.length ? 'nietGeteld' : tht ? 'thtLetOp' : 'geteld',
