@@ -67,7 +67,7 @@ const SCHERMNAAM: Record<Scherm, string> = {
   kast: 'Ladekast',
   scan: 'Scannen',
   overzicht: 'Telling',
-  controleren: 'Waarschuwingen',
+  controleren: 'Let op',
   instellingen: 'Instellingen',
   producten: 'Productbestand',
   gegevens: 'Gegevens',

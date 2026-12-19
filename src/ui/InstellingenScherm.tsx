@@ -349,7 +349,7 @@ export function InstellingenScherm() {
               />
             </>
           )}
-          <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Waarschuwingen" for="drempel" stapel>
+          <Rij label="Zekerheidsdrempel" sub="Daaronder komt een doosje bij Let op" for="drempel" stapel>
             <span class="bereik">
               <input
                 id="drempel"
