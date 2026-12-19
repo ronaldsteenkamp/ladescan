@@ -111,6 +111,16 @@ test('schermafbeeldingen ladekast', async ({ page }) => {
   await foto(page, '15-lade-open');
 });
 
+test.describe('eerste start', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('schermafbeelding welkom', async ({ page }) => {
+    await page.goto('#/kast');
+    await page.getByLabel('Wachtwoord').fill('voorbeeld');
+    await animatiesKlaar(page);
+    await foto(page, '16-welkom');
+  });
+});
+
 test('schermafbeeldingen assortiment', async ({ page }) => {
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);

@@ -24,6 +24,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Eerste start: wachtwoord invullen en meteen het assortiment.** Een lege app vraagt eerst om het wachtwoord van de apotheek en haalt daarmee het gedeelde assortiment op. Met het toegangstoken staat de analyse ook meteen aan. Is de Worker niet bereikbaar, dan kun je zonder assortiment verder. Wie de app al gebruikt, krijgt de vraag niet.
 - **Zoeken naar updates** onder Diagnose (en als link onderaan Instellingen), met **Nu bijwerken** als er een nieuwe versie is. De app kijkt nu ook naar updates zodra hij weer op het scherm komt, en onderaan Instellingen staat de buildtijd.
 - **Gedeeld assortiment**: de beheerder deelt het ingelezen Pharmacom- en Brocacef-assortiment via de Worker met de knop **Delen met het team**, en haalt het op een andere telefoon op met **Assortiment ophalen**. Beide vragen het wachtwoord van de beheerder, dat nergens wordt bewaard; het Worker-adres zit in de app. Worker: `GET /assortiment`, `PUT`/`DELETE /assortiment/{pharmacom|brocacef}`, opslag in Cloudflare KV, met een limiet per IP-adres tegen raden.
 - **Brocacef-assortiment inlezen.** Het **Lokaal assortiment** uit Brokis (Excel, `.xlsx`) kan nu ook bij Instellingen → Producten → Assortiment. Het artikelnummer is het ZI-nummer (gecontroleerd met de elfproef); eigen Brocacef-nummers en EAN's zonder ZI worden overgeslagen. Het staat naast het Pharmacom-assortiment: Pharmacom gaat voor bij hetzelfde ZI-nummer (RVG, HPK en intern nummer), Brocacef vult aan. Een nieuwe Brocacef-import vervangt alleen de vorige Brocacef-import. Zonder RVG-nummers in de Brocacef-lijst koppelt de AI daarmee niet automatisch, maar komen er wel voorstellen op naam. Geen nieuwe afhankelijkheid: de app leest `.xlsx` zelf.
@@ -35,6 +36,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Hersteld
 
+- **Assortiment delen kan ook later nog.** De knop *Delen met het team* verdween zodra je het scherm verliet, waardoor je het rapport opnieuw moest inlezen. Hij blijft nu staan zolang er een assortiment op het toestel staat.
 - **Tekst op *Lade klaar* bij de eerste scan.** Zonder vakindeling staat er nu bijvoorbeeld *2 merken gevonden · nog geen vakindeling* in plaats van *0 van 0 vakken gevuld · 2 nieuw merk*. Enkelvoud en meervoud kloppen nu ook.
 - **THT-waarschuwing bij de eerste scan.** *Lade klaar* waarschuwt nu ook voor doosjes zonder vak in de indeling; bij de eerste scan van een lade bleef een verlopen doosje daar onvermeld.
 - **Lade bleef soms hangen bij het terugschuiven.** Chromium meldde het einde van de animatie soms niet, waardoor een onzichtbare laag over de ladekast bleef liggen. De app wacht nu nooit langer dan de animatie duurt. Ook hebben de tabletstippen in het doos-detail nu een label dat schermlezers voorlezen.

@@ -557,12 +557,14 @@
   transform-origin: left;
   transition: transform 700ms var(--ease-benu);
 }
-.geen-kast {
+.geen-kast,
+.welkom-kaart {
   display: flex;
   flex-direction: column;
   gap: var(--r-3);
 }
-.geen-kast h2 {
+.geen-kast h2,
+.welkom-kaart h2 {
   font-weight: var(--gewicht-kop);
   font-size: var(--t-20);
 }
@@ -1267,6 +1269,10 @@
 .klaar-tht h2 {
   font-weight: var(--gewicht-kop);
   font-size: var(--t-20);
+}
+/* welkom: ruimte boven de knop, en de knop over de volle breedte */
+.welkom-klaar .pil {
+  margin-top: var(--r-3);
 }
 .klaar-vink {
   width: 72px;

@@ -1,9 +1,16 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { alleArtikelen, laatsteAssortiment, laatsteBrocacef, resetAssortimentCache, type RapportUitslag } from './assortiment';
+import {
+  alleArtikelen,
+  bewaarAssortiment,
+  laatsteAssortiment,
+  laatsteBrocacef,
+  resetAssortimentCache,
+  type RapportUitslag,
+} from './assortiment';
 import { getMeta, resetDbForTests } from './db';
 import { getInstellingen, setInstellingen } from './settings';
-import { deelAssortiment, haalTeamAssortiment, STANDAARD_WORKER } from './teamassortiment';
+import { deelAssortiment, haalTeamAssortiment, lijstenOmTeDelen, STANDAARD_WORKER } from './teamassortiment';
 
 const PHARMACOM = {
   soort: 'assortiment',
@@ -77,7 +84,7 @@ describe('gedeeld assortiment ophalen', () => {
 
   it('fout token: melding, lokaal assortiment blijft', async () => {
     antwoorden.push({ status: 401, body: { ok: false, fout: 'Ongeldig toegangstoken', code: 'token' } });
-    expect(await haalTeamAssortiment()).toEqual({ staat: 'fout', fout: 'Ongeldig toegangstoken' });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'fout', fout: 'Ongeldig toegangstoken', code: 'token' });
     expect(await getMeta('teamAssortiment')).toBeUndefined();
   });
 
@@ -105,7 +112,7 @@ describe('ophalen met het wachtwoord (knop)', () => {
 
   it('fout wachtwoord: melding', async () => {
     antwoorden.push({ status: 401, body: { ok: false, fout: 'Wachtwoord klopt niet', code: 'token' } });
-    expect(await haalTeamAssortiment('fout')).toEqual({ staat: 'fout', fout: 'Wachtwoord klopt niet' });
+    expect(await haalTeamAssortiment('fout')).toEqual({ staat: 'fout', fout: 'Wachtwoord klopt niet', code: 'token' });
   });
 });
 
@@ -130,6 +137,24 @@ describe('assortiment delen (beheerder)', () => {
       artikelen: BROCACEF.artikelen,
     });
     expect(await getMeta('teamAssortiment')).toMatchObject({ versie: 'brocacef-5' });
+  });
+
+  it('deelt de bewaarde lijsten, ook lang na het inlezen', async () => {
+    expect(await lijstenOmTeDelen()).toEqual([]);
+    await bewaarAssortiment({ ...PHARMACOM, soort: 'taxe', zonderZi: 0 }, 'taxe.txt');
+    await bewaarAssortiment(uitslag, 'Lokaal_assortiment.xlsx');
+    resetAssortimentCache(); // zoals na het herstarten van de app
+    expect(await lijstenOmTeDelen()).toEqual([
+      {
+        bestand: 'taxe.txt',
+        uitslag: { soort: 'taxe', rapportDatum: PHARMACOM.rapportDatum, artikelen: PHARMACOM.artikelen, zonderZi: 0 },
+      },
+      {
+        // 90000013 staat al in Pharmacom en gaat met die lijst mee
+        bestand: 'Lokaal_assortiment.xlsx',
+        uitslag: { soort: 'brocacef', rapportDatum: uitslag.rapportDatum, artikelen: [BROCACEF.artikelen[1]], zonderZi: 0 },
+      },
+    ]);
   });
 
   it('meldt een fout wachtwoord', async () => {

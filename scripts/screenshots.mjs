@@ -172,6 +172,10 @@ async function main() {
       serviceWorkers: 'block',
       locale: 'nl-NL',
     });
+    // alsof het welkomstscherm al geweest is
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('ladescan.instellingen')) localStorage.setItem('ladescan.instellingen', '{"welkomKlaar":true}');
+    });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => console.error('pagina:', e.message));
     await page.goto(`${BASIS}/#/instellingen`);

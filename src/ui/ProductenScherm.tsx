@@ -23,9 +23,8 @@ import {
   laatsteAssortiment,
   laatsteBrocacef,
   wisAssortiment,
-  type RapportUitslag,
 } from '../lib/assortiment';
-import { deelAssortiment, haalTeamAssortiment, laatsteTeamAssortiment } from '../lib/teamassortiment';
+import { deelAssortiment, haalTeamAssortiment, laatsteTeamAssortiment, lijstenOmTeDelen } from '../lib/teamassortiment';
 
 const VELDNAAM: Record<string, string> = {
   naam: 'naam',
@@ -37,11 +36,6 @@ const VELDNAAM: Record<string, string> = {
   eenheid: 'eenheid',
   uitHandel: 'uit de handel',
 };
-
-interface TeDelen {
-  uitslag: RapportUitslag;
-  bestand: string;
-}
 
 /** Productbestand (onder Instellingen): CSV importeren, onbekende producten aanvullen, zoeken. */
 export function ProductenScherm() {
@@ -61,8 +55,8 @@ export function ProductenScherm() {
   const brocacef = useQuery(laatsteBrocacef, [], undefined);
   const [assortimentMelding, setAssortimentMelding] = useState<string>();
   const team = useQuery(laatsteTeamAssortiment, [], undefined);
-  /** ingelezen lijsten die nog niet met het team zijn gedeeld (per bron de laatste) */
-  const [teDelen, setTeDelen] = useState<{ pharmacom?: TeDelen; brocacef?: TeDelen }>({});
+  /** lijsten op dit toestel die je met het team kunt delen, ook lang na het inlezen */
+  const teDelen = [assortiment, brocacef].filter((l) => !!l?.aantal).map((l) => l!.bestand);
   /** het wachtwoordformulier: voor ophalen of delen; het wachtwoord wordt nergens bewaard */
   const [wachtwoordVoor, setWachtwoordVoor] = useState<'ophalen' | 'delen'>();
   const [wachtwoord, setWachtwoord] = useState('');
@@ -96,7 +90,7 @@ export function ProductenScherm() {
         );
         return;
       }
-      const lijsten = [teDelen.pharmacom, teDelen.brocacef].filter((x): x is TeDelen => !!x);
+      const lijsten = await lijstenOmTeDelen();
       const meldingen: string[] = [];
       for (const l of lijsten) {
         setVoortgang({ klaar: 0, totaal: 0, fase: `“${l.bestand}” delen…` });
@@ -107,7 +101,6 @@ export function ProductenScherm() {
         }
         meldingen.push(`“${l.bestand}”`);
       }
-      setTeDelen({});
       setAssortimentMelding(`Gedeeld: ${meldingen.join(' en ')}. Op andere telefoons tik je op Assortiment ophalen.`);
     } catch (err) {
       meldFout(voor === 'ophalen' ? 'het ophalen van het assortiment' : 'het delen van het assortiment', err, { bewaard: false });
@@ -184,7 +177,7 @@ export function ProductenScherm() {
       if (!excel && isInventarisatie(await leesTekst(f))) {
         const inv = await importeerInventarisatieBestand(f);
         setAssortimentMelding(
-          `Dit is een inventarisatie-overzicht: ${inv.regels.length} artikelen ingelezen om de telling mee te vergelijken (Lades → Per product).`,
+          `Dit is een inventarisatie-overzicht: ${inv.regels.length} artikelen ingelezen om de telling mee te vergelijken (Telling → Per product).`,
         );
         return;
       }
@@ -195,8 +188,6 @@ export function ProductenScherm() {
         (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
         '. Zoek ze op naam bij een onbekend doosje.';
       setAssortimentMelding(tekst);
-      const bron = u.soort === 'brocacef' ? 'brocacef' : 'pharmacom';
-      setTeDelen((t) => ({ ...t, [bron]: { uitslag: u, bestand: f.name } }));
     } catch (err) {
       meldFout(excel ? 'het lezen van het Brocacef-assortiment' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
@@ -438,14 +429,8 @@ export function ProductenScherm() {
             Ophalen
           </button>
         </Rij>
-        {(teDelen.pharmacom || teDelen.brocacef) && (
-          <Rij
-            label="Delen met het team"
-            sub={[teDelen.pharmacom, teDelen.brocacef]
-              .filter(Boolean)
-              .map((l) => l!.bestand)
-              .join(' · ')}
-          >
+        {teDelen.length > 0 && (
+          <Rij label="Delen met het team" sub={teDelen.join(' · ')}>
             <button type="button" class="knop-tekst" disabled={!!voortgang} onClick={() => setWachtwoordVoor('delen')}>
               Delen
             </button>

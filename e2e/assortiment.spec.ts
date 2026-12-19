@@ -39,6 +39,21 @@ test('onbekend doosje koppelen aan het assortiment', async ({ page }) => {
   await expect(page.getByText('1 zonder ZI-nummer overgeslagen', { exact: false })).toBeVisible();
   await geenErnstigeAxeFouten(page);
 
+  // Delen kan ook later nog: na herladen staat de knop er, en gaat de bewaarde lijst naar de Worker
+  let gedeeld: { bestand?: string; artikelen?: unknown[] } = {};
+  await page.route('**/assortiment/pharmacom', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    gedeeld = route.request().postDataJSON();
+    await route.fulfill({ json: { ok: true, versie: 'pharmacom-1', aantal: 5 }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Delen', exact: true }).click();
+  await page.getByLabel('Wachtwoord om het assortiment te delen').fill('e2e-wachtwoord');
+  await page.locator('.wachtwoord-formulier').getByRole('button', { name: 'Delen' }).click();
+  await expect(page.getByText(/^Gedeeld: “assortiment.txt”/)).toBeVisible();
+  expect(gedeeld.bestand).toBe('assortiment.txt');
+  expect(gedeeld.artikelen).toHaveLength(5);
+
   // 2. Scannen zonder productlijst: de doosjes zijn onbekend
   await page.goto('#/scan');
   await page.getByRole('button', { name: 'Zelf kiezen' }).click();

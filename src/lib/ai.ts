@@ -61,6 +61,16 @@ export async function vraagAnalyse(taak: Taak, beeld: Blob, context?: Context): 
   return body;
 }
 
+/** Is dit het toegangstoken voor de analyse? (Het beheerderswachtwoord is dat niet.) */
+export async function tokenWerkt(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${basis()}/status`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function testVerbinding(): Promise<string> {
   const s = getInstellingen();
   if (!s.workerUrl || !s.token) return 'Vul eerst het Worker-adres en het toegangstoken in.';

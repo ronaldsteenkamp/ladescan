@@ -11,9 +11,14 @@ Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de
    - **Android (Chrome):** Instellingen (het tandwiel rechtsboven op de ladekast) → **App installeren**.
    - **iPhone (Safari):** tik op **Deel** → **Zet op beginscherm**.
 3. Open de app voortaan via het icoon. Hij werkt daarna ook zonder internet.
-4. Geef toestemming voor de camera als daarom gevraagd wordt.
+4. Vul bij de eerste start het **wachtwoord** in dat je van de beheerder krijgt en tik op **Assortiment ophalen**. Daarna tik je op **Beginnen**. Lukt het niet omdat er geen internet is, dan kun je **Verder zonder assortiment** kiezen; ophalen kan later bij **Instellingen → Producten**.
+5. Geef toestemming voor de camera als daarom gevraagd wordt.
 
-**Analyse aanzetten (eenmalig, nodig).** De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → Analyse**. Het Worker-adres van de apotheek staat er al; vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
+Op een iPhone heeft de app op het beginscherm eigen gegevens, los van Safari. Zet de app dus eerst op het beginscherm en vul het wachtwoord dáár in.
+
+<img src="afbeeldingen/16-welkom.png" alt="Eerste start: wachtwoord invullen en het assortiment ophalen" width="260">
+
+**Analyse aanzetten (eenmalig, nodig).** Heb je bij de eerste start het toegangstoken als wachtwoord ingevuld, dan staat de analyse al aan en kun je dit overslaan. De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → Analyse**. Het Worker-adres van de apotheek staat er al; vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
 
 <img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: Worker-adres en token, verbinding getest" width="260">
 
@@ -73,7 +78,7 @@ Je kunt ook het **Lokaal assortiment** van Brocacef gebruiken. Exporteer het in 
 
 De beheerder kan het ingelezen assortiment delen, zodat het op andere telefoons met één knop binnen is.
 
-- **Delen** (beheerder): lees het Pharmacom-rapport en de Brocacef-Excel in zoals hierboven. Daarna verschijnt **Delen met het team**. Tik op **Delen** en vul je wachtwoord in.
+- **Delen** (beheerder): lees het Pharmacom-rapport en de Brocacef-Excel in zoals hierboven. Daarna staat er **Delen met het team**. Tik op **Delen** en vul je wachtwoord in. Dat kan ook later: de knop blijft staan zolang er een assortiment op je telefoon staat.
 - **Ophalen** (op elke andere telefoon): ga naar **Instellingen → Producten → Assortiment**, tik bij **Assortiment ophalen** op **Ophalen** en laat de beheerder het wachtwoord intikken.
 
 Het wachtwoord wordt nergens bewaard; de app vraagt het elke keer. Heeft de beheerder een nieuwe lijst gedeeld, haal hem dan op dezelfde manier opnieuw op. Zie [beheer.md](beheer.md#gedeeld-assortiment).

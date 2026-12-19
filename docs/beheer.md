@@ -85,7 +85,8 @@ Wissel het token als een toestel kwijt is, als een medewerker vertrekt, of minst
 Zodat een telefoon met één knop het assortiment heeft, bewaart de Worker het gedeelde Pharmacom- en Brocacef-assortiment in Cloudflare KV (binding `ASSORTIMENT` in `worker/wrangler.toml`).
 
 - Het **wachtwoord** van de beheerder is het Worker-geheim `BEHEERTOKEN`. Daarmee kun je ophalen (`GET /assortiment`), plaatsen (`PUT /assortiment/pharmacom` of `/assortiment/brocacef`) en wissen (`DELETE`). Ophalen kan ook met het toegangstoken van de AI-hulp; toestellen met dat token halen een nieuwe versie vanzelf op.
-- De app bewaart het wachtwoord nergens. De beheerder tikt het in bij **Delen met het team** en, op andere telefoons, bij **Assortiment ophalen**.
+- Bij de **eerste start** vraagt de app om een wachtwoord en haalt dan meteen het assortiment op. Geef collega's daarvoor het **toegangstoken** (`TOEGANGSTOKEN`), niet het beheerderswachtwoord: met het beheerderswachtwoord kun je het assortiment ook overschrijven en wissen. Met het toegangstoken staat de analyse ook meteen aan; de app bewaart dat token op het toestel.
+- De app bewaart het wachtwoord van de beheerder nergens. De beheerder tikt het in bij **Delen met het team** en, op andere telefoons, bij **Assortiment ophalen**.
 - Het Worker-adres zit in de app (`STANDAARD_WORKER` in `src/lib/teamassortiment.ts`); een ander adres onder **Instellingen → AI-hulp** gaat voor.
 - Per IP-adres zijn maximaal 20 pogingen per minuut toegestaan. Kies toch een wachtwoord van minstens 12 tekens, bijvoorbeeld drie losse woorden.
 
