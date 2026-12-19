@@ -38,7 +38,7 @@ export type OphaalUitslag =
   | { staat: 'actueel' }
   | { staat: 'geen_instelling' }
   | { staat: 'geen_opslag' }
-  | { staat: 'fout'; fout: string };
+  | { staat: 'fout'; fout: string; code?: string };
 
 export { STANDAARD_WORKER } from './settings';
 
@@ -103,7 +103,7 @@ async function haal(wachtwoord?: string): Promise<OphaalUitslag> {
   if (!body.ok) {
     // oude Worker zonder assortiment, of nog geen opslag ingesteld: geen fout voor de gebruiker
     if (body.code === 'geen_opslag' || body.code === 'pad') return { staat: 'geen_opslag' };
-    return { staat: 'fout', fout: body.fout };
+    return { staat: 'fout', fout: body.fout, code: body.code };
   }
   if (huidig?.versie === body.versie) return { staat: 'actueel' };
 

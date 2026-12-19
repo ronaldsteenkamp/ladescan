@@ -84,7 +84,7 @@ describe('gedeeld assortiment ophalen', () => {
 
   it('fout token: melding, lokaal assortiment blijft', async () => {
     antwoorden.push({ status: 401, body: { ok: false, fout: 'Ongeldig toegangstoken', code: 'token' } });
-    expect(await haalTeamAssortiment()).toEqual({ staat: 'fout', fout: 'Ongeldig toegangstoken' });
+    expect(await haalTeamAssortiment()).toEqual({ staat: 'fout', fout: 'Ongeldig toegangstoken', code: 'token' });
     expect(await getMeta('teamAssortiment')).toBeUndefined();
   });
 
@@ -112,7 +112,7 @@ describe('ophalen met het wachtwoord (knop)', () => {
 
   it('fout wachtwoord: melding', async () => {
     antwoorden.push({ status: 401, body: { ok: false, fout: 'Wachtwoord klopt niet', code: 'token' } });
-    expect(await haalTeamAssortiment('fout')).toEqual({ staat: 'fout', fout: 'Wachtwoord klopt niet' });
+    expect(await haalTeamAssortiment('fout')).toEqual({ staat: 'fout', fout: 'Wachtwoord klopt niet', code: 'token' });
   });
 });
 

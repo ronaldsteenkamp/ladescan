@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './app';
+import { MetWelkom } from './ui/Welkom';
 import { startInstalleren } from './lib/installeren';
 import { verwerkWachtrij } from './lib/aiwachtrij';
 import { vraagPersistent } from './lib/opslag';
@@ -43,4 +44,9 @@ addEventListener('online', haalAssortiment);
 setInterval(haalAssortiment, 6 * 60 * 60_000);
 setTimeout(haalAssortiment, 5000);
 
-render(<App />, document.getElementById('app')!);
+render(
+  <MetWelkom>
+    <App />
+  </MetWelkom>,
+  document.getElementById('app')!,
+);

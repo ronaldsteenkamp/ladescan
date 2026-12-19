@@ -36,6 +36,8 @@ export interface Instellingen {
   /** Ladekast: gekozen kast en de lade die nu gescand wordt (na Lade klaar terug naar de kast) */
   actieveKastId?: string;
   actieveLadeId?: string;
+  /** het welkomstscherm (wachtwoord, assortiment ophalen) is geweest, of was niet nodig */
+  welkomKlaar?: boolean;
 }
 
 export const STANDAARD: Instellingen = {

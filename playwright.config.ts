@@ -19,6 +19,16 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'off',
     acceptDownloads: true,
+    // alsof het welkomstscherm al geweest is; welkom.spec.ts begint met een lege app
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:4173',
+          localStorage: [{ name: 'ladescan.instellingen', value: JSON.stringify({ welkomKlaar: true }) }],
+        },
+      ],
+    },
   },
   webServer: {
     command: 'npm run build && npx vite preview --port 4173 --strictPort',

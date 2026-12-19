@@ -17,7 +17,7 @@ export const BACKUP_VERSIE = 1;
 /** Instellingen die nooit in een back-up mogen */
 const GEHEIM: (keyof Instellingen)[] = ['token'];
 /** Instellingen die bij dit toestel horen en niet worden teruggezet */
-const TOESTEL: (keyof Instellingen)[] = ['camera', 'actieveTellingId', 'actiefVakId', 'apiVerzoeken'];
+const TOESTEL: (keyof Instellingen)[] = ['camera', 'actieveTellingId', 'actiefVakId', 'apiVerzoeken', 'welkomKlaar'];
 
 const getal = z.number().finite();
 const DoosStatus = z.enum(['nieuw', 'vol', 'aangebroken', 'twijfel', 'onbekend']);
