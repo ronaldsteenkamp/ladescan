@@ -49,6 +49,8 @@ export class KolomVolger {
   /** kolomplek = beeldplek + offset */
   offset: Plek = { x: 0, y: 0 };
   dozen: LiveDoos[] = [];
+  /** per doosje: hoe ver andere doosjes ervan af liggen, gemeten toen ze samen in één beeld stonden */
+  private samen = new Map<string, Map<string, Plek>>();
   private oordelen = new Map<string, { som: number; n: number }>();
 
   /** De inhoud van het beeld is dx, dy opgeschoven. */
@@ -102,7 +104,27 @@ export class KolomVolger {
         ean.laatst = nu;
       } else this.maak('ean', plek, nu, { data: c.data, gtin: c.data.gtin, maat: c.maat, telt: false });
     }
+    this.onthoudBuren(gelezen);
     return nieuw;
+  }
+
+  /**
+   * Afstanden tot doosjes die ooit samen met dit doosje in beeld waren. Die kloppen altijd; het verschil tussen twee plekken
+   * in de kolom niet, want bij een snelle beweging raakt de app de tussenliggende afstand kwijt.
+   */
+  buren(id: string): Plek[] {
+    return [...(this.samen.get(id)?.values() ?? [])];
+  }
+
+  private onthoudBuren(gelezen: { data: Gs1Data; midden: Plek }[]): void {
+    const l = gelezen
+      .map((c) => ({ p: c.midden, d: this.dozen.find((x) => x.sleutel && x.sleutel === boxKey(c.data)) }))
+      .filter((x): x is { p: Plek; d: LiveDoos } => !!x.d);
+    for (const a of l) {
+      const m = this.samen.get(a.d.id) ?? new Map<string, Plek>();
+      for (const b of l) if (a.d !== b.d) m.set(b.d.id, { x: b.p.x - a.p.x, y: b.p.y - a.p.y });
+      this.samen.set(a.d.id, m);
+    }
   }
 
   /** Gevonden rechthoeken (beeldcoördinaten) van één beeld. */

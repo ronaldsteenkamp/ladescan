@@ -11,8 +11,8 @@ import { ontgrendelGeluid } from './feedback';
 export interface CameraOpties {
   videoRef: RefObject<HTMLVideoElement | null>;
   cameraId: string;
-  /** vlak voordat een beeld wordt gelezen (om vast te leggen waar de camera toen was) */
-  opLeesStart?: () => void;
+  /** vlak voordat een beeld wordt gelezen; geeft desgewenst het vastgehouden beeld terug waarop de codes gelezen moeten worden */
+  opLeesStart?: () => HTMLCanvasElement | undefined;
   /** na elke leesronde (~11× per seconde) */
   opDetecties: (dets: Detectie[]) => void;
   /** elk animatieframe (overlay tekenen) */
@@ -78,8 +78,8 @@ export function useCamera(o: CameraOpties): CameraStaat {
       while (!stop && scanner && cb.current.videoRef.current) {
         const t0 = performance.now();
         try {
-          cb.current.opLeesStart?.();
-          cb.current.opDetecties(await scanner.lees(cb.current.videoRef.current));
+          const beeld = cb.current.opLeesStart?.() ?? cb.current.videoRef.current;
+          cb.current.opDetecties(await scanner.lees(beeld));
         } catch (e) {
           console.error('Scanlus', e);
           await new Promise((r) => setTimeout(r, 500)); // niet in een snelle foutlus raken
