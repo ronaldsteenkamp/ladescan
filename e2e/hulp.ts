@@ -211,19 +211,26 @@ export async function nepWorker(
 
 /**
  * Wacht tot alle eindige animaties en overgangen klaar zijn (bijv. een sheet die infadet), zodat axe
- * geen halfdoorzichtige tekst meet. Een vaste wachttijd was in WebKit op CI soms te kort.
+ * geen halfdoorzichtige tekst meet. Een vaste wachttijd was in WebKit op CI soms te kort. Wacht ook tot een
+ * lade stilstaat: anders keert een tik op een knop in de lade hem om.
  */
 export async function animatiesKlaar(page: Page): Promise<void> {
   // Een aangetikte lade staat een paar frames klaar (lade-wacht) voordat zijn animaties beginnen. Wie dan al verder gaat,
   // tikt tijdens het uitschuiven, en dat keert de lade om.
   await page.waitForFunction(() => !document.querySelector('.lade-laag.lade-beweegt'));
   await page.evaluate(async () => {
-    for (let ronde = 0; ronde < 5; ronde++) {
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const tot = performance.now() + 10_000;
+    while (performance.now() < tot) {
       const lopend = document
         .getAnimations()
         .filter((a) => a.playState !== 'finished' && a.effect?.getComputedTiming().iterations !== Infinity);
-      if (!lopend.length) break;
-      await Promise.all(lopend.map((a) => a.finished.catch(() => undefined)));
+      // een lade die nog klaarstaat of beweegt (tussen de tik en de eerste animatie zit een routewissel), of
+      // stilstaat op zijn laatste keyframe tot de getallen er staan: een tik nu keert hem om
+      const lade = document.querySelector('.lade-beweegt');
+      if (!lopend.length && !lade) break;
+      if (lopend.length) await Promise.all(lopend.map((a) => a.finished.catch(() => undefined)));
+      else await frame();
     }
     // nog twee frames, zodat de eindstand ook getekend is
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
