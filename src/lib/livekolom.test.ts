@@ -2,10 +2,19 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { extraDoos, type LiveDoos, type LiveStatus } from '../herkenning/volger';
 import { TESTPRODUCTEN } from '../test/fixtures';
-import { dozenInTelling, nieuweTelling, nieuwVak, registreerScan, rondTellingAf, TellingAfgerondFout, updateDoos } from './counting';
+import {
+  dozenInTelling,
+  heropenTelling,
+  nieuweTelling,
+  nieuwVak,
+  registreerScan,
+  rondTellingAf,
+  TellingAfgerondFout,
+  updateDoos,
+} from './counting';
 import type { Gs1Data } from './gs1';
 import { voorstelIndeling } from './kast';
-import { bewaarKolom, groepeer, inAndereKolom, maandJaar, vulProductAan } from './livekolom';
+import { bewaarKolom, groepeer, inAndereKolom, maandJaar, nogTellen, scanBijTellen, telGroepen, vulProductAan } from './livekolom';
 import type { Lade } from './types';
 
 const [T, F] = TESTPRODUCTEN;
@@ -49,6 +58,68 @@ const tel = async () => {
   const d = await dozenInTelling(tid);
   return { alle: d.length, open: d.filter((x) => x.status === 'aangebroken').length };
 };
+
+describe('volledige telling', () => {
+  it('geeft de aangebroken doosjes van deze kolom per product, en onthoudt wat al geteld is', async () => {
+    const film = () => [
+      metCode('1', 'aangebroken', 300, F.gtin),
+      metCode('2', 'vol', 0),
+      metCode('3', 'aangebroken', 100),
+      los('aangebroken', T.gtin, 200),
+    ];
+    await bewaarKolom(lade(), 0, tid, film());
+    const eerst = telGroepen(await dozenInTelling(tid), 0, productVan);
+    expect(eerst.map((g) => [g.delen.middel, g.dozen.length])).toEqual([
+      ['Testamol', 2],
+      ['Fictivastatine', 1],
+    ]);
+    expect(eerst.flatMap((g) => g.dozen).every(nogTellen)).toBe(true);
+    expect(telGroepen(await dozenInTelling(tid), 1, productVan)).toEqual([]);
+    await updateDoos(eerst[0].dozen[0].id, { aantal: 12, aantalHandmatig: true, telStatus: 'geteld' });
+    await bewaarKolom(lade(), 0, tid, film());
+    const later = telGroepen(await dozenInTelling(tid), 0, productVan).flatMap((g) => g.dozen);
+    expect(later).toHaveLength(3);
+    expect(later.filter(nogTellen)).toHaveLength(2);
+  });
+});
+
+describe('code scannen bij het tellen', () => {
+  const opslaan = async (...film: LiveDoos[]) => {
+    await bewaarKolom(lade(), 0, tid, film);
+    const open = telGroepen(await dozenInTelling(tid), 0, productVan).flatMap((g) => g.dozen);
+    return { open, ids: open.map((d) => d.id) };
+  };
+  it('herkent het juiste, een ander en een vol doosje', async () => {
+    const { open, ids } = await opslaan(metCode('1', 'aangebroken', 0), metCode('2', 'aangebroken', 100), metCode('3', 'vol', 200));
+    const een = open.find((d) => d.serial === '1')!,
+      twee = open.find((d) => d.serial === '2')!;
+    expect(await scanBijTellen(data('1'), een.id, ids)).toEqual({ soort: 'zelfde' });
+    expect(await scanBijTellen(data('2'), een.id, ids)).toEqual({ soort: 'ander', doosId: twee.id });
+    expect(await scanBijTellen(data('3'), een.id, ids)).toEqual({ soort: 'elders' });
+    expect(await scanBijTellen(data('9'), een.id, ids)).toEqual({ soort: 'vreemd' });
+    expect((await tel()).alle).toBe(3);
+  });
+  it('geeft een doosje zonder code alsnog zijn code, en telt het bij opnieuw filmen niet dubbel', async () => {
+    const { open, ids } = await opslaan(metCode('1', 'vol', 0), los('aangebroken', T.gtin, 100));
+    expect(await scanBijTellen({ ...data('7'), lot: 'L7' }, open[0].id, ids)).toEqual({ soort: 'gekoppeld', doosId: open[0].id });
+    const d = (await dozenInTelling(tid)).find((x) => x.id === open[0].id)!;
+    expect(d).toMatchObject({ soort: 'gs1', serial: '7', lot: 'L7', expiry: '2031-06-30', status: 'aangebroken', telStatus: 'wachtrij' });
+    // met leesbare code, en nog eens zonder
+    await opslaan(metCode('1', 'vol', 0), metCode('7', 'aangebroken', 100));
+    expect(await tel()).toEqual({ alle: 2, open: 1 });
+    await opslaan(metCode('1', 'vol', 0), los('aangebroken', T.gtin, 100));
+    expect(await tel()).toEqual({ alle: 2, open: 1 });
+  });
+  it('kiest bij voorkeur het doosje van hetzelfde product, en wijzigt niets in een afgeronde telling', async () => {
+    const { open, ids } = await opslaan(los('aangebroken', T.gtin, 0), los('aangebroken', F.gtin, 100));
+    const t = open.find((d) => d.gtin === T.gtin)!,
+      f = open.find((d) => d.gtin === F.gtin)!;
+    await rondTellingAf(tid);
+    await expect(scanBijTellen(data('5', F.gtin), t.id, ids)).rejects.toThrow(TellingAfgerondFout);
+    await heropenTelling(tid);
+    expect(await scanBijTellen(data('5', F.gtin), t.id, ids)).toEqual({ soort: 'gekoppeld', doosId: f.id });
+  });
+});
 
 describe('groeperen per vak', () => {
   it('toont ook lege vakken en de vroegste gescande datum', () => {

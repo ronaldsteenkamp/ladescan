@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { doosjesCsv, maakOverzicht, pharmacomInvoer, overzichtCsv, verwerktStand } from './overzicht';
+import { analyseer, maakProducten } from './csv';
+import { doosjesCsv, maakOverzicht, pharmacomInvoer, productenCsv, overzichtCsv, verwerktStand } from './overzicht';
 import type { ProductInfo } from './products';
 import type { Doos, Vak } from './types';
 
@@ -85,5 +86,27 @@ describe('overzicht per ZI', () => {
     expect(csv).toContain('11111111;Omeprazol 20mg 30 caps;2;12');
     const detail = doosjesCsv(dozen, P, V, ',');
     expect(detail.split('\r\n')).toHaveLength(dozen.length + 2);
+  });
+});
+
+describe('producttabel exporteren', () => {
+  it('komt bij het importeren precies zo weer terug', () => {
+    const a = {
+      gtin: '08712345678906',
+      naam: 'Testamol "forte"; 500 mg',
+      zi: '12345678',
+      rvg: '123',
+      hpk: '11',
+      prk: '22',
+      verpakking: 30,
+      eenheid: 'stuks' as const,
+      uitHandel: '2027-01-31',
+    };
+    const b = { gtin: '04012345678901', naam: 'Drankje', verpakking: 200, eenheid: 'ml' as const };
+    const csv = productenCsv([prod(a), prod(b), prod({ gtin: '1', naam: 'Onbekend', onbekend: true })], ';');
+    const an = analyseer(csv);
+    const r = maakProducten(an, an.koppeling);
+    expect(r.overgeslagen).toEqual([]);
+    expect(r.producten).toEqual([b, a]);
   });
 });

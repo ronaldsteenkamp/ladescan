@@ -8,6 +8,7 @@
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
+import type { FilmStand } from '../../herkenning/stilstand';
 import { extraDoos, KolomVolger, type LiveDoos } from '../../herkenning/volger';
 import { nieuweTelling, tellingen } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
@@ -106,7 +107,7 @@ function FilmCamera(props: {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const plekken = useRef<TikPlek[]>([]);
-  const [teSnel, setTeSnel] = useState(false);
+  const [stand, setStand] = useState<FilmStand>('bewegen');
   const [zaklamp, setZaklamp] = useState(false);
   /** optillen: net gelezen (groen), of een doosje dat hier niet hoort */
   const [gelukt, setGelukt] = useState<LiveGroep>();
@@ -117,6 +118,8 @@ function FilmCamera(props: {
   useEffect(() => setVreemd(undefined), [props.doel?.sleutel]);
 
   const film = useFilm(videoRef, volger, {
+    fotos: fase === 'filmen',
+    opFoto: (gelezen) => haptiek(gelezen ? 'licht' : 'waarschuwing'),
     magMee: (c) => !inAndereKolom(lade, kolom, c.data.gtin, props.productVan),
     opNieuw: (nieuw) => {
       const s = nieuw.map((d) => verval(d.data?.expiry));
@@ -175,14 +178,15 @@ function FilmCamera(props: {
     opLeesStart: film.legVast,
     opDetecties: (dets) => {
       if (fase === 'filmen') film.verwerk(dets);
-      else optillen(leesCodes(dets));
-      setTeSnel(film.teSnel());
+      // een foto die nog onderweg was toen het optillen begon, is van de hele kolom
+      else if (!film.isFoto()) optillen(leesCodes(dets));
       props.onWijzig();
     },
     opFrame: () => {
       const nu = performance.now();
       if (!videoRef.current || !canvasRef.current) return;
       if (fase === 'filmen') film.volgBeweging(nu);
+      setStand(film.stand());
       plekken.current = tekenFilm(canvasRef.current, videoRef.current, {
         dozen: fase === 'filmen' ? volger.zichtbaar() : [],
         offset: volger.offset,
@@ -211,7 +215,7 @@ function FilmCamera(props: {
   const aangebroken = telt.filter((d) => d.status === 'aangebroken').length;
   const twijfel = telt.filter((d) => d.status === 'twijfel').length;
   return (
-    <div class={`film film-${fase}`} data-snel={teSnel || undefined}>
+    <div class={`film film-${fase}`} data-stand={stand}>
       <div class="film-beeld" onClick={tik}>
         <video ref={videoRef} class="camera" playsInline muted aria-label="Camerabeeld" />
         <canvas ref={canvasRef} class="overlay" aria-hidden="true" />
@@ -248,12 +252,8 @@ function FilmCamera(props: {
 
       {fase === 'filmen' ? (
         <section class="film-onder">
-          <p class={`film-tip ${teSnel ? 'film-tip-snel' : ''}`} role="status">
-            {teSnel
-              ? 'Iets langzamer, dan mist de app niets.'
-              : twijfel
-                ? 'Kantel de doosjes met een vraagteken, of tik erop.'
-                : 'Beweeg langzaam over de kolom en zorg dat de elastiekjes in beeld zijn.'}
+          <p class={`film-tip ${stand === 'snel' ? 'film-tip-snel' : ''}`} role="status">
+            {filmTip(stand, twijfel)}
           </p>
           <div class="film-tellers">
             <Teller n={telt.length - aangebroken - twijfel} tekst="vol" soort="vol" />
@@ -314,6 +314,15 @@ function FilmCamera(props: {
   );
 }
 
+function filmTip(stand: FilmStand, twijfel: number): string {
+  if (stand === 'foto') return 'Blijf stil: de app maakt een scherpe foto.';
+  if (stand === 'snel') return 'Iets langzamer, en houd daarna even stil.';
+  if (stand === 'niets') return 'Geen code gelezen. Ga iets dichterbij en houd weer stil.';
+  if (stand === 'klaar')
+    return twijfel ? 'Kantel de doosjes met een vraagteken, of tik erop.' : 'Gelukt. Schuif door naar het volgende stuk.';
+  return 'Houd de telefoon stil boven een stuk van de kolom, met codes en elastiekjes in beeld.';
+}
+
 function Teller(props: { n: number; tekst: string; soort: string }) {
   return (
     <span class={`film-teller film-teller-${props.soort}`}>
@@ -338,6 +347,9 @@ function Nakijken(props: {
   /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
   const [koppel, setKoppel] = useState<string>();
   const aantal = volger.dozen.filter((d) => d.telt).length;
+  const { telModus } = useInstellingen();
+  /** volledige telling: na het opslaan door naar de strips van de aangebroken doosjes */
+  const strips = telModus === 'volledig' && volger.dozen.some((d) => d.telt && d.status === 'aangebroken');
   useEffect(() => window.scrollTo(0, 0), []);
 
   function wissel(d: LiveDoos) {
@@ -374,7 +386,7 @@ function Nakijken(props: {
             ? '1 doosje was al in een andere lade geteld en is hierheen verplaatst.'
             : `${uit.verplaatst} doosjes waren al in een andere lade geteld en zijn hierheen verplaatst.`,
         );
-      location.hash = props.terug;
+      location.hash = strips ? `#/kast/strips/${encodeURIComponent(lade.nummer)}/${kolom}` : props.terug;
     } catch (e) {
       meldFout('het opslaan van de kolom', e);
       setBezig(false);
@@ -462,7 +474,7 @@ function Nakijken(props: {
       )}
       <div class="benu-actie benu-stapel-knoppen na-acties">
         <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
-          Kolom opslaan
+          {strips ? 'Opslaan en strips tellen' : 'Kolom opslaan'}
         </Pil>
         <Pil breed soort="zacht" disabled={bezig} onClick={props.onFilmen}>
           Verder filmen

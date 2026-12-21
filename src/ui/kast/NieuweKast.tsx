@@ -10,6 +10,7 @@ import { I } from '../ds';
 import { haptiek } from './beweging';
 import { KastFoto } from './KastFoto';
 import { KopKaart, Pil, Stapper } from './onderdelen';
+import { Schuif } from './Schuif';
 
 export const NUMMERINGEN = [
   ['letter', 'Letter per kolom'],
@@ -138,32 +139,30 @@ export function KastVoorbeeld(props: { rijen: number; kolommen: number; nummerin
   const plekken = ladePlekken(r, k, props.nummering, props.letter);
   let nieuwIndex = 0;
   return (
-    <div
-      class="kast-frame kast-voorbeeld"
-      aria-label={`Voorbeeld: ${rijen} rijen bij ${kolommen} kolommen, ${rijen * kolommen} laden`}
-      role="img"
-    >
+    <div class="kast-frame kast-voorbeeld">
       <div class="voorbeeld-kop" aria-hidden="true">
         <span>Voorbeeld</span>
         <span>{rijen * kolommen} laden</span>
       </div>
-      <div class="kast-raster" style={{ '--kolommen': k, '--rijen': r } as CSSProperties}>
-        {plekken.map((p) => {
-          const isWeg = weg && (p.rij >= rijen || p.kolom >= kolommen);
-          const isNieuw = !isWeg && (p.rij >= vorige.current.rijen || p.kolom >= vorige.current.kolommen);
-          const stijl = isNieuw ? ({ '--i': nieuwIndex++ } as CSSProperties) : undefined;
-          return (
-            <div
-              key={`${p.rij}:${p.kolom}`}
-              class={`lade-front lade-front-mini ${isWeg ? 'front-weg' : ''} ${isNieuw ? 'front-plop' : ''}`}
-              style={stijl}
-            >
-              <span class="front-nummer">{p.nummer}</span>
-              <span class="front-greep" />
-            </div>
-          );
-        })}
-      </div>
+      <Schuif kolommen={k} naarEind label={`Voorbeeld: ${rijen} rijen bij ${kolommen} kolommen, ${rijen * kolommen} laden`}>
+        <div class="kast-raster" style={{ '--kolommen': k, '--rijen': r } as CSSProperties}>
+          {plekken.map((p) => {
+            const isWeg = weg && (p.rij >= rijen || p.kolom >= kolommen);
+            const isNieuw = !isWeg && (p.rij >= vorige.current.rijen || p.kolom >= vorige.current.kolommen);
+            const stijl = isNieuw ? ({ '--i': nieuwIndex++ } as CSSProperties) : undefined;
+            return (
+              <div
+                key={`${p.rij}:${p.kolom}`}
+                class={`lade-front lade-front-mini ${isWeg ? 'front-weg' : ''} ${isNieuw ? 'front-plop' : ''}`}
+                style={stijl}
+              >
+                <span class="front-nummer">{p.nummer}</span>
+                <span class="front-greep" />
+              </div>
+            );
+          })}
+        </div>
+      </Schuif>
     </div>
   );
 }

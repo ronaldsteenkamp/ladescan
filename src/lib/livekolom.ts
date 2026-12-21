@@ -5,7 +5,7 @@
 import { afstand, type LiveDoos } from '../herkenning/volger';
 import { nieuweDoos, TellingAfgerondFout } from './counting';
 import { dataChanged, getDb, uid } from './db';
-import { boxKey } from './gs1';
+import { boxKey, type Gs1Data } from './gs1';
 import { delenVan, scanVakkenVan, vindVak, type DoosProduct } from './kast';
 import { vakNaam } from './lade';
 import { middelSleutel, type MiddelDelen } from './middelnaam';
@@ -84,6 +84,83 @@ export function groepeer(dozen: LiveDoos[], lade: Lade, kolom: 0 | 1, productVan
     groepen.set(sleutel, g);
   }
   return [...groepen.values()];
+}
+
+export interface TelGroep {
+  sleutel: string;
+  delen: MiddelDelen;
+  dozen: Doos[];
+}
+
+/** De aangebroken doosjes van een opgeslagen kolom per product, op hun plek in de kolom (stap 3 van de volledige telling). */
+export function telGroepen(dozen: Doos[], kolom: 0 | 1, productVan: (d: Doos) => DoosProduct | undefined): TelGroep[] {
+  const groepen = new Map<string, TelGroep>();
+  const open = dozen.filter((d) => d.status === 'aangebroken' && d.plek?.kolom === kolom);
+  for (const d of open.sort((a, b) => (a.plek!.y ?? 0) - (b.plek!.y ?? 0))) {
+    const delen = delenVan(d, productVan(d));
+    const sleutel = middelSleutel(delen);
+    const g = groepen.get(sleutel) ?? { sleutel, delen, dozen: [] };
+    g.dozen.push(d);
+    groepen.set(sleutel, g);
+  }
+  return [...groepen.values()];
+}
+
+/** Moet er van dit aangebroken doosje nog een aantal komen? */
+export const nogTellen = (d: Doos): boolean => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel';
+
+export type TelScan =
+  /** dit is het doosje dat nu geteld wordt */
+  | { soort: 'zelfde' }
+  /** een ander aangebroken doosje uit deze kolom */
+  | { soort: 'ander'; doosId: string }
+  /** een doosje waarvan de code bij het filmen niet leesbaar was, heeft die nu */
+  | { soort: 'gekoppeld'; doosId: string }
+  /** staat al ergens anders in de telling (vol, of in een andere lade) */
+  | { soort: 'elders' }
+  | { soort: 'vreemd' };
+
+/**
+ * Code van een opgepakt aangebroken doosje. Hoort hij bij een doosje dat zonder code was geteld, dan krijgt dat doosje de code,
+ * met lot en vervaldatum; er komt nooit een doosje bij. `ids`: de aangebroken doosjes van deze kolom.
+ */
+export async function scanBijTellen(data: Gs1Data, doosId: string, ids: string[]): Promise<TelScan> {
+  const db = await getDb();
+  const tx = db.transaction(['tellingen', 'dozen'], 'readwrite');
+  const store = tx.objectStore('dozen');
+  const uit = await (async (): Promise<TelScan> => {
+    const huidig = await store.get(doosId);
+    if (!huidig) return { soort: 'vreemd' };
+    const sleutel = boxKey(data);
+    // zonder serienummer is een doosje niet uniek: dan zegt de code alleen welk product het is
+    if (!sleutel) return { soort: huidig.gtin === data.gtin ? 'zelfde' : 'vreemd' };
+    const bekend = await store.index('sleutel').get([huidig.tellingId, sleutel]);
+    if (bekend)
+      return bekend.id === doosId
+        ? { soort: 'zelfde' }
+        : ids.includes(bekend.id)
+          ? { soort: 'ander', doosId: bekend.id }
+          : { soort: 'elders' };
+    const open = [huidig];
+    for (const id of ids) {
+      const d = id === doosId ? undefined : await store.get(id);
+      if (d) open.push(d);
+    }
+    const los = open.filter((d) => !d.sleutel);
+    // liefst hetzelfde product; anders was het product van dit doosje alleen afgeleid van zijn buur en telt de code
+    const doel = los.find((d) => d.gtin === data.gtin) ?? los.find((d) => d.id === doosId);
+    if (!doel) return { soort: 'vreemd' };
+    if ((await tx.objectStore('tellingen').get(doel.tellingId))?.afgerond) throw new TellingAfgerondFout();
+    const { live: _live, herkendAanOpdruk: _opdruk, ...rest } = doel;
+    const n: Doos = { ...rest, soort: 'gs1', gtin: data.gtin, serial: data.serial, sleutel, raw: data.raw };
+    if (data.lot) n.lot = data.lot;
+    if (data.expiry) n.expiry = data.expiry;
+    await store.put(n);
+    return { soort: 'gekoppeld', doosId: doel.id };
+  })();
+  await tx.done;
+  if (uit.soort === 'gekoppeld') dataChanged();
+  return uit;
 }
 
 /** "2027-03-31" → "03-2027" */

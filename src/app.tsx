@@ -89,7 +89,7 @@ function tabVan(s: Scherm): Tab {
   return s === 'controleren' || s === 'overzicht' ? s : 'kast';
 }
 
-const isFilm = () => location.hash.startsWith('#/kast/film/');
+const isFilm = () => /^#\/kast\/(film|strips)\//.test(location.hash);
 
 export function App() {
   const [scherm, setScherm] = useState<Scherm>(uitHash);

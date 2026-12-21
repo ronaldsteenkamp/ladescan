@@ -1,7 +1,8 @@
 /** Kolom live filmen: vinkjes tijdens het bewegen, nakijken, opslaan, opnieuw filmen zonder dubbel tellen, voorste doosje optillen. */
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, filmNaar, nepCamera, nepWorker, productCsv, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, filmNaar, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
 
 const teller = (page: Page, soort: string) => page.locator(`.film-teller-${soort} .rol-getal`);
 
@@ -137,4 +138,143 @@ test('snel bewegen: ook als de app de beweging kwijtraakt, blijft het elastiekje
   await expect(teller(page, 'vol')).toHaveText('3');
   await expect(teller(page, 'aangebroken')).toHaveText('2');
   await expect(teller(page, 'twijfel')).toHaveText('0');
+});
+
+test('volledige telling: na het filmen de tabletten in de aangebroken doosjes tellen', async ({ page }, info) => {
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
+  const verzoeken = await nepWorker(page);
+  // de AI-hulp staat aan: ook dan gaat er zonder tik geen beeld naar buiten
+  await page.goto('#/instellingen');
+  await page.fill('#token', TOKEN);
+  await page.goto('#/producten');
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByRole('button', { name: 'Producten importeren' }).click();
+  await expect(page.getByText('Import klaar')).toBeVisible();
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await page.getByRole('button', { name: /^Lade A-01,/ }).click();
+  await animatiesKlaar(page);
+  await expect(page.getByRole('radio', { name: /Snelle telling/ })).toBeChecked();
+  await page.getByRole('radio', { name: /Volledige telling/ }).click();
+  await expect(page.getByRole('radio', { name: /Volledige telling/ })).toBeChecked();
+  await toegankelijk(page, 'keuze');
+  await page.screenshot({ path: info.outputPath('keuze.png') });
+
+  await page.getByRole('button', { name: 'Film linkerkolom' }).click();
+  await expect(teller(page, 'aangebroken')).toHaveText('1');
+  await expect(teller(page, 'vol')).toHaveText('1');
+  await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('2');
+  await filmNaar(page, 1640);
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
+  await expect(page.getByText('0 van 2 geteld')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('Pak het aangebroken doosje op.');
+  // het elastiekje zit om het onderste Fictivastatine-doosje, niet om dat erboven (01-2025)
+  await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('lot LOT2 · 01-2031');
+  await toegankelijk(page, 'strips');
+  await page.screenshot({ path: info.outputPath('strips.png') });
+  // het andere doosje opgepakt: de app leest de code en springt ernaartoe
+  const opgepakt = async (y: number) => {
+    const kolom = readFileSync('testbeelden/e2e/kolom.svg', 'utf8').replace(
+      'height="2600" viewBox="0 0 1280 2600"',
+      `y="260" height="340" viewBox="0 ${y} 1280 340"`,
+    );
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#6d6a63"/>${kolom}</svg>`;
+    await page.evaluate(
+      async (u) => {
+        const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
+        await w.__zetCamerabeeld(u);
+        delete w.__kijk;
+      },
+      `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+    );
+  };
+  await page.getByRole('button', { name: 'Tellen starten' }).click();
+  await expect(page.getByText('Houd één doosje tegelijk voor de camera.')).toBeVisible();
+  await opgepakt(2020);
+  const venster = page.getByRole('dialog', { name: 'Fictivastatine 20 mg' });
+  await expect(venster.getByText('Juiste doosje. Vervalt 01-2031.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Live tellen' })).not.toBeChecked();
+  await page.waitForTimeout(2500); // langer dan de app nodig heeft om vanzelf te gaan tellen
+  await page.getByLabel('Resterend aantal').fill('12');
+  await page.getByRole('button', { name: 'Eén meer' }).click();
+  await page.screenshot({ path: info.outputPath('tellen.png') });
+  await page.getByRole('button', { name: 'Opslaan, volgende' }).click();
+  await expect(page.getByText('1 van 2 geteld')).toBeVisible();
+  // hetzelfde doosje ligt nog voor de camera: niet nog eens tellen
+  await expect(page.getByText('Van dit doosje zijn de tabletten al geteld. Pak een ander doosje.')).toBeVisible();
+  await opgepakt(520);
+  await expect(page.getByRole('dialog', { name: 'Testamol 500 mg' }).getByText('Juiste doosje. Vervalt 06-2031.')).toBeVisible();
+  await toegankelijk(page, 'telvenster');
+  await page.getByLabel('Resterend aantal').fill('7');
+  await page.getByRole('button', { name: 'Aantal opslaan' }).click();
+  await expect(page.getByText('2 van 2 geteld')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('13');
+  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('7');
+  await page.screenshot({ path: info.outputPath('geteld.png') });
+  await page.getByRole('button', { name: 'Klaar', exact: true }).click();
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-01$/);
+  // de keuze blijft staan
+  await expect(page.getByRole('radio', { name: /Volledige telling/ })).toBeChecked();
+  expect(verzoeken).toEqual([]);
+});
+
+test('wazig videobeeld: de app leest uit de scherpe foto zodra de telefoon stil is', async ({ page }) => {
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __kijk: { y: number; naar: number }; __img: HTMLImageElement; ImageCapture: unknown; __fotos: number };
+    w.__kijk = { y: 0, naar: 0 };
+    w.__fotos = 0;
+    // de video is te grof voor de codes: eerst heel klein tekenen en dan weer groot
+    const klein = document.createElement('canvas');
+    klein.width = 200;
+    klein.height = 150;
+    const teken = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      if (a[0] !== w.__img || this.canvas.dataset.foto) return teken.apply(this, a);
+      const k = klein.getContext('2d')!;
+      teken.call(k, w.__img, 0, w.__kijk.y, 1280, 960, 0, 0, 200, 150);
+      teken.call(this, klein, 0, 0, 1280, 960);
+    } as never;
+    // de losse foto is twee keer zo groot als de video
+    w.ImageCapture = class {
+      takePhoto(): Promise<Blob> {
+        w.__fotos++;
+        const c = document.createElement('canvas');
+        c.dataset.foto = '1';
+        c.width = 2560;
+        c.height = 1920;
+        c.getContext('2d')!.drawImage(w.__img, 0, w.__kijk.y, 1280, 960, 0, 0, 2560, 1920);
+        return new Promise((ok) => c.toBlob((b) => ok(b!), 'image/png'));
+      }
+    };
+  });
+  const verzoeken = await nepWorker(page);
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await page.getByRole('button', { name: /^Lade A-01,/ }).click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Film linkerkolom' }).click();
+  await expect(teller(page, 'vol')).toHaveText('1');
+  await expect(teller(page, 'aangebroken')).toHaveText('1');
+  await expect(page.getByText('Gelukt. Schuif door naar het volgende stuk.')).toBeVisible();
+  await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('2');
+  await filmNaar(page, 1640);
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await expect(teller(page, 'twijfel')).toHaveText('0');
+  const fotos = () => page.evaluate(() => (window as unknown as { __fotos: number }).__fotos);
+  const n = await fotos();
+  expect(n).toBeGreaterThanOrEqual(3);
+  // stil op dezelfde plek, en alles is duidelijk: geen nieuwe foto's
+  await page.waitForTimeout(2500);
+  expect(await fotos()).toBeLessThanOrEqual(n + 1);
+  expect(verzoeken).toEqual([]);
 });

@@ -22,6 +22,8 @@ export interface LiveDoos {
   gtin?: string;
   /** midden, in kolomcoördinaten */
   plek: Plek;
+  /** waar de code stond in het laatste beeld waarin hij gelezen is (beeldpixels); `plek` kan daarvan afwijken */
+  beeld?: Plek;
   /** zijde van de code in beeldpixels (0 = onbekend) */
   maat: number;
   kader?: Kader;
@@ -73,6 +75,7 @@ export class KolomVolger {
     for (const { c, d } of bekend) {
       d.plek = { x: meng(d.plek.x, c.midden.x + offset.x), y: meng(d.plek.y, c.midden.y + offset.y) };
       d.maat = c.maat;
+      d.beeld = c.midden;
       d.gezien++;
       d.laatst = nu;
     }
@@ -90,7 +93,14 @@ export class KolomVolger {
             (d.soort === 'los' && d.kader && binnen(d.kader, plek)),
         );
         if (zelfde) this.dozen = this.dozen.filter((d) => d !== zelfde);
-        const d = this.maak('code', plek, nu, { sleutel, data: c.data, gtin: c.data.gtin, maat: c.maat, kader: zelfde?.kader });
+        const d = this.maak('code', plek, nu, {
+          sleutel,
+          data: c.data,
+          gtin: c.data.gtin,
+          maat: c.maat,
+          beeld: c.midden,
+          kader: zelfde?.kader,
+        });
         if (zelfde?.handmatig) Object.assign(d, { status: zelfde.status, handmatig: true });
         nieuw.push(d);
         continue;
@@ -148,8 +158,12 @@ export class KolomVolger {
     this.dozen = this.dozen.filter((d) => d.soort !== 'los' || d.telt || d.gezien >= RECHTHOEK_KEER || nu - d.laatst < 600);
   }
 
-  /** Oordeel over het elastiekje in één beeld; pas na een paar beelden verandert de status. */
-  elastiek(id: string, score: number): void {
+  /**
+   * Oordeel over het elastiekje in één beeld; pas na een paar beelden verandert de status. `compleet`: het doosje was ver genoeg
+   * in beeld. Zo niet, dan kan een elastiekje nog buiten beeld vallen of te kort lijken: dat maakt het doosje niet vol.
+   */
+  elastiek(id: string, score: number, compleet = true): void {
+    if (!compleet && score < SCORE_AANGEBROKEN) return;
     const o = this.oordelen.get(id) ?? { som: 0, n: 0 };
     // voortschrijdend gemiddelde: één slecht beeld beslist niet, een beter zicht later wel
     if (o.n >= 8) o.som *= 7 / 8;

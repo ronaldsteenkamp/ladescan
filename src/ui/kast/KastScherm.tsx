@@ -9,6 +9,7 @@
  *   #/kast/indeling/A-14       vakindeling bewerken
  *   #/kast/klaar/A-14          lade klaar
  *   #/kast/film/A-14/0         linkerkolom (0) of rechterkolom (1) live filmen
+ *   #/kast/strips/A-14/0       volledige telling: tabletten in de aangebroken doosjes van die kolom
  */
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -28,11 +29,13 @@ import { LadeOpen } from './LadeOpen';
 import { NieuweKast } from './NieuweKast';
 import { RasterAanpassen } from './RasterAanpassen';
 import { KopKaart, Pil, statusTekst } from './onderdelen';
+import { Schuif, schuifNaarLade } from './Schuif';
+import { StripsKolom } from './StripsKolom';
 import { tijdOfDatum } from './tekst';
 import { useKast, verderMetLade } from './useKast';
 
 interface Route {
-  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar' | 'film';
+  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar' | 'film' | 'strips';
   kolom?: 0 | 1;
   nummer?: string;
   vakId?: string;
@@ -47,7 +50,7 @@ export function leesRoute(hash = location.hash): Route {
   if (d[1] === 'indeling' && !d[2]) return { deel: 'indeling', params };
   if ((d[1] === 'lade' || d[1] === 'indeling' || d[1] === 'klaar') && d[2])
     return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, params };
-  if (d[1] === 'film' && d[2]) return { deel: 'film', nummer: d[2], kolom: d[3] === '1' ? 1 : 0, params };
+  if ((d[1] === 'film' || d[1] === 'strips') && d[2]) return { deel: d[1], nummer: d[2], kolom: d[3] === '1' ? 1 : 0, params };
   return { deel: 'overzicht', params };
 }
 
@@ -80,6 +83,7 @@ export function KastScherm() {
       if (open?.id !== lade.id || open.start === 'wacht') {
         const terug = route.params.get('terug') === '1';
         const vanKast = vorige?.deel === 'overzicht';
+        schuifNaarLade(lade.id);
         setSluiten(false);
         setOpen({ id: lade.id, start: terug ? 'dicht-start' : vanKast ? 'open' : 'direct' });
       }
@@ -128,6 +132,7 @@ export function KastScherm() {
   if (route.deel === 'indeling') return <IndelingEditor lade={lade} laden={g.laden} gegevens={g} />;
   if (route.deel === 'film' && lade)
     return <FilmKolom key={`${lade.id}:${route.kolom}`} lade={lade} kolom={route.kolom ?? 0} gegevens={g} />;
+  if (route.deel === 'strips' && lade) return <StripsKolom lade={lade} kolom={route.kolom ?? 0} gegevens={g} />;
   if (route.deel === 'klaar' && lade) return <LadeKlaar lade={lade} gegevens={g} />;
 
   const openLade = open && g.laden.find((l) => l.id === open.id);
@@ -268,20 +273,22 @@ function KastOverzicht(props: {
         />
       ) : (
         <div class={`kast-frame ${props.golf ? '' : 'zonder-golf'}`}>
-          <div class="kast-raster" style={{ '--kolommen': kast.kolommen, '--rijen': kast.rijen } as CSSProperties}>
-            {laden.map((l) => (
-              <LadeFront
-                key={l.id}
-                lade={l}
-                stand={standen.get(l.id)}
-                onOpen={() => openen(l)}
-                onVinger={() => props.onVinger(l)}
-                onVingerWeg={props.onVingerWeg}
-                golf={l.rij + l.kolom}
-                gloei={props.gloei === l.id}
-              />
-            ))}
-          </div>
+          <Schuif kolommen={kast.kolommen} kastId={kast.id} hint>
+            <div class="kast-raster" style={{ '--kolommen': kast.kolommen, '--rijen': kast.rijen } as CSSProperties}>
+              {laden.map((l) => (
+                <LadeFront
+                  key={l.id}
+                  lade={l}
+                  stand={standen.get(l.id)}
+                  onOpen={() => openen(l)}
+                  onVinger={() => props.onVinger(l)}
+                  onVingerWeg={props.onVingerWeg}
+                  golf={l.rij + l.kolom}
+                  gloei={props.gloei === l.id}
+                />
+              ))}
+            </div>
+          </Schuif>
         </div>
       )}
       <ul class="kast-legenda" aria-label="Legenda">

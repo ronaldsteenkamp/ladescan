@@ -8,11 +8,19 @@ import { cameraFoutTekst, SchermAan, startCamera, type Camera } from './camera';
 import { Scanner, type Detectie } from './scanner';
 import { ontgrendelGeluid } from './feedback';
 
+export interface LeesBeeld {
+  beeld: HTMLCanvasElement;
+  grondig: boolean;
+}
+
 export interface CameraOpties {
   videoRef: RefObject<HTMLVideoElement | null>;
   cameraId: string;
-  /** vlak voordat een beeld wordt gelezen; geeft desgewenst het vastgehouden beeld terug waarop de codes gelezen moeten worden */
-  opLeesStart?: () => HTMLCanvasElement | undefined;
+  /**
+   * Vlak voordat een beeld wordt gelezen; geeft desgewenst het vastgehouden beeld terug waarop de codes gelezen moeten worden.
+   * `grondig`: een scherp beeld waar de scanner alles uit moet halen, ook al duurt dat langer.
+   */
+  opLeesStart?: () => LeesBeeld | undefined | Promise<LeesBeeld | undefined>;
   /** na elke leesronde (~11× per seconde) */
   opDetecties: (dets: Detectie[]) => void;
   /** elk animatieframe (overlay tekenen) */
@@ -78,8 +86,11 @@ export function useCamera(o: CameraOpties): CameraStaat {
       while (!stop && scanner && cb.current.videoRef.current) {
         const t0 = performance.now();
         try {
-          const beeld = cb.current.opLeesStart?.() ?? cb.current.videoRef.current;
-          cb.current.opDetecties(await scanner.lees(beeld));
+          const vast = await cb.current.opLeesStart?.();
+          const video = cb.current.videoRef.current;
+          if (stop || !video) break;
+          const dets = vast?.grondig ? await scanner.leesGrondig(vast.beeld) : await scanner.lees(vast?.beeld ?? video);
+          cb.current.opDetecties(dets);
         } catch (e) {
           console.error('Scanlus', e);
           await new Promise((r) => setTimeout(r, 500)); // niet in een snelle foutlus raken

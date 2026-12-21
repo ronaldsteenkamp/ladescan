@@ -2,6 +2,9 @@ import { useEffect, useState } from 'preact/hooks';
 
 export type TermijnEenheid = 'dagen' | 'weken' | 'maanden';
 
+/** Snelle telling: volle en aangebroken doosjes. Volledige telling: daarna ook de tabletten in de aangebroken doosjes. */
+export type TelModus = 'snel' | 'volledig';
+
 export interface Instellingen {
   /** Vervaldatumwaarschuwing */
   termijnWaarde: number;
@@ -16,6 +19,8 @@ export interface Instellingen {
   trillen: boolean;
   /** Kolommen in het geëxporteerde overzicht */
   exportKolommen: string[];
+  /** Bij het filmen van een kolom: snelle of volledige telling */
+  telModus: TelModus;
   /** Teller van API-verzoeken */
   apiVerzoeken: number;
   /** Actieve telling en vak */
@@ -37,6 +42,7 @@ export const STANDAARD: Instellingen = {
   geluid: true,
   trillen: true,
   exportKolommen: ['zi', 'rvg', 'naam', 'vol', 'stuks_aangebroken', 'vervaldatum', 'open'],
+  telModus: 'snel',
   apiVerzoeken: 0,
 };
 

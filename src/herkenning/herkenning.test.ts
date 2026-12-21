@@ -4,6 +4,7 @@ import { gtin14 } from '../test/fixtures';
 import { schatVerschuiving, type GrijsBeeld } from './beweging';
 import { zoekDoosjes } from './doosjes';
 import { CODE_PX, zoekElastiek, type KleurBeeld } from './elastiek';
+import { uitsnede } from './uitsnede';
 import { KolomVolger, SCORE_AANGEBROKEN, SCORE_VOL } from './volger';
 
 const A = gtin14('0871000000001');
@@ -88,6 +89,45 @@ describe('elastiekje', () => {
     });
     expect(zoekElastiek(...d)).toBeGreaterThan(SCORE_AANGEBROKEN);
   });
+  const geen = { links: false, rechts: false, boven: false, onder: false };
+  it('een band die niet langs de code loopt: twijfel zolang het doosje ernaast onbekend is, daarna telt hij', () => {
+    // schuin over de hoek linksonder
+    const hoek = doos((zet) => {
+      for (let i = 0; i < 40; i++) for (let k = 0; k < 4; k++) if (i + k < 40) zet(i + k, 24 + i, [200, 40, 50]);
+    });
+    expect(zoekElastiek(...hoek)).toBeGreaterThan(SCORE_AANGEBROKEN);
+    // staande band om wat het doosje eronder kan zijn
+    const b = 112,
+      h = 128;
+    const [boven, code] = doos();
+    const rgba = new Uint8ClampedArray(b * h * 4);
+    rgba.set(boven.rgba);
+    for (let y = 64; y < h; y++) {
+      rgba.copyWithin(y * b * 4, 0, b * 4);
+      for (let k = 0; k < 3; k++) rgba.set([30, 90, 190, 255], (y * b + 24 + k) * 4);
+    }
+    const score = zoekElastiek({ b, h, rgba }, code, geen);
+    expect(score).toBeGreaterThan(SCORE_VOL);
+    expect(score).toBeLessThan(SCORE_AANGEBROKEN);
+    expect(zoekElastiek({ b, h, rgba }, code, { ...geen, onder: true })).toBeGreaterThan(SCORE_AANGEBROKEN);
+  });
+  it('een band langs of over de code telt ook zonder bekende buren', () => {
+    const [beeld, code] = band(12, 3, [196, 140, 80]);
+    expect(zoekElastiek(beeld, code, geen)).toBeGreaterThan(SCORE_AANGEBROKEN);
+  });
+  it.each([-9, -4, 5, 9])('een staande band vlak langs of over de code (%i px ernaast) telt ook zonder bekende buren', (naast) => {
+    // de code staat vlak onder de bovenrand: boven de code is geen band te zien, eronder wel
+    const b = 112,
+      h = 72;
+    const rgba = new Uint8ClampedArray(b * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < b; x++) {
+        const inCode = Math.abs(x - 56) < 8 && Math.abs(y - 12) < 8 && (x * 7 + y * 13) % 3;
+        const opBand = Math.abs(x - 56 - naast) < 2;
+        rgba.set([...(opBand ? [30, 90, 190] : inCode ? [20, 20, 20] : [236, 234, 226]), 255], (y * b + x) * 4);
+      }
+    expect(zoekElastiek({ b, h, rgba }, { x: 56, y: 12 }, geen)).toBeGreaterThan(SCORE_AANGEBROKEN);
+  });
   it('grijze of zwarte streep is een kier tussen doosjes, geen elastiekje', () => {
     expect(zoekElastiek(...band(12, 5, [109, 106, 99]))).toBeLessThan(SCORE_VOL);
     expect(zoekElastiek(...band(12, 3, [15, 15, 15]))).toBeLessThan(SCORE_VOL);
@@ -128,6 +168,28 @@ describe('elastiekje', () => {
     expect(zoekElastiek(...band(12, 3, [200, 40, 50], 10, 10 + CODE_PX))).toBeLessThan(SCORE_VOL));
 });
 
+describe('uitsnede rond een code', () => {
+  const p = { x: 900, y: 500 };
+  it('stopt halverwege de buren', () => {
+    expect(
+      uitsnede(
+        p,
+        100,
+        [
+          { x: 0, y: 300 },
+          { x: 10, y: -200 },
+        ],
+        1280,
+        960,
+      ),
+    ).toEqual({ x0: 500, x1: 1280, y0: 400, y1: 650, compleet: true, grens: { links: false, rechts: false, boven: true, onder: true } });
+  });
+  it('is niet compleet als het doosje nog maar half in beeld is', () => {
+    expect(uitsnede({ x: 900, y: 860 }, 100, [], 1280, 960)?.compleet).toBe(false);
+    expect(uitsnede({ x: 900, y: 800 }, 100, [], 1280, 960)?.compleet).toBe(true);
+  });
+});
+
 describe('doosjes volgen', () => {
   const op = (serial: string | undefined, x: number, y: number, gtin?: string) => ({
     data: code(serial, gtin),
@@ -157,6 +219,24 @@ describe('doosjes volgen', () => {
     v.codes([op('S3', 100, 400)], { ...v.offset }, 100);
     expect(v.buren(v.dozen[0].id)).toEqual([{ x: 0, y: 340 }]);
     expect(v.buren(v.dozen[2].id)).toEqual([]);
+  });
+  it('onthoudt waar de code in het beeld echt stond, ook als de plek in de kolom afwijkt', () => {
+    const v = new KolomVolger();
+    v.codes([op('S1', 100, 300)], { ...v.offset }, 0);
+    v.codes([op('S2', 100, 500)], { ...v.offset }, 100); // na een ongeziene beweging
+    v.codes([op('S1', 100, 200), op('S2', 100, 540)], { ...v.offset }, 200);
+    expect(v.dozen.map((d) => d.beeld)).toEqual([
+      { x: 100, y: 200 },
+      { x: 100, y: 540 },
+    ]);
+  });
+  it('half in beeld: geen elastiekje gezien zegt dan nog niet dat het doosje vol is', () => {
+    const v = new KolomVolger();
+    const [d] = v.codes([op('S1', 100, 400)], v.offset, 0);
+    for (let i = 0; i < 5; i++) v.elastiek(d.id, 0, false);
+    expect(d.status).toBe('twijfel');
+    for (let i = 0; i < 3; i++) v.elastiek(d.id, 1, false);
+    expect(d.status).toBe('aangebroken');
   });
   it('streepjescode naast de DataMatrix van hetzelfde doosje is geen tweede doosje', () => {
     const v = new KolomVolger();

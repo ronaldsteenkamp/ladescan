@@ -96,7 +96,9 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
             const c = document.createElement('canvas');
             c.width = 1280;
             c.height = 960;
-            c.getContext('2d')!.drawImage(w.__img, 0, 0, 1280, 960);
+            const k = (window as unknown as { __kijk?: { y: number } }).__kijk;
+            if (k) c.getContext('2d')!.drawImage(w.__img, 0, k.y, 1280, 960, 0, 0, 1280, 960);
+            else c.getContext('2d')!.drawImage(w.__img, 0, 0, 1280, 960);
             return new Promise((ok, fout) => c.toBlob((b) => (b ? ok(b) : fout(new Error('geen foto'))), 'image/png'));
           }
         };
