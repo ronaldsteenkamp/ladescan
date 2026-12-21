@@ -25,6 +25,13 @@ export const LADE = {
   /** de twee fasen als deel van de beweging (0–1); ze overlappen, zodat de lade nergens stilvalt */
   uittrekkenTot: 0.45,
   kantelenVanaf: 0.2,
+  /**
+   * terugschuiven gaat na elkaar: op dit punt ligt de lade helemaal plat achter zijn front, daarna pas de kast in.
+   * Hoger = eerder plat; niet lager dan `uittrekkenTot`
+   */
+  platBij: 0.5,
+  /** omkeren: in zoveel ms van het ene pad (openen) naar het andere (sluiten) */
+  padWissel: 120,
 
   /** getallen per vak na het openen: start, tijd per vak, hoogstens samen, duur (ms) */
   tellingStart: 260,

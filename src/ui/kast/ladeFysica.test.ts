@@ -47,12 +47,28 @@ it('lijn: vanaf halverwege duurt de crossfade ook half zo lang', () => {
 
 describe('ladeTransform', () => {
   it('begint op het front in de kast en eindigt precies plat', () => {
-    expect(ladeTransform(0, 0, m)).toBe('translate(-40px, -300px) scale(0.22) rotateX(84deg)');
-    expect(ladeTransform(1, 0, m)).toBe('translate(0px, 0px) scale(1) rotateX(0deg)');
+    expect(ladeTransform(0, 0, m)).toBe('translate(-40px, -300px) scale(0.22) rotateX(84deg) scaleY(1)');
+    expect(ladeTransform(1, 0, m)).toBe('translate(0px, 0px) scale(1) rotateX(0deg) scaleY(1)');
+    // helemaal open zijn het pad om te openen en dat om te sluiten gelijk
+    expect(ladeTransform(1, 0, m, 1)).toBe(ladeTransform(1, 0, m));
   });
 
   it('een open lade volgt de vinger 1:1', () => {
-    expect(ladeTransform(1, 123, m)).toBe('translate(0px, 123px) scale(1) rotateX(0deg)');
+    expect(ladeTransform(1, 123, m)).toBe('translate(0px, 123px) scale(1) rotateX(0deg) scaleY(1)');
+  });
+
+  it('sluiten: eerst helemaal plat, dan pas de kast in', () => {
+    const stand = (p: number) =>
+      ladeTransform(p, 0, m, 1)
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+    expect(LADE.platBij).toBeGreaterThanOrEqual(LADE.uittrekkenTot);
+    const plat = stand(LADE.platBij);
+    expect(plat[3]).toBe(LADE.hoekInKast);
+    expect(plat[4]).toBeLessThan(0.02);
+    // tot hier staat hij nog helemaal uitgetrokken; daarna verandert alleen de plek en de schaal
+    expect(plat[2]).toBeCloseTo(m.schaal * LADE.schaalUittrekken, 3);
+    for (let p = 0; p < LADE.platBij; p += 0.05) expect(stand(p).slice(3)).toEqual(plat.slice(3));
   });
 
   it('valt tussen uittrekken en kantelen niet stil', () => {
