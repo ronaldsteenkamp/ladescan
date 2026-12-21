@@ -31,14 +31,20 @@ Laat deze velden weg bij nummers zonder die aanduiding.
 Opdracht b) Geef ALLE andere doosjes in de geopende lade (zonder geel nummer) in "doosjes_zonder_code", elk doosje apart, ook als er meerdere gelijke naast of op elkaar liggen. Per doosje:
 - box: [x, y, breedte, hoogte] in procenten (0–100) van de hele afbeelding, x en y van de linkerbovenhoek;
 - naam: productnaam zoals op de doos, mét fabrikant (bijv. "Enalaprilmaleaat Sandoz", "Enalaprilmaleaat Teva", "Enalaprilmaleaat/Hydrochloorthiazide Mylan"); lees naam en fabrikant van elk doosje apart van dat doosje zelf en neem ze nooit over van een doosje ernaast: gelijke stof en sterkte betekent nog niet dezelfde fabrikant. Zet de werkzame stof er altijd bij, ook als die kleiner gedrukt is dan de fabrikant;
-- sterkte (bijv. "10 mg" of "20/12,5 mg"), verpakking (bijv. "90 tabletten"), rvg (alleen het nummer, bijv. "128178"): wat je op de doos kunt lezen; lees ook gedraaide of omgekeerde tekst; anders een lege tekst;
+- lees ook de sterkte van elk doosje apart: doosjes van hetzelfde merk (bijvoorbeeld levothyroxine 25, 50 en 75 microgram) lijken sterk op elkaar maar zijn verschillende producten. Neem de sterkte nooit over van een doosje ernaast; niet te lezen = lege tekst;
+- sterkte (bijv. "10 mg", "25 microgram" of "20/12,5 mg"), verpakking (bijv. "90 tabletten"), rvg (alleen het nummer, bijv. "128178"): wat je op de doos kunt lezen; lees ook gedraaide of omgekeerde tekst; anders een lege tekst;
 - product_zekerheid: 0–1, hoe zeker naam, sterkte en verpakking kloppen (laag als je moet gokken, bijvoorbeeld bij een blanco of afgedekte kant);
 - elastiek: true als er een elastiekje om dit doosje zit, anders false; zekerheid: 0–1 dat dit echt een apart doosje is.
-Tel geen doosjes die al een nummer hebben, geen doosjes die grotendeels buiten beeld vallen, en geen losse papiertjes of bijsluiters.
+Elk doosje komt precies één keer voor in je antwoord. Tel geen doosjes die al een nummer hebben (ook niet als je er een andere kant van ziet), geen doosjes die grotendeels buiten beeld vallen, en geen losse papiertjes of bijsluiters.
 
 Opdracht c) Laden hebben op de voorkant (bij de handgreep) een strookje met letters dat aangeeft van waar tot waar in het alfabet de lade loopt, bijvoorbeeld "A – C" of "E M T R".
 - lade_label: die letters, als ze zichtbaar zijn op de voorkant van de GEOPENDE lade zelf; schrijf losse letters aaneen ("EMTR") en een bereik als "van–tot"; anders een lege tekst.
 - andere_ladelabels: letters die je ziet op andere (dichte) laden in beeld, bijvoorbeeld de lade erboven; anders een lege lijst.
+
+Opdracht d) In de lade staan schotjes: dunne, rechtopstaande tussenwandjes (kunststof, metaal of karton) die de lade in vakken verdelen, in de lengte en/of dwars.
+Geef in "vakken" elk vak tussen de schotjes en de ladewanden dat in beeld is, ook als het leeg is:
+- box: [x, y, breedte, hoogte] in procenten (0–100) van de hele afbeelding, x en y van de linkerbovenhoek; de rand van de box ligt op de schotjes.
+De vakken overlappen elkaar niet. De rand van een doosje of een kier tussen twee doosjes is geen schotje. Zie je geen schotjes, geef dan een lege lijst; verzin ze niet.
 
 Zet in "opmerking" kort iets als het beeld onscherp, te donker of onvolledig is; anders een lege tekst.`;
 }

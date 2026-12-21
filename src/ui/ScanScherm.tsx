@@ -686,19 +686,22 @@ export function ScanScherm() {
       const bm = await createImageBitmap(r.blob);
       const res = await analyseerVakfoto(bm, scanner, { tellingId: tid, vakId: r.vakId });
       const termijn = { waarde: getInstellingen().termijnWaarde, eenheid: getInstellingen().termijnEenheid };
+      // tellen wat echt in dit vak is geteld: een doosje dat ook op de foto van een ander vak staat, telt daar al
+      const aantal = (await dozenInVak(r.vakId)).length;
       const verval = res.codes.map((c) => {
+        if (c.elders) return undefined;
         const p = parseCode(c.text);
         return p.ok ? vervalStatus(p.data.expiry, termijn) : undefined;
       });
       // De AI gaf een fout (bijv. geen API-sleutel in de Worker): foto bewaren voor "Opnieuw proberen".
       // De codes in de foto zijn al geteld; opnieuw proberen telt ze niet dubbel.
-      if (res.aiStatus === 'fout') return { ...r, stand: 'fout', aantal: res.codes.length, melding: res.melding };
+      if (res.aiStatus === 'fout') return { ...r, stand: 'fout', aantal, melding: res.melding };
       await verwijderLadeFoto(r.vakId);
       return {
         ...r,
         stand: 'klaar',
         blob: undefined,
-        aantal: res.codes.length + res.zonderCode.length,
+        aantal,
         verlopen: verval.filter((v) => v === 'verlopen').length,
         binnenkort: verval.filter((v) => v === 'binnenkort').length,
         melding: res.melding,

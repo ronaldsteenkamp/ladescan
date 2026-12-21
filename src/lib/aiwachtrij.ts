@@ -67,7 +67,12 @@ export async function verwerkWachtrij(nu = Date.now()): Promise<number> {
         const r = await vraagAnalyse('vak', t.beeld, t.context);
         if (r.ok) {
           const antwoord = r.antwoord as VakAntwoord;
-          await pasAnalyseToe(antwoord, t.nrNaarDoos, { tellingId: t.tellingId, vakId: t.vakId, fotoId: t.fotoId || undefined });
+          await pasAnalyseToe(antwoord, t.nrNaarDoos, {
+            tellingId: t.tellingId,
+            vakId: t.vakId,
+            fotoId: t.fotoId || undefined,
+            nrPlek: t.nrPlek,
+          });
           if (t.nrNaarGtin) await koppelUitAntwoord(antwoord, t.nrNaarGtin, DREMPEL);
           await noemVakNaarLade(t.vakId, antwoord.lade_label);
           await wijzigFoto(t.fotoId || undefined, { aiStatus: 'klaar', analyse: antwoord });

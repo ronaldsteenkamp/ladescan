@@ -208,3 +208,92 @@ describe('onbekende GTIN koppelen via de opdruk', () => {
     expect((await getProduct(GTIN)).zi).toBe('90000011');
   });
 });
+
+describe('elk doosje telt één keer in de lade', () => {
+  const GTIN = '08712755205976';
+  const zonder = (naam: string, sterkte: string, box = [60, 60, 20, 20]) => ({
+    box,
+    naam,
+    sterkte,
+    verpakking: '',
+    rvg: '',
+    elastiek: false,
+    zekerheid: 0.9,
+    product_zekerheid: 0.9,
+  });
+  async function lade() {
+    await (await getDb()).put('producten', { gtin: GTIN, naam: 'LEVOTHYROXINE TEVA TABLET 25MCG', zi: '90000025' });
+    const t = await nieuweTelling('T');
+    const v1 = await nieuwVak(t.id, 'Lade A-01 – vak 1');
+    const v2 = await nieuwVak(t.id, 'Lade A-01 – vak 2');
+    const foto = (vakId: string, codes: { text: string; x: number; y: number }[], antwoord: object) => {
+      vraag.mockResolvedValueOnce(vakAntwoord(antwoord));
+      return analyseerVakfoto(bron, scanner(codes), { tellingId: t.id, vakId });
+    };
+    return { t, v1, v2, foto };
+  }
+
+  it('doosje met code ook op de foto van vak 2: krijgt een nummer en telt niet nog eens', async () => {
+    const { t, v1, v2, foto } = await lade();
+    await foto(v1.id, [{ text: code('A'), x: 10, y: 10 }], {});
+    const r = await foto(v2.id, [{ text: code('A'), x: 10, y: 10 }], {});
+    expect(r.codes).toMatchObject([{ nr: 1, elders: true }]);
+    expect(vraag.mock.calls[1][2]).toMatchObject({ nummers: [{ nr: 1 }] });
+    expect(await dozenInTelling(t.id)).toHaveLength(1);
+  });
+
+  it('code op foto 1 gelezen, op foto 2 niet: de AI ziet hetzelfde doosje aan de opdruk', async () => {
+    const { t, v1, v2, foto } = await lade();
+    await foto(v1.id, [{ text: code('A'), x: 10, y: 10 }], {});
+    await foto(v2.id, [], { doosjes_zonder_code: [zonder('Levothyroxinenatrium Teva', '25 microgram')] });
+    expect(await dozenInTelling(t.id)).toHaveLength(1);
+  });
+
+  it('doosje zonder code op twee foto’s telt één keer; een andere sterkte telt apart', async () => {
+    const { t, v1, v2, foto } = await lade();
+    await foto(v1.id, [], { doosjes_zonder_code: [zonder('Levothyroxine Teva', '50 microgram')] });
+    await foto(v2.id, [], {
+      doosjes_zonder_code: [zonder('Levothyroxine Teva', '50 microgram'), zonder('Levothyroxine Teva', '75 microgram', [10, 10, 20, 20])],
+    });
+    expect((await dozenInTelling(t.id)).map((d) => d.gelezen?.sterkte).sort()).toEqual(['50 microgram', '75 microgram']);
+  });
+
+  it('op foto 1 zonder code, op foto 2 wel gelezen: de code vervangt het', async () => {
+    const { t, v1, v2, foto } = await lade();
+    await foto(v1.id, [], { doosjes_zonder_code: [zonder('Levothyroxine Teva', '25 microgram')] });
+    await foto(v2.id, [{ text: code('A'), x: 10, y: 10 }], {});
+    expect((await dozenInTelling(t.id)).map((d) => d.soort)).toEqual(['gs1']);
+  });
+
+  it('genummerd doosje plus een extra doosje van hetzelfde product: samen twee', async () => {
+    const { t, v1, foto } = await lade();
+    await foto(v1.id, [{ text: code('A'), x: 100, y: 100 }], { doosjes_zonder_code: [zonder('Levothyroxine Teva', '25 microgram')] });
+    expect(await dozenInTelling(t.id)).toHaveLength(2);
+  });
+
+  it('een andere lade telt apart, en onleesbare doosjes in twee vakken ook', async () => {
+    const { t, v1, v2, foto } = await lade();
+    const v3 = await nieuwVak(t.id, 'Lade A-02 – vak 1');
+    for (const v of [v1, v3]) await foto(v.id, [], { doosjes_zonder_code: [zonder('Levothyroxine Teva', '50 microgram')] });
+    expect(await dozenInTelling(t.id)).toHaveLength(2);
+    for (const v of [v1, v2]) await foto(v.id, [], { doosjes_zonder_code: [zonder('', '')] });
+    expect(await dozenInTelling(t.id)).toHaveLength(4);
+  });
+
+  it('schotjes: plek per doosje, en de foto van het eerste vak gaat voor', async () => {
+    const { t, v1, v2, foto } = await lade();
+    const nrs = { doosjes_met_nummer: [{ nr: 1, elastiek: false, zekerheid: 0.9 }] };
+    const vakken = [{ box: [0, 0, 50, 100] }, { box: [50, 0, 50, 100] }];
+    await foto(v1.id, [{ text: code('A'), x: 700, y: 100 }], { ...nrs, vakken });
+    await foto(v2.id, [{ text: code('A'), x: 100, y: 100 }], { ...nrs, vakken });
+    expect((await dozenInTelling(t.id))[0].plek).toMatchObject({ foto: 1, schotvak: 1, kolom: 1 });
+  });
+
+  it('ladeletters op het front hernoemen een vak uit de ladekast niet', async () => {
+    const { maakKast } = await import('./kast');
+    await maakKast({ rijen: 1, kolommen: 1, nummering: 'rij' });
+    const { t, v1 } = await lade();
+    expect(await noemVakNaarLade(v1.id, 'L')).toBeUndefined();
+    expect((await vakken(t.id))[0].naam).toBe('Lade A-01 – vak 1');
+  });
+});

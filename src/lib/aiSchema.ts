@@ -34,6 +34,12 @@ export const DoosZonderCode = z.object({
   product_zekerheid: z.number(),
 });
 
+/** Eén vak van de lade, begrensd door schotjes en/of de ladewand */
+export const SchotVak = z.object({
+  /** [x, y, breedte, hoogte] in procenten van de afbeelding */
+  box: z.array(z.number()),
+});
+
 export const VakAntwoord = z.object({
   doosjes_met_nummer: z.array(DoosMetNummer),
   doosjes_zonder_code: z.array(DoosZonderCode),
@@ -41,6 +47,8 @@ export const VakAntwoord = z.object({
   lade_label: z.string(),
   /** letters op andere (dichte) laden in beeld */
   andere_ladelabels: z.array(z.string()),
+  /** de vakken tussen de schotjes. Optioneel, zodat een oudere Worker (zonder dit veld) blijft werken. */
+  vakken: z.array(SchotVak).optional(),
   opmerking: z.string(),
 });
 export type VakAntwoord = z.infer<typeof VakAntwoord>;

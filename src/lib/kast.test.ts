@@ -164,3 +164,28 @@ describe('voorstel en bereik', () => {
     expect(scanVakkenVan([v('Lade A-14 – vak 1'), v('Lade A-1 – vak 1'), v('Lade A-14 – vak 2')], 'A-14')).toHaveLength(2);
   });
 });
+
+describe('levothyroxine: één vak per sterkte', () => {
+  const levo = (g: string): DoosProduct => ({ gtin: g, naam: `Levothyroxinenatrium Teva ${g} microgram, tabletten` });
+  const pv = (d: Doos) => (d.gtin ? levo(d.gtin) : undefined);
+  const leeg = (kolommen: Lade['kolommen']): Lade => ({ id: 'l', kastId: 'k', nummer: 'A-01', bereik: '', rij: 0, kolom: 0, kolommen });
+
+  it('voorstel: elke sterkte een eigen vak, oplopend', () => {
+    const k = voorstelIndeling([doos('100'), doos('25'), doos('50'), doos('25')], pv);
+    expect([...k[0].vakken, ...k[1].vakken].map((v) => v.sterkte)).toEqual(['25 mcg', '50 mcg', '100 mcg']);
+  });
+  it('een eerder samengevoegd vak trekt de sterktes niet meer aan', () => {
+    const oud = { id: 'v', volgorde: 0, middel: 'Levothyroxinenatrium', sterkte: '', merk: 'Teva', gtins: ['25', '50'] };
+    const s = ladeStand(leeg([{ vakken: [oud] }, { vakken: [] }]), [doos('25'), doos('50')], pv, termijn, true, nu);
+    expect(s.kolommen[0][0].dozen).toHaveLength(0);
+    expect(s.voorstellen.map((v) => v.delen.sterkte)).toEqual(['25 mcg', '50 mcg']);
+  });
+  it('met schotjes: volgorde en kolom zoals in de lade', () => {
+    const plek = (schotvak: number, kolom: 0 | 1, y: number) => ({ plek: { foto: 1, schotvak, kolom, x: kolom ? 75 : 25, y } });
+    const k = voorstelIndeling([doos('25', plek(3, 1, 75)), doos('50', plek(0, 0, 25)), doos('100', plek(1, 1, 25)), doos('75')], pv);
+    expect(k.map((x) => x.vakken.map((v) => v.sterkte))).toEqual([
+      ['50 mcg', '75 mcg'],
+      ['100 mcg', '25 mcg'],
+    ]);
+  });
+});
