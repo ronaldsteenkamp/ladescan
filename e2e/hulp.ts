@@ -214,6 +214,9 @@ export async function nepWorker(
  * geen halfdoorzichtige tekst meet. Een vaste wachttijd was in WebKit op CI soms te kort.
  */
 export async function animatiesKlaar(page: Page): Promise<void> {
+  // Een aangetikte lade staat een paar frames klaar (lade-wacht) voordat zijn animaties beginnen. Wie dan al verder gaat,
+  // tikt tijdens het uitschuiven, en dat keert de lade om.
+  await page.waitForFunction(() => !document.querySelector('.lade-laag.lade-beweegt'));
   await page.evaluate(async () => {
     for (let ronde = 0; ronde < 5; ronde++) {
       const lopend = document
