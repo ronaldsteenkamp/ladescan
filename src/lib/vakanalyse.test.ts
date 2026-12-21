@@ -8,7 +8,8 @@ import {
   nieuweZonderCode,
   oordeelNaarStatus,
   verwerkOordeel,
-  zonderCodeSleutel,
+  zonderDubbele,
+  productSleutel,
   type ZonderCodeVondst,
 } from './vakanalyse';
 
@@ -85,7 +86,7 @@ describe('zonder-code ontdubbelen', () => {
     product_zekerheid: 0.8,
   };
   const v = (sleutel: string): ZonderCodeVondst => ({ item, sleutel });
-  const sleutelVan = (d: Doos) => zonderCodeSleutel(d);
+  const sleutelVan = (d: Doos) => productSleutel(d);
 
   it('hoogste aantal per foto, niet de som', () => {
     const bestaand = [doos({ soort: 'zonder_code', gelezen: { rvg: '1' } })];
@@ -134,5 +135,41 @@ describe('antwoord controleren', () => {
       controleer('strips', { strips: [{ totaal_kuipjes: 10, gevuld: 11 }], los: 0, totaal_gevuld: 11, zekerheid: 0.9, opmerking: '' })
         .length,
     ).toBe(1);
+  });
+});
+
+describe('sterktes uit elkaar houden', () => {
+  const levo = [25, 50].map((n) =>
+    prod({ gtin: `g${n}`, naam: `LEVOTHYROXINE TEVA TABLET ${n}MCG`, zi: `z${n}`, rvg: `1000${n}`, verpakking: 90 }),
+  );
+  it('sleutel: per sterkte anders, ongeacht schrijfwijze en met of zonder code', () => {
+    const s = (sterkte: string) => productSleutel({ gelezen: { naam: 'Levothyroxinenatrium Teva', sterkte } });
+    expect(s('25 microgram')).not.toBe(s('50 microgram'));
+    expect(s('0,025 mg')).toBe(productSleutel({ gtin: 'g25' }, levo[0].naam));
+  });
+  it('sterkte onleesbaar: niet gokken, ook niet als er maar één product past', () => {
+    expect(matchProduct({ naam: 'Levothyroxine Teva' }, [levo[0]])).toBeUndefined();
+    expect(matchProduct({ naam: 'Levothyroxine Teva', sterkte: '50 microgram' }, levo)?.gtin).toBe('g50');
+  });
+  it('RVG-nummer van een andere sterkte dan op de doos telt niet', () => {
+    expect(matchProduct({ naam: 'Levothyroxine Teva', sterkte: '50 microgram', rvg: '100025' }, levo)?.gtin).toBe('g50');
+  });
+  it('een gescande 50 mcg vervangt geen doosje van 25 mcg', () => {
+    const open = [doos({ soort: 'zonder_code', gelezen: { naam: 'Levothyroxine Teva', sterkte: '25 microgram' } })];
+    expect(kiesTeVervangen(open, levo[1])).toBeUndefined();
+    expect(kiesTeVervangen(open, levo[0])).toBeDefined();
+  });
+});
+
+describe('zelfde doosje twee keer in één antwoord', () => {
+  const v = (box: number[], sleutel = 'a'): ZonderCodeVondst => ({ sleutel, item: { box, zekerheid: 0.9 } as ZonderCodeVondst['item'] });
+  it('bijna hetzelfde kader telt één keer, twee doosjes naast elkaar twee keer', () => {
+    expect(zonderDubbele([v([10, 10, 20, 20]), v([11, 10, 20, 20])], [])).toHaveLength(1);
+    expect(zonderDubbele([v([10, 10, 20, 20]), v([30, 10, 20, 20])], [])).toHaveLength(2);
+  });
+  it('kader om een genummerde code vervalt, maar niet bij een ander product of een code op de rand', () => {
+    expect(zonderDubbele([v([10, 10, 20, 20])], [{ x: 20, y: 20, sleutel: 'a' }])).toHaveLength(0);
+    expect(zonderDubbele([v([10, 10, 20, 20])], [{ x: 20, y: 20, sleutel: 'b' }])).toHaveLength(1);
+    expect(zonderDubbele([v([10, 10, 20, 20])], [{ x: 10.5, y: 20, sleutel: 'a' }])).toHaveLength(1);
   });
 });

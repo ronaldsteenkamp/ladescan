@@ -10,13 +10,23 @@ import { dataChanged, getDb, uid } from './db';
 import { boxKey, parseCode } from './gs1';
 import { alleProducten, getProduct, type ProductInfo } from './products';
 import { DREMPEL, getInstellingen } from './settings';
-import type { AiTaak, Doos, Foto } from './types';
+import type { AiTaak, Doos, DoosPlek, Foto } from './types';
 import { zetInWachtrij as wachtrijToevoegen } from './aiwachtrij';
 import { bewaarFoto } from './fotobewaren';
 import { leesVakNaam, normLadeBereik, vakNaam } from './lade';
-import { kiesTeVervangen, matchProduct, nieuweZonderCode, verwerkOordeel, zonderCodeSleutel, type ZonderCodeVondst } from './vakanalyse';
+import { plekVan, schoneVakken } from './schotjes';
+import {
+  kiesTeVervangen,
+  matchProduct,
+  nieuweZonderCode,
+  ONBEKEND,
+  productSleutel,
+  verwerkOordeel,
+  zonderDubbele,
+  type ZonderCodeVondst,
+} from './vakanalyse';
 import type { Detectie, Scanner } from '../scan/scanner';
-import { koppelUitAntwoord, type Koppeltelling } from './gtinkoppeling';
+import { gtinVoorstellen, koppelUitAntwoord, type Koppeltelling } from './gtinkoppeling';
 
 export interface GenummerdeCode {
   nr: number;
@@ -27,6 +37,8 @@ export interface GenummerdeCode {
   gtin?: string;
   /** GTIN onbekend of zonder ZI-nummer: de AI leest de opdruk om te kunnen koppelen */
   lezen?: boolean;
+  /** al geteld in een ander vak: krijgt wel een nummer (anders telt de AI het nog eens), maar telt hier niet mee */
+  elders?: boolean;
 }
 
 export interface ZonderCodeWeergave {
@@ -105,12 +117,14 @@ async function koppelCodes(
     if (!r.ok) continue;
     const p = await getProduct(r.data.gtin);
     let doosId: string | undefined;
+    let elders = false;
     const sleutel = boxKey(r.data);
     if (tellingId && vakId) {
       if (sleutel) {
         const u = await registreerScan(r.data, tellingId, vakId);
-        if (u.soort === 'ander_vak') continue; // staat in een ander vak: niet beoordelen
-        if (u.soort === 'nieuw' || u.soort === 'al_gescand') doosId = u.doos.id;
+        // ook een doosje uit een ander vak krijgt een nummer: anders ziet de AI het als doosje zonder code en telt het dubbel
+        if (u.soort !== 'bevestig_ean') doosId = u.doos.id;
+        elders = u.soort === 'ander_vak';
         if (u.soort === 'nieuw') await vervangZonderCode(vakId, p);
       } else {
         doosId = eanPerGtin.get(r.data.gtin)?.shift()?.id;
@@ -124,6 +138,7 @@ async function koppelCodes(
       naam: p.onbekend ? undefined : p.naam,
       gtin: r.data.gtin,
       lezen: !p.zi || undefined,
+      ...(elders ? { elders } : {}),
     });
   }
   return uit;
@@ -154,6 +169,9 @@ export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise
   const db = await getDb();
   const v = await db.get('vakken', vakId);
   if (!v || v.label) return undefined;
+  // hoort het vak bij een lade van de ladekast (A-02), dan blijft het daar: hernoemd raakt de lade zijn doosjes kwijt
+  const huidig = leesVakNaam(v.naam)?.lade.toLowerCase();
+  if (huidig && (await db.getAll('laden')).some((l) => l.nummer.toLowerCase() === huidig)) return undefined;
   const nr = leesVakNaam(v.naam)?.nr ?? 1;
   let naam = vakNaam(lade, nr);
   const alle = await db.getAllFromIndex('vakken', 'telling', v.tellingId);
@@ -172,6 +190,17 @@ export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise
   return lade;
 }
 
+/** Alle vakken (foto's) van dezelfde lade; een los vak staat op zichzelf. */
+async function vakkenInLade(vakId: string): Promise<{ ids: Set<string>; foto: number }> {
+  const db = await getDb();
+  const v = await db.get('vakken', vakId);
+  const info = v && leesVakNaam(v.naam);
+  if (!v || !info) return { ids: new Set([vakId]), foto: 1 };
+  const alle = await db.getAllFromIndex('vakken', 'telling', v.tellingId);
+  const lade = info.lade.toLowerCase();
+  return { ids: new Set(alle.filter((x) => leesVakNaam(x.naam)?.lade.toLowerCase() === lade).map((x) => x.id)), foto: info.nr };
+}
+
 /**
  * Verwerkt een (gecontroleerd) AI-antwoord: elastiek per nummer en doosjes zonder code.
  * Elk doosje wordt in één transactie gelezen en geschreven: is het intussen verplaatst, dan blijft het in het
@@ -180,34 +209,65 @@ export async function noemVakNaarLade(vakId: string, ladeLabel: string): Promise
 export async function pasAnalyseToe(
   a: VakAntwoord,
   nrNaarDoos: Record<number, string>,
-  opties: { tellingId?: string; vakId?: string; fotoId?: string },
+  opties: { tellingId?: string; vakId?: string; fotoId?: string; nrPlek?: Record<number, Punt> },
 ): Promise<ZonderCodeWeergave[]> {
   const db = await getDb();
   const drempel = DREMPEL;
+  const nrPlek = opties.nrPlek ?? {};
+  const lade = opties.vakId ? await vakkenInLade(opties.vakId) : undefined;
+  const schotvakken = schoneVakken(a.vakken);
+  /** plek volgens de schotjes; wat op een eerdere foto (het eerste vak) al is bepaald, blijft staan */
+  const metPlek = (punt: Punt | undefined, oud?: DoosPlek): DoosPlek | undefined => {
+    if (!punt || !lade || (oud && oud.foto < lade.foto)) return oud;
+    return plekVan(punt, schotvakken, lade.foto) ?? oud;
+  };
   for (const o of a.doosjes_met_nummer) {
     const id = nrNaarDoos[o.nr];
     if (!id) continue;
     await wijzigDoos(id, (d) => {
       const patch = verwerkOordeel(d, o, drempel);
       const fotoIds = opties.fotoId ? [...new Set([...(d.fotoIds ?? []), opties.fotoId])] : d.fotoIds;
-      return { ...d, ...(patch ?? {}), fotoIds };
+      const plek = metPlek(nrPlek[o.nr], d.plek);
+      return { ...d, ...(patch ?? {}), fotoIds, ...(plek ? { plek } : {}) };
     });
   }
 
   const producten = [...(await alleProducten()).values()];
-  const weergave = zonderCodeWeergave(a, producten, drempel);
-  if (opties.tellingId && opties.vakId && a.doosjes_zonder_code.length) {
-    const perGtin = new Map(producten.map((p) => [p.gtin, p]));
-    const sleutelVan = (d: Doos) => zonderCodeSleutel(d, d.gtin ? perGtin.get(d.gtin)?.zi : undefined);
+  let weergave = zonderCodeWeergave(a, producten, drempel);
+  if (opties.tellingId && opties.vakId && lade && a.doosjes_zonder_code.length) {
+    const perGtin = new Map(producten.filter((p) => !p.onbekend).map((p) => [p.gtin, p]));
+    // onbekende GTIN: de naam die de AI eerder van de opdruk las
+    const gelezenVan = new Map((await gtinVoorstellen()).map((v) => [v.gtin, v.gelezen]));
+    const sleutelVan = (d: Doos) =>
+      productSleutel({ gtin: d.gtin, gelezen: d.gelezen ?? gelezenVan.get(d.gtin ?? '') }, d.gtin ? perGtin.get(d.gtin)?.naam : undefined);
     const vondsten: ZonderCodeVondst[] = a.doosjes_zonder_code.map((item) => {
       const product = matchProduct(item, producten);
       const gelezen = { naam: item.naam, sterkte: item.sterkte, verpakking: item.verpakking, rvg: item.rvg };
-      return { item, product, sleutel: zonderCodeSleutel({ gtin: product?.gtin, gelezen }, product?.zi) };
+      return { item, product, sleutel: productSleutel({ gtin: product?.gtin, gelezen }, product?.naam) };
     });
     // lezen wat er al ligt en nieuwe doosjes toevoegen in één transactie: twee analyses tegelijk maken geen dubbele
     const tx = db.transaction('dozen', 'readwrite');
-    const bestaand = (await tx.store.index('vak').getAll(opties.vakId)).filter((d) => d.soort === 'zonder_code');
-    for (const v of nieuweZonderCode(bestaand, vondsten, sleutelVan)) {
+    // de hele lade: hetzelfde doosje staat vaak ook op de foto van het vak ernaast
+    const inLade: Doos[] = [];
+    for (const id of lade.ids) inLade.push(...(await tx.store.index('vak').getAll(id)));
+    // een onleesbaar doosje in een ander vak zegt niets over dit vak
+    const bestaand = inLade.filter((d) => d.vakId === opties.vakId || sleutelVan(d) !== ONBEKEND);
+    const perId = new Map(inLade.map((d) => [d.id, d]));
+    const genummerd = new Map<string, number>();
+    const nummers: { x: number; y: number; sleutel: string }[] = [];
+    for (const [nr, id] of Object.entries(nrNaarDoos)) {
+      const d = perId.get(id);
+      if (!d) continue;
+      const sleutel = sleutelVan(d);
+      genummerd.set(sleutel, (genummerd.get(sleutel) ?? 0) + 1);
+      const punt = nrPlek[Number(nr)];
+      if (punt) nummers.push({ ...punt, sleutel });
+    }
+    const uniek = zonderDubbele(vondsten, nummers);
+    weergave = weergave.filter((w) => uniek.some((v) => v.item.box === w.box));
+    for (const v of nieuweZonderCode(bestaand, uniek, sleutelVan, genummerd)) {
+      const [bx, by, bb, bh] = v.item.box;
+      const plek = metPlek({ x: bx + bb / 2, y: by + bh / 2 });
       const twijfel = v.item.zekerheid < drempel;
       const status = twijfel ? 'twijfel' : v.item.elastiek ? 'aangebroken' : 'vol';
       const d: Doos = {
@@ -225,6 +285,7 @@ export async function pasAnalyseToe(
         herkendAanOpdruk: !!v.product && v.item.product_zekerheid >= drempel,
         gelezen: { naam: v.item.naam, sterkte: v.item.sterkte, verpakking: v.item.verpakking, rvg: v.item.rvg },
         fotoIds: opties.fotoId ? [opties.fotoId] : [],
+        ...(plek ? { plek } : {}),
       };
       await tx.store.put(d);
       const w = weergave.find((x) => x.box === v.item.box);
@@ -236,17 +297,19 @@ export async function pasAnalyseToe(
   return weergave;
 }
 
-/** Een net gescande code vervangt een open "zonder code"-doosje van hetzelfde product in dit vak. */
+/** Een net gescande code vervangt een open "zonder code"-doosje van hetzelfde product: eerst in dit vak, anders elders in de lade. */
 export async function vervangZonderCode(
   vakId: string,
   product: ProductInfo,
   puntPct?: { x: number; y: number },
 ): Promise<Doos | undefined> {
   const db = await getDb();
+  const { ids } = await vakkenInLade(vakId);
   // kiezen en verwijderen in één transactie: twee codes tegelijk vervangen nooit hetzelfde doosje
   const tx = db.transaction('dozen', 'readwrite');
-  const open = (await tx.store.index('vak').getAll(vakId)).filter((d) => d.soort === 'zonder_code');
-  const weg = open.length ? kiesTeVervangen(open, product, puntPct) : undefined;
+  const openIn = async (id: string) => (await tx.store.index('vak').getAll(id)).filter((d) => d.soort === 'zonder_code');
+  let weg = kiesTeVervangen(await openIn(vakId), product, puntPct);
+  for (const id of ids) if (!weg && id !== vakId) weg = kiesTeVervangen(await openIn(id), product);
   if (weg) await tx.store.delete(weg.id);
   await tx.done;
   if (weg) dataChanged();
@@ -281,6 +344,11 @@ export async function analyseerVakfoto(
   for (const c of codes) if (c.doosId) nrNaarDoos[c.nr] = c.doosId;
   const nrNaarGtin: Record<number, string> = {};
   for (const c of codes) if (c.gtin && c.lezen) nrNaarGtin[c.nr] = c.gtin;
+  const nrPlek: Record<number, Punt> = {};
+  for (const c of codes) {
+    const m = middelpunt(c.hoeken);
+    nrPlek[c.nr] = { x: (m.x / beeld.width) * 100, y: (m.y / beeld.height) * 100 };
+  }
 
   const basis = { breedte: beeld.width, hoogte: beeld.height, codes, zonderCode: [] as ZonderCodeWeergave[], beeld: geannoteerd.blob };
   const opslaan = !!(opties.tellingId && opties.vakId);
@@ -299,10 +367,7 @@ export async function analyseerVakfoto(
       blob: await verkleind(bm, 1280, 0.72),
       breedte: geannoteerd.breedte,
       hoogte: geannoteerd.hoogte,
-      nummers: codes.map((c) => {
-        const m = middelpunt(c.hoeken);
-        return { nr: c.nr, doosId: c.doosId, x: (m.x / beeld.width) * 100, y: (m.y / beeld.height) * 100 };
-      }),
+      nummers: codes.map((c) => ({ nr: c.nr, doosId: c.doosId, ...nrPlek[c.nr] })),
       aiStatus: 'wacht',
     };
     if (await bewaarFoto(db, foto)) fotoId = foto.id;
@@ -346,6 +411,7 @@ export async function analyseerVakfoto(
         context,
         nrNaarDoos,
         nrNaarGtin,
+        nrPlek,
         pogingen: 0,
       };
       if (!(await wachtrijToevoegen(taak))) {
@@ -384,7 +450,7 @@ export async function analyseerVakfoto(
     }
     const antwoord = r.antwoord as VakAntwoord;
     const zonderCode = opslaan
-      ? await pasAnalyseToe(antwoord, nrNaarDoos, { tellingId: opties.tellingId, vakId: opties.vakId, fotoId })
+      ? await pasAnalyseToe(antwoord, nrNaarDoos, { tellingId: opties.tellingId, vakId: opties.vakId, fotoId, nrPlek })
       : zonderCodeWeergave(antwoord, [...(await alleProducten()).values()], DREMPEL);
     await zetFoto({ aiStatus: 'klaar', analyse: antwoord });
     // onbekende GTIN's koppelen aan de hand van de opdruk (bij tellen en in de koppelmodus, niet op de testpagina)

@@ -418,7 +418,11 @@ describe('Gemini-vakjes', () => {
   it('vraagt het eigen formaat en levert een antwoord dat door de controle komt', async () => {
     zetGeminiPauze(0);
     let prompt = '';
-    const antwoord = { ...goedVak, doosjes_zonder_code: [{ ...goedVak.doosjes_zonder_code[0], box: [200, 100, 500, 250] }] };
+    const antwoord = {
+      ...goedVak,
+      doosjes_zonder_code: [{ ...goedVak.doosjes_zonder_code[0], box: [200, 100, 500, 250] }],
+      vakken: [{ box: [0, 0, 1000, 500] }],
+    };
     const gemini = maakGeminiAanroep(async (_u, init) => {
       prompt = JSON.parse(String(init!.body)).contents[0].parts[1].text;
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(antwoord) }] } }] }), { status: 200 });
@@ -427,6 +431,7 @@ describe('Gemini-vakjes', () => {
     expect(prompt).toContain('[ymin, xmin, ymax, xmax]');
     expect(r.ok).toBe(true);
     if (r.ok) expect((r.antwoord as typeof goedVak).doosjes_zonder_code[0].box).toEqual([10, 20, 15, 30]);
+    if (r.ok) expect((r.antwoord as { vakken: unknown }).vakken).toEqual([{ box: [0, 0, 50, 100] }]);
   });
 });
 
