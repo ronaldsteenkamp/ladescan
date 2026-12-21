@@ -4,6 +4,7 @@ import type { LabelAntwoord } from '../lib/aiSchema';
 import { middelpunt, verkleind } from '../lib/beeld';
 import { parseCode } from '../lib/gs1';
 import { normLadeBereik } from '../lib/lade';
+import { schoneVakken } from '../lib/schotjes';
 import { DREMPEL, useInstellingen } from '../lib/settings';
 import { analyseerVakfoto, werkbeeld, type VakfotoResultaat } from '../lib/vakfoto';
 import { oordeelNaarStatus } from '../lib/vakanalyse';
@@ -60,6 +61,7 @@ export function TestVak() {
   }
 
   const drempel = DREMPEL;
+  const schotvakken = schoneVakken(res?.antwoord?.vakken);
   return (
     <div class="page">
       <h1>Testpagina herkenning</h1>
@@ -121,6 +123,18 @@ export function TestVak() {
               elastiek: z.elastiek,
             }))}
           />
+          {res.antwoord && (
+            <>
+              <h3>Schotjes</h3>
+              {res.antwoord.vakken === undefined ? (
+                <p class="muted">De Worker geeft nog geen schotjes terug (oudere versie).</p>
+              ) : schotvakken.length ? (
+                <FotoMetKaders blob={res.beeld} nummers={[]} kaders={schotvakken.map((box, i) => ({ box, label: `Vak ${i + 1}` }))} />
+              ) : (
+                <p class="muted">Geen schotjes gezien op deze foto.</p>
+              )}
+            </>
+          )}
           <table class="tabel">
             <thead>
               <tr>

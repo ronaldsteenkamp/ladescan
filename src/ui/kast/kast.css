@@ -761,6 +761,8 @@
   position: fixed;
   inset: 0;
   z-index: 40;
+  /* beweegt alleen via Lade3D; bij minder beweging geeft style.css anders alles een transitie van 1 ms */
+  transition: none;
   font-family: var(--benu-font);
   color: var(--benu-tekst);
 }
@@ -768,18 +770,32 @@
   position: absolute;
   inset: 0;
   background: var(--benu-scrim);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+}
+/*
+ * Klaargezet terwijl de vinger nog op het front staat: net boven het scherm, dus al opgemaakt en getekend.
+ * Geen visibility of pointer-events: die erven door, en dan moeten bij de start alle vakken opnieuw gestyled worden.
+ */
+.lade-wacht {
+  transform: translateY(-100%);
+}
+.lade-beweegt .lade-obj {
+  will-change: transform;
+}
+.lade-beweegt :is(.lade-scrim, .lade-gat, .lade-front-groot) {
+  will-change: opacity;
+}
+.lade-beweegt :is(.lade-schaduw, .lade-kop, .lade-voet) {
+  will-change: transform, opacity;
 }
 .lade-gat {
   position: fixed;
   border-radius: var(--rond-front);
   background: var(--benu-gat);
   box-shadow: var(--schaduw-gat);
-  opacity: 0;
 }
 .lade-plat .lade-gat,
-.lade-plat .lade-front-groot {
+.lade-plat .lade-front-groot,
+.lade-open .lade-front-groot {
   display: none;
 }
 .lade-scene {
@@ -833,7 +849,14 @@
   height: 100%;
   transform-style: preserve-3d;
   transform-origin: 50% 100%;
-  will-change: transform;
+}
+/* de schaduw is een eigen laag: tijdens de beweging veranderen alleen opacity en transform */
+.lade-schaduw {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  box-shadow: var(--schaduw-lade);
+  transform: translateZ(-1px);
 }
 .lade-bodem {
   position: absolute;
@@ -841,7 +864,6 @@
   background: var(--lade-bodem);
   border-radius: 4px;
   padding: 6px;
-  box-shadow: var(--schaduw-lade);
 }
 .lade-wand {
   position: absolute;
@@ -889,40 +911,35 @@
   right: 0;
   bottom: 0;
   height: 200px;
-  background: var(--benu-kaart);
-  border-radius: 10px 10px 4px 4px;
   transform-origin: 50% 100%;
-  transform: rotateX(-90deg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8%;
-  box-shadow: inset 0 -10px 0 var(--benu-front-schaduw);
+  /* net vóór de voorwand: in hetzelfde vlak schemert die erdoorheen */
+  transform: rotateX(-90deg) translateZ(1px);
+  pointer-events: none;
 }
-.groot-label {
-  border: 3px solid var(--benu-groen);
-  border-radius: 10px;
-  padding: 0.3em 0.8em;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 26px;
-  line-height: 1.1;
+/* kopie van het front uit de kast; maat en schaal zet Lade3D */
+.lade-front-groot > .lade-front {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  transform-origin: 0 0;
+  transition: none;
 }
-.groot-label strong {
-  font-weight: var(--gewicht-kop);
+/* wit met de foto op 82%: hetzelfde als het kader (18% wit) op de foto in de kast */
+.lade-front-groot > .front-op-foto {
+  background: #fff;
 }
-.groot-label span {
-  font-size: 0.7em;
-  font-weight: 700;
-  color: var(--benu-tekst-2);
+.front-fotostuk {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  opacity: 0.82;
 }
-.groot-greep {
-  width: 34%;
-  height: 12px;
-  border-radius: var(--rond-pil);
-  background: var(--benu-greep);
+/* tijdens het slepen blijft het vak onder de vinger niet ingedrukt */
+.lade-sleept .vak:active {
+  transform: none;
 }
 .lade-kolommen {
   position: relative;

@@ -103,8 +103,20 @@ const VORMEN = new Set(
   ].map((w) => w.toUpperCase()),
 );
 
-const STERKTE =
-  /(\d+(?:[.,]\d+)?(?:\/\d+(?:[.,]\d+)?)*)\s*(MCG|µG|UG|MG|G|ML|%|IE|E|MMOL)(?:\s*\/\s*(\d+(?:[.,]\d+)?)?\s*(ML|G|DOSIS|ST|UUR|DO))?\b/i;
+const GETAL = String.raw`\d+(?:[.,]\d+)*`;
+const STERKTE = new RegExp(
+  String.raw`(${GETAL}(?:\/${GETAL})*)\s*(MCG|UG|MG|G|ML|%|IE|E|MMOL)(?:\s*\/\s*(\d+(?:[.,]\d+)?)?\s*(ML|G|DOSIS|ST|UUR|DO))?(?![A-Z0-9])`,
+  'i',
+);
+
+/** Uitgeschreven eenheden afkorten ("25 microgram" → "25 mcg") en "20 mg/12,5 mg" samenvoegen tot "20/12,5 mg". */
+function eenheden(s: string): string {
+  return s
+    .replace(/[µμ]g(?![a-z])|microgram(?:men)?|microgr?(?![a-z])/gi, 'mcg')
+    .replace(/milligram(?:men)?/gi, 'mg')
+    .replace(/(\d)\s*gram(?:men)?(?![a-z])/gi, '$1 g')
+    .replace(new RegExp(String.raw`(${GETAL})\s*(mg|mcg)\s*[/+]\s*(?=${GETAL}\s*\2(?![a-z]))`, 'gi'), '$1/');
+}
 
 function titel(woord: string): string {
   if (woord.length <= 2) return woord.toUpperCase();
@@ -115,32 +127,45 @@ function titel(woord: string): string {
     .join('');
 }
 
-/** "20MG" → "20 mg", "47,5MG" → "47,5 mg", "100MCG/DO" → "100 mcg/do" */
+/** "20MG" → "20 mg", "47,5MG" → "47,5 mg", "100MCG/DO" → "100 mcg/do", "25 microgram" → "25 mcg" */
 export function normSterkte(s: string): string {
-  const m = s.match(STERKTE);
+  const m = eenheden(s).match(STERKTE);
   if (!m) return s.trim().toLowerCase();
-  const eenheid = m[2].toUpperCase() === 'UG' || m[2] === 'µG' ? 'mcg' : m[2].toUpperCase() === 'IE' ? 'IE' : m[2].toLowerCase();
+  const e = m[2].toUpperCase();
+  const eenheid = e === 'UG' ? 'mcg' : e === 'IE' ? 'IE' : e.toLowerCase();
   const per = m[4] ? `/${m[3] ?? ''}${m[3] ? ' ' : ''}${m[4].toLowerCase()}` : '';
   return `${m[1]} ${eenheid}${per}`;
 }
 
+/** Sterkte uit een productnaam ("… TABLET 25MCG" → "25 mcg"); leeg als die er niet in staat. */
+export function sterkteUit(naam: string): string {
+  const m = eenheden(naam).match(STERKTE);
+  return m ? normSterkte(m[0]) : '';
+}
+
 /** Splits een productnaam. Onbekende delen blijven leeg. */
 export function splitsProductnaam(naam: string, extra?: { sterkte?: string }): MiddelDelen {
-  const schoon = naam.replace(/\s+/g, ' ').trim();
-  const sterkteMatch = schoon.match(STERKTE);
-  const sterkte = extra?.sterkte ? normSterkte(extra.sterkte) : sterkteMatch ? normSterkte(sterkteMatch[0]) : '';
-  const woorden = schoon.replace(STERKTE, ' ').split(' ').filter(Boolean);
-  const voorVorm: string[] = [];
-  for (const w of woorden) {
-    const k = w.toUpperCase().replace(/[.,]$/, '');
-    if (VORMEN.has(k) || /^\d/.test(k)) break;
-    voorVorm.push(w);
-  }
+  const schoon = eenheden(naam).replace(/\s+/g, ' ').trim();
+  const sterkte = extra?.sterkte?.trim() ? normSterkte(extra.sterkte) : sterkteUit(schoon);
+  const woorden = schoon
+    .replace(STERKTE, ' ')
+    .split(' ')
+    .map((w) => w.replace(/[.,;]+$/, ''))
+    .filter((w) => /[\p{L}\d]/u.test(w));
+  const isVorm = (w: string) => VORMEN.has(w.toUpperCase()) || /^\d/.test(w);
+  const vormIndex = woorden.findIndex(isVorm);
+  const voorVorm = vormIndex < 0 ? woorden : woorden.slice(0, vormIndex);
   // merk: het eerste bekende merkwoord
   const merkIndex = voorVorm.findIndex((w) => MERKEN[w.toUpperCase()]);
   if (merkIndex > 0) {
     return { middel: titel(voorVorm.slice(0, merkIndex).join(' ')), sterkte, merk: MERKEN[voorVorm[merkIndex].toUpperCase()] };
   }
+  // Brocacef zet het merk achteraan: "Levothyroxinenat tab 25mcg teva/a"
+  const merkNa = woorden
+    .slice(voorVorm.length)
+    .map((w) => MERKEN[w.toUpperCase().split('/')[0]])
+    .find(Boolean);
+  if (merkNa && voorVorm.length) return { middel: titel(voorVorm.join(' ')), sterkte, merk: merkNa };
   if (voorVorm.length >= 2) {
     // onbekend merk: het laatste woord voor de vorm
     return { middel: titel(voorVorm.slice(0, -1).join(' ')), sterkte, merk: titel(voorVorm[voorVorm.length - 1]) };
@@ -152,7 +177,73 @@ export function splitsProductnaam(naam: string, extra?: { sterkte?: string }): M
   return { middel: titel(schoon), sterkte, merk: '' };
 }
 
-/** Sleutel voor "zelfde middel + sterkte + merk" (hoofdletterongevoelig). */
+/* ---------------- Sterktes vergelijken ---------------- */
+
+function getal(s: string): number {
+  // "1.000" is duizend, "0.125" en "2.5" zijn een decimaal
+  if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ''));
+  return Number(s.replace(',', '.'));
+}
+
+interface Sterkte {
+  /** getallen zoals geschreven */
+  ruw: number[];
+  /** getallen in de basiseenheid (gewicht: microgram) */
+  basis: number[];
+  soort: string;
+  per: string;
+}
+
+const NAAR_MCG: Record<string, number> = { mcg: 1, mg: 1000, g: 1_000_000 };
+
+function ontleed(s: string): Sterkte | undefined {
+  const tekst = normSterkte(s);
+  const m = tekst.match(STERKTE);
+  if (!m) {
+    // met de hand ingevuld zonder eenheid ("25")
+    if (!new RegExp(`^${GETAL}(/${GETAL})*$`).test(tekst)) return undefined;
+    const ruw = tekst.split('/').map(getal);
+    return { ruw, basis: ruw, soort: '', per: '' };
+  }
+  const ruw = m[1].split('/').map(getal);
+  const eenheid = m[2].toLowerCase();
+  const factor = NAAR_MCG[eenheid];
+  const per = m[4] ? `${m[3] ? getal(m[3]) : ''}${m[4].toLowerCase().replace('dosis', 'do')}` : '';
+  return { ruw, basis: factor ? ruw.map((n) => Number((n * factor).toPrecision(10))) : ruw, soort: factor ? 'mcg' : eenheid, per };
+}
+
+/** Zelfde sterkte, zelfde sleutel: "0,025 mg", "25 MCG" en "25 microgram" zijn gelijk. */
+export function sterkteSleutel(s: string): string {
+  const o = ontleed(s);
+  return o ? `${o.basis.join('/')}${o.soort}${o.per ? `/${o.per}` : ''}` : s.trim().toLowerCase();
+}
+
+/** Zijn dit zeker twee verschillende sterktes? Ontbreekt er één, dan is dat niet te zeggen (false). */
+export function sterkteBotst(a?: string, b?: string): boolean {
+  const x = a ? ontleed(a) : undefined;
+  const y = b ? ontleed(b) : undefined;
+  if (!x || !y) return false;
+  if (!x.soort || !y.soort) return x.ruw.join('/') !== y.ruw.join('/');
+  if (x.per && y.per && x.per !== y.per) return true;
+  return x.soort !== y.soort || x.basis.join('/') !== y.basis.join('/');
+}
+
+/** Om op sterkte te sorteren (gewicht in microgram). */
+export function sterkteWaarde(s: string): number {
+  return ontleed(s)?.basis[0] ?? 0;
+}
+
+/** "Levothyroxinenatrium", "Levothyroxinenat" en "Levothyroxine -Na" zijn dezelfde stof. */
+function stofSleutel(middel: string): string {
+  const s = middel.toLowerCase().replace(/\s+/g, ' ').trim();
+  const kort = s.replace(/(?:\s*-\s*na|\s+na|\s*natrium|nat)$/, '');
+  return kort.length >= 4 ? kort : s;
+}
+
+/** Sleutel voor "zelfde middel + sterkte + merk" (ongeacht hoofdletters en schrijfwijze van de sterkte). */
 export function middelSleutel(d: MiddelDelen): string {
-  return [d.middel, d.sterkte, d.merk].map((s) => s.toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+  const stof = stofSleutel(d.middel);
+  // specialité: het merk is de naam zelf
+  const merk = stofSleutel(d.merk) === stof ? stof : d.merk.toLowerCase().replace(/\s+/g, ' ').trim();
+  return [stof, sterkteSleutel(d.sterkte), merk].join('|');
 }

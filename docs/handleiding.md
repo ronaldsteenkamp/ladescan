@@ -106,6 +106,10 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
 5. Tik op **Volgende lade**. Scan je vanuit de ladekast, dan kom je op *Lade klaar* met een knop naar de volgende lade; anders vraagt de app om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
+**Elk doosje telt één keer per lade.** Staat een doosje ook op de foto van het vak ernaast, dan telt het niet nog eens. Voor doosjes zonder leesbare code neemt de app per product het hoogste aantal dat op één foto te zien is. Ligt hetzelfde product op twee plekken in de lade, zorg dan dat de codes leesbaar zijn, anders kan de app te weinig tellen.
+
+**Vakindeling voorstellen** maakt één vak per stofnaam of merknaam, sterkte en fabrikant. Zijn de schotjes op de foto te zien, dan volgt het voorstel de echte vakken; anders staat het op alfabet. Klopt een oude indeling niet (bijvoorbeeld sterktes bij elkaar), open dan **Vakindeling bewerken** en laat de app opnieuw een voorstel doen.
+
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
 <img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een THT-waarschuwing" width="200">

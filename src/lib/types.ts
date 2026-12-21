@@ -157,6 +157,21 @@ export interface Doos {
   /** zonder-code: wat de AI van de doos las */
   gelezen?: { naam?: string; sterkte?: string; verpakking?: string; rvg?: string };
   fotoIds?: string[];
+  /** plek in de lade volgens de schotjes op de vakfoto */
+  plek?: DoosPlek;
+}
+
+/** Tussen welke schotjes een doosje ligt, afgeleid uit een vakfoto. */
+export interface DoosPlek {
+  /** nummer van de vakfoto in de lade (1 = foto van het eerste vak) */
+  foto: number;
+  /** volgnummer van het vak tussen de schotjes op die foto */
+  schotvak: number;
+  /** linker- of rechterhelft van de lade; leeg als de vakken over de hele breedte lopen */
+  kolom?: 0 | 1;
+  /** midden van dat vak in procenten van de foto */
+  x: number;
+  y: number;
 }
 
 export interface Foto {
@@ -202,6 +217,8 @@ export interface AiTaak {
   nrNaarDoos: Record<number, string>;
   /** GTIN per nummer, om onbekende GTIN's na de analyse te koppelen */
   nrNaarGtin?: Record<number, string>;
+  /** plek van de code per nummer, in procenten van de foto */
+  nrPlek?: Record<number, FotoPunt>;
   pogingen: number;
   /** 'wacht' (standaard) of 'mislukt' na het maximum aantal pogingen */
   status?: 'wacht' | 'mislukt';
