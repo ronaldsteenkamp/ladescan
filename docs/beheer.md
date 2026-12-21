@@ -44,12 +44,13 @@ Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
 
 ## Worker deployen via GitHub
 
-De workflow `.github/workflows/worker.yml` deployt de Worker met wrangler. Dat gebeurt nooit vanzelf bij een push, alleen:
+De workflow `.github/workflows/worker.yml` deployt de Worker met wrangler. Dat gebeurt:
 
+- **vanzelf** bij een push naar `main` die iets verandert in `worker/`, `src/lib/aiSchema.ts` of de workflow zelf,
 - **handmatig**: GitHub → Actions → **Worker deployen** → *Run workflow* (vink *forceren* aan om ook zonder wijzigingen te deployen), of
 - **met een tag**: `git tag worker-v0.3.0 && git push origin worker-v0.3.0`.
 
-Zonder *forceren* wordt alleen gedeployd als `worker/` (of het gedeelde schema `src/lib/aiSchema.ts`) is veranderd sinds de vorige `worker-v*`-tag. Vooraf draaien de typecheck en de tests van de Worker.
+Bij een tag of handmatig starten zonder *forceren* wordt alleen gedeployd als `worker/` (of het gedeelde schema `src/lib/aiSchema.ts`) is veranderd sinds de vorige `worker-v*`-tag. Vooraf draaien de typecheck en de tests van de Worker.
 
 Eenmalig instellen:
 
