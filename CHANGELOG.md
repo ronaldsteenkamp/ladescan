@@ -9,7 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [0.3.0] – 2026-12-21
 
-De app opent nu op de **ladekast** in BENU-huisstijl en je telt lade voor lade, met één foto per vak die meteen op de achtergrond wordt geanalyseerd. Nieuw zijn de vergelijking met de Pharmacom-voorraad, het Brocacef-assortiment, het gedeelde assortiment voor het team en live strips tellen. Voor GTIN's koppelen met foto's en het gedeelde assortiment is een nieuwe Worker-versie nodig.
+De app opent nu op de **ladekast** in BENU-huisstijl, met een lade die soepel open- en dichtschuift. Je telt lade voor lade, met één foto per vak die meteen op de achtergrond wordt geanalyseerd, en de vakindeling houdt stofnaam en sterkte uit elkaar. Nieuw zijn de vergelijking met de Pharmacom-voorraad, het Brocacef-assortiment, het gedeelde assortiment voor het team en live strips tellen. Voor GTIN's koppelen met foto's, het gedeelde assortiment en schotjes herkennen is een nieuwe Worker-versie nodig.
 
 ### Gewijzigd
 
