@@ -47,16 +47,20 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
   const codeL = staand ? code.y : code.x,
     codeD = staand ? code.x : code.y;
   const vrij = CODE_PX * 0.65;
+  /** een elastiekje gaat om de hele doos, dus langs de code; een streep die daar niet komt, zit om een ander doosje */
+  const langsCode = (van: number, tot: number) => van - CODE_PX / 2 <= codeL && tot + CODE_PX / 2 >= codeL;
   let beste = 0;
 
   for (const flank of [3, 4, 6]) {
     for (let d0 = flank; d0 < dwars - flank; d0++) {
       let d = d0,
         lengte = 0,
-        gat = 0;
+        gat = 0,
+        begin = 0,
+        eind = 0;
       const som = [0, 0, 0];
       const klaar = () => {
-        if (lengte > CODE_PX) beste = Math.max(beste, score(lengte, som));
+        if (lengte > CODE_PX && langsCode(begin, eind)) beste = Math.max(beste, score(lengte, som));
         lengte = gat = 0;
         som[0] = som[1] = som[2] = 0;
         d = d0;
@@ -97,6 +101,8 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
           som[0] += rgba[m];
           som[1] += rgba[m + 1];
           som[2] += rgba[m + 2];
+          if (!lengte) begin = l;
+          eind = l;
           lengte++;
           gat = 0;
         } else if (lengte && ++gat > 2) klaar();

@@ -4,6 +4,7 @@ import { useRef } from 'preact/hooks';
 import { naarGrijs, schatVerschuiving, type GrijsBeeld } from '../../herkenning/beweging';
 import { zoekDoosjes } from '../../herkenning/doosjes';
 import { CODE_PX, zoekElastiek } from '../../herkenning/elastiek';
+import { uitsnede } from '../../herkenning/uitsnede';
 import type { KolomVolger, LiveDoos } from '../../herkenning/volger';
 import { parseCode, type Gs1Data } from '../../lib/gs1';
 import type { Detectie } from '../../scan/scanner';
@@ -14,8 +15,6 @@ const BEWEGING_MS = 33;
 /** alleen het middelste deel van het beeld hoort bij de kolom */
 export const KOLOM_LINKS = 0.1;
 export const KOLOM_RECHTS = 0.9;
-/** zoveel codebreedtes rond de code zoekt de app naar een elastiekje */
-const VENSTER = 4;
 /** hoogstens zoveel doosjes per beeld beoordelen, zodat het beeld vloeiend blijft */
 const ELASTIEK_PER_BEELD = 4;
 
@@ -113,11 +112,12 @@ export function useFilm(
     );
 
     // elastiekjes: om de beurt een paar doosjes die nu in beeld zijn
-    const inBeeld = volger.dozen.filter((d) => d.soort === 'code' && d.laatst === nu && !d.handmatig && d.maat > 8);
+    const inBeeld = volger.dozen.filter((d) => d.soort === 'code' && d.laatst === nu && d.beeld && !d.handmatig && d.maat > 8);
     for (let i = 0; i < Math.min(ELASTIEK_PER_BEELD, inBeeld.length); i++) {
       const d = inBeeld[(s.beurt + i) % inBeeld.length];
       // ook buren die net uit beeld zijn: hun elastiekje kan nog wel te zien zijn
-      const u = uitsnede(d, volger.buren(d.id), offset, b, h);
+      const midden = d.beeld!;
+      const u = uitsnede(midden, d.maat, volger.buren(d.id), b, h);
       if (!u) continue;
       const k = CODE_PX / d.maat;
       const ub = Math.round((u.x1 - u.x0) * k),
@@ -126,8 +126,8 @@ export function useFilm(
       s.snede.canvas.height = uh;
       s.snede.imageSmoothingQuality = 'medium';
       s.snede.drawImage(s.moment.canvas, u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0, 0, 0, ub, uh);
-      const code = { x: (d.plek.x - offset.x - u.x0) * k, y: (d.plek.y - offset.y - u.y0) * k };
-      volger.elastiek(d.id, zoekElastiek({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, code));
+      const code = { x: (midden.x - u.x0) * k, y: (midden.y - u.y0) * k };
+      volger.elastiek(d.id, zoekElastiek({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, code), u.compleet);
     }
     s.beurt += ELASTIEK_PER_BEELD;
     return codes;
@@ -149,29 +149,4 @@ export function leesCodes(dets: Detectie[]): GelezenCode[] {
     });
   }
   return uit;
-}
-
-/** Het stuk beeld rond een code dat bij dit doosje hoort: niet verder dan halverwege het volgende doosje.
- * Het gevonden kader is hier niet bruikbaar: een elastiekje heeft zelf ook een rechte rand en knipt de doos daar af. */
-function uitsnede(d: LiveDoos, buren: { x: number; y: number }[], offset: { x: number; y: number }, b: number, h: number) {
-  const x = d.plek.x - offset.x,
-    y = d.plek.y - offset.y,
-    m = d.maat;
-  const u = { x0: x - VENSTER * m, x1: x + VENSTER * m, y0: y - VENSTER * m, y1: y + VENSTER * m };
-  for (const { x: dx, y: dy } of buren) {
-    if (Math.abs(dy) >= Math.abs(dx)) {
-      if (dy > 0) u.y1 = Math.min(u.y1, y + dy / 2);
-      else u.y0 = Math.max(u.y0, y + dy / 2);
-    } else if (dx > 0) u.x1 = Math.min(u.x1, x + dx / 2);
-    else u.x0 = Math.max(u.x0, x + dx / 2);
-  }
-  const breed = u.x1 - u.x0,
-    hoog = u.y1 - u.y0;
-  u.x0 = Math.max(0, u.x0);
-  u.y0 = Math.max(0, u.y0);
-  u.x1 = Math.min(b, u.x1);
-  u.y1 = Math.min(h, u.y1);
-  // in een van beide richtingen voor meer dan de helft buiten beeld: daar valt niets over te zeggen
-  if (u.x1 - u.x0 < Math.max(m, breed / 2) || u.y1 - u.y0 < Math.max(m, hoog / 2)) return undefined;
-  return u;
 }

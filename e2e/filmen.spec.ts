@@ -175,6 +175,8 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
   await expect(page.getByText('0 van 2 geteld')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('Pak het aangebroken doosje op.');
+  // het elastiekje zit om het onderste Fictivastatine-doosje, niet om dat erboven (01-2025)
+  await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('lot LOT2 · 01-2031');
   await toegankelijk(page, 'strips');
   await page.screenshot({ path: info.outputPath('strips.png') });
   // het andere doosje opgepakt: de app leest de code en springt ernaartoe
@@ -196,30 +198,6 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await page.getByRole('button', { name: 'Tellen starten' }).click();
   await expect(page.getByText('Houd één doosje tegelijk voor de camera.')).toBeVisible();
   await opgepakt(2020);
-  await page.waitForTimeout(4000);
-  console.log('DIAGNOSE', await page.getByRole('dialog').innerText().catch(String));
-  console.log(
-    'DIAGNOSE',
-    await page.evaluate(async () => {
-      const v = document.querySelector('video')!;
-      const c = document.createElement('canvas');
-      c.width = 1280;
-      c.height = 960;
-      const x = c.getContext('2d')!;
-      x.drawImage(v, 0, 0);
-      const grijs = [100, 200, 400, 440, 550, 700, 900].map((y) => x.getImageData(300, y, 1, 1).data[0]);
-      const db = await new Promise<IDBDatabase>((ok) => {
-        const r = indexedDB.open('ladescan');
-        r.onsuccess = () => ok(r.result);
-      });
-      const dozen = await new Promise<{ serial?: string; status: string; expiry?: string }[]>((ok) => {
-        const r = db.transaction('dozen').objectStore('dozen').getAll();
-        r.onsuccess = () => ok(r.result as never);
-      });
-      db.close();
-      return JSON.stringify([v.readyState, grijs, dozen.map((q) => [q.serial, q.status, q.expiry].join(' '))]);
-    }),
-  );
   const venster = page.getByRole('dialog', { name: 'Fictivastatine 20 mg' });
   await expect(venster.getByText('Juiste doosje. Vervalt 01-2031.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Live tellen' })).not.toBeChecked();
