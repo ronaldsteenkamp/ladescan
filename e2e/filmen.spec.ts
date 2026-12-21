@@ -2,9 +2,13 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, filmNaar, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, cameraStand, filmNaar, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
 
 const teller = (page: Page, soort: string) => page.locator(`.film-teller-${soort} .rol-getal`);
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) throw new Error('Stand bij de fout:\n' + (await cameraStand(page)));
+});
 
 async function toegankelijk(page: Page, scherm: string): Promise<void> {
   await animatiesKlaar(page);

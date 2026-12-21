@@ -290,3 +290,54 @@ export async function fotografeerVakEnLadeKlaar(page: Page): Promise<void> {
   await analyse.getByRole('button', { name: 'Sluiten' }).click();
   await expect(naam).toHaveText(voor ?? '');
 }
+
+/** Bij een mislukte cameratest: wat toonden de camera, de video en de app? Als tekst voor in de foutmelding. */
+export async function cameraStand(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const w = window as unknown as { __kijk?: { y: number; naar: number }; __img: HTMLImageElement; __gumAangeroepen?: number };
+    const klein = (bron: CanvasImageSource, y?: number) => {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 24;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
+      if (y === undefined) x.drawImage(bron, 0, 0, 32, 24);
+      else x.drawImage(bron, 0, y, 1280, 960, 0, 0, 32, 24);
+      const d = x.getImageData(0, 0, 32, 24).data;
+      return Array.from({ length: 32 * 24 }, (_, i) => d[i * 4 + 1]);
+    };
+    const verschil = (a: number[], b: number[]) => (a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length).toFixed(1);
+    const uit: string[] = [];
+    for (const v of document.querySelectorAll('video')) {
+      const t = v.currentTime,
+        voor = klein(v);
+      await new Promise((r) => setTimeout(r, 700));
+      const nu = klein(v);
+      const spoor = (v.srcObject as MediaStream | null)?.getVideoTracks()[0];
+      uit.push(
+        'video ' +
+          v.videoWidth +
+          'x' +
+          v.videoHeight +
+          ' tijd ' +
+          t.toFixed(1) +
+          '>' +
+          v.currentTime.toFixed(1) +
+          (v.paused ? ' gepauzeerd' : '') +
+          ' spoor ' +
+          spoor?.readyState +
+          (spoor?.muted ? ' gedempt' : '') +
+          ', verschil met camera ' +
+          verschil(nu, klein(w.__img, w.__kijk?.y)) +
+          ', met 0,7 s geleden ' +
+          verschil(nu, voor),
+      );
+    }
+    const tekst = (s: string) => [...document.querySelectorAll(s)].map((e) => e.textContent?.trim()).join(' / ');
+    uit.push('kijk ' + JSON.stringify(w.__kijk) + ', camera ' + w.__gumAangeroepen + 'x gestart');
+    uit.push(
+      'film ' + document.querySelector('.film')?.getAttribute('data-stand') + ': ' + tekst('.film-tip') + ' | ' + tekst('.film-teller'),
+    );
+    uit.push('venster: ' + tekst('dialog h2, [role=dialog] h2') + ' | ' + tekst('.strips-code') + ' | ' + tekst('.cam-fout'));
+    return uit.join('\n');
+  });
+}
