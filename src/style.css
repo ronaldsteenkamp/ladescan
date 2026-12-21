@@ -17,6 +17,19 @@ body {
   margin: 0;
   min-height: 100%;
 }
+/* lang vasthouden selecteert geen tekst; in invoervelden en het logboek (om te kopiëren) kan het wel */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+pre {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 body {
   font-family: var(--font);
   font-size: var(--t-16);
@@ -1563,6 +1576,23 @@ h2.sectie-kop {
   object-fit: contain;
   display: block;
 }
+.strips-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--r-2) 0;
+  padding: 10px 12px;
+  border-radius: var(--rond);
+  background: #fdf0dd;
+  font-weight: 600;
+  transition: background-color 320ms;
+}
+.strips-code svg {
+  flex: none;
+}
+.strips-code-klaar {
+  background: var(--benu-lichtgroen);
+}
 /* live tellen: het aantal groot over het camerabeeld */
 .live-teller {
   position: absolute;
@@ -1674,6 +1704,9 @@ h2.sectie-kop {
 }
 .stap {
   display: grid;
+  flex: none;
+  min-width: 56px;
+  min-height: 56px;
   place-items: center;
   border: 1px solid var(--lijn-sterk);
   border-radius: var(--rond);
@@ -2827,6 +2860,7 @@ pre.json {
   color: var(--tekst-2);
 }
 label.vink-rij {
+  display: flex;
   flex-direction: row !important;
   align-items: center;
   gap: 12px !important;
@@ -3006,6 +3040,9 @@ label.vink-rij {
 .rij-tik:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+.rij-gevaar {
+  color: var(--verlopen);
 }
 .knop.gevaar {
   background: var(--verlopen);

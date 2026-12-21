@@ -2,6 +2,7 @@
  * Overzicht per product (ZI-nummer) voor het verwerken in Pharmacom, en de export.
  * Zuivere functies: los te testen.
  */
+import { VELDEN } from './csv';
 import { formatExpiry } from './gs1';
 import { sterkteSleutel, sterkteUit } from './middelnaam';
 import type { ProductInfo } from './products';
@@ -212,6 +213,19 @@ const TEL_TEKST: Record<Doos['telStatus'], string> = {
   twijfel: 'twijfel',
   niet_te_tellen: 'niet te tellen',
 };
+
+/** Producttabel met je eigen aanvullingen, in de kolommen die de import zelf weer herkent. */
+export function productenCsv(producten: Iterable<ProductInfo>, scheiding: string): string {
+  const rijen = [...producten]
+    .filter((p) => !p.onbekend)
+    .sort((a, b) => a.naam.localeCompare(b.naam, 'nl'))
+    .map((p) => VELDEN.map(({ veld }) => (typeof p[veld] === 'number' ? String(p[veld]).replace('.', ',') : p[veld])));
+  return naarCsv(
+    VELDEN.map((v) => v.label),
+    rijen,
+    scheiding,
+  );
+}
 
 /** Detailexport: één regel per doosje. */
 export function doosjesCsv(dozen: Doos[], producten: Map<string, ProductInfo>, vakken: Vak[], scheiding: string): string {

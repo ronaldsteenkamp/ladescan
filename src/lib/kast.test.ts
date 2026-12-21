@@ -215,3 +215,24 @@ describe('letter per kolom', () => {
     expect((await alleKasten()).map((k) => k.naam)).toEqual(['Ladekast 1', 'Ladekast 2']);
   });
 });
+
+describe('kast verwijderen', () => {
+  it('laat tellingen staan zonder ze aan een nieuwe kast met dezelfde nummers te koppelen', async () => {
+    for (const k of await alleKasten()) await verwijderKast(k.id);
+    const a = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    const b = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    const t = await nieuweTelling('verwijderen');
+    const v = await nieuwVak(t.id, 'Lade B-01 – vak 2');
+    await nieuwVak(t.id, 'Lade A-01 – vak 1');
+    await nieuwVak(t.id, 'Koelkast');
+    const uit = await verwijderKast(b.id);
+    expect(uit).toEqual({ laden: [`${b.id}:0:0`], vakken: [v.id] });
+    // de andere kast en losse vakken blijven zoals ze waren
+    expect((await vakken(t.id)).map((x) => x.naam)).toEqual(['Lade B-01 (oude kast) – vak 2', 'Lade A-01 – vak 1', 'Koelkast']);
+    expect((await alleKasten()).map((k) => k.id)).toEqual([a.id]);
+    expect(await ladenVan(b.id)).toEqual([]);
+    const c = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    expect((await ladenVan(c.id))[0].nummer).toBe('B-01');
+    expect(scanVakkenVan(await vakken(t.id), 'B-01')).toEqual([]);
+  });
+});

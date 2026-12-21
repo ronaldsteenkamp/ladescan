@@ -1,6 +1,6 @@
 import { foutTekst, logRegel } from '../lib/fouten';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Camera as CameraIc, Minus, Plus } from 'lucide-preact';
+import { Camera as CameraIc, Check, Minus, Plus, ScanLine } from 'lucide-preact';
 import { Bewegingsmeter, maakFoto, videoFrame } from '../lib/beeld';
 import { aiStaat } from '../lib/ai';
 import { ANDER_BEELD, STIL } from '../scan/beslissing';
@@ -27,6 +27,12 @@ const LIVE_STIL_MS = 700;
 const LIVE_TUSSEN_MS = 3500;
 const LIVE_WACHT_NA_LIMIET_MS = 20_000;
 
+/** Wat er uit een gelezen code volgt; `klaar`: het juiste doosje, verder lezen is niet nodig. */
+export interface CodeUitslag {
+  klaar: boolean;
+  tekst: string;
+}
+
 /** Eén aangebroken doosje tellen: live met de camera aan, of met één foto van de strips; aantal controleren, opslaan. */
 export function TelSheet(props: {
   doos: Doos;
@@ -34,6 +40,13 @@ export function TelSheet(props: {
   vak: string;
   verpakking?: number;
   volgende?: Doos;
+  /** live tellen pas na een tik (beelden gaan dan naar de AI); standaard begint het vanzelf */
+  liveUit?: boolean;
+  /**
+   * Eerst de code van het doosje lezen. Krijgt steeds het camerabeeld, tot de uitslag `klaar` is. `bezet`: er is al een aantal
+   * ingevuld, dus niet naar een ander doosje springen.
+   */
+  leesCode?: (video: HTMLVideoElement, bezet: () => boolean) => Promise<CodeUitslag | undefined>;
   onVolgende: (id: string) => void;
   onSluit: () => void;
 }) {
@@ -47,12 +60,17 @@ export function TelSheet(props: {
   const [eerdereFoto, setEerdereFoto] = useState<Blob>();
   const toonCamera = !res && !bezig;
   /** live tellen: elke keer dat het beeld stil is en anders dan bij de vorige telling, telt de AI opnieuw */
-  const [live, setLive] = useState(() => aiStaat() === 'aan');
+  const [live, setLive] = useState(() => !props.liveUit && aiStaat() === 'aan');
   const [liveTelling, setLiveTelling] = useState<LiveTelling>();
   const [liveBezig, setLiveBezig] = useState(false);
   const [liveMelding, setLiveMelding] = useState<string>();
   /** het aantal is met de hand veranderd: een nieuwe live telling overschrijft het niet meer */
   const zelfAangepast = useRef(false);
+  const [code, setCode] = useState<CodeUitslag>();
+  const leesCode = useRef(props.leesCode);
+  leesCode.current = props.leesCode;
+  const liveGeteld = useRef(false);
+  liveGeteld.current = !!liveTelling;
 
   useEffect(() => {
     if (!toonCamera) return;
@@ -72,6 +90,28 @@ export function TelSheet(props: {
       cam.current = undefined;
     };
   }, [toonCamera]);
+
+  // Eerst de code van het opgepakte doosje; op het toestel, zonder AI
+  useEffect(() => {
+    if (!toonCamera || !leesCode.current || code?.klaar) return;
+    let stop = false;
+    void (async () => {
+      while (!stop) {
+        const video = videoRef.current;
+        try {
+          const u = video?.videoWidth ? await leesCode.current?.(video, () => zelfAangepast.current || liveGeteld.current) : undefined;
+          if (stop) return;
+          if (u) setCode(u);
+          if (u?.klaar) return;
+        } catch (e) {
+          logRegel('fout', `code lezen bij strips: ${foutTekst(e)}`);
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    })();
+    return () => void (stop = true);
+  }, [toonCamera, code?.klaar]);
 
   // Live tellen: beeld stil en anders dan bij de vorige telling → videobeeld naar de AI
   useEffect(() => {
@@ -189,8 +229,16 @@ export function TelSheet(props: {
     <Sheet titel={props.naam} sub={sub} onSluit={props.onSluit}>
       {toonCamera && (
         <>
+          {props.leesCode && (
+            <p class={`strips-code ${code?.klaar ? 'strips-code-klaar' : ''}`} role="status">
+              <I als={code?.klaar ? Check : ScanLine} maat={20} />
+              {code?.tekst ?? 'Houd eerst de code van het doosje voor de camera.'}
+            </p>
+          )}
           <p class="hint">
-            Leg de strips plat naast elkaar, kuipjes naar boven.
+            {props.leesCode
+              ? 'Leg daarna de strips plat onder de camera, kuipjes naar boven.'
+              : 'Leg de strips plat naast elkaar, kuipjes naar boven.'}
             {live && ' Houd de telefoon even stil: het aantal wordt vanzelf geteld.'}
           </p>
           <div class="strips-camera">
@@ -216,6 +264,9 @@ export function TelSheet(props: {
               <input type="checkbox" class="vink" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />
               Live tellen
             </label>
+          )}
+          {props.liveUit && aiStaat() === 'aan' && !live && (
+            <p class="hint">Vul het aantal zelf in. Met Live tellen of een foto telt de AI mee; dan gaat het beeld naar buiten.</p>
           )}
           <div class="knoppen">
             <button class="knop-tweede" onClick={foto} disabled={!!camFout}>

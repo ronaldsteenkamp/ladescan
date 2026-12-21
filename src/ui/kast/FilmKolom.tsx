@@ -338,6 +338,9 @@ function Nakijken(props: {
   /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
   const [koppel, setKoppel] = useState<string>();
   const aantal = volger.dozen.filter((d) => d.telt).length;
+  const { telModus } = useInstellingen();
+  /** volledige telling: na het opslaan door naar de strips van de aangebroken doosjes */
+  const strips = telModus === 'volledig' && volger.dozen.some((d) => d.telt && d.status === 'aangebroken');
   useEffect(() => window.scrollTo(0, 0), []);
 
   function wissel(d: LiveDoos) {
@@ -374,7 +377,7 @@ function Nakijken(props: {
             ? '1 doosje was al in een andere lade geteld en is hierheen verplaatst.'
             : `${uit.verplaatst} doosjes waren al in een andere lade geteld en zijn hierheen verplaatst.`,
         );
-      location.hash = props.terug;
+      location.hash = strips ? `#/kast/strips/${encodeURIComponent(lade.nummer)}/${kolom}` : props.terug;
     } catch (e) {
       meldFout('het opslaan van de kolom', e);
       setBezig(false);
@@ -462,7 +465,7 @@ function Nakijken(props: {
       )}
       <div class="benu-actie benu-stapel-knoppen na-acties">
         <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
-          Kolom opslaan
+          {strips ? 'Opslaan en strips tellen' : 'Kolom opslaan'}
         </Pil>
         <Pil breed soort="zacht" disabled={bezig} onClick={props.onFilmen}>
           Verder filmen

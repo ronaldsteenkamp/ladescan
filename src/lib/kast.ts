@@ -5,13 +5,14 @@
  */
 import { dataChanged, getDb, uid } from './db';
 import { vervalStatus } from './expiry';
-import { leesVakNaam } from './lade';
+import { leesVakNaam, vakNaam } from './lade';
 import { middelSleutel, splitsProductnaam, sterkteBotst, sterkteWaarde, type MiddelDelen } from './middelnaam';
 import type { TermijnEenheid } from './settings';
 import type { Doos, DoosPlek, Kast, Kolom, Lade, LadeVak, Vak } from './types';
 
 export const MAX_RIJEN = 12;
-export const MAX_KOLOMMEN = 8;
+/** A t/m Z; boven de 8 kolommen schuift de kast opzij */
+export const MAX_KOLOMMEN = 26;
 
 export type LadeStatus = 'nietGeteld' | 'geteld' | 'thtLetOp';
 
@@ -186,13 +187,28 @@ export async function bewaarLade(lade: Lade): Promise<void> {
   dataChanged();
 }
 
-export async function verwijderKast(kastId: string): Promise<void> {
+/**
+ * Ladekast met foto en vakindeling verwijderen; de tellingen blijven. Een lade hoort via het ladenummer bij een telling, en een
+ * nieuwe kast kan dezelfde nummers krijgen. Daarom krijgen de scan-vakken "(oude kast)" achter het nummer: zo verschijnen de
+ * oude aantallen niet in de nieuwe laden. Geeft de verwijderde laden en hernoemde vakken terug.
+ */
+export async function verwijderKast(kastId: string): Promise<{ laden: string[]; vakken: string[] }> {
   const db = await getDb();
-  const tx = db.transaction(['kasten', 'laden'], 'readwrite');
-  for (const key of await tx.objectStore('laden').index('kast').getAllKeys(kastId)) await tx.objectStore('laden').delete(key);
+  const tx = db.transaction(['kasten', 'laden', 'vakken'], 'readwrite');
+  const laden = await tx.objectStore('laden').index('kast').getAll(kastId);
+  const nummers = new Set(laden.map((l) => l.nummer.toLowerCase()));
+  const hernoemd: string[] = [];
+  for (const v of await tx.objectStore('vakken').getAll()) {
+    const info = leesVakNaam(v.naam);
+    if (!info || !nummers.has(info.lade.toLowerCase())) continue;
+    await tx.objectStore('vakken').put({ ...v, naam: vakNaam(`${info.lade} (oude kast)`, info.nr) });
+    hernoemd.push(v.id);
+  }
+  for (const l of laden) await tx.objectStore('laden').delete(l.id);
   await tx.objectStore('kasten').delete(kastId);
   await tx.done;
   dataChanged();
+  return { laden: laden.map((l) => l.id), vakken: hernoemd };
 }
 
 /** Kaders van een foto koppelen aan de bestaande laden (op rij/kolom); de indeling en tellingen blijven. */

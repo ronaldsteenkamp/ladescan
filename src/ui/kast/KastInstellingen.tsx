@@ -1,12 +1,16 @@
-/** Instellingen per ladekast: raster, vakindeling en foto. */
-import { alleKasten } from '../../lib/kast';
-import { setInstellingen } from '../../lib/settings';
+/** Instellingen per ladekast: raster, vakindeling, foto en verwijderen. */
+import { useState } from 'preact/hooks';
+import { meldFout, toon } from '../../lib/fouten';
+import { alleKasten, verwijderKast } from '../../lib/kast';
+import { getInstellingen, setInstellingen } from '../../lib/settings';
 import type { Kast } from '../../lib/types';
-import { useQuery } from '../common';
+import { Sheet, useQuery } from '../common';
 import { Rij, Sectie } from '../ds';
 
 export function KastInstellingen() {
   const kasten = useQuery(alleKasten, [], [] as Kast[]);
+  /** kast waarvan de gebruiker het verwijderen nog moet bevestigen */
+  const [weg, setWeg] = useState<Kast>();
   const ga = (k: Kast, pad: string) => {
     setInstellingen({ actieveKastId: k.id });
     location.hash = pad;
@@ -26,11 +30,53 @@ export function KastInstellingen() {
             sub="Tellingen en vakindeling blijven behouden"
             onKlik={() => ga(k, '#/kast/foto')}
           />
+          <Rij label={<span class="rij-gevaar">Ladekast verwijderen</span>} sub="Je tellingen blijven bewaard" onKlik={() => setWeg(k)} />
         </Sectie>
       ))}
       <Sectie>
         <Rij label="Nieuwe ladekast" href="#/kast/nieuw" />
       </Sectie>
+      {weg && <Verwijderen kast={weg} onSluit={() => setWeg(undefined)} />}
     </>
+  );
+}
+
+function Verwijderen(props: { kast: Kast; onSluit: () => void }) {
+  const { kast } = props;
+  const [bezig, setBezig] = useState(false);
+  async function verwijder() {
+    setBezig(true);
+    try {
+      const uit = await verwijderKast(kast.id);
+      // niet blijven wijzen naar een lade of vak dat er niet meer is
+      const s = getInstellingen();
+      setInstellingen({
+        ...(s.actieveKastId === kast.id && { actieveKastId: undefined }),
+        ...(s.actieveLadeId && uit.laden.includes(s.actieveLadeId) && { actieveLadeId: undefined }),
+        ...(s.actiefVakId && uit.vakken.includes(s.actiefVakId) && { actiefVakId: undefined }),
+      });
+      toon(`${kast.naam} is verwijderd.`);
+      props.onSluit();
+    } catch (e) {
+      meldFout('het verwijderen van de ladekast', e);
+      setBezig(false);
+    }
+  }
+  return (
+    <Sheet titel={`${kast.naam} verwijderen?`} onSluit={props.onSluit}>
+      <p>
+        De {kast.rijen * kast.kolommen} laden{kast.foto ? ', de vakindeling en de foto van de kast' : ' en de vakindeling'} worden
+        verwijderd. Dit kun je niet ongedaan maken.
+      </p>
+      <p>Je tellingen blijven bewaard. Je vindt ze bij Telling, met “(oude kast)” achter het ladenummer.</p>
+      <div class="knoppen">
+        <button type="button" class="knop-tweede" onClick={props.onSluit}>
+          Annuleren
+        </button>
+        <button type="button" class="knop gevaar" disabled={bezig} onClick={() => void verwijder()}>
+          Verwijderen
+        </button>
+      </div>
+    </Sheet>
   );
 }

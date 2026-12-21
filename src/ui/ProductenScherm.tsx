@@ -4,7 +4,9 @@ import { Search } from 'lucide-preact';
 import { VELDEN, isUitHandel, type Koppeling, type Veld } from '../lib/csv';
 import { dozenInTelling } from '../lib/counting';
 import { aantalProducten, alleProducten, getProduct, losConflictOp, productConflicten, type ProductInfo } from '../lib/products';
-import { useInstellingen } from '../lib/settings';
+import { csvBestand, download } from '../lib/delen';
+import { productenCsv } from '../lib/overzicht';
+import { EXPORT_SCHEIDING, useInstellingen } from '../lib/settings';
 import type { ImportRapport } from '../lib/types';
 import { ImportSessie } from '../import/client';
 import type { ImportVoorbeeld } from '../import/verwerking';
@@ -36,6 +38,15 @@ const VELDNAAM: Record<string, string> = {
   eenheid: 'eenheid',
   uitHandel: 'uit de handel',
 };
+
+async function exporteerProducten(): Promise<void> {
+  try {
+    const inhoud = productenCsv((await alleProducten()).values(), EXPORT_SCHEIDING);
+    download(csvBestand(inhoud, `ladescan-producten-${new Date().toISOString().slice(0, 10)}.csv`));
+  } catch (e) {
+    meldFout('het exporteren van de productlijst', e);
+  }
+}
 
 /** Productbestand (onder Instellingen): CSV importeren, onbekende producten aanvullen, zoeken. */
 export function ProductenScherm() {
@@ -466,6 +477,15 @@ export function ProductenScherm() {
           </div>
         )}
       </Sectie>
+
+      {aantal.import + aantal.handmatig > 0 && (
+        <Sectie
+          titel="Exporteren"
+          voet="Alle producten met je eigen aanvullingen. Je kunt het bestand hier op een ander toestel weer importeren."
+        >
+          <Rij label="Productlijst als CSV" sub="Downloaden" onKlik={() => void exporteerProducten()} />
+        </Sectie>
+      )}
 
       {aantal.import > 0 && (
         <div class="knoppen knoppen-tekst">

@@ -10,11 +10,16 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Toegevoegd
 
 - **Kolom live filmen.** Vanuit een lade film je de linker- of rechterkolom. Elk doosje waarvan de code gelezen is, krijgt meteen een vinkje; een gekleurd elastiekje maakt het *aangebroken*. Bij twijfel vraagt de app het doosje te kantelen; tikken kan ook. Van vakken waarvan nog geen code gelezen is, til je het voorste doosje op. Daarna controleer je de aantallen per vak en sla je op. Opnieuw filmen telt niet dubbel. Alles gebeurt op het toestel, er gaan geen beelden naar de Worker. *Scan deze lade* (foto per vak, met AI) blijft bestaan.
+- **Snelle of volledige telling.** Boven de filmknoppen kies je of je alleen volle en aangebroken doosjes telt (*Snel*), of daarna ook de tabletten in de aangebroken doosjes (*Volledig*). Bij Volledig opent na het opslaan **Strips tellen**, met per vak de aangebroken doosjes. De app leest eerst de code van het doosje dat je oppakt en opent vanzelf het juiste; was de code bij het filmen niet leesbaar, dan komen lot en vervaldatum er alsnog bij. Je vult het aantal zelf in; de AI telt pas mee als je *Live tellen* aanzet of een foto maakt. De app onthoudt je keuze.
+- **Productlijst exporteren als CSV** (Instellingen → Producten), met je eigen aanvullingen. Het bestand is op een ander toestel weer te importeren.
+- **Bredere ladekast**: tot 26 kolommen (was 8). Boven de 8 kolommen veeg je in het overzicht opzij; de app onthoudt waar je was.
+- **Ladekast verwijderen** bij Instellingen, met een bevestiging. De laden, de vakindeling en de foto verdwijnen; tellingen blijven bewaard, met *(oude kast)* achter het ladenummer.
 - Onbekend doosje na het filmen: met **Product kiezen** koppel je het aan een artikel uit het assortiment.
 - **Ladenummering met een letter per kolom**, nu de standaard voor een nieuwe ladekast: A is de linkerkolom, 01 bovenaan. Een volgende kast gaat verder met de volgende vrije letter. Een bestaande kast zet je om bij *Raster aanpassen*; de tellingen verhuizen mee.
 
 ### Gewijzigd
 
+- Lang vasthouden selecteert geen tekst meer. In invoervelden en het logboek kan dat nog wel.
 - Vak-detail en nakijken tonen de datum als *Vroegste gescande datum: 03-2027*: hij geldt voor de gescande doosjes.
 - **De lade ligt eerst plat voordat hij de kast in gaat.** Bij het sluiten kantelde de lade nog terwijl het front al naar de kast ging, en hing de bak eronder of erboven. Eerder of later plat: `platBij` in `src/ui/kast/ladeWaarden.ts`.
 

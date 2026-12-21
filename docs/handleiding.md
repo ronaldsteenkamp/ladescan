@@ -98,20 +98,25 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 - Een product dat je zelf hebt aangevuld, of dat al een ZI-nummer heeft, raakt de app nooit aan.
 - Pas je een automatische koppeling zelf aan, dan geldt die daarna als jouw eigen aanvulling.
 
+### Productlijst exporteren
+
+Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlijst als CSV**. Het bestand bevat alle producten met je eigen aanvullingen, en is op een ander toestel weer te importeren.
+
 ## 3. Tellen
 
 ### Kolom live filmen
 
-1. Tik op een lade en dan op **Linkerkolom** of **Rechterkolom**.
+1. Tik op een lade en kies **Snelle telling** (volle en aangebroken doosjes) of **Volledige telling** (ook de tabletten in de aangebroken doosjes). De app onthoudt je keuze. Tik dan op **Linkerkolom** of **Rechterkolom**.
 2. Beweeg de telefoon langzaam over de kolom, met de codes en de elastiekjes in beeld. Een groen vinkje betekent: herkend en geteld.
    - **?** (oranje): de app twijfelt over het elastiekje. Kantel het doosje, of tik erop om *vol* of *aangebroken* te kiezen.
    - **+** (oranje): mogelijk een doosje zonder leesbare code. Het telt pas mee als je erop tikt.
    - Een zwart, grijs of wit elastiekje herkent de app niet: tik het doosje zelf aan.
 3. Tik op **Kolom klaar**. Heeft een vak nog geen gelezen code, dan vraagt de app om het voorste doosje op te tillen.
 4. Controleer de aantallen. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
-5. Tik op **Kolom opslaan**.
+5. Tik op **Kolom opslaan**. Bij een volledige telling met aangebroken doosjes heet deze knop **Opslaan en strips tellen**.
+6. Alleen bij een volledige telling: pak per vak de aangebroken doosjes op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer. Vul het aantal tabletten in, of gebruik **−** en **+**, en tik op **Opslaan, volgende**. Met **Later tellen** stop je; de doosjes blijven staan bij **Let op**.
 
-De app telt alleen doosjes die zichtbaar zijn. Bij het filmen gaan er geen beelden naar buiten.
+De app telt alleen doosjes die zichtbaar zijn. Bij het filmen gaan er geen beelden naar buiten. Bij het tellen van strips alleen als je zelf **Live tellen** aanzet of een foto maakt; dan telt de AI mee.
 
 ### Foto per vak (met AI-hulp)
 
@@ -128,6 +133,10 @@ De app telt alleen doosjes die zichtbaar zijn. Bij het filmen gaan er geen beeld
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
 <img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een THT-waarschuwing" width="200">
+
+**Een brede kast?** Een ladekast kan tot 26 kolommen hebben. Bij meer dan 8 kolommen veeg je in het overzicht opzij naar de volgende kolommen. Een bestaande kast maak je breder bij **Instellingen → Raster aanpassen**.
+
+**Ladekast verwijderen?** Ga naar **Instellingen**, kies bij de kast **Ladekast verwijderen** en bevestig. De laden, de vakindeling en de foto verdwijnen; dat kun je niet ongedaan maken. Je tellingen blijven bewaard bij **Telling**, met *(oude kast)* achter het ladenummer.
 
 **Even weg tijdens het scannen?** Tik linksboven op de pijl terug. Op de ladekast staat dan **Verder met lade …**: daarmee ga je verder bij het vak waar je was.
 
