@@ -47,15 +47,18 @@ Instellingen in `worker/wrangler.toml` (`[vars]`, geen geheimen):
 De workflow `.github/workflows/worker.yml` deployt de Worker met wrangler. Dat gebeurt nooit vanzelf bij een push, alleen:
 
 - **handmatig**: GitHub → Actions → **Worker deployen** → *Run workflow* (vink *forceren* aan om ook zonder wijzigingen te deployen), of
-- **met een tag**: `git tag worker-v0.2.0 && git push origin worker-v0.2.0`.
+- **met een tag**: `git tag worker-v0.3.0 && git push origin worker-v0.3.0`.
 
 Zonder *forceren* wordt alleen gedeployd als `worker/` (of het gedeelde schema `src/lib/aiSchema.ts`) is veranderd sinds de vorige `worker-v*`-tag. Vooraf draaien de typecheck en de tests van de Worker.
 
 Eenmalig instellen:
 
 1. Maak in Cloudflare een API-token met het sjabloon **Edit Cloudflare Workers**.
-2. Zet het in GitHub als repository-secret `CLOUDFLARE_API_TOKEN` (Settings → Secrets and variables → Actions).
+2. Zet het in GitHub als repository-secret `CLOUDFLARE_API_TOKEN` (Settings → Secrets and variables → Actions → *New repository secret*). Een secret met dezelfde naam bij de environment `cloudflare` mag ook; die gaat dan voor.
 3. Maak in GitHub een environment `cloudflare` (Settings → Environments). Voeg eventueel *required reviewers* toe, zodat elke deploy eerst goedgekeurd moet worden.
+4. Alleen als het token bij meer dan één Cloudflare-account hoort: zet het account-ID als repository-*variable* `CLOUDFLARE_ACCOUNT_ID` (zelfde pagina, tabblad *Variables*).
+
+Ontbreekt het token, dan stopt de workflow meteen met de melding **CLOUDFLARE_API_TOKEN ontbreekt**. Zet het secret en start de workflow opnieuw (*Re-run jobs*), of push een nieuwe `worker-v*`-tag.
 
 ## Toegangstoken wisselen (zonder dat de app stopt)
 

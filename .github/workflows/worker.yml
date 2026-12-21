@@ -41,6 +41,15 @@ jobs:
           else
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Is het Cloudflare-token ingesteld?
+        if: steps.wijziging.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error title=CLOUDFLARE_API_TOKEN ontbreekt::Zet in GitHub het secret CLOUDFLARE_API_TOKEN (Settings → Secrets and variables → Actions, of bij de environment 'cloudflare'). Zie docs/beheer.md, 'Worker deployen via GitHub'."
+            exit 1
+          fi
       - uses: actions/setup-node@v7
         if: steps.wijziging.outputs.deploy == 'true'
         with:
@@ -59,3 +68,5 @@ jobs:
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # Alleen nodig als het token bij meer dan één Cloudflare-account hoort.
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
