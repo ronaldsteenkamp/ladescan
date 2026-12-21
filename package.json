@@ -28,7 +28,7 @@
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/nunito-sans": "^5.3.1",
     "idb": "^8.0.4",
-    "lucide-preact": "^1.90.0",
+    "lucide-preact": "^1.94.0",
     "preact": "^11.3.0",
     "zod": "^4.6.7",
     "zxing-wasm": "^3.1.9"
