@@ -1,0 +1,49 @@
+/**
+ * Alle waarden om het gevoel van de lade bij te stellen, op één plek.
+ *
+ * Veren: hogere `stijfheid` = sneller; hogere `demping` = rustiger, lagere = meer uitloop; hogere `massa` = zwaarder.
+ * Zonder uitloop: demping ≈ 2 × √(stijfheid × massa). Bij 260 en massa 1 is dat 32; met 30 loopt de lade net iets uit.
+ */
+export interface VeerWaarden {
+  stijfheid: number;
+  demping: number;
+  massa: number;
+}
+
+export const LADE = {
+  /** uitschuiven */
+  veerOpen: { stijfheid: 260, demping: 30, massa: 1 } as VeerWaarden,
+  /** terugschuiven: iets sneller */
+  veerDicht: { stijfheid: 320, demping: 34, massa: 1 } as VeerWaarden,
+
+  /** hoek (graden) waaronder je de lade in de kast ziet, en aan het eind van het uittrekken; 0 = bovenaanzicht */
+  hoekInKast: 84,
+  hoekUitgetrokken: 80,
+  /** uittrekken: zoveel groter wordt de lade, en zoveel px zakt hij */
+  schaalUittrekken: 1.41,
+  zakken: 36,
+  /** de twee fasen als deel van de beweging (0–1); ze overlappen, zodat de lade nergens stilvalt */
+  uittrekkenTot: 0.45,
+  kantelenVanaf: 0.2,
+
+  /** getallen per vak na het openen: start, tijd per vak, hoogstens samen, duur (ms) */
+  tellingStart: 260,
+  tellingStap: 25,
+  tellingSpreiding: 200,
+  tellingDuur: 220,
+
+  /** tikken tijdens het uitschuiven keert om tot dit deel van de beweging; daarna werkt de tik gewoon op het vak */
+  tikKeertOmTot: 0.9,
+
+  /** vegen: vanaf zoveel px is het slepen, sneller dan dit (px/ms) is het een veeg */
+  sleepVanaf: 8,
+  veegSnelheid: 0.5,
+  /** loslaten sluit de lade als hij, doorgerekend over `veegVooruit` ms, voorbij dit deel van zijn hoogte komt */
+  sluitVanaf: 0.3,
+  veegVooruit: 150,
+  /** rubberband voorbij de grens: hoogstens zoveel px meegeven */
+  rek: 90,
+
+  /** crossfade bij "Beweging verminderen" (ms) */
+  crossfade: 150,
+};
