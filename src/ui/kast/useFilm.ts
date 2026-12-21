@@ -127,7 +127,7 @@ export function useFilm(
       s.snede.imageSmoothingQuality = 'medium';
       s.snede.drawImage(s.moment.canvas, u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0, 0, 0, ub, uh);
       const code = { x: (midden.x - u.x0) * k, y: (midden.y - u.y0) * k };
-      volger.elastiek(d.id, zoekElastiek({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, code), u.compleet);
+      volger.elastiek(d.id, zoekElastiek({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, code, u.grens), u.compleet);
     }
     s.beurt += ELASTIEK_PER_BEELD;
     return codes;

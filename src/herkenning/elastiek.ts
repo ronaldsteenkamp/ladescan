@@ -15,15 +15,27 @@ export interface KleurBeeld {
 export const CODE_PX = 16;
 
 /** Score 0–1: hoe zeker zit er een elastiekje om. `code`: midden van de DataMatrix in de uitsnede. */
-export type ElastiekZoeker = (uitsnede: KleurBeeld, code: { x: number; y: number }) => number;
+export type ElastiekZoeker = (uitsnede: KleurBeeld, code: { x: number; y: number }, grens?: Grens) => number;
 
-export const zoekElastiek: ElastiekZoeker = (u, code) => Math.max(langsteStreep(u, code, false), langsteStreep(u, code, true));
+/** Aan welke kanten van de code de uitsnede ophoudt bij een bekend buurdoosje. */
+export interface Grens {
+  links: boolean;
+  rechts: boolean;
+  boven: boolean;
+  onder: boolean;
+}
+const ALLES_BEKEND: Grens = { links: true, rechts: true, boven: true, onder: true };
+/** een streep die ook om een nog onbekend buurdoosje kan zitten: twijfel, geen aangebroken */
+const MISSCHIEN_BUUR = 0.5;
+
+export const zoekElastiek: ElastiekZoeker = (u, code, grens = ALLES_BEKEND) =>
+  Math.max(langsteStreep(u, code, false, grens), langsteStreep(u, code, true, grens));
 
 const CONTRAST = 60;
 /** zoveel mag een kleur afwijken van het verloop tussen band en doos (onscherpte, ruis van de camera) */
 const MENG = 26;
 
-function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number }, staand: boolean): number {
+function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number }, staand: boolean, grens: Grens): number {
   // `lang` loopt met de streep mee, `dwars` erop
   const lang = staand ? h : b,
     dwars = staand ? b : h;
@@ -47,8 +59,16 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
   const codeL = staand ? code.y : code.x,
     codeD = staand ? code.x : code.y;
   const vrij = CODE_PX * 0.65;
-  /** een elastiekje gaat om de hele doos, dus langs de code; een streep die daar niet komt, zit om een ander doosje */
-  const langsCode = (van: number, tot: number) => van - CODE_PX / 2 <= codeL && tot + CODE_PX / 2 >= codeL;
+  /**
+   * Een elastiekje kan overal zitten, ook schuin over een hoek. Komt de streep niet langs de code, dan kan hij ook om het
+   * doosje ernaast zitten; dat is pas uitgesloten als de uitsnede aan die kant bij een bekende buur ophoudt.
+   */
+  const hoogstens = (van: number, tot: number) => {
+    const voor = tot + CODE_PX / 2 < codeL,
+      na = van - CODE_PX / 2 > codeL;
+    const zeker = voor ? (staand ? grens.boven : grens.links) : na ? (staand ? grens.onder : grens.rechts) : true;
+    return zeker ? 1 : MISSCHIEN_BUUR;
+  };
   let beste = 0;
 
   for (const flank of [3, 4, 6]) {
@@ -60,7 +80,7 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
         eind = 0;
       const som = [0, 0, 0];
       const klaar = () => {
-        if (lengte > CODE_PX && langsCode(begin, eind)) beste = Math.max(beste, score(lengte, som));
+        if (lengte > CODE_PX) beste = Math.max(beste, Math.min(score(lengte, som), hoogstens(begin, eind)));
         lengte = gat = 0;
         som[0] = som[1] = som[2] = 0;
         d = d0;

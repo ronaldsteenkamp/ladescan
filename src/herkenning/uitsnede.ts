@@ -1,4 +1,5 @@
 /** Het stuk beeld rond een code waarin de app naar het elastiekje van dat doosje zoekt. */
+import type { Grens } from './elastiek';
 import type { Plek } from './volger';
 
 /** zoveel codebreedtes rond de code zoekt de app naar een elastiekje */
@@ -13,6 +14,7 @@ export interface Uitsnede {
   y1: number;
   /** het doosje is ver genoeg in beeld om het "vol" te noemen */
   compleet: boolean;
+  grens: Grens;
 }
 
 /**
@@ -22,12 +24,23 @@ export interface Uitsnede {
 export function uitsnede(midden: Plek, maat: number, buren: Plek[], b: number, h: number): Uitsnede | undefined {
   const { x, y } = midden;
   const u = { x0: x - VENSTER * maat, x1: x + VENSTER * maat, y0: y - VENSTER * maat, y1: y + VENSTER * maat };
+  const grens: Grens = { links: false, rechts: false, boven: false, onder: false };
   for (const { x: dx, y: dy } of buren) {
     if (Math.abs(dy) >= Math.abs(dx)) {
-      if (dy > 0) u.y1 = Math.min(u.y1, y + dy / 2);
-      else u.y0 = Math.max(u.y0, y + dy / 2);
-    } else if (dx > 0) u.x1 = Math.min(u.x1, x + dx / 2);
-    else u.x0 = Math.max(u.x0, x + dx / 2);
+      if (dy > 0) {
+        u.y1 = Math.min(u.y1, y + dy / 2);
+        grens.onder = true;
+      } else {
+        u.y0 = Math.max(u.y0, y + dy / 2);
+        grens.boven = true;
+      }
+    } else if (dx > 0) {
+      u.x1 = Math.min(u.x1, x + dx / 2);
+      grens.rechts = true;
+    } else {
+      u.x0 = Math.max(u.x0, x + dx / 2);
+      grens.links = true;
+    }
   }
   const breed = u.x1 - u.x0,
     hoog = u.y1 - u.y0;
@@ -39,5 +52,5 @@ export function uitsnede(midden: Plek, maat: number, buren: Plek[], b: number, h
   u.y1 = Math.min(h, u.y1);
   // in een van beide richtingen voor meer dan de helft buiten beeld: daar valt niets over te zeggen
   if (u.x1 - u.x0 < Math.max(maat, breed / 2) || u.y1 - u.y0 < Math.max(maat, hoog / 2)) return undefined;
-  return { ...u, compleet };
+  return { ...u, compleet, grens };
 }

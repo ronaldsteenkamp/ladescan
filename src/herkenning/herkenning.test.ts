@@ -89,17 +89,31 @@ describe('elastiekje', () => {
     });
     expect(zoekElastiek(...d)).toBeGreaterThan(SCORE_AANGEBROKEN);
   });
-  it('elastiekje van het doosje eronder of ernaast telt niet: het loopt niet langs de code', () => {
-    const onder = doos((zet) => {
-      for (let y = 45; y < 64; y++) for (let k = 0; k < 3; k++) zet(24 + k, y, [30, 90, 190]);
+  const geen = { links: false, rechts: false, boven: false, onder: false };
+  it('een band die niet langs de code loopt: twijfel zolang het doosje ernaast onbekend is, daarna telt hij', () => {
+    // schuin over de hoek linksonder
+    const hoek = doos((zet) => {
+      for (let i = 0; i < 40; i++) for (let k = 0; k < 4; k++) if (i + k < 40) zet(i + k, 24 + i, [200, 40, 50]);
     });
-    // hoger beeld: de buur is helemaal te zien, met een lange staande band
-    const hoog = 128;
-    const rgba = new Uint8ClampedArray(112 * hoog * 4);
-    rgba.set(onder[0].rgba);
-    for (let y = 64; y < hoog; y++) rgba.copyWithin(y * 112 * 4, 60 * 112 * 4, 61 * 112 * 4);
-    expect(zoekElastiek({ b: 112, h: hoog, rgba }, onder[1])).toBeLessThan(SCORE_VOL);
-    expect(zoekElastiek(...band(12, 3, [200, 40, 50], 70, 112))).toBeLessThan(SCORE_VOL);
+    expect(zoekElastiek(...hoek)).toBeGreaterThan(SCORE_AANGEBROKEN);
+    // staande band om wat het doosje eronder kan zijn
+    const b = 112,
+      h = 128;
+    const [boven, code] = doos();
+    const rgba = new Uint8ClampedArray(b * h * 4);
+    rgba.set(boven.rgba);
+    for (let y = 64; y < h; y++) {
+      rgba.copyWithin(y * b * 4, 0, b * 4);
+      for (let k = 0; k < 3; k++) rgba.set([30, 90, 190, 255], (y * b + 24 + k) * 4);
+    }
+    const score = zoekElastiek({ b, h, rgba }, code, geen);
+    expect(score).toBeGreaterThan(SCORE_VOL);
+    expect(score).toBeLessThan(SCORE_AANGEBROKEN);
+    expect(zoekElastiek({ b, h, rgba }, code, { ...geen, onder: true })).toBeGreaterThan(SCORE_AANGEBROKEN);
+  });
+  it('een band langs of over de code telt ook zonder bekende buren', () => {
+    const [beeld, code] = band(12, 3, [196, 140, 80]);
+    expect(zoekElastiek(beeld, code, geen)).toBeGreaterThan(SCORE_AANGEBROKEN);
   });
   it('grijze of zwarte streep is een kier tussen doosjes, geen elastiekje', () => {
     expect(zoekElastiek(...band(12, 5, [109, 106, 99]))).toBeLessThan(SCORE_VOL);
@@ -155,7 +169,7 @@ describe('uitsnede rond een code', () => {
         1280,
         960,
       ),
-    ).toEqual({ x0: 500, x1: 1280, y0: 400, y1: 650, compleet: true });
+    ).toEqual({ x0: 500, x1: 1280, y0: 400, y1: 650, compleet: true, grens: { links: false, rechts: false, boven: true, onder: true } });
   });
   it('is niet compleet als het doosje nog maar half in beeld is', () => {
     expect(uitsnede({ x: 900, y: 860 }, 100, [], 1280, 960)?.compleet).toBe(false);
