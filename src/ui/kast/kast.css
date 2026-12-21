@@ -761,6 +761,8 @@
   position: fixed;
   inset: 0;
   z-index: 40;
+  /* beweegt alleen via Lade3D; bij minder beweging geeft style.css anders alles een transitie van 1 ms */
+  transition: none;
   font-family: var(--benu-font);
   color: var(--benu-tekst);
 }
@@ -910,7 +912,8 @@
   bottom: 0;
   height: 200px;
   transform-origin: 50% 100%;
-  transform: rotateX(-90deg);
+  /* net vóór de voorwand: in hetzelfde vlak schemert die erdoorheen */
+  transform: rotateX(-90deg) translateZ(1px);
   pointer-events: none;
 }
 /* kopie van het front uit de kast; maat en schaal zet Lade3D */
@@ -923,6 +926,20 @@
   aspect-ratio: auto;
   transform-origin: 0 0;
   transition: none;
+}
+/* wit met de foto op 82%: hetzelfde als het kader (18% wit) op de foto in de kast */
+.lade-front-groot > .front-op-foto {
+  background: #fff;
+}
+.front-fotostuk {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  opacity: 0.82;
+}
+/* tijdens het slepen blijft het vak onder de vinger niet ingedrukt */
+.lade-sleept .vak:active {
+  transform: none;
 }
 .lade-kolommen {
   position: relative;

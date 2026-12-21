@@ -127,7 +127,7 @@ export function Lade3D(props: Lade3DProps) {
     });
     /** kop en voet: pas aan het eind, en weg zodra je de lade wegtrekt */
     const rand = (p: number, y: number): Stijl => {
-      const o = vloeiend(p, 0.7, 0.98) * (1 - klem(y / 200));
+      const o = vloeiend(p, 0.7, 0.98) * (1 - klem(y / 90));
       return { opacity: o, transform: `translateY(${((1 - o) * 10).toFixed(2)}px)` };
     };
     lagen.current = [
@@ -315,7 +315,7 @@ export function Lade3D(props: Lade3DProps) {
   function neer(e: PointerEvent) {
     negeerKlik.current = false;
     if (!meting.current || veeg.current || e.button !== 0) return;
-    veeg.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, begin: 0, actief: false, spoor: [] };
+    veeg.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, begin: 0, actief: false, spoor: [{ y: e.clientY, t: e.timeStamp }] };
   }
   function beweeg(e: PointerEvent) {
     const v = veeg.current;
@@ -427,6 +427,20 @@ function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte:
   const k = document.createElement('div');
   k.className = [...bron.classList].filter((c) => !['front-golf', 'front-gloei', 'lade-is-uit'].includes(c)).join(' ');
   k.append(...[...bron.childNodes].map((n) => n.cloneNode(true)));
+  // kast met foto: het front is een doorzichtig kader, dus het stukje foto eronder gaat mee
+  const foto = bron.parentElement?.querySelector<HTMLImageElement>(':scope > img');
+  if (foto) {
+    const stuk = foto.cloneNode() as HTMLImageElement;
+    stuk.className = 'front-fotostuk';
+    stuk.decoding = 'sync';
+    Object.assign(stuk.style, {
+      left: `${-bron.offsetLeft - bron.clientLeft}px`,
+      top: `${-bron.offsetTop - bron.clientTop}px`,
+      width: `${foto.offsetWidth}px`,
+      height: `${foto.offsetHeight}px`,
+    });
+    k.prepend(stuk);
+  }
   Object.assign(k.style, { width: `${breedte}px`, height: `${hoogte}px`, transform: `scale(${sx}, ${sy})` });
   doel.replaceChildren(k);
 }

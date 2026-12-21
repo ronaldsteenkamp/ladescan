@@ -37,7 +37,7 @@ export const LADE = {
 
   /** vegen: vanaf zoveel px is het slepen, sneller dan dit (px/ms) is het een veeg */
   sleepVanaf: 8,
-  veegSnelheid: 0.5,
+  veegSnelheid: 0.35,
   /** loslaten sluit de lade als hij, doorgerekend over `veegVooruit` ms, voorbij dit deel van zijn hoogte komt */
   sluitVanaf: 0.3,
   veegVooruit: 150,
