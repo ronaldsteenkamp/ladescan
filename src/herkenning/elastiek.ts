@@ -14,6 +14,27 @@ export interface KleurBeeld {
 /** Zo groot (pixels) staat de DataMatrix in de uitsnede. Een code is ± 12 mm, dus dit legt de schaal vast. */
 export const CODE_PX = 16;
 
+/**
+ * Zoveel keer groter tekent de app de uitsnede eerst; daarna verkleint `gemiddeld` hem. Elke browser verkleint anders, en een
+ * verscherpende manier geeft randjes langs het elastiekje waardoor het niet meer als één streep telt.
+ */
+export const FIJNER = 4;
+
+/** Verkleint `k` keer: elke pixel wordt het gemiddelde van k × k pixels. */
+export function gemiddeld({ b, h, rgba }: KleurBeeld, k: number): KleurBeeld {
+  const nb = Math.floor(b / k),
+    nh = Math.floor(h / k);
+  const uit = new Uint8ClampedArray(nb * nh * 4);
+  for (let y = 0; y < nh; y++)
+    for (let x = 0; x < nb; x++)
+      for (let c = 0; c < 4; c++) {
+        let som = 0;
+        for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) som += rgba[((y * k + v) * b + x * k + u) * 4 + c];
+        uit[(y * nb + x) * 4 + c] = som / (k * k);
+      }
+  return { b: nb, h: nh, rgba: uit };
+}
+
 /** Score 0–1: hoe zeker zit er een elastiekje om. `code`: midden van de DataMatrix in de uitsnede. */
 export type ElastiekZoeker = (uitsnede: KleurBeeld, code: { x: number; y: number }, grens?: Grens) => number;
 

@@ -3,7 +3,7 @@ import type { RefObject } from 'preact';
 import { useRef } from 'preact/hooks';
 import { naarGrijs, schatVerschuiving, type GrijsBeeld } from '../../herkenning/beweging';
 import { zoekDoosjes } from '../../herkenning/doosjes';
-import { CODE_PX, zoekElastiek } from '../../herkenning/elastiek';
+import { CODE_PX, FIJNER, gemiddeld, zoekElastiek } from '../../herkenning/elastiek';
 import { uitsnede } from '../../herkenning/uitsnede';
 import type { KolomVolger, LiveDoos } from '../../herkenning/volger';
 import { parseCode, type Gs1Data } from '../../lib/gs1';
@@ -120,14 +120,18 @@ export function useFilm(
       const u = uitsnede(midden, d.maat, volger.buren(d.id), b, h);
       if (!u) continue;
       const k = CODE_PX / d.maat;
-      const ub = Math.round((u.x1 - u.x0) * k),
-        uh = Math.round((u.y1 - u.y0) * k);
+      const ub = Math.round((u.x1 - u.x0) * k) * FIJNER,
+        uh = Math.round((u.y1 - u.y0) * k) * FIJNER;
       s.snede.canvas.width = ub;
       s.snede.canvas.height = uh;
       s.snede.imageSmoothingQuality = 'medium';
       s.snede.drawImage(s.moment.canvas, u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0, 0, 0, ub, uh);
       const code = { x: (midden.x - u.x0) * k, y: (midden.y - u.y0) * k };
-      volger.elastiek(d.id, zoekElastiek({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, code, u.grens), u.compleet);
+      volger.elastiek(
+        d.id,
+        zoekElastiek(gemiddeld({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, FIJNER), code, u.grens),
+        u.compleet,
+      );
     }
     s.beurt += ELASTIEK_PER_BEELD;
     return codes;
