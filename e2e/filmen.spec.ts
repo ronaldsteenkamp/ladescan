@@ -84,8 +84,9 @@ test('kolom filmen: vinkjes, elastiekjes, opslaan en opnieuw filmen', async ({ p
   await animatiesKlaar(page);
   await page.screenshot({ path: info.outputPath('optillen.png') });
   await toegankelijk(page, 'optillen');
-  await page.evaluate(() => delete (window as unknown as { __kijk?: unknown }).__kijk);
+  // eerst het nieuwe beeld, dan pas het kijkpunt weg: andersom is de hele kolom even in beeld en geldt een ander doosje als opgetild
   await zetCamerabeeld(page, 'vak2');
+  await page.evaluate(() => delete (window as unknown as { __kijk?: unknown }).__kijk);
   await expect(page.getByText('Code gelezen')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('heading', { name: 'Lade A-02 nakijken' })).toBeVisible();
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
@@ -116,4 +117,24 @@ test('onbekend doosje: product kiezen bij het nakijken', async ({ page }) => {
   await page.getByRole('button', { name: 'Product opslaan' }).click();
   await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Product kiezen' })).toHaveCount(0);
+});
+
+test('snel bewegen: ook als de app de beweging kwijtraakt, blijft het elastiekje bij het goede doosje', async ({ page }) => {
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
+  await nepWorker(page);
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await page.getByRole('button', { name: /^Lade A-01,/ }).click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Film linkerkolom' }).click();
+  await expect(teller(page, 'aangebroken')).toHaveText('1');
+  // sprongen die groter zijn dan de bewegingsmeting aankan: de plekken in de kolom kloppen daarna niet meer
+  for (const y of [800, 1640, 0]) {
+    await page.evaluate((y) => ((window as unknown as { __kijk: unknown }).__kijk = { y, naar: y }), y);
+    await page.waitForTimeout(2500);
+  }
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await expect(teller(page, 'twijfel')).toHaveText('0');
 });

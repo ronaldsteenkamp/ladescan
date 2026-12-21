@@ -150,6 +150,14 @@ describe('doosjes volgen', () => {
     expect(v.dozen[1].plek.y).toBeCloseTo(600);
     expect(v.offset.y).toBeCloseTo(200);
   });
+  it('buren: alleen de afstand tot doosjes die samen in beeld waren, ook als de beweging kwijt is', () => {
+    const v = new KolomVolger();
+    v.codes([op('S1', 100, 300), op('S2', 100, 640)], { ...v.offset }, 0);
+    // snelle beweging die niet gezien is: S3 lijkt vlak onder S1 te liggen
+    v.codes([op('S3', 100, 400)], { ...v.offset }, 100);
+    expect(v.buren(v.dozen[0].id)).toEqual([{ x: 0, y: 340 }]);
+    expect(v.buren(v.dozen[2].id)).toEqual([]);
+  });
   it('streepjescode naast de DataMatrix van hetzelfde doosje is geen tweede doosje', () => {
     const v = new KolomVolger();
     v.codes([op(undefined, 160, 400), op('S1', 100, 400)], { ...v.offset }, 0);

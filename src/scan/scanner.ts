@@ -140,20 +140,20 @@ export class Scanner {
     });
   }
 
-  private grijpBeeld(video: HTMLVideoElement): ImageData | undefined {
-    const w = video.videoWidth,
-      h = video.videoHeight;
+  private grijpBeeld(bron: HTMLVideoElement | HTMLCanvasElement): ImageData | undefined {
+    const w = 'videoWidth' in bron ? bron.videoWidth : bron.width,
+      h = 'videoHeight' in bron ? bron.videoHeight : bron.height;
     if (!w || !h) return undefined;
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
-    this.ctx.drawImage(video, 0, 0, w, h);
+    this.ctx.drawImage(bron, 0, 0, w, h);
     return this.ctx.getImageData(0, 0, w, h);
   }
 
-  async lees(video: HTMLVideoElement): Promise<Detectie[]> {
+  async lees(bron: HTMLVideoElement | HTMLCanvasElement): Promise<Detectie[]> {
     if (this.native) {
       try {
-        const res = await this.native.detect(video);
+        const res = await this.native.detect(bron);
         const det = res.map((r) => ({ text: r.rawValue, format: r.format, hoeken: r.cornerPoints }));
         const mislukt = det.some((d) => d.format === 'data_matrix' && !parseCode(d.text).ok);
         if (!mislukt) return det;
@@ -161,7 +161,7 @@ export class Scanner {
         /* val terug op zxing */
       }
     }
-    const img = this.grijpBeeld(video);
+    const img = this.grijpBeeld(bron);
     return img ? this.leesZxing(img) : [];
   }
 
