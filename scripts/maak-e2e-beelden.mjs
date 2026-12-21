@@ -58,4 +58,29 @@ writeFileSync(
     Array.from({ length: 10 }, (_, i) => `<circle cx="${200 + i * 90}" cy="480" r="30" fill="${i < 7 ? '#fff' : '#888'}"/>`).join('') +
     `</svg>\n`,
 );
+// kolom van een lade om langs te filmen (hoger dan het camerabeeld): een elastiekje is een gekleurde band over de doos
+async function kolomDoos(tekst, y, label, band) {
+  const r = tekst && (await writeBarcode(tekst, { format: 'DataMatrix', scale: 8, options: 'gs1,forceSquare' }));
+  if (r?.error) throw new Error(r.error);
+  return (
+    `<g transform="translate(190,${y})"><rect width="900" height="300" fill="#f1efe8"/><rect width="900" height="14" fill="#5b8c3a"/>` +
+    `<text x="60" y="110" font-size="46" font-weight="700" font-family="sans-serif" fill="#234">${label}</text>` +
+    `<text x="60" y="170" font-size="30" font-family="sans-serif" fill="#456">30 tabletten</text>` +
+    (r ? `<g transform="translate(640,80)">${schoon(r.svg, 150, 150)}</g>` : '') +
+    (band === 'liggend' ? '<path d="M0 262L900 256" stroke="#c08a4a" stroke-width="26"/>' : '') +
+    (band === 'staand' ? '<path d="M560 0L566 300" stroke="#2f62b5" stroke-width="28"/>' : '') +
+    '</g>'
+  );
+}
+writeFileSync(
+  'testbeelden/e2e/kolom.svg',
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="2600" viewBox="0 0 1280 2600"><rect width="1280" height="2600" fill="#6d6a63"/>${[
+    await kolomDoos(`(01)${TESTAMOL}(21)KOL0001(10)LOT1(17)310600`, 200, 'Testamol 500 mg'),
+    await kolomDoos(`(01)${TESTAMOL}(21)KOL0002(10)LOT1(17)310600`, 540, 'Testamol 500 mg', 'liggend'),
+    await kolomDoos(`(01)${TESTAMOL}(21)KOL0003(10)LOT1(17)300300`, 880, 'Testamol 500 mg'),
+    await kolomDoos('', 1220, 'Testamol 500 mg'),
+    await kolomDoos(`(01)${FICTIVASTATINE}(21)KOL0004(10)LOT2(17)250100`, 1700, 'Fictivastatine 20 mg'),
+    await kolomDoos(`(01)${FICTIVASTATINE}(21)KOL0005(10)LOT2(17)310100`, 2040, 'Fictivastatine 20 mg', 'staand'),
+  ].join('')}</svg>\n`,
+);
 console.log('testbeelden/e2e geschreven');

@@ -9,7 +9,7 @@ import { getInstellingen } from '../../lib/settings';
 import type { Lade } from '../../lib/types';
 import { EASE, haptiek, minderBeweging, naAnimaties, spring, vang } from './beweging';
 import { aantalTekst, DoosBlokjes, Pil, StatusChip } from './onderdelen';
-import { formatTht } from './tekst';
+import { maandJaar } from '../../lib/livekolom';
 import type { KastGegevens } from './useKast';
 
 export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand; gegevens: KastGegevens }) {
@@ -147,8 +147,8 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
             )}
             {s.tht && (
               <div class={`detail-tht ${s.thtWaarschuwing ? 'detail-tht-let-op' : ''}`}>
-                <span>THT</span>
-                <strong>{formatTht(s.tht)}</strong>
+                <span>Vroegste gescande datum:</span>
+                <strong>{maandJaar(s.tht)}</strong>
                 {s.thtWaarschuwing && <StatusChip soort="tht">Binnen termijn</StatusChip>}
               </div>
             )}

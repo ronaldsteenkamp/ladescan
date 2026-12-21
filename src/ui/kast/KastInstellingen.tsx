@@ -17,7 +17,7 @@ export function KastInstellingen() {
         <Sectie
           key={k.id}
           titel={k.naam}
-          voet={`${k.rijen} rijen × ${k.kolommen} kolommen · ${k.nummering === 'rij' ? 'rij voor rij' : 'kolom voor kolom'} genummerd`}
+          voet={`${k.rijen} rijen × ${k.kolommen} kolommen · ${{ letter: 'letter per kolom', rij: 'rij voor rij genummerd', kolom: 'kolom voor kolom genummerd' }[k.nummering]}`}
         >
           <Rij label="Raster aanpassen" sub="Rijen, kolommen en nummering" onKlik={() => ga(k, '#/kast/raster')} />
           <Rij label="Vakindeling bewerken" sub="Per lade: vakken, merken en volgorde" onKlik={() => ga(k, '#/kast/indeling')} />

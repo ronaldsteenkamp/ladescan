@@ -100,6 +100,21 @@ Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdr
 
 ## 3. Tellen
 
+### Kolom live filmen
+
+1. Tik op een lade en dan op **Linkerkolom** of **Rechterkolom**.
+2. Beweeg de telefoon langzaam over de kolom, met de codes en de elastiekjes in beeld. Een groen vinkje betekent: herkend en geteld.
+   - **?** (oranje): de app twijfelt over het elastiekje. Kantel het doosje, of tik erop om *vol* of *aangebroken* te kiezen.
+   - **+** (oranje): mogelijk een doosje zonder leesbare code. Het telt pas mee als je erop tikt.
+   - Een zwart, grijs of wit elastiekje herkent de app niet: tik het doosje zelf aan.
+3. Tik op **Kolom klaar**. Heeft een vak nog geen gelezen code, dan vraagt de app om het voorste doosje op te tillen.
+4. Controleer de aantallen. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
+5. Tik op **Kolom opslaan**.
+
+De app telt alleen doosjes die zichtbaar zijn. Bij het filmen gaan er geen beelden naar buiten.
+
+### Foto per vak (met AI-hulp)
+
 1. Tik op de **Ladekast** op een lade en dan op **Scan deze lade**; je begint meteen bij vak 1. Werk je zonder ladekast, tik dan op **Scannen zonder ladekast** of bij **Telling** op **Lade scannen**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
 2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
 3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit en houd ze onder de camera, de app telt het losse aantal live (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.

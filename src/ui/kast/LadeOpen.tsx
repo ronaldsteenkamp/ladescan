@@ -1,8 +1,9 @@
 /** Bovenaanzicht van een uitgeschoven lade (G3): de vakken in twee kolommen, legenda en scanknop. */
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { ScanLine, Sparkles } from 'lucide-preact';
+import { ScanLine, Sparkles, Video } from 'lucide-preact';
 import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand } from '../../lib/kast';
+import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
 import type { Lade, LadeVak } from '../../lib/types';
 import { minderBeweging } from './beweging';
@@ -108,7 +109,24 @@ export function LadeOpen(props: {
               </div>
             ))}
           {!nietGeteld && <VakLegenda />}
-          <Pil breed icoon={ScanLine} onClick={() => void startLadeScan(lade).catch((e) => meldFout('het starten van de scan', e))}>
+          <div class="lade-film" role="group" aria-label="Kolom live filmen">
+            {([0, 1] as const).map((k) => (
+              <Pil
+                key={k}
+                icoon={Video}
+                label={`Film ${KOLOMNAAM[k]}`}
+                onClick={() => (location.hash = `#/kast/film/${encodeURIComponent(lade.nummer)}/${k}`)}
+              >
+                {k ? 'Rechterkolom' : 'Linkerkolom'}
+              </Pil>
+            ))}
+          </div>
+          <Pil
+            breed
+            soort="zacht"
+            icoon={ScanLine}
+            onClick={() => void startLadeScan(lade).catch((e) => meldFout('het starten van de scan', e))}
+          >
             {nietGeteld ? 'Scan deze lade' : 'Lade opnieuw scannen'}
           </Pil>
           {merken.length === 0 && nietGeteld && <p class="benu-hint">Bij de eerste scan stelt de app een vakindeling voor.</p>}

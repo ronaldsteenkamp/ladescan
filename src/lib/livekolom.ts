@@ -1,0 +1,227 @@
+/**
+ * Een kolom (halve lade) live gefilmd: de gevolgde doosjes verdelen over de vakken, en opslaan in de telling.
+ * Alles gebeurt op het toestel; er gaan geen beelden naar de Worker.
+ */
+import { afstand, type LiveDoos } from '../herkenning/volger';
+import { nieuweDoos, TellingAfgerondFout } from './counting';
+import { dataChanged, getDb, uid } from './db';
+import { boxKey } from './gs1';
+import { delenVan, scanVakkenVan, vindVak, type DoosProduct } from './kast';
+import { vakNaam } from './lade';
+import { middelSleutel, type MiddelDelen } from './middelnaam';
+import type { Doos, DoosPlek, DoosStatus, Lade, LadeVak } from './types';
+
+export type ProductVan = (d: Pick<Doos, 'gtin'>) => DoosProduct | undefined;
+
+export interface LiveGroep {
+  sleutel: string;
+  /** vak in de indeling; leeg bij een product dat nog geen vak heeft */
+  vak?: LadeVak;
+  delen: MiddelDelen;
+  dozen: LiveDoos[];
+  vol: number;
+  aangebroken: number;
+  twijfel: number;
+  /** er is van minstens één doosje de code gelezen */
+  bevestigd: boolean;
+  /** vroegste vervaldatum van de gescande doosjes */
+  vroegste?: string;
+}
+
+export const KOLOMNAAM = ['linkerkolom', 'rechterkolom'] as const;
+
+const alleVakken = (l: Lade) => [...l.kolommen[0].vakken, ...l.kolommen[1].vakken];
+
+export function vakVan(lade: Lade, gtin: string | undefined, productVan: ProductVan): LadeVak | undefined {
+  return gtin ? vindVak(alleVakken(lade), { gtin } as Doos, productVan({ gtin })) : undefined;
+}
+
+/** Ligt dit product volgens de indeling in de andere kolom? Dan hoort het niet bij deze opname. */
+export function inAndereKolom(lade: Lade, kolom: 0 | 1, gtin: string | undefined, productVan: ProductVan): boolean {
+  const v = vakVan(lade, gtin, productVan);
+  return !!v && !lade.kolommen[kolom].vakken.some((x) => x.id === v.id);
+}
+
+/**
+ * Een doosje zonder leesbare code krijgt het product van het dichtstbijzijnde doosje met code: in een vak ligt één product.
+ * Ligt dat te ver weg (meer dan ± 10 cm), dan blijft het product onbekend.
+ */
+export function vulProductAan(d: LiveDoos, dozen: LiveDoos[]): void {
+  if (d.gtin) return;
+  const buur = dozen
+    .filter((x) => x.soort === 'code' && x.gtin && x.maat)
+    .map((x) => ({ x, a: afstand(x.plek, d.plek) / x.maat }))
+    .sort((p, q) => p.a - q.a)[0];
+  if (buur && buur.a <= 8) d.gtin = buur.x.gtin;
+}
+
+/** De tellende doosjes per vak: eerst de vakken van de kolom in volgorde, daarna producten zonder vak op hun plek in de kolom. */
+export function groepeer(dozen: LiveDoos[], lade: Lade, kolom: 0 | 1, productVan: ProductVan): LiveGroep[] {
+  const groepen = new Map<string, LiveGroep>();
+  const leeg = (sleutel: string, delen: MiddelDelen, vak?: LadeVak): LiveGroep => ({
+    sleutel,
+    vak,
+    delen,
+    dozen: [],
+    vol: 0,
+    aangebroken: 0,
+    twijfel: 0,
+    bevestigd: false,
+  });
+  for (const v of [...lade.kolommen[kolom].vakken].sort((a, b) => a.volgorde - b.volgorde))
+    groepen.set(v.id, leeg(v.id, { middel: v.middel, sterkte: v.sterkte, merk: v.merk }, v));
+
+  for (const d of dozen.filter((x) => x.telt).sort((a, b) => a.plek.y - b.plek.y)) {
+    const vak = vakVan(lade, d.gtin, productVan);
+    const delen = delenVan({ gtin: d.gtin } as Doos, d.gtin ? productVan({ gtin: d.gtin }) : undefined);
+    const sleutel = vak?.id ?? `nieuw:${middelSleutel(delen)}`;
+    const g = groepen.get(sleutel) ?? leeg(sleutel, vak ? { middel: vak.middel, sterkte: vak.sterkte, merk: vak.merk } : delen, vak);
+    g.dozen.push(d);
+    g[d.status]++;
+    if (d.soort !== 'los') g.bevestigd = true;
+    const e = d.data?.expiry;
+    if (e && (!g.vroegste || e < g.vroegste)) g.vroegste = e;
+    groepen.set(sleutel, g);
+  }
+  return [...groepen.values()];
+}
+
+/** "2027-03-31" → "03-2027" */
+export function maandJaar(iso: string): string {
+  const [j, m] = iso.split('-');
+  return `${m}-${j}`;
+}
+
+export interface BewaarUitkomst {
+  nieuw: number;
+  bijgewerkt: number;
+  /** doosjes die eerder in een andere lade waren geteld en nu hier liggen */
+  verplaatst: number;
+}
+
+const telStatus = (status: DoosStatus, d?: Doos): Doos['telStatus'] =>
+  status === 'aangebroken' ? (d && d.telStatus !== 'niet_nodig' ? d.telStatus : 'wachtrij') : 'niet_nodig';
+
+/**
+ * Kolom opslaan in de telling, in één transactie. Opnieuw filmen telt niet dubbel:
+ * - doosjes met een serienummer zijn uniek;
+ * - doosjes zonder code vullen per product aan tot het aantal dat nu gezien is; wat er al stond (ook van een vakfoto) telt mee.
+ */
+export async function bewaarKolom(
+  lade: Lade,
+  kolom: 0 | 1,
+  tellingId: string,
+  live: LiveDoos[],
+  nu: number = Date.now(),
+): Promise<BewaarUitkomst> {
+  const uit: BewaarUitkomst = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
+  const merk = `${lade.id}:${kolom}`;
+  const dozen = live.filter((d) => d.telt).sort((a, b) => a.plek.y - b.plek.y);
+  const db = await getDb();
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen'], 'readwrite');
+  if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
+    tx.abort();
+    await tx.done.catch(() => {});
+    throw new TellingAfgerondFout();
+  }
+  const store = tx.objectStore('dozen');
+
+  const inTelling = await tx.objectStore('vakken').index('telling').getAll(tellingId);
+  const scanVakken = scanVakkenVan(inTelling, lade.nummer).sort((a, b) => a.volgorde - b.volgorde);
+  if (!scanVakken.length) {
+    const v = { id: uid(), tellingId, naam: vakNaam(lade.nummer, 1), volgorde: inTelling.length, gemaakt: nu };
+    await tx.objectStore('vakken').put(v);
+    scanVakken.push(v);
+  }
+  const vakId = scanVakken[0].id;
+  const inLade = new Set(scanVakken.map((v) => v.id));
+
+  // plek in de kolom: daarmee volgt "Vakindeling voorstellen" de echte volgorde in de lade
+  const volgorde: string[] = [];
+  const plekVan = (d: LiveDoos, i: number): DoosPlek => {
+    const k = d.gtin ?? '';
+    if (!volgorde.includes(k)) volgorde.push(k);
+    return { foto: 1, schotvak: kolom * 100 + volgorde.indexOf(k) + 1, kolom, x: kolom ? 75 : 25, y: ((i + 1) / (dozen.length + 1)) * 100 };
+  };
+
+  const gezien = new Set<string>();
+  const los: { d: LiveDoos; plek: DoosPlek }[] = [];
+  for (const [i, d] of dozen.entries()) {
+    const plek = plekVan(d, i);
+    const sleutel = d.data && boxKey(d.data);
+    if (!d.data || !sleutel) {
+      los.push({ d, plek });
+      continue;
+    }
+    const oud = await store.index('sleutel').get([tellingId, sleutel]);
+    if (!oud) {
+      const n: Doos = { ...nieuweDoos(d.data, tellingId, vakId, d.status), plek, gescand: nu, telStatus: telStatus(d.status) };
+      if (d.handmatig) n.handmatig = true;
+      await store.put(n);
+      gezien.add(n.id);
+      uit.nieuw++;
+      continue;
+    }
+    const hier = inLade.has(oud.vakId);
+    if (!hier) uit.verplaatst++;
+    // wat eerder met de hand is gekozen of zeker was, wijkt niet voor een twijfel van nu
+    const houd = !d.handmatig && (oud.handmatig || (d.status === 'twijfel' && (oud.status === 'vol' || oud.status === 'aangebroken')));
+    const status = houd ? oud.status : d.status;
+    await store.put({
+      ...oud,
+      vakId: hier ? oud.vakId : vakId,
+      status,
+      handmatig: oud.handmatig || d.handmatig,
+      telStatus: telStatus(status, oud),
+      plek,
+      gescand: nu,
+    });
+    gezien.add(oud.id);
+    uit.bijgewerkt++;
+  }
+
+  const bestaand = (await store.index('telling').getAll(tellingId)).filter((d) => inLade.has(d.vakId) && !gezien.has(d.id));
+  const perProduct = new Map<string, typeof los>();
+  for (const l of los) perProduct.set(l.d.gtin ?? '', [...(perProduct.get(l.d.gtin ?? '') ?? []), l]);
+  // ook producten waarvan eerder doosjes zonder code zijn toegevoegd en die er nu niet meer zijn
+  for (const d of bestaand) if (d.live === merk && !perProduct.has(d.gtin ?? '')) perProduct.set(d.gtin ?? '', []);
+  for (const [gtin, nuLos] of perProduct) {
+    // zonder product is alleen te vergelijken met wat deze kolom eerder zelf toevoegde
+    const al = bestaand.filter((d) => (gtin ? d.gtin === gtin : !d.gtin && d.live === merk));
+    const tekort = nuLos.length - al.length;
+    if (tekort < 0) {
+      // een al geteld aangebroken doosje (met tabletten) gooit de app nooit vanzelf weg
+      const weg = al.filter((d) => d.live === merk && d.aantal === undefined).slice(0, -tekort);
+      for (const d of weg) await store.delete(d.id);
+      continue;
+    }
+    // aangebroken doosjes die er al stonden niet nog eens toevoegen
+    let alOpen = al.filter((d) => d.status === 'aangebroken').length;
+    const kandidaten = nuLos.filter((l) => !(l.d.status === 'aangebroken' && alOpen-- > 0));
+    kandidaten.sort((a, b) => Number(b.d.status === 'aangebroken') - Number(a.d.status === 'aangebroken'));
+    for (const { d, plek } of kandidaten.slice(0, tekort)) {
+      const n: Doos = {
+        id: uid(),
+        tellingId,
+        vakId,
+        soort: d.soort === 'ean' ? 'ean' : 'zonder_code',
+        status: d.status,
+        handmatig: true,
+        telStatus: telStatus(d.status),
+        gescand: nu,
+        plek,
+        live: merk,
+      };
+      if (gtin) {
+        n.gtin = gtin;
+        n.herkendAanOpdruk = true; // product is bekend: hoeft niet omgedraaid
+      }
+      if (d.data) n.raw = d.data.raw;
+      await store.put(n);
+      uit.nieuw++;
+    }
+  }
+  await tx.done;
+  dataChanged();
+  return uit;
+}

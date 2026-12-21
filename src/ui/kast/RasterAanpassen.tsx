@@ -6,7 +6,7 @@ import { meldFout } from '../../lib/fouten';
 import type { Kast } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek } from './beweging';
-import { KastVoorbeeld } from './NieuweKast';
+import { KastVoorbeeld, NUMMERINGEN } from './NieuweKast';
 import { KopKaart, Pil, Stapper } from './onderdelen';
 
 export function RasterAanpassen(props: { kast: Kast }) {
@@ -42,12 +42,7 @@ export function RasterAanpassen(props: { kast: Kast }) {
           <Stapper label="Kolommen (breed)" waarde={kolommen} min={1} max={MAX_KOLOMMEN} onWaarde={setKolommen} />
         </div>
         <div class="benu-chips" role="radiogroup" aria-label="Nummering">
-          {(
-            [
-              ['rij', 'Rij voor rij'],
-              ['kolom', 'Kolom voor kolom'],
-            ] as const
-          ).map(([id, tekst]) => (
+          {NUMMERINGEN.map(([id, tekst]) => (
             <button key={id} type="button" role="radio" aria-checked={nummering === id} class="benu-chip" onClick={() => setNummering(id)}>
               {tekst}
             </button>

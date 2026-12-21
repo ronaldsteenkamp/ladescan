@@ -11,13 +11,19 @@ import { haptiek } from './beweging';
 import { KastFoto } from './KastFoto';
 import { KopKaart, Pil, Stapper } from './onderdelen';
 
+export const NUMMERINGEN = [
+  ['letter', 'Letter per kolom'],
+  ['rij', 'Rij voor rij'],
+  ['kolom', 'Kolom voor kolom'],
+] as const;
+
 type Modus = 'zelf' | 'foto';
 
 export function NieuweKast(props: { letter: string; kastId?: string }) {
   const [modus, setModus] = useState<Modus>(props.kastId ? 'foto' : 'zelf');
   const [rijen, setRijen] = useState(7);
   const [kolommen, setKolommen] = useState(4);
-  const [nummering, setNummering] = useState<Kast['nummering']>('rij');
+  const [nummering, setNummering] = useState<Kast['nummering']>('letter');
   const [bezig, setBezig] = useState(false);
   const [richting, setRichting] = useState<'links' | 'rechts'>('rechts');
 
@@ -75,12 +81,7 @@ export function NieuweKast(props: { letter: string; kastId?: string }) {
               <span id="nummering-label" class="nummering-label">
                 Nummering
               </span>
-              {(
-                [
-                  ['rij', 'Rij voor rij'],
-                  ['kolom', 'Kolom voor kolom'],
-                ] as const
-              ).map(([id, tekst]) => (
+              {NUMMERINGEN.map(([id, tekst]) => (
                 <button
                   key={id}
                   type="button"
@@ -143,7 +144,7 @@ export function KastVoorbeeld(props: { rijen: number; kolommen: number; nummerin
       role="img"
     >
       <div class="voorbeeld-kop" aria-hidden="true">
-        <span>Voorbeeld · Ladekast {props.letter}</span>
+        <span>Voorbeeld</span>
         <span>{rijen * kolommen} laden</span>
       </div>
       <div class="kast-raster" style={{ '--kolommen': k, '--rijen': r } as CSSProperties}>

@@ -85,7 +85,7 @@ export function KastFoto(props: { kastId?: string; letter: string }) {
             { x: x0, y: y1 },
           ]);
         }
-      const id = props.kastId ?? (await maakKast({ rijen, kolommen, nummering: 'rij', bron: 'foto' })).id;
+      const id = props.kastId ?? (await maakKast({ rijen, kolommen, nummering: 'letter', bron: 'foto' })).id;
       await koppelFoto(id, { data: await blob.arrayBuffer(), type: 'image/jpeg' }, kaders);
       setInstellingen({ actieveKastId: id });
       haptiek('succes');
