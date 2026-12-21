@@ -73,3 +73,41 @@ export function schatVerschuiving(vorig: GrijsBeeld, nu: GrijsBeeld, max = Math.
   const x = besteVerschuiving(profiel(vorig, 'x'), profiel(nu, 'x'), max);
   return { dx: x.zeker > 0.15 ? x.s : 0, dy: y.zeker > 0.15 ? y.s : 0, zeker: Math.max(x.zeker, y.zeker) };
 }
+
+/** onder deze gelijkenis kijkt de camera naar een ander stuk; bij klein schuiven is hij in de testbeelden 0,98 of hoger */
+const ANDER_STUK = 0.85;
+
+/**
+ * Kijkt de camera naar een ander stuk dan in `ref`? `schatVerschuiving` ziet hoogstens een kwart beeld: na een grotere sprong
+ * (trage telefoon, wazig beeld) past hij de beelden zo goed mogelijk op elkaar en lijkt de telefoon haast niet bewogen.
+ */
+export function anderStuk(ref: GrijsBeeld, nu: GrijsBeeld): boolean {
+  const m = schatVerschuiving(ref, nu);
+  return gelijkenis(ref, nu, Math.round(m.dx), Math.round(m.dy)) < ANDER_STUK;
+}
+
+/** Correlatie (-1 tot 1) tussen a en de over dx, dy verschoven b; lichter of donkerder worden maakt niet uit. */
+export function gelijkenis(a: GrijsBeeld, b: GrijsBeeld, dx: number, dy: number): number {
+  let n = 0,
+    sa = 0,
+    sb = 0,
+    aa = 0,
+    bb = 0,
+    ab = 0;
+  for (let y = Math.max(0, -dy); y < Math.min(a.h, a.h - dy); y++)
+    for (let x = Math.max(0, -dx); x < Math.min(a.b, a.b - dx); x++) {
+      const p = a.px[y * a.b + x],
+        q = b.px[(y + dy) * b.b + x + dx];
+      n++;
+      sa += p;
+      sb += q;
+      aa += p * p;
+      bb += q * q;
+      ab += p * q;
+    }
+  const va = aa / n - (sa / n) ** 2,
+    vb = bb / n - (sb / n) ** 2;
+  // twee egale beelden: niets te vergelijken, dus geen reden om van een ander stuk te spreken
+  if (va < 4 && vb < 4) return 1;
+  return (ab / n - (sa / n) * (sb / n)) / Math.sqrt(Math.max(1, va * vb));
+}

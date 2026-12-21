@@ -3,6 +3,7 @@
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import svg from '../../testbeelden/e2e/kolom.svg?raw';
+import { anderStuk, naarGrijs } from './beweging';
 import { CODE_PX, FIJNER, gemiddeld, zoekElastiek } from './elastiek';
 import { uitsnede } from './uitsnede';
 import { SCORE_AANGEBROKEN, SCORE_VOL } from './volger';
@@ -54,4 +55,33 @@ describe('elastiekje op het testbeeld', () => {
         expect(await score(letter, 355, 0, maat, kernel, 340), `kaal bovenaan, ${wat}`).toBeLessThan(SCORE_VOL);
       }
     });
+});
+
+describe('doorgeschoven naar een ander stuk', () => {
+  /** klein beeld zoals tijdens het filmen; `vaag`: van een onscherpe camera, `licht`: de belichting is versprongen */
+  async function klein(y: number, vaag = false, licht = 1) {
+    let i = await sharp(kolommen.get(46)!).extract({ left: 0, top: y, width: B, height: H }).png().toBuffer();
+    if (vaag) i = await sharp(i).resize(200, 150).png().toBuffer();
+    const d = await sharp(i).resize(160, 120).linear(licht, 0).removeAlpha().ensureAlpha().raw().toBuffer();
+    return naarGrijs(new Uint8ClampedArray(d), 160, 120);
+  }
+  it.each([
+    [0, 0],
+    [0, 40],
+    [0, 150],
+    [800, 830],
+    [1640, 1500],
+  ])('van %i naar %i is hetzelfde stuk, ook wazig of donkerder', async (van, naar) => {
+    expect(anderStuk(await klein(van), await klein(naar))).toBe(false);
+    expect(anderStuk(await klein(van), await klein(naar, true, 0.8))).toBe(false);
+  });
+  it.each([
+    [0, 800],
+    [800, 1640],
+    [1640, 0],
+    [300, 1100],
+  ])('de sprong van %i naar %i valt op, al meet de app haast geen beweging', async (van, naar) => {
+    expect(anderStuk(await klein(van), await klein(naar))).toBe(true);
+    expect(anderStuk(await klein(van), await klein(naar, true, 0.8))).toBe(true);
+  });
 });

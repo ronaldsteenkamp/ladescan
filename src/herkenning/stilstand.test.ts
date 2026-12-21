@@ -70,6 +70,17 @@ describe('stilstand', () => {
     expect(s.magFoto(nu + 2200, true)).toBe(true);
     expect(s.magFoto(nu + 2200, false)).toBe(false);
   });
+  it('ander beeld zonder gemeten beweging: opnieuw kijken, maar niet aan één stuk door', () => {
+    const s = new Stilstand();
+    houd(s, 0, 0, 300);
+    s.klaar({ x: 0, y: 0 }, 3, 300);
+    s.anderBeeld(900);
+    expect(s.stand).toBe('klaar');
+    s.anderBeeld(1300);
+    expect(s.stand).toBe('bewegen');
+    houd(s, 0, 350, 1300);
+    expect(s.magFoto(1300, false)).toBe(true);
+  });
   it('mislukte foto: gewoon opnieuw', () => {
     const s = new Stilstand();
     houd(s, 0, 0, 300);

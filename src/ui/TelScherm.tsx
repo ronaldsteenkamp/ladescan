@@ -46,6 +46,8 @@ export function TelSheet(props: {
    * Eerst de code van het doosje lezen. Krijgt steeds het camerabeeld, tot de uitslag `klaar` is. `bezet`: er is al een aantal
    * ingevuld, dus niet naar een ander doosje springen.
    */
+  /** de code van dit doosje is net al gelezen, bij het springen vanaf een ander doosje */
+  codeVooraf?: CodeUitslag;
   leesCode?: (video: HTMLVideoElement, bezet: () => boolean) => Promise<CodeUitslag | undefined>;
   onVolgende: (id: string) => void;
   onSluit: () => void;
@@ -66,7 +68,7 @@ export function TelSheet(props: {
   const [liveMelding, setLiveMelding] = useState<string>();
   /** het aantal is met de hand veranderd: een nieuwe live telling overschrijft het niet meer */
   const zelfAangepast = useRef(false);
-  const [code, setCode] = useState<CodeUitslag>();
+  const [code, setCode] = useState<CodeUitslag | undefined>(props.codeVooraf);
   const leesCode = useRef(props.leesCode);
   leesCode.current = props.leesCode;
   const liveGeteld = useRef(false);

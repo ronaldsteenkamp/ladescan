@@ -18,6 +18,8 @@ const PLEK_KWIJT = 0.6;
 /** opnieuw proberen als er niets gelezen is, of als er nog een doosje op twijfel staat */
 const OPNIEUW_MS = 1500;
 const OPNIEUW_KEER = 3;
+/** zo lang geldt een foto in elk geval, zodat de app nooit aan één stuk door foto's maakt */
+const MIN_GELDIG_MS = 1000;
 
 export type FilmStand = 'bewegen' | 'snel' | 'foto' | 'klaar' | 'niets';
 
@@ -37,6 +39,11 @@ export class Stilstand {
     if (!f || this.bezig) return;
     f.piek = Math.max(f.piek, snelheid);
     if (f.piek > PLEK_KWIJT || Math.hypot(plek.x - f.plek.x, plek.y - f.plek.y) > beeld * VERDER) this.foto = undefined;
+  }
+
+  /** Het beeld lijkt niet meer op dat van de laatste foto, al is er geen beweging gemeten: dit stuk is nog niet bekeken. */
+  anderBeeld(nu: number): void {
+    if (this.foto && !this.bezig && nu - this.foto.nu >= MIN_GELDIG_MS) this.foto = undefined;
   }
 
   /** Nu een foto maken? `twijfel`: er staat een doosje in beeld waarvan het elastiekje niet duidelijk is. */
