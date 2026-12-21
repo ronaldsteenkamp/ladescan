@@ -12,6 +12,9 @@ import { KopKaart, Pil } from './onderdelen';
 import { leesCodes } from './useFilm';
 import type { KastGegevens } from './useKast';
 
+/** zo vaak achter elkaar dezelfde code, voordat de app er iets mee doet */
+const ZEKER = 3;
+
 export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
   const { lade, kolom, gegevens } = props;
   const [open, setOpen] = useState<string>();
@@ -30,11 +33,16 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
   const scanner = useRef<Promise<Scanner> | undefined>(undefined);
   useEffect(() => () => void scanner.current?.then((s) => s.stop()), []);
 
+  /** laatste code die als enige in beeld was, en hoe vaak achter elkaar: van twee doosjes leest de scanner er soms maar één */
+  const zelfde = useRef({ raw: '', keer: 0 });
+
   async function leesCode(id: string, video: HTMLVideoElement, bezet: () => boolean): Promise<CodeUitslag | undefined> {
     const codes = leesCodes(await (await (scanner.current ??= Scanner.maak('auto'))).lees(video));
     // meer doosjes in beeld: dan is niet duidelijk welk doosje is opgepakt
+    const raw = codes.length === 1 ? codes[0].data.raw : '';
+    zelfde.current = { raw, keer: raw && raw === zelfde.current.raw ? zelfde.current.keer + 1 : 1 };
     if (codes.length > 1) return { klaar: false, tekst: 'Houd één doosje tegelijk voor de camera.' };
-    if (!codes.length) return undefined;
+    if (!codes.length || zelfde.current.keer < ZEKER) return undefined;
     const u = await scanBijTellen(
       codes[0].data,
       id,

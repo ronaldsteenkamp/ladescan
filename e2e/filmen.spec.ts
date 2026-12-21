@@ -163,7 +163,9 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
 
   await page.getByRole('button', { name: 'Film linkerkolom' }).click();
   await expect(teller(page, 'aangebroken')).toHaveText('1');
+  await expect(teller(page, 'vol')).toHaveText('1');
   await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('2');
   await filmNaar(page, 1640);
   await expect(teller(page, 'vol')).toHaveText('3');
   await expect(teller(page, 'aangebroken')).toHaveText('2');
@@ -198,16 +200,24 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   console.log('DIAGNOSE', await page.getByRole('dialog').innerText().catch(String));
   console.log(
     'DIAGNOSE',
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const v = document.querySelector('video')!;
-      return JSON.stringify([
-        v.videoWidth,
-        v.videoHeight,
-        v.readyState,
-        v.paused,
-        v.currentTime,
-        localStorage.getItem('ladescan.log')?.slice(-800),
-      ]);
+      const c = document.createElement('canvas');
+      c.width = 1280;
+      c.height = 960;
+      const x = c.getContext('2d')!;
+      x.drawImage(v, 0, 0);
+      const grijs = [100, 200, 400, 440, 550, 700, 900].map((y) => x.getImageData(300, y, 1, 1).data[0]);
+      const db = await new Promise<IDBDatabase>((ok) => {
+        const r = indexedDB.open('ladescan');
+        r.onsuccess = () => ok(r.result);
+      });
+      const dozen = await new Promise<{ serial?: string; status: string; expiry?: string }[]>((ok) => {
+        const r = db.transaction('dozen').objectStore('dozen').getAll();
+        r.onsuccess = () => ok(r.result as never);
+      });
+      db.close();
+      return JSON.stringify([v.readyState, grijs, dozen.map((q) => [q.serial, q.status, q.expiry].join(' '))]);
     }),
   );
   const venster = page.getByRole('dialog', { name: 'Fictivastatine 20 mg' });
