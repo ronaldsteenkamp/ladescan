@@ -66,6 +66,9 @@ export function lijn(van: number, naar: number, volleDuur: number): Verloop {
 
 export const klem = (x: number, min = 0, max = 1) => Math.max(min, Math.min(max, x));
 
+/** Van a naar b, voor deel t. */
+export const meng = (a: number, b: number, t: number) => a + (b - a) * t;
+
 /** Plek van de lade in de kast ten opzichte van de open lade, één keer gemeten vóór de beweging. */
 export interface Meting {
   dx: number;
@@ -78,20 +81,25 @@ export interface Meting {
 
 /**
  * Stand van de lade bij voortgang p (0 = in de kast, 1 = bovenaanzicht) en y px naar beneden gesleept.
- * Uittrekken en kantelen overlappen; geen van beide staat halverwege stil.
+ * `s` is het pad: 0 = openen (uittrekken en kantelen overlappen, geen van beide staat halverwege stil), 1 = sluiten (eerst
+ * helemaal plat, dan pas de kast in), ertussen een mengsel.
  */
-export function ladeTransform(p: number, y: number, m: Meting): string {
+export function ladeTransform(p: number, y: number, m: Meting, s = 0): string {
   const u = 1 - klem(p / LADE.uittrekkenTot);
   const trek = 1 - u * u;
-  const q = Math.max(0, (p - LADE.kantelenVanaf) / (1 - LADE.kantelenVanaf));
+  const vanaf = meng(LADE.kantelenVanaf, LADE.platBij, s);
+  const q = Math.max(0, (p - vanaf) / (1 - vanaf));
   // begint vlak en eindigt met een helling, zodat de uitloop van de veer (p > 1) zichtbaar blijft
   const k = q * q * (2 - q);
   const schaal = m.schaal * (1 + (LADE.schaalUittrekken - 1) * trek);
-  const hoek = LADE.hoekInKast + (LADE.hoekUitgetrokken - LADE.hoekInKast) * trek;
+  const hoek = LADE.hoekInKast + (LADE.hoekUitgetrokken - LADE.hoekInKast) * trek * (1 - s);
+  // plat = de bak verdwijnt achter het front; door het perspectief hangt hij er anders onder of boven.
+  // Nooit precies 0: dan tekent de browser ook het front niet meer.
+  const diepte = meng(1, Math.max(0.01, vloeiend(p, LADE.platBij, 0.95)), s);
   const n = (x: number) => +x.toFixed(4);
   return (
     `translate(${n(m.dx * (1 - k))}px, ${n((m.dy + LADE.zakken * trek) * (1 - k) + y)}px) ` +
-    `scale(${n(schaal + (1 - schaal) * k)}) rotateX(${n(hoek * (1 - k))}deg)`
+    `scale(${n(schaal + (1 - schaal) * k)}) rotateX(${n(hoek * (1 - k))}deg) scaleY(${n(diepte)})`
   );
 }
 

@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ChevronUp, LayoutPanelTop } from 'lucide-preact';
 import { I } from '../ds';
 import { haptiek, minderBeweging, naAnimaties, vang } from './beweging';
-import { klem, ladeTransform, lijn, metRek, sluitNaLoslaten, veer, vloeiend, type Meting, type Verloop } from './ladeFysica';
+import { klem, ladeTransform, lijn, meng, metRek, sluitNaLoslaten, veer, vloeiend, type Meting, type Verloop } from './ladeFysica';
 import { LADE } from './ladeWaarden';
 
 /** ms tussen twee keyframes; daartussen rekent de compositor zelf */
@@ -21,15 +21,17 @@ interface Stijl {
   transform?: string;
   opacity?: number;
 }
-/** Eén bewegend element met zijn stijl bij voortgang p (0 = in de kast, 1 = open) en y px omlaag gesleept */
+/** Eén bewegend element met zijn stijl bij voortgang p (0 = in de kast, 1 = open), y px omlaag gesleept, op pad s */
 interface Laag {
   el: HTMLElement;
-  stijl: (p: number, y: number) => Stijl;
+  stijl: (p: number, y: number, s: number) => Stijl;
 }
 interface Loop {
   doel: 0 | 1;
   p: Verloop;
   y: Verloop;
+  /** pad op tijdstip t: 0 = openen, 1 = sluiten (zie ladeTransform) */
+  s: (t: number) => number;
   anims: Animation[];
 }
 interface Veeg {
@@ -83,7 +85,7 @@ export function Lade3D(props: Lade3DProps) {
   const lagen = useRef<Laag[]>([]);
   const loop = useRef<Loop | undefined>(undefined);
   /** stand als er geen animatie loopt (in rust of onder de vinger) */
-  const stand = useRef({ p: 0, y: 0 });
+  const stand = useRef({ p: 0, y: 0, s: 0 });
   const volgende = useRef<string | undefined>(undefined);
 
   const kastFront = () => document.querySelector<HTMLElement>(`[data-lade="${CSS.escape(props.ladeId)}"]`);
@@ -131,8 +133,12 @@ export function Lade3D(props: Lade3DProps) {
       return { opacity: o, transform: `translateY(${((1 - o) * 10).toFixed(2)}px)` };
     };
     lagen.current = [
-      { el: o, stijl: (p, y) => ({ transform: ladeTransform(Math.max(0, p), y, m) }) },
-      { el: front.current!, stijl: (p) => ({ opacity: 1 - vloeiend(p, 0.28, 0.58) }) },
+      { el: o, stijl: (p, y, s) => ({ transform: ladeTransform(Math.max(0, p), y, m, s) }) },
+      // sluiten: het front staat er helemaal zodra de lade plat ligt
+      {
+        el: front.current!,
+        stijl: (p, _y, s) => ({ opacity: 1 - vloeiend(p, meng(0.28, LADE.platBij, s), meng(0.58, LADE.platBij + 0.25, s)) }),
+      },
       {
         el: schaduw.current!,
         stijl: (p) => ({ opacity: klem(p), transform: `translate3d(0, ${((1 - klem(p)) * -24).toFixed(2)}px, -1px)` }),
@@ -149,14 +155,14 @@ export function Lade3D(props: Lade3DProps) {
     const l = loop.current;
     if (!l) return { ...stand.current, vp: 0, vy: 0 };
     const t = Number(l.anims[0]?.currentTime ?? 0);
-    return { p: l.p.pos(t), y: l.y.pos(t), vp: l.p.snelheid(t), vy: l.y.snelheid(t) };
+    return { p: l.p.pos(t), y: l.y.pos(t), s: l.s(t), vp: l.p.snelheid(t), vy: l.y.snelheid(t) };
   }
 
   /** De lade stilzetten op (p, y): de stijl staat op de elementen, er loopt geen animatie. */
-  function zet(p: number, y: number): void {
-    stand.current = { p, y };
+  function zet(p: number, y: number, pad: number): void {
+    stand.current = { p, y, s: pad };
     for (const { el, stijl } of lagen.current) {
-      const s = stijl(p, y);
+      const s = stijl(p, y, pad);
       if (s.transform !== undefined) el.style.transform = s.transform;
       if (s.opacity !== undefined) el.style.opacity = String(s.opacity);
     }
@@ -167,7 +173,7 @@ export function Lade3D(props: Lade3DProps) {
 
   /** Open en in rust: dat is de gewone CSS, zonder animaties, inline stijlen of will-change. */
   function rustOpen(): void {
-    zet(1, 0);
+    zet(1, 0, 0);
     for (const { el } of lagen.current) el.style.transform = el.style.opacity = '';
     laag.current!.classList.remove('lade-beweegt');
     laag.current!.classList.add('lade-open');
@@ -193,6 +199,9 @@ export function Lade3D(props: Lade3DProps) {
       p = lijn(van.p, doel, LADE.crossfade);
       y = lijn(0, 0, 0);
     }
+    // helemaal open zijn beide paden gelijk; onderweg omgekeerd loopt het ene in het andere over
+    const pad = doel ? 0 : 1;
+    const s = (t: number) => (uitRust || van.p === 1 ? pad : meng(van.s, pad, vloeiend(t, 0, LADE.padWissel)));
     const duur = Math.max(p.duur, y.duur, 1);
     const n = Math.max(1, Math.ceil(duur / STAP));
     const oud = loop.current;
@@ -201,11 +210,14 @@ export function Lade3D(props: Lade3DProps) {
     if (m) kastFront()?.classList.add('lade-is-uit');
     const anims = lagen.current.map(({ el, stijl }) => {
       const beelden: Keyframe[] = [];
-      for (let i = 0; i < n; i++) beelden.push({ ...stijl(p.pos((i / n) * duur), y.pos((i / n) * duur)) });
-      beelden.push({ ...stijl(doel, 0) });
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * duur;
+        beelden.push({ ...stijl(p.pos(t), y.pos(t), s(t)) });
+      }
+      beelden.push({ ...stijl(doel, 0, pad) });
       return el.animate(beelden, { duration: duur, fill: 'both', easing: 'linear' });
     });
-    const deze: Loop = { doel, p, y, anims };
+    const deze: Loop = { doel, p, y, s, anims };
     loop.current = deze;
     oud?.anims.forEach((a) => a.cancel());
     const tellingen = doel && uitRust && m ? toonTellingen() : [];
@@ -325,10 +337,10 @@ export function Lade3D(props: Lade3DProps) {
       const dy = e.clientY - v.y0;
       if (Math.abs(dy) < LADE.sleepVanaf || Math.abs(dy) < Math.abs(e.clientX - v.x0) || !magSlepen(e.target, dy)) return;
       vang(e.currentTarget, e.pointerId);
-      const { p, y } = nu();
+      const { p, y, s } = nu();
       laag.current!.classList.add('lade-beweegt', 'lade-sleept');
       laag.current!.classList.remove('lade-open');
-      zet(p, y); // vastpakken waar de lade nu is
+      zet(p, y, s); // vastpakken waar de lade nu is
       volgende.current = undefined;
       v.actief = true;
       v.y0 = e.clientY;
@@ -339,7 +351,7 @@ export function Lade3D(props: Lade3DProps) {
     stand.current.y = metRek(v.begin + e.clientY - v.y0, m.hoogte * 0.8);
     teken.current ||= requestAnimationFrame(() => {
       teken.current = 0;
-      if (veeg.current?.actief) zet(stand.current.p, stand.current.y);
+      if (veeg.current?.actief) zet(stand.current.p, stand.current.y, stand.current.s);
     });
   }
   function los(e: PointerEvent) {
