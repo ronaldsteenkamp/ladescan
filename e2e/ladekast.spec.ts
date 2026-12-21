@@ -200,6 +200,81 @@ for (const beweging of ['no-preference', 'reduce'] as const) {
   });
 }
 
+/** Stand van de lade: verschuiving, schaal en kanteling als matrix */
+const matrix = () =>
+  new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.lade-obj')!).transform)
+    .toFloat64Array()
+    .reduce<number[]>((a, x) => [...a, x], []);
+
+test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens het terugschuiven', async ({ page }) => {
+  await maakKast(page);
+  await front(page, 'A-05').click();
+  // de tijd zelf zetten, zodat de test op elke machine op hetzelfde punt omkeert
+  const keerOm = (ms: number) =>
+    page.evaluate(
+      ([ms, bron]) => {
+        const matrix = new Function(`return (${bron})()`) as () => number[];
+        const obj = document.querySelector('.lade-obj')!;
+        for (const a of document.querySelector('.lade-laag')!.getAnimations({ subtree: true })) a.currentTime = ms as number;
+        const voor = matrix();
+        obj.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+        const na = matrix();
+        return Math.max(...voor.map((x, i) => Math.abs(x - na[i])));
+      },
+      [ms, matrix.toString()] as const,
+    );
+  // openen → omkeren → nog eens omkeren → toch open
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-beweegt/);
+  expect(await keerOm(110)).toBeLessThan(1);
+  expect(await keerOm(60)).toBeLessThan(1);
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-05$/);
+
+  // terug in de browser, omkeren: de lade is weer open en het adres klopt
+  await page.evaluate(() => history.back());
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-beweegt/);
+  await keerOm(60);
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-05$/);
+
+  // terugschuiven en meteen een andere lade aantikken: die gaat open zodra de eerste dicht is
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.lade-terug')!.click();
+    for (const a of document.querySelector('.lade-laag')!.getAnimations({ subtree: true })) a.currentTime = 260;
+    const r = document.querySelector('[data-lade$=":0:0"]')!.getBoundingClientRect();
+    const plek = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    document.querySelector('.lade-scrim')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...plek }));
+  });
+  await expect(lade(page, 'A-01')).toBeVisible();
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-01$/);
+  await expect(page.locator('.lade-is-uit')).toHaveCount(1);
+  await expect(front(page, 'A-05')).toBeVisible();
+});
+
+test('lade slepen: volgt de vinger 1:1, geeft mee voorbij de grens en veert terug', async ({ page }) => {
+  await maakKast(page);
+  await front(page, 'A-05').click();
+  const laag = page.locator('.lade-laag');
+  await expect(laag).toHaveClass(/lade-open/);
+  const b = (await page.locator('.lade-obj').boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  const zakt = () => page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.lade-obj')!).transform).f);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 10);
+  await page.mouse.move(x, y + 110, { steps: 5 });
+  await expect.poll(zakt).toBeCloseTo(100, 0);
+  // omhoog voorbij de grens: rubberband
+  await page.mouse.move(x, y - 90, { steps: 5 });
+  await expect.poll(zakt).toBeLessThan(-20);
+  expect(await zakt()).toBeGreaterThan(-90);
+  await page.mouse.up();
+  await expect(laag).toHaveClass(/lade-open/);
+  expect(await zakt()).toBe(0);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-05$/);
+});
+
 test('vakindeling bewerken en raster wijzigen: de indeling blijft bij de lade', async ({ page }) => {
   await maakKast(page);
   await front(page, 'A-04').click();

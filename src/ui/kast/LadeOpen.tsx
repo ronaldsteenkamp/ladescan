@@ -1,11 +1,12 @@
 /** Bovenaanzicht van een uitgeschoven lade (G3): de vakken in twee kolommen, legenda en scanknop. */
 import type { ComponentChildren } from 'preact';
+import { useMemo } from 'preact/hooks';
 import { ScanLine, Sparkles } from 'lucide-preact';
 import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
 import type { Lade, LadeVak } from '../../lib/types';
 import { minderBeweging } from './beweging';
-import { Lade3D, LadeKolommen } from './Lade3D';
+import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
 import { startLadeScan, type KastGegevens } from './useKast';
 
@@ -13,9 +14,10 @@ export function LadeOpen(props: {
   lade: Lade;
   stand?: LadeStand;
   gegevens: KastGegevens;
-  start: 'open' | 'direct' | 'dicht-start';
+  start: Lade3DProps['start'];
   sluiten: boolean;
-  onGesloten: () => void;
+  onGesloten: Lade3DProps['onGesloten'];
+  onHeropen: () => void;
 }) {
   const { lade, stand } = props;
   const heeftIndeling = lade.kolommen[0].vakken.length + lade.kolommen[1].vakken.length > 0;
@@ -59,12 +61,16 @@ export function LadeOpen(props: {
     }
   }
 
-  const kolommen: [ComponentChildren[], ComponentChildren[]] = heeftIndeling
-    ? [
-        (stand?.kolommen[0] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
-        (stand?.kolommen[1] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
-      ]
-    : [[0, 1, 2].map((i) => <VakTegel key={i} leeg />), [0, 1, 2].map((i) => <VakTegel key={i} leeg />)];
+  // alleen opnieuw opbouwen als de telling of indeling verandert, niet bij het openen en sluiten zelf
+  const vakken = useMemo(() => {
+    const kolommen: [ComponentChildren[], ComponentChildren[]] = heeftIndeling
+      ? [
+          (stand?.kolommen[0] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
+          (stand?.kolommen[1] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
+        ]
+      : [[0, 1, 2].map((i) => <VakTegel key={i} leeg />), [0, 1, 2].map((i) => <VakTegel key={i} leeg />)];
+    return <LadeKolommen kolommen={kolommen} leeg={!heeftIndeling} />;
+  }, [stand, heeftIndeling, lade.nummer]);
 
   const voorstellen = stand?.voorstellen ?? [];
   return (
@@ -76,6 +82,7 @@ export function LadeOpen(props: {
       start={props.start}
       sluiten={props.sluiten}
       onGesloten={props.onGesloten}
+      onHeropen={props.onHeropen}
       onIndeling={() => (location.hash = `#/kast/indeling/${encodeURIComponent(lade.nummer)}`)}
       voet={
         <>
@@ -108,7 +115,7 @@ export function LadeOpen(props: {
         </>
       }
     >
-      <LadeKolommen kolommen={kolommen} leeg={!heeftIndeling} />
+      {vakken}
     </Lade3D>
   );
 }

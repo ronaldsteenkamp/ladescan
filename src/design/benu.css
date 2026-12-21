@@ -24,7 +24,7 @@
   --benu-tht-chip: #fde7ea;
   --benu-tht-tekst: #a3122b;
   --benu-gat: #2b3127;
-  --benu-scrim: rgba(236, 241, 231, 0.88);
+  --benu-scrim: rgba(236, 241, 231, 0.96);
   --benu-camera-scrim: rgba(18, 24, 14, 0.55);
   /* lade binnenin */
   --lade-bodem: #c3ccba; /* bodem en verdelers */
@@ -154,7 +154,6 @@
     1
   );
   --spring-bouncy-duur: 1090ms; /* damping 12, stiffness 220 */
-  --duur-lade: 950ms;
   --stagger-kast: 15ms;
   --stagger-voorbeeld: 20ms;
   --stagger-blokje: 30ms;
