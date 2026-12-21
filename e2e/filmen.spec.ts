@@ -176,21 +176,40 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await toegankelijk(page, 'strips');
   await page.screenshot({ path: info.outputPath('strips.png') });
   // het andere doosje opgepakt: de app leest de code en springt ernaartoe
-  const opgepakt = (y: number) =>
-    page.evaluate(
-      async (svg) => {
+  const opgepakt = async (y: number) => {
+    const kolom = readFileSync('testbeelden/e2e/kolom.svg', 'utf8').replace(
+      'height="2600" viewBox="0 0 1280 2600"',
+      `y="260" height="340" viewBox="0 ${y} 1280 340"`,
+    );
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#6d6a63"/>${kolom}</svg>`;
+    await page.evaluate(
+      async (u) => {
         const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
-        await w.__zetCamerabeeld(`data:image/svg+xml;base64,${btoa(svg)}`);
+        await w.__zetCamerabeeld(u);
         delete w.__kijk;
       },
-      `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960">${readFileSync('testbeelden/e2e/kolom.svg', 'utf8').replace(
-        'height="2600" viewBox="0 0 1280 2600"',
-        `y="260" height="340" viewBox="0 ${y} 1280 340"`,
-      )}</svg>`,
+      `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
     );
+  };
   await page.getByRole('button', { name: 'Tellen starten' }).click();
   await expect(page.getByText('Houd één doosje tegelijk voor de camera.')).toBeVisible();
   await opgepakt(2020);
+  await page.waitForTimeout(4000);
+  console.log('DIAGNOSE', await page.getByRole('dialog').innerText().catch(String));
+  console.log(
+    'DIAGNOSE',
+    await page.evaluate(() => {
+      const v = document.querySelector('video')!;
+      return JSON.stringify([
+        v.videoWidth,
+        v.videoHeight,
+        v.readyState,
+        v.paused,
+        v.currentTime,
+        localStorage.getItem('ladescan.log')?.slice(-800),
+      ]);
+    }),
+  );
   const venster = page.getByRole('dialog', { name: 'Fictivastatine 20 mg' });
   await expect(venster.getByText('Juiste doosje. Vervalt 01-2031.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Live tellen' })).not.toBeChecked();
