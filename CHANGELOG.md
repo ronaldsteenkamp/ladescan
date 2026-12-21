@@ -7,6 +7,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [Nog niet uitgebracht]
 
+## [0.3.0] – 2026-12-21
+
+De app opent nu op de **ladekast** in BENU-huisstijl, met een lade die soepel open- en dichtschuift. Je telt lade voor lade, met één foto per vak die meteen op de achtergrond wordt geanalyseerd, en de vakindeling houdt stofnaam en sterkte uit elkaar. Nieuw zijn de vergelijking met de Pharmacom-voorraad, het Brocacef-assortiment, het gedeelde assortiment voor het team en live strips tellen. Voor GTIN's koppelen met foto's, het gedeelde assortiment en schotjes herkennen is een nieuwe Worker-versie nodig.
+
 ### Gewijzigd
 
 - **De lade schuift veel soepeler.** Openen en sluiten lopen op een veer en haperen niet meer als de app even druk is. Tik je tijdens het schuiven, dan keert de lade om; omlaag vegen volgt je vinger precies, en tijdens het terugschuiven kun je al een andere lade aantikken. Het echte ladefront beweegt mee, ook bij een kast met foto. Bijstellen kan in `src/ui/kast/ladeWaarden.ts`.
