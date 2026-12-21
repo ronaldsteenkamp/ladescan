@@ -35,6 +35,16 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
         await img.decode();
         w.__img = img;
       };
+      const bronVan = new WeakMap<object, HTMLCanvasElement>();
+      if (fotoUitBeeld) {
+        // De video van een canvas-stream blijft in headless WebKit soms op een oud beeld staan terwijl zijn tijd doorloopt
+        // (gemeten met cameraStand). Wat de app uit de video tekent, komt daar daarom rechtstreeks van de nepcamera.
+        const teken = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+        CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+          const bron = a[0] instanceof HTMLVideoElement && a[0].srcObject ? bronVan.get(a[0].srcObject) : undefined;
+          return teken.apply(this, bron ? [bron, ...a.slice(1)] : a);
+        } as never;
+      }
       const nepGetUserMedia = async () => {
         (window as unknown as { __gumAangeroepen: number }).__gumAangeroepen =
           ((window as unknown as { __gumAangeroepen?: number }).__gumAangeroepen ?? 0) + 1;
@@ -60,6 +70,7 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
         setInterval(teken, 66);
         const stream = c.captureStream(15);
         (window as unknown as { __nepStream: MediaStream }).__nepStream = stream;
+        bronVan.set(stream, c);
         return stream;
       };
       const nepApparaten = async () => [
