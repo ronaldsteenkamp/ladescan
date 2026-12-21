@@ -17,7 +17,13 @@ const ZEKER = 3;
 
 export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
   const { lade, kolom, gegevens } = props;
-  const [open, setOpen] = useState<string>();
+  const [open, zetOpen] = useState<string>();
+  /** doosje waar de app na het lezen van de code zelf naartoe is gesprongen */
+  const [gelezen, setGelezen] = useState<{ id: string; uitslag: CodeUitslag }>();
+  const setOpen = (id?: string, uitslag?: CodeUitslag) => {
+    setGelezen(id && uitslag ? { id, uitslag } : undefined);
+    zetOpen(id);
+  };
   const groepen = telGroepen(gegevens.dozenPerLade.get(lade.id) ?? [], kolom, gegevens.productVan);
   const dozen = groepen.flatMap((g) => g.dozen);
   const over = dozen.filter(nogTellen);
@@ -58,7 +64,9 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
     const ander = dozen.find((d) => d.id === u.doosId);
     if (ander && !nogTellen(ander)) return { klaar: false, tekst: 'Van dit doosje zijn de tabletten al geteld. Pak een ander doosje.' };
     if (bezet()) return { klaar: false, tekst: 'Dit is een ander doosje. Sla eerst het aantal op.' };
-    setOpen(u.doosId);
+    // de camera start opnieuw: niet nog eens om dezelfde code vragen
+    signaal('nieuw');
+    setOpen(u.doosId, { klaar: true, tekst: `${u.soort === 'gekoppeld' ? 'Code gelezen.' : 'Juiste doosje.'}${datum}` });
     return undefined;
   }
 
@@ -130,8 +138,9 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
           verpakking={doos.gtin ? gegevens.producten.get(doos.gtin)?.verpakking : undefined}
           volgende={over.find((d) => d.id !== doos.id)}
           liveUit
+          codeVooraf={gelezen?.id === doos.id ? gelezen.uitslag : undefined}
           leesCode={(video, bezet) => leesCode(doos.id, video, bezet)}
-          onVolgende={setOpen}
+          onVolgende={(id) => setOpen(id)}
           onSluit={() => setOpen(undefined)}
         />
       )}

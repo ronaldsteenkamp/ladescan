@@ -278,3 +278,44 @@ test('wazig videobeeld: de app leest uit de scherpe foto zodra de telefoon stil 
   expect(await fotos()).toBeLessThanOrEqual(n + 1);
   expect(verzoeken).toEqual([]);
 });
+
+test('trage telefoon: ook als de app het doorschuiven niet ziet, maakt hij een foto van het nieuwe stuk', async ({ page }) => {
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __kijk: unknown; __traag: boolean };
+    w.__kijk = { y: 0, naar: 0 };
+    // `__traag`: de app krijgt geen beeldverversing en geen leesresultaten; zo mist hij de hele beweging
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      const probeer = (t: number) => (w.__traag ? setTimeout(() => raf(probeer), 50) : cb(t));
+      return raf(probeer);
+    };
+    const post = Worker.prototype.postMessage as (...a: unknown[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+      const stuur = () => (w.__traag ? void setTimeout(stuur, 50) : post.apply(this, a));
+      stuur();
+    } as never;
+  });
+  await nepWorker(page);
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await page.getByRole('button', { name: /^Lade A-01,/ }).click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Film linkerkolom' }).click();
+  const gelukt = page.getByText('Gelukt. Schuif door naar het volgende stuk.');
+  await expect(gelukt).toBeVisible();
+  for (const y of [800, 1640]) {
+    await page.evaluate((y) => {
+      const w = window as unknown as { __kijk: unknown; __traag: boolean; __fotos?: number };
+      w.__traag = true;
+      setTimeout(() => (w.__kijk = { y, naar: y }), 300);
+      setTimeout(() => (w.__traag = false), 1500);
+    }, y);
+    await page.waitForTimeout(1500);
+    // de app moet het nieuwe stuk uit zichzelf opnieuw bekijken
+    await expect(page.locator('.film')).toHaveAttribute('data-stand', /bewegen|foto|snel/, { timeout: 3000 });
+    await expect(gelukt).toBeVisible();
+  }
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+});

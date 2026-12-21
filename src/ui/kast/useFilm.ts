@@ -1,7 +1,7 @@
 /** Beeldverwerking tijdens het filmen: beweging volgen, codes, doosjes en elastiekjes. Alles op het toestel. */
 import type { RefObject } from 'preact';
 import { useRef } from 'preact/hooks';
-import { naarGrijs, schatVerschuiving, type GrijsBeeld } from '../../herkenning/beweging';
+import { anderStuk, naarGrijs, schatVerschuiving, type GrijsBeeld } from '../../herkenning/beweging';
 import { zoekDoosjes } from '../../herkenning/doosjes';
 import { CODE_PX, FIJNER, gemiddeld, zoekElastiek } from '../../herkenning/elastiek';
 import { Stilstand, type FilmStand } from '../../herkenning/stilstand';
@@ -15,6 +15,9 @@ import type { LeesBeeld } from '../../scan/useCamera';
 /** breedte van het kleine beeld voor beweging en randen */
 const KLEIN = 160;
 const BEWEGING_MS = 33;
+/** zo vaak vergelijkt de app het beeld met dat van de laatste foto; twee keer anders is echt anders */
+const VERGELIJK_MS = 300;
+const VERGELIJK_KEER = 2;
 /** alleen het middelste deel van het beeld hoort bij de kolom */
 export const KOLOM_LINKS = 0.1;
 export const KOLOM_RECHTS = 0.9;
@@ -53,6 +56,8 @@ export function useFilm(
     snelheid: number;
     beurt: number;
     stil: Stilstand;
+    /** videobeeld bij de laatste foto */
+    ref?: { beeld: GrijsBeeld; nu: number; anders: number };
     /** het vastgehouden beeld is een scherpe foto */
     foto: boolean;
     /** van pixels in het vastgehouden beeld naar pixels in de video */
@@ -92,6 +97,12 @@ export function useFilm(
       const nuSnel = Math.hypot(m.dx, m.dy) / h / Math.max(0.016, (nu - s.vorigNu) / 1000);
       s.snelheid = s.snelheid * 0.8 + nuSnel * 0.2;
       s.stil.meet(s.snelheid, volger.offset, v.videoHeight, nu);
+      const r = s.ref;
+      if (r && nu - r.nu > VERGELIJK_MS) {
+        r.nu = nu;
+        r.anders = r.beeld.h === g.h && !anderStuk(r.beeld, g) ? 0 : r.anders + 1;
+        if (r.anders >= VERGELIJK_KEER) s.stil.anderBeeld(nu);
+      }
     }
     s.vorig = g;
     s.vorigNu = nu;
@@ -122,6 +133,8 @@ export function useFilm(
 
   async function legFotoVast(v: HTMLVideoElement, vorig: GrijsBeeld): Promise<LeesBeeld | undefined> {
     const offset = { ...volger.offset };
+    // een videobeeld, niet de foto: die heeft op sommige toestellen een andere uitsnede
+    s.ref = { beeld: vorig, nu: performance.now(), anders: 0 };
     s.stil.begin();
     try {
       await maakScherpBeeld(v, s.moment);
