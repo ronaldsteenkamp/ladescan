@@ -8,6 +8,7 @@
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
+import type { FilmStand } from '../../herkenning/stilstand';
 import { extraDoos, KolomVolger, type LiveDoos } from '../../herkenning/volger';
 import { nieuweTelling, tellingen } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
@@ -106,7 +107,7 @@ function FilmCamera(props: {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const plekken = useRef<TikPlek[]>([]);
-  const [teSnel, setTeSnel] = useState(false);
+  const [stand, setStand] = useState<FilmStand>('bewegen');
   const [zaklamp, setZaklamp] = useState(false);
   /** optillen: net gelezen (groen), of een doosje dat hier niet hoort */
   const [gelukt, setGelukt] = useState<LiveGroep>();
@@ -117,6 +118,8 @@ function FilmCamera(props: {
   useEffect(() => setVreemd(undefined), [props.doel?.sleutel]);
 
   const film = useFilm(videoRef, volger, {
+    fotos: fase === 'filmen',
+    opFoto: (gelezen) => haptiek(gelezen ? 'licht' : 'waarschuwing'),
     magMee: (c) => !inAndereKolom(lade, kolom, c.data.gtin, props.productVan),
     opNieuw: (nieuw) => {
       const s = nieuw.map((d) => verval(d.data?.expiry));
@@ -175,14 +178,15 @@ function FilmCamera(props: {
     opLeesStart: film.legVast,
     opDetecties: (dets) => {
       if (fase === 'filmen') film.verwerk(dets);
-      else optillen(leesCodes(dets));
-      setTeSnel(film.teSnel());
+      // een foto die nog onderweg was toen het optillen begon, is van de hele kolom
+      else if (!film.isFoto()) optillen(leesCodes(dets));
       props.onWijzig();
     },
     opFrame: () => {
       const nu = performance.now();
       if (!videoRef.current || !canvasRef.current) return;
       if (fase === 'filmen') film.volgBeweging(nu);
+      setStand(film.stand());
       plekken.current = tekenFilm(canvasRef.current, videoRef.current, {
         dozen: fase === 'filmen' ? volger.zichtbaar() : [],
         offset: volger.offset,
@@ -211,7 +215,7 @@ function FilmCamera(props: {
   const aangebroken = telt.filter((d) => d.status === 'aangebroken').length;
   const twijfel = telt.filter((d) => d.status === 'twijfel').length;
   return (
-    <div class={`film film-${fase}`} data-snel={teSnel || undefined}>
+    <div class={`film film-${fase}`} data-stand={stand}>
       <div class="film-beeld" onClick={tik}>
         <video ref={videoRef} class="camera" playsInline muted aria-label="Camerabeeld" />
         <canvas ref={canvasRef} class="overlay" aria-hidden="true" />
@@ -248,12 +252,8 @@ function FilmCamera(props: {
 
       {fase === 'filmen' ? (
         <section class="film-onder">
-          <p class={`film-tip ${teSnel ? 'film-tip-snel' : ''}`} role="status">
-            {teSnel
-              ? 'Iets langzamer, dan mist de app niets.'
-              : twijfel
-                ? 'Kantel de doosjes met een vraagteken, of tik erop.'
-                : 'Beweeg langzaam over de kolom en zorg dat de elastiekjes in beeld zijn.'}
+          <p class={`film-tip ${stand === 'snel' ? 'film-tip-snel' : ''}`} role="status">
+            {filmTip(stand, twijfel)}
           </p>
           <div class="film-tellers">
             <Teller n={telt.length - aangebroken - twijfel} tekst="vol" soort="vol" />
@@ -312,6 +312,15 @@ function FilmCamera(props: {
       )}
     </div>
   );
+}
+
+function filmTip(stand: FilmStand, twijfel: number): string {
+  if (stand === 'foto') return 'Blijf stil: de app maakt een scherpe foto.';
+  if (stand === 'snel') return 'Iets langzamer, en houd daarna even stil.';
+  if (stand === 'niets') return 'Geen code gelezen. Ga iets dichterbij en houd weer stil.';
+  if (stand === 'klaar')
+    return twijfel ? 'Kantel de doosjes met een vraagteken, of tik erop.' : 'Gelukt. Schuif door naar het volgende stuk.';
+  return 'Houd de telefoon stil boven een stuk van de kolom, met codes en elastiekjes in beeld.';
 }
 
 function Teller(props: { n: number; tekst: string; soort: string }) {

@@ -44,6 +44,9 @@ async function maakNative(): Promise<NativeDetector | undefined> {
   }
 }
 
+/** onder zoveel pixels vergroot `leesGrondig` het beeld */
+const KLEIN_BEELD = 4_000_000;
+
 export class Scanner {
   private worker?: Worker;
   /** wordt vervuld zodra de huidige worker zijn WASM heeft geladen */
@@ -163,6 +166,26 @@ export class Scanner {
     }
     const img = this.grijpBeeld(bron);
     return img ? this.leesZxing(img) : [];
+  }
+
+  /**
+   * Alles uit één scherp beeld halen: zxing én (als die er is) de lezer van het toestel. Een klein beeld gaat twee keer zo groot
+   * naar zxing: gemeten leest die dan codes van 36 pixels, en licht bewogen codes, die hij anders mist.
+   */
+  async leesGrondig(bron: HTMLCanvasElement): Promise<Detectie[]> {
+    const k = bron.width * bron.height < KLEIN_BEELD ? 2 : 1;
+    this.canvas.width = bron.width * k;
+    this.canvas.height = bron.height * k;
+    this.ctx.imageSmoothingQuality = 'high';
+    this.ctx.drawImage(bron, 0, 0, this.canvas.width, this.canvas.height);
+    const zxing = await this.leesZxing(this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height));
+    const uit = zxing.map((d) => ({ ...d, hoeken: d.hoeken.map((p) => ({ x: p.x / k, y: p.y / k })) }));
+    if (this.native) {
+      const eigen = await this.native.detect(bron).catch(() => []);
+      for (const r of eigen)
+        if (!uit.some((d) => d.text === r.rawValue)) uit.push({ text: r.rawValue, format: r.format, hoeken: r.cornerPoints });
+    }
+    return uit;
   }
 
   /** Leest codes uit een stilstaand beeld (foto, bestand). */

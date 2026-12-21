@@ -107,7 +107,8 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 ### Kolom live filmen
 
 1. Tik op een lade en kies **Snelle telling** (volle en aangebroken doosjes) of **Volledige telling** (ook de tabletten in de aangebroken doosjes). De app onthoudt je keuze. Tik dan op **Linkerkolom** of **Rechterkolom**.
-2. Beweeg de telefoon langzaam over de kolom, met de codes en de elastiekjes in beeld. Een groen vinkje betekent: herkend en geteld.
+2. Houd de telefoon **stil** boven een stuk van de kolom, met de codes en de elastiekjes in beeld. De app maakt dan zelf een scherpe foto. Zie je **Gelukt**, schuif dan door naar het volgende stuk en houd weer stil. Je hoeft nergens op te tikken. Een groen vinkje betekent: herkend en geteld.
+   - **Geen code gelezen**: ga iets dichterbij, of zet de zaklamp aan.
    - **?** (oranje): de app twijfelt over het elastiekje. Kantel het doosje, of tik erop om *vol* of *aangebroken* te kiezen.
    - **+** (oranje): mogelijk een doosje zonder leesbare code. Het telt pas mee als je erop tikt.
    - Een zwart, grijs of wit elastiekje herkent de app niet: tik het doosje zelf aan.

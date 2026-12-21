@@ -224,3 +224,57 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await expect(page.getByRole('radio', { name: /Volledige telling/ })).toBeChecked();
   expect(verzoeken).toEqual([]);
 });
+
+test('wazig videobeeld: de app leest uit de scherpe foto zodra de telefoon stil is', async ({ page }) => {
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __kijk: { y: number; naar: number }; __img: HTMLImageElement; ImageCapture: unknown; __fotos: number };
+    w.__kijk = { y: 0, naar: 0 };
+    w.__fotos = 0;
+    // de video is te grof voor de codes: eerst heel klein tekenen en dan weer groot
+    const klein = document.createElement('canvas');
+    klein.width = 200;
+    klein.height = 150;
+    const teken = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      if (a[0] !== w.__img || this.canvas.dataset.foto) return teken.apply(this, a);
+      const k = klein.getContext('2d')!;
+      teken.call(k, w.__img, 0, w.__kijk.y, 1280, 960, 0, 0, 200, 150);
+      teken.call(this, klein, 0, 0, 1280, 960);
+    } as never;
+    // de losse foto is twee keer zo groot als de video
+    w.ImageCapture = class {
+      takePhoto(): Promise<Blob> {
+        w.__fotos++;
+        const c = document.createElement('canvas');
+        c.dataset.foto = '1';
+        c.width = 2560;
+        c.height = 1920;
+        c.getContext('2d')!.drawImage(w.__img, 0, w.__kijk.y, 1280, 960, 0, 0, 2560, 1920);
+        return new Promise((ok) => c.toBlob((b) => ok(b!), 'image/png'));
+      }
+    };
+  });
+  const verzoeken = await nepWorker(page);
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await page.getByRole('button', { name: /^Lade A-01,/ }).click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Film linkerkolom' }).click();
+  await expect(teller(page, 'vol')).toHaveText('1');
+  await expect(teller(page, 'aangebroken')).toHaveText('1');
+  await expect(page.getByText('Gelukt. Schuif door naar het volgende stuk.')).toBeVisible();
+  await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('2');
+  await filmNaar(page, 1640);
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await expect(teller(page, 'twijfel')).toHaveText('0');
+  const fotos = () => page.evaluate(() => (window as unknown as { __fotos: number }).__fotos);
+  const n = await fotos();
+  expect(n).toBeGreaterThanOrEqual(3);
+  // stil op dezelfde plek, en alles is duidelijk: geen nieuwe foto's
+  await page.waitForTimeout(2500);
+  expect(await fotos()).toBeLessThanOrEqual(n + 1);
+  expect(verzoeken).toEqual([]);
+});

@@ -19,6 +19,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **Kolom filmen leest uit scherpe foto's.** Houd de telefoon even stil: de app maakt vanzelf een foto in hoge resolutie, leest daar de codes en elastiekjes uit en zegt wanneer je kunt doorschuiven. In bewegend beeld waren codes vaak te wazig. Kan de browser geen losse foto maken, dan neemt de app het scherpste videobeeld en vergroot dat. De foto's blijven op het toestel en worden niet bewaard.
 - Kolom filmen: het elastiekje van een doosje telt niet meer ongemerkt mee voor het doosje erboven of ernaast: is niet duidelijk om welk doosje het zit, dan vraagt de app om te kantelen of te tikken, en een doosje dat pas half in beeld is, heet niet meer te vroeg *vol*.
 - Lang vasthouden selecteert geen tekst meer. In invoervelden en het logboek kan dat nog wel.
 - Vak-detail en nakijken tonen de datum als *Vroegste gescande datum: 03-2027*: hij geldt voor de gescande doosjes.

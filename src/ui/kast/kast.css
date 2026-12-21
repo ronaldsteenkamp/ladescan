@@ -1578,8 +1578,17 @@
   pointer-events: none;
   transition: border-color 200ms;
 }
-.film[data-snel] .film-kolom {
+.film[data-stand='snel'] .film-kolom,
+.film[data-stand='niets'] .film-kolom {
   border-color: var(--benu-aangebroken);
+}
+.film[data-stand='foto'] .film-kolom {
+  border-color: #fff;
+  border-width: 0 4px;
+}
+.film[data-stand='klaar'] .film-kolom {
+  border-color: var(--benu-groen);
+  border-width: 0 4px;
 }
 .film-onder {
   position: relative;
