@@ -115,6 +115,19 @@ describe('elastiekje', () => {
     const [beeld, code] = band(12, 3, [196, 140, 80]);
     expect(zoekElastiek(beeld, code, geen)).toBeGreaterThan(SCORE_AANGEBROKEN);
   });
+  it.each([-9, -4, 5, 9])('een staande band vlak langs of over de code (%i px ernaast) telt ook zonder bekende buren', (naast) => {
+    // de code staat vlak onder de bovenrand: boven de code is geen band te zien, eronder wel
+    const b = 112,
+      h = 72;
+    const rgba = new Uint8ClampedArray(b * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < b; x++) {
+        const inCode = Math.abs(x - 56) < 8 && Math.abs(y - 12) < 8 && (x * 7 + y * 13) % 3;
+        const opBand = Math.abs(x - 56 - naast) < 2;
+        rgba.set([...(opBand ? [30, 90, 190] : inCode ? [20, 20, 20] : [236, 234, 226]), 255], (y * b + x) * 4);
+      }
+    expect(zoekElastiek({ b, h, rgba }, { x: 56, y: 12 }, geen)).toBeGreaterThan(SCORE_AANGEBROKEN);
+  });
   it('grijze of zwarte streep is een kier tussen doosjes, geen elastiekje', () => {
     expect(zoekElastiek(...band(12, 5, [109, 106, 99]))).toBeLessThan(SCORE_VOL);
     expect(zoekElastiek(...band(12, 3, [15, 15, 15]))).toBeLessThan(SCORE_VOL);

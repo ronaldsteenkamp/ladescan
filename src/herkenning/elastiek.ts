@@ -63,7 +63,9 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
    * Een elastiekje kan overal zitten, ook schuin over een hoek. Komt de streep niet langs de code, dan kan hij ook om het
    * doosje ernaast zitten; dat is pas uitgesloten als de uitsnede aan die kant bij een bekende buur ophoudt.
    */
-  const hoogstens = (van: number, tot: number) => {
+  const hoogstens = (van: number, tot: number, naast: number) => {
+    // de band loopt over of vlak langs de code, en is daar alleen onderbroken omdat de code zelf wordt overgeslagen
+    if (naast < vrij + 1 && van <= codeL + vrij + 3 && tot >= codeL - vrij - 3) return 1;
     const voor = tot + CODE_PX / 2 < codeL,
       na = van - CODE_PX / 2 > codeL;
     const zeker = voor ? (staand ? grens.boven : grens.links) : na ? (staand ? grens.onder : grens.rechts) : true;
@@ -80,7 +82,7 @@ function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number 
         eind = 0;
       const som = [0, 0, 0];
       const klaar = () => {
-        if (lengte > CODE_PX) beste = Math.max(beste, Math.min(score(lengte, som), hoogstens(begin, eind)));
+        if (lengte > CODE_PX) beste = Math.max(beste, Math.min(score(lengte, som), hoogstens(begin, eind, Math.abs(d0 - codeD))));
         lengte = gat = 0;
         som[0] = som[1] = som[2] = 0;
         d = d0;
