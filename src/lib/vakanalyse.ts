@@ -2,6 +2,7 @@
  * Regels voor het verwerken van een vakfoto-analyse (zuivere functies, los te testen).
  */
 import type { DoosZonderCodeT } from './aiSchema';
+import { middelSleutel, splitsProductnaam, sterkteBotst, sterkteSleutel, sterkteUit } from './middelnaam';
 import type { ProductInfo } from './products';
 import type { Doos, DoosStatus } from './types';
 
@@ -69,8 +70,10 @@ export function matchProduct(
 ): ProductInfo | undefined {
   const aantal = getallen(g.verpakking)[0];
   const rvg = normRvgCijfers(g.rvg);
+  const gelezenSterkte = g.sterkte?.trim() || sterkteUit(g.naam ?? '');
   if (rvg) {
-    let k = producten.filter((p) => normRvgCijfers(p.rvg) === rvg);
+    // één verkeerd gelezen cijfer in het RVG-nummer is vaak precies de volgende sterkte: die moet dus ook kloppen
+    let k = producten.filter((p) => normRvgCijfers(p.rvg) === rvg && !sterkteBotst(gelezenSterkte, sterkteUit(p.naam)));
     if (k.length > 1 && aantal) {
       const metAantal = k.filter((p) => p.verpakking === aantal);
       if (metAantal.length) k = metAantal;
@@ -80,25 +83,68 @@ export function matchProduct(
   }
   const w = woorden(g.naam ?? '');
   if (w.length === 0) return undefined;
-  const sterkte = getallen(g.sterkte)[0];
+  const sterkte = getallen(gelezenSterkte)[0];
   let k = producten.filter((p) => {
     const pw = new Set(woorden(p.naam));
     if (!w.every((x) => pw.has(x))) return false;
-    if (sterkte !== undefined && !getallen(p.naam).includes(sterkte)) return false;
-    return true;
+    const ps = sterkteUit(p.naam);
+    // sterkte niet gelezen: niet gokken welke het is
+    if (ps) return !!gelezenSterkte && !sterkteBotst(gelezenSterkte, ps);
+    return sterkte === undefined || getallen(p.naam).includes(sterkte);
   });
   if (k.length > 1 && aantal) k = k.filter((p) => p.verpakking === aantal);
   return uniek(k);
 }
 
-/** Sleutel waarmee zonder-code-doosjes per product worden geteld. */
-export function zonderCodeSleutel(d: { gtin?: string; gelezen?: { naam?: string; rvg?: string } }, zi?: string): string {
-  if (zi) return `zi:${zi}`;
-  if (d.gtin) return `gtin:${d.gtin}`;
+/**
+ * Sleutel om te zien of twee waarnemingen hetzelfde product zijn: stofnaam/merknaam + sterkte + fabrikant.
+ * Gelijk voor doosjes met en zonder code, zodat een doosje dat op twee manieren is gezien niet dubbel telt.
+ */
+export function productSleutel(
+  d: { gtin?: string; gelezen?: { naam?: string; sterkte?: string; rvg?: string } },
+  productNaam?: string,
+): string {
+  const naam = productNaam ?? d.gelezen?.naam;
+  if (naam && woorden(naam).length) {
+    const delen = splitsProductnaam(naam);
+    if (!delen.sterkte && d.gelezen?.sterkte) delen.sterkte = d.gelezen.sterkte;
+    // sterkte onleesbaar: het RVG-nummer zegt dan meer dan de naam alleen
+    if (sterkteSleutel(delen.sterkte)) return `middel:${middelSleutel(delen)}`;
+  }
   const rvg = normRvgCijfers(d.gelezen?.rvg);
   if (rvg) return `rvg:${rvg}`;
-  const w = woorden(d.gelezen?.naam ?? '');
-  return w.length ? `naam:${w.slice(0, 2).join(' ')}` : 'onbekend';
+  if (d.gtin) return `gtin:${d.gtin}`;
+  return naam && woorden(naam).length ? `middel:${middelSleutel(splitsProductnaam(naam))}` : ONBEKEND;
+}
+
+/** Sleutel van een doosje waarvan niets te lezen is. */
+export const ONBEKEND = 'onbekend';
+
+function overlap(a: number[], b: number[]): number {
+  const w = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]);
+  const h = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+  if (w <= 0 || h <= 0) return 0;
+  return (w * h) / (a[2] * a[3] + b[2] * b[3] - w * h);
+}
+
+/**
+ * Haalt vondsten weg die in deze foto al geteld zijn: twee keer hetzelfde kader, of een kader om een doosje
+ * waarvan de code al een nummer heeft. Elk nummer streept hoogstens één kader weg.
+ */
+export function zonderDubbele(vondsten: ZonderCodeVondst[], nummers: { x: number; y: number; sleutel: string }[]): ZonderCodeVondst[] {
+  const over: ZonderCodeVondst[] = [];
+  for (const v of [...vondsten].sort((a, b) => b.item.zekerheid - a.item.zekerheid))
+    if (!over.some((o) => o.sleutel === v.sleutel && overlap(o.item.box, v.item.box) > 0.7)) over.push(v);
+  for (const n of nummers) {
+    const i = over.findIndex(({ sleutel, item: { box } }) => {
+      if (sleutel !== n.sleutel && sleutel !== ONBEKEND) return false;
+      // ruim binnen het kader: een code vlak bij de rand hoort eerder bij het doosje ernaast
+      const [x, y, b, h] = box;
+      return n.x >= x + b * 0.1 && n.x <= x + b * 0.9 && n.y >= y + h * 0.1 && n.y <= y + h * 0.9;
+    });
+    if (i >= 0) over.splice(i, 1);
+  }
+  return vondsten.filter((v) => over.includes(v));
 }
 
 export interface ZonderCodeVondst {
@@ -108,10 +154,16 @@ export interface ZonderCodeVondst {
 }
 
 /**
- * Ontdubbelen: per vak en product geldt het hoogste aantal dat in één foto is gezien.
+ * Ontdubbelen: per lade en product geldt het hoogste aantal dat in één foto is gezien, met en zonder code samen.
+ * `bestaand`: alles wat in de lade al is geteld. `genummerd`: per product de doosjes met een nummer op deze foto.
  * Geeft de vondsten die als nieuw doosje moeten worden toegevoegd.
  */
-export function nieuweZonderCode(bestaand: Doos[], vondsten: ZonderCodeVondst[], sleutelVan: (d: Doos) => string): ZonderCodeVondst[] {
+export function nieuweZonderCode(
+  bestaand: Doos[],
+  vondsten: ZonderCodeVondst[],
+  sleutelVan: (d: Doos) => string,
+  genummerd: Map<string, number> = new Map(),
+): ZonderCodeVondst[] {
   const telBestaand = new Map<string, number>();
   for (const d of bestaand) {
     const k = sleutelVan(d);
@@ -121,7 +173,8 @@ export function nieuweZonderCode(bestaand: Doos[], vondsten: ZonderCodeVondst[],
   for (const v of vondsten) perSleutel.set(v.sleutel, [...(perSleutel.get(v.sleutel) ?? []), v]);
   const toevoegen: ZonderCodeVondst[] = [];
   for (const [k, lijst] of perSleutel) {
-    const al = telBestaand.get(k) ?? 0;
+    // van de getelde doosjes staan er zoveel al met een nummer op deze foto; alleen de rest kan een vondst verklaren
+    const al = Math.max(0, (telBestaand.get(k) ?? 0) - (genummerd.get(k) ?? 0));
     if (lijst.length > al) toevoegen.push(...[...lijst].sort((a, b) => b.item.zekerheid - a.item.zekerheid).slice(0, lijst.length - al));
   }
   return toevoegen;
@@ -143,6 +196,7 @@ export function kiesTeVervangen(open: Doos[], product: ProductInfo, puntPct?: { 
   const zelfde = open.filter((d) => {
     if (d.soort !== 'zonder_code') return false;
     if (d.gtin) return d.gtin === product.gtin;
+    if (sterkteBotst(d.gelezen?.sterkte || sterkteUit(d.gelezen?.naam ?? ''), sterkteUit(product.naam))) return false;
     if (rvg && normRvgCijfers(d.gelezen?.rvg) === rvg) return true;
     const w = woorden(d.gelezen?.naam ?? '');
     return w.length > 0 && w.every((x) => pw.has(x));

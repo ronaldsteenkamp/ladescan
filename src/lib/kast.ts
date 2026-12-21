@@ -6,9 +6,9 @@
 import { dataChanged, getDb, uid } from './db';
 import { vervalStatus } from './expiry';
 import { leesVakNaam } from './lade';
-import { middelSleutel, splitsProductnaam, type MiddelDelen } from './middelnaam';
+import { middelSleutel, splitsProductnaam, sterkteBotst, sterkteWaarde, type MiddelDelen } from './middelnaam';
 import type { TermijnEenheid } from './settings';
-import type { Doos, Kast, Kolom, Lade, LadeVak, Vak } from './types';
+import type { Doos, DoosPlek, Kast, Kolom, Lade, LadeVak, Vak } from './types';
 
 export const MAX_RIJEN = 12;
 export const MAX_KOLOMMEN = 8;
@@ -188,8 +188,13 @@ export function delenVan(d: Doos, p?: DoosProduct): MiddelDelen {
   return { middel: p?.naam ?? 'Onbekend doosje', sterkte: '', merk: '' };
 }
 
-/** Het vak in de indeling waar dit doosje hoort: GTIN, dan ZI, dan HPK, dan middel + sterkte + merk. */
-export function vindVak(vakken: LadeVak[], d: Doos, p?: DoosProduct): LadeVak | undefined {
+/**
+ * Het vak in de indeling waar dit doosje hoort: GTIN, dan ZI, dan HPK, dan middel + sterkte + merk.
+ * Een vak heeft één sterkte. Een vak dat eerder meerdere sterktes heeft geleerd, trekt die niet meer aan.
+ */
+export function vindVak(alle: LadeVak[], d: Doos, p?: DoosProduct): LadeVak | undefined {
+  const delen = delenVan(d, p);
+  const vakken = alle.filter((v) => (v.sterkte.trim() ? !sterkteBotst(v.sterkte, delen.sterkte) : !delen.sterkte || v.gtins.length <= 1));
   if (d.gtin) {
     const v = vakken.find((x) => x.gtins.includes(d.gtin!));
     if (v) return v;
@@ -202,7 +207,7 @@ export function vindVak(vakken: LadeVak[], d: Doos, p?: DoosProduct): LadeVak | 
     const v = vakken.find((x) => x.hpk === p.hpk);
     if (v) return v;
   }
-  const s = middelSleutel(delenVan(d, p));
+  const s = middelSleutel(delen);
   return vakken.find((x) => middelSleutel(x) === s);
 }
 
@@ -300,9 +305,26 @@ export function ladeStand(
   };
 }
 
-/** Indeling voorstellen uit de doosjes van een eerste scan: alfabetisch, zelfde middel + sterkte bij elkaar, over 2 kolommen. */
+/** Plek van een groep doosjes: het vak tussen de schotjes waar de meeste liggen; eerdere foto's gaan voor. */
+function plekVanGroep(dozen: Doos[]): DoosPlek | undefined {
+  const tel = new Map<string, { plek: DoosPlek; n: number }>();
+  for (const { plek } of dozen) {
+    if (!plek) continue;
+    const k = `${plek.foto}:${plek.schotvak}`;
+    const t = tel.get(k) ?? { plek, n: 0 };
+    t.n++;
+    tel.set(k, t);
+  }
+  return [...tel.values()].sort((a, b) => b.n - a.n || a.plek.foto - b.plek.foto || a.plek.schotvak - b.plek.schotvak)[0]?.plek;
+}
+
+/**
+ * Indeling voorstellen uit de doosjes van een eerste scan: één vak per stofnaam/merknaam + sterkte + fabrikant.
+ * Zijn op de foto's schotjes gezien, dan volgt de indeling de echte vakken; anders alfabetisch over 2 kolommen.
+ */
 export function voorstelIndeling(dozen: Doos[], productVan: (d: Doos) => DoosProduct | undefined): [Kolom, Kolom] {
   const groepen = new Map<string, LadeVak>();
+  const perGroep = new Map<string, Doos[]>();
   for (const d of dozen) {
     const p = productVan(d);
     const delen = delenVan(d, p);
@@ -310,20 +332,32 @@ export function voorstelIndeling(dozen: Doos[], productVan: (d: Doos) => DoosPro
     const v = groepen.get(k) ?? { id: uid(), volgorde: 0, ...delen, gtins: [], zi: p?.zi, hpk: p?.hpk };
     if (d.gtin && !v.gtins.includes(d.gtin)) v.gtins.push(d.gtin);
     groepen.set(k, v);
+    perGroep.set(k, [...(perGroep.get(k) ?? []), d]);
   }
-  const lijst = [...groepen.values()].sort(
-    (a, b) =>
-      a.middel.localeCompare(b.middel, 'nl') || sterkteGetal(a.sterkte) - sterkteGetal(b.sterkte) || a.merk.localeCompare(b.merk, 'nl'),
-  );
+  const opNaam = (a: LadeVak, b: LadeVak) =>
+    a.middel.localeCompare(b.middel, 'nl') || sterkteWaarde(a.sterkte) - sterkteWaarde(b.sterkte) || a.merk.localeCompare(b.merk, 'nl');
+  const lijst = [...groepen.values()].sort(opNaam);
+
+  const plekken = new Map([...groepen].map(([k, v]) => [v.id, plekVanGroep(perGroep.get(k)!)]));
+  if (lijst.filter((v) => plekken.get(v.id)).length * 2 > lijst.length) {
+    const rang = (v: LadeVak) => plekken.get(v.id) ?? { foto: Infinity, x: 0, y: 0 };
+    // niet a - b: Infinity - Infinity is geen getal
+    const verschil = (a: number, b: number) => (a === b ? 0 : a - b);
+    lijst.sort((a, b) => {
+      const p = rang(a),
+        q = rang(b);
+      return verschil(p.foto, q.foto) || p.y - q.y || p.x - q.x || opNaam(a, b);
+    });
+    if (lijst.some((v) => plekken.get(v.id)?.kolom !== undefined)) {
+      const kol: [LadeVak[], LadeVak[]] = [[], []];
+      for (const v of lijst) kol[plekken.get(v.id)?.kolom ?? (kol[0].length <= kol[1].length ? 0 : 1)].push(v);
+      return kol.map((l) => ({ vakken: l.map((v, i) => ({ ...v, volgorde: i })) })) as [Kolom, Kolom];
+    }
+  }
   const helft = Math.ceil(lijst.length / 2);
   const k1 = lijst.slice(0, helft).map((v, i) => ({ ...v, volgorde: i }));
   const k2 = lijst.slice(helft).map((v, i) => ({ ...v, volgorde: i }));
   return [{ vakken: k1 }, { vakken: k2 }];
-}
-
-function sterkteGetal(s: string): number {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
 }
 
 /** "Mel–Ome" uit de eerste en laatste middelnaam van de indeling. */

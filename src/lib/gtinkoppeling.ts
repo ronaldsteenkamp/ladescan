@@ -12,6 +12,7 @@ import { alleArtikelen } from './assortiment';
 import { dataChanged, getDb } from './db';
 import { bewaarProductEdit, getProduct, type ProductInfo } from './products';
 import type { AssortimentArtikel, GelezenOpdruk, GtinVoorstel, Product, ProductEdit } from './types';
+import { sterkteBotst, sterkteUit } from './middelnaam';
 import { normRvgCijfers } from './vakanalyse';
 
 const MAX_KANDIDATEN = 5;
@@ -71,7 +72,9 @@ export interface Zoekuitslag {
 /** Zoekt bij wat de AI van een doosje las het artikel in het assortiment. */
 export function zoekArtikel(g: GelezenOpdruk, artikelen: AssortimentArtikel[]): Zoekuitslag {
   const aantal = getallen(g.verpakking)[0];
-  let rvg = artikelen.filter((a) => rvgPast(a.rvg, g.rvg));
+  // een andere sterkte dan op de doos: het RVG-nummer is verkeerd gelezen
+  const sterkte = g.sterkte?.trim() || sterkteUit(g.naam ?? '');
+  let rvg = artikelen.filter((a) => rvgPast(a.rvg, g.rvg) && !sterkteBotst(sterkte, sterkteUit(a.naam)));
   const actueel = rvg.filter((a) => !a.vervallen);
   if (actueel.length) rvg = actueel;
   const metAantal = aantal !== undefined ? rvg.filter((a) => a.verpakking === aantal) : [];

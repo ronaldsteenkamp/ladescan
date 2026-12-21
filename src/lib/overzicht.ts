@@ -3,6 +3,7 @@
  * Zuivere functies: los te testen.
  */
 import { formatExpiry } from './gs1';
+import { sterkteSleutel, sterkteUit } from './middelnaam';
 import type { ProductInfo } from './products';
 import type { Doos, Vak, VerwerktStand } from './types';
 import { verschilTekst, type PharmacomStand } from './voorraadvergelijking';
@@ -55,7 +56,7 @@ export interface ProductRegel {
 export function regelSleutel(d: Doos, p?: ProductInfo): string {
   if (p?.zi) return `zi:${p.zi}`;
   if (d.gtin) return `gtin:${d.gtin}`;
-  const n = (d.gelezen?.naam ?? '')
+  const n = `${d.gelezen?.naam ?? ''} ${d.gelezen?.naam && d.gelezen.sterkte ? sterkteSleutel(d.gelezen.sterkte) : ''}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
@@ -99,7 +100,10 @@ export function maakOverzicht(
       .map((d) => d.expiry)
       .filter((e): e is string => !!e)
       .sort()[0];
-    const naam = p && !p.onbekend ? p.naam : (ds.find((d) => d.gelezen?.naam)?.gelezen?.naam ?? p?.naam ?? 'Onbekend product');
+    const g = ds.find((d) => d.gelezen?.naam)?.gelezen;
+    // de sterkte erbij, anders heten twee sterktes van hetzelfde middel gelijk
+    const gelezenNaam = g?.naam && g.sterkte && !sterkteUit(g.naam) ? `${g.naam} ${g.sterkte}` : g?.naam;
+    const naam = p && !p.onbekend ? p.naam : (gelezenNaam ?? p?.naam ?? 'Onbekend product');
     const v = verwerkt[sleutel];
     regels.push({
       sleutel,

@@ -41,3 +41,12 @@ describe('vakprompt: opdruk lezen bij onbekende GTIN', () => {
     expect(p).toContain('telt NIET');
   });
 });
+
+describe('vakprompt: schotjes', () => {
+  it('vraagt om de vakken tussen de schotjes; het veld is optioneel', () => {
+    expect(maakPrompt('vak', { nummers: [] })).toContain('Geef in "vakken" elk vak tussen de schotjes');
+    const basis = { doosjes_met_nummer: [], doosjes_zonder_code: [], lade_label: '', andere_ladelabels: [], opmerking: '' };
+    expect(controleer('vak', basis)).toEqual([]);
+    expect(controleer('vak', { ...basis, vakken: [{ box: [0, 0, 50, 100] }] })).toEqual([]);
+  });
+});

@@ -33,6 +33,7 @@ src/
     products.ts         productlijst lezen/schrijven in batches
     counting.ts         tellingen, vakken, doosjes; registreerScan (atomair)
     vakfoto.ts / vakanalyse.ts   vakfoto naar de AI en het antwoord toepassen
+    schotjes.ts         zuiver: in welk vak tussen de schotjes een doosje ligt
     stripsfoto.ts / strips.ts    strips tellen
     aiwachtrij.ts       offline wachtrij (max. 50, oplopende wachttijd)
     ai.ts / aiSchema.ts verbinding met de Worker; JSON-schema's (gedeeld met de Worker)

@@ -330,9 +330,9 @@ export function vanGeminiBox(b: unknown): unknown {
 
 function zetGeminiBoxenOm(taak: Taak, data: unknown): unknown {
   if (taak !== 'vak' || !data || typeof data !== 'object') return data;
-  const d = data as { doosjes_zonder_code?: { box?: unknown }[] };
-  if (Array.isArray(d.doosjes_zonder_code))
-    for (const x of d.doosjes_zonder_code) if (x && typeof x === 'object') x.box = vanGeminiBox(x.box);
+  const d = data as { doosjes_zonder_code?: { box?: unknown }[]; vakken?: { box?: unknown }[] };
+  for (const lijst of [d.doosjes_zonder_code, d.vakken])
+    if (Array.isArray(lijst)) for (const x of lijst) if (x && typeof x === 'object') x.box = vanGeminiBox(x.box);
   return data;
 }
 
