@@ -224,7 +224,10 @@ test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens
       [ms, matrix.toString()] as const,
     );
   // openen → omkeren → nog eens omkeren → toch open
-  await expect(page.locator('.lade-laag')).toHaveClass(/lade-beweegt/);
+  // lade-beweegt staat er al bij de vinger op het front; de animatie begint pas na de routewissel
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('.lade-laag')?.getAnimations({ subtree: true }).length ?? 0))
+    .toBeGreaterThan(0);
   expect(await keerOm(110)).toBeLessThan(1);
   expect(await keerOm(60)).toBeLessThan(1);
   await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);

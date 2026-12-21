@@ -9,7 +9,15 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
-- **De lade schuift veel soepeler.** Openen en sluiten lopen op een veer en haperen niet meer als de app even druk is. Bij het sluiten ligt de lade eerst helemaal plat; pas daarna gaat het front de kast in. Tik je tijdens het schuiven, dan keert de lade om; omlaag vegen volgt je vinger precies, en tijdens het terugschuiven kun je al een andere lade aantikken. Het echte ladefront beweegt mee, ook bij een kast met foto. Bijstellen kan in `src/ui/kast/ladeWaarden.ts`.
+- **De lade ligt eerst plat voordat hij de kast in gaat.** Bij het sluiten kantelde de lade nog terwijl het front al naar de kast ging, en hing de bak eronder of erboven. Eerder of later plat: `platBij` in `src/ui/kast/ladeWaarden.ts`.
+
+## [0.3.0] – 2026-12-21
+
+De app opent nu op de **ladekast** in BENU-huisstijl, met een lade die soepel open- en dichtschuift. Je telt lade voor lade, met één foto per vak die meteen op de achtergrond wordt geanalyseerd, en de vakindeling houdt stofnaam en sterkte uit elkaar. Nieuw zijn de vergelijking met de Pharmacom-voorraad, het Brocacef-assortiment, het gedeelde assortiment voor het team en live strips tellen. Voor GTIN's koppelen met foto's, het gedeelde assortiment en schotjes herkennen is een nieuwe Worker-versie nodig.
+
+### Gewijzigd
+
+- **De lade schuift veel soepeler.** Openen en sluiten lopen op een veer en haperen niet meer als de app even druk is. Tik je tijdens het schuiven, dan keert de lade om; omlaag vegen volgt je vinger precies, en tijdens het terugschuiven kun je al een andere lade aantikken. Het echte ladefront beweegt mee, ook bij een kast met foto. Bijstellen kan in `src/ui/kast/ladeWaarden.ts`.
 - **Vakindeling per stofnaam/merknaam én sterkte.** Levothyroxine 25, 50 en 75 microgram kwamen in één vak terecht, omdat de app "microgram" voluit niet als sterkte herkende. Nu krijgt elke sterkte (per fabrikant) een eigen vak, en zijn *0,025 mg*, *25 mcg* en *25 microgram* gelijk. Een vak dat eerder sterktes had samengevoegd, trekt ze niet meer aan. Een doosje met een andere sterkte wordt ook niet meer gekoppeld op RVG-nummer of naam, en *Telling* houdt de sterktes uit elkaar.
 - **Elk doosje telt één keer per lade.** Staat een doosje op de foto's van twee vakken, met of zonder leesbare code, dan telt het één keer: per product geldt het hoogste aantal dat op één foto te zien is.
 - **Schotjes herkennen.** De AI geeft op de vakfoto de vakken tussen de schotjes terug. *Vakindeling voorstellen* volgt dan de echte vakken (foto van het eerste vak eerst) in plaats van het alfabet. Hiervoor is een nieuwe versie van de Worker nodig; met de oude blijft het voorstel alfabetisch. De testpagina toont de herkende vakken.
