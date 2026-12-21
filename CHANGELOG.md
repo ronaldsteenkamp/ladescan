@@ -7,6 +7,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [Nog niet uitgebracht]
 
+## [0.3.0] – 2026-12-21
+
+De app opent nu op de **ladekast** in BENU-huisstijl en je telt lade voor lade, met één foto per vak die meteen op de achtergrond wordt geanalyseerd. Nieuw zijn de vergelijking met de Pharmacom-voorraad, het Brocacef-assortiment, het gedeelde assortiment voor het team en live strips tellen. Voor GTIN's koppelen met foto's en het gedeelde assortiment is een nieuwe Worker-versie nodig.
+
 ### Gewijzigd
 
 - **Minder instellingen.** Weg zijn: correcties bewaren als trainingsdata, scannerkeuze, eigen THT-termijn (de stappen bovenaan blijven), wachttijd na “+1?”, verzoeken verstuurd, om omdraaien vragen, zekerheidsdrempel, scheidingsteken en Worker-adres. Ze staan vast op de standaard, zodat elke telefoon hetzelfde oordeelt. **Kolommen kiezen** staat nu bij *Exporteren*, en de testpagina's bij *Diagnose*.
