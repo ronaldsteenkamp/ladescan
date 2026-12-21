@@ -49,7 +49,13 @@ export async function nepCamera(page: Page, start: string): Promise<void> {
         document.documentElement.appendChild(c);
         const ctx = c.getContext('2d')!;
         // setInterval i.p.v. requestAnimationFrame: dat kan in headless WebKit stilvallen
-        const teken = () => ctx.drawImage(w.__img, 0, 0, 1280, 960);
+        // met `filmNaar` kijkt de camera naar een deel van een hoog beeld en schuift hij daar langzaam langs
+        const teken = () => {
+          const k = (window as unknown as { __kijk?: { y: number; naar: number } }).__kijk;
+          if (!k) return void ctx.drawImage(w.__img, 0, 0, 1280, 960);
+          k.y += Math.max(-26, Math.min(26, k.naar - k.y));
+          ctx.drawImage(w.__img, 0, k.y, 1280, 960, 0, 0, 1280, 960);
+        };
         teken();
         setInterval(teken, 66);
         const stream = c.captureStream(15);
@@ -158,6 +164,15 @@ export async function zetCamerabeeld(page: Page, naam: string, voor: 'live' | 'f
     },
     { u: beeld(naam), voor },
   );
+}
+
+/** Camera boven een hoog beeld (kolom.svg) laten schuiven, van waar hij was naar `naar` (pixels); wacht tot hij er is. */
+export async function filmNaar(page: Page, naar: number): Promise<void> {
+  await page.evaluate((naar) => {
+    const w = window as unknown as { __kijk?: { y: number; naar: number } };
+    w.__kijk = { y: w.__kijk?.y ?? 0, naar };
+  }, naar);
+  await page.waitForFunction((naar) => (window as unknown as { __kijk: { y: number } }).__kijk.y === naar, naar, { timeout: 60_000 });
 }
 
 /**

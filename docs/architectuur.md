@@ -22,6 +22,11 @@ src/
     vakfotoOverlay.ts   zuiver: vakfoto ↔ videobeeld, kaders voor doosjes zonder code
     vaktellers.ts       zuiver: tellers in de scankop (aangebroken, THT, omdraaien)
     overlay.ts / feedback.ts   kaders tekenen, geluid en trillen
+  herkenning/         herkenning op het toestel voor het filmen van een kolom; elke module is los te vervangen
+    beweging.ts         verschuiving van het camerabeeld schatten
+    volger.ts           doosjes volgen over beelden heen (sleutel: GTIN + serienummer, anders de plek)
+    doosjes.ts          doosjes zonder code zoeken (randen, zonder model)
+    elastiek.ts         elastiekje herkennen (gekleurde band, zonder model)
   import/             productimport buiten de hoofdthread
     import.worker.ts    Web Worker: CSV lezen en vergelijken
     verwerking.ts       de eigenlijke verwerking (ook zonder Worker te gebruiken)
@@ -33,6 +38,7 @@ src/
     products.ts         productlijst lezen/schrijven in batches
     counting.ts         tellingen, vakken, doosjes; registreerScan (atomair)
     vakfoto.ts / vakanalyse.ts   vakfoto naar de AI en het antwoord toepassen
+    livekolom.ts        gefilmde kolom: verdelen over de vakken en opslaan in één transactie
     schotjes.ts         zuiver: in welk vak tussen de schotjes een doosje ligt
     stripsfoto.ts / strips.ts    strips tellen
     aiwachtrij.ts       offline wachtrij (max. 50, oplopende wachttijd)

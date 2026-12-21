@@ -1,0 +1,473 @@
+/**
+ * Eén kolom (halve lade) live filmen, in drie fasen:
+ *   filmen      langzaam langs de kolom; elk herkend doosje krijgt een vinkje
+ *   optillen    alleen voor vakken waarvan nog geen code is gelezen: het voorste doosje voor de camera houden
+ *   nakijken    aantallen per vak controleren en opslaan
+ * De beelden blijven op het toestel.
+ */
+import type { CSSProperties } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
+import { extraDoos, KolomVolger, type LiveDoos } from '../../herkenning/volger';
+import { nieuweTelling, tellingen } from '../../lib/counting';
+import { meldFout, toon } from '../../lib/fouten';
+import { bewaarKolom, groepeer, inAndereKolom, KOLOMNAAM, maandJaar, vakVan, vulProductAan, type LiveGroep } from '../../lib/livekolom';
+import { boxKey } from '../../lib/gs1';
+import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
+import type { Lade } from '../../lib/types';
+import { signaal } from '../../scan/feedback';
+import { useCamera } from '../../scan/useCamera';
+import { useVerval, vandaagNaam } from '../common';
+import { I } from '../ds';
+import { ProductFormulier } from '../product';
+import { CameraStatus } from '../scan/CameraStatus';
+import { haptiek, minderBeweging } from './beweging';
+import { tekenFilm, type TikPlek } from './filmOverlay';
+import { KopKaart, Pil, RolGetal, StatusChip } from './onderdelen';
+import { KOLOM_LINKS, KOLOM_RECHTS, leesCodes, useFilm, type GelezenCode } from './useFilm';
+import type { KastGegevens } from './useKast';
+
+type Fase = 'filmen' | 'optillen' | 'nakijken';
+
+export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
+  const { lade, kolom } = props;
+  const [volger] = useState(() => new KolomVolger());
+  const [fase, setFase] = useState<Fase>('filmen');
+  const [, setTik] = useState(0);
+  const ververs = () => setTik((n) => n + 1);
+  /** vakken die volgens de gebruiker leeg zijn of worden overgeslagen */
+  const [klaar, setKlaar] = useState<Set<string>>(new Set());
+  const productVan = (d: { gtin?: string }) => props.gegevens.productVan(d as Parameters<KastGegevens['productVan']>[0]);
+  const groepen = groepeer(volger.dozen, lade, kolom, productVan);
+  const open = groepen.filter((g) => g.vak && !g.bevestigd && !klaar.has(g.sleutel));
+  const terug = `#/kast/lade/${encodeURIComponent(lade.nummer)}`;
+
+  function filmKlaar() {
+    haptiek('medium');
+    setFase(open.length ? 'optillen' : 'nakijken');
+  }
+
+  function sluit() {
+    if (volger.dozen.some((d) => d.telt) && !confirm('Stoppen zonder op te slaan? De doosjes van deze opname gaan verloren.')) return;
+    location.hash = terug;
+  }
+
+  if (fase === 'nakijken')
+    return (
+      <Nakijken
+        lade={lade}
+        kolom={kolom}
+        volger={volger}
+        groepen={groepen}
+        producten={props.gegevens.producten}
+        terug={terug}
+        onWijzig={ververs}
+        onFilmen={() => (setKlaar(new Set()), setFase('filmen'))}
+      />
+    );
+  return (
+    <FilmCamera
+      lade={lade}
+      kolom={kolom}
+      fase={fase}
+      volger={volger}
+      groepen={groepen}
+      doel={fase === 'optillen' ? open[0] : undefined}
+      nogOpen={open.length}
+      productVan={productVan}
+      onWijzig={ververs}
+      onKlaar={filmKlaar}
+      onVakKlaar={(sleutel) => {
+        setKlaar((s) => new Set(s).add(sleutel));
+        if (open.length <= 1) setFase('nakijken');
+      }}
+      onSluit={sluit}
+    />
+  );
+}
+
+function FilmCamera(props: {
+  lade: Lade;
+  kolom: 0 | 1;
+  fase: 'filmen' | 'optillen';
+  volger: KolomVolger;
+  groepen: LiveGroep[];
+  doel?: LiveGroep;
+  nogOpen: number;
+  productVan: Parameters<typeof vakVan>[2];
+  onWijzig: () => void;
+  onKlaar: () => void;
+  onVakKlaar: (sleutel: string) => void;
+  onSluit: () => void;
+}) {
+  const { lade, kolom, volger, fase, groepen } = props;
+  const inst = useInstellingen();
+  const verval = useVerval();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const plekken = useRef<TikPlek[]>([]);
+  const [teSnel, setTeSnel] = useState(false);
+  const [zaklamp, setZaklamp] = useState(false);
+  /** optillen: net gelezen (groen), of een doosje dat hier niet hoort */
+  const [gelukt, setGelukt] = useState<LiveGroep>();
+  // het net gelezen vak blijft even groen staan voordat het volgende komt
+  const doel = gelukt ?? props.doel;
+  const [vreemd, setVreemd] = useState<{ code: GelezenCode; naam: string }>();
+  const rustig = useMemo(() => minderBeweging(), []);
+  useEffect(() => setVreemd(undefined), [props.doel?.sleutel]);
+
+  const film = useFilm(videoRef, volger, {
+    magMee: (c) => !inAndereKolom(lade, kolom, c.data.gtin, props.productVan),
+    opNieuw: (nieuw) => {
+      const s = nieuw.map((d) => verval(d.data?.expiry));
+      signaal(s.includes('verlopen') ? 'verlopen' : s.includes('binnenkort') ? 'binnenkort' : 'nieuw');
+    },
+  });
+
+  function optillen(codes: GelezenCode[]) {
+    if (!doel || gelukt) return;
+    // een code die al meetelde ligt nog in de kolom: dat is niet het opgetilde doosje
+    const nieuw = codes.filter((c) => {
+      const k = boxKey(c.data);
+      return !k || !volger.dozen.some((d) => d.sleutel === k);
+    });
+    const goed = nieuw.find((c) => vakVan(lade, c.data.gtin, props.productVan)?.id === doel.sleutel);
+    if (goed) voegToe(goed);
+    else if (nieuw[0] && nieuw[0].data.gtin !== vreemd?.code.data.gtin) {
+      const gtin = nieuw[0].data.gtin;
+      setVreemd({ code: nieuw[0], naam: props.productVan({ gtin })?.naam ?? `GTIN ${gtin}` });
+      signaal('vraag');
+    }
+  }
+
+  function voegToe(c: GelezenCode) {
+    if (!doel) return;
+    // stond het doosje er al zonder code (aangetikt)? Dan krijgt dat nu zijn code, en telt het niet dubbel
+    const los = doel.dozen.find((d) => d.soort === 'los');
+    if (los) volger.dozen = volger.dozen.filter((d) => d !== los);
+    const sleutel = boxKey(c.data);
+    volger.dozen.push(
+      extraDoos({
+        soort: sleutel ? 'code' : 'ean',
+        sleutel,
+        data: c.data,
+        gtin: c.data.gtin,
+        plek: los?.plek ?? { x: 0, y: 0 },
+        status: los?.status ?? 'twijfel',
+        handmatig: los?.handmatig,
+      }),
+    );
+    const v = verval(c.data.expiry);
+    signaal(v === 'verlopen' || v === 'binnenkort' ? v : 'nieuw');
+    setVreemd(undefined);
+    setGelukt(doel);
+    props.onWijzig();
+    const sl = doel.sleutel;
+    setTimeout(() => {
+      setGelukt(undefined);
+      props.onVakKlaar(sl);
+    }, 900);
+  }
+
+  const cam = useCamera({
+    videoRef,
+    cameraId: inst.camera,
+    opLeesStart: film.legVast,
+    opDetecties: (dets) => {
+      if (fase === 'filmen') film.verwerk(dets);
+      else optillen(leesCodes(dets));
+      setTeSnel(film.teSnel());
+      props.onWijzig();
+    },
+    opFrame: () => {
+      const nu = performance.now();
+      if (!videoRef.current || !canvasRef.current) return;
+      if (fase === 'filmen') film.volgBeweging(nu);
+      plekken.current = tekenFilm(canvasRef.current, videoRef.current, {
+        dozen: fase === 'filmen' ? volger.zichtbaar() : [],
+        offset: volger.offset,
+        verval,
+        nu,
+        rustig,
+      });
+    },
+  });
+
+  function tik(e: MouseEvent) {
+    if (fase !== 'filmen') return;
+    const r = canvasRef.current!.getBoundingClientRect();
+    const x = e.clientX - r.left,
+      y = e.clientY - r.top;
+    const dichtst = plekken.current.map((p) => ({ p, a: Math.hypot(p.x - x, p.y - y) })).sort((a, b) => a.a - b.a)[0];
+    if (!dichtst || dichtst.a > 44) return;
+    volger.tik(dichtst.p.id, performance.now());
+    const d = volger.dozen.find((q) => q.id === dichtst.p.id);
+    if (d) vulProductAan(d, volger.dozen);
+    haptiek('tik');
+    props.onWijzig();
+  }
+
+  const telt = volger.dozen.filter((d) => d.telt);
+  const aangebroken = telt.filter((d) => d.status === 'aangebroken').length;
+  const twijfel = telt.filter((d) => d.status === 'twijfel').length;
+  return (
+    <div class={`film film-${fase}`} data-snel={teSnel || undefined}>
+      <div class="film-beeld" onClick={tik}>
+        <video ref={videoRef} class="camera" playsInline muted aria-label="Camerabeeld" />
+        <canvas ref={canvasRef} class="overlay" aria-hidden="true" />
+        {fase === 'filmen' && (
+          <span
+            class="film-kolom"
+            aria-hidden="true"
+            style={{ left: `${KOLOM_LINKS * 100}%`, right: `${(1 - KOLOM_RECHTS) * 100}%` } as CSSProperties}
+          />
+        )}
+        <CameraStatus fout={cam.fout} cameraKlaar={!!cam.camera} alleenLezen={false} onOpnieuw={cam.opnieuw} />
+      </div>
+      <header class="film-kop">
+        <button type="button" class="film-rond" aria-label="Stoppen" onClick={props.onSluit}>
+          <I als={X} maat={24} />
+        </button>
+        <h1>
+          Lade {lade.nummer} <span>{KOLOMNAAM[kolom]}</span>
+        </h1>
+        {cam.camera?.zaklamp ? (
+          <button
+            type="button"
+            class="film-rond"
+            aria-label="Zaklamp"
+            aria-pressed={zaklamp}
+            onClick={() => void cam.camera!.zetZaklamp(!zaklamp).then((ok) => ok && setZaklamp(!zaklamp))}
+          >
+            <I als={Flashlight} maat={22} />
+          </button>
+        ) : (
+          <span class="film-rond film-rond-leeg" />
+        )}
+      </header>
+
+      {fase === 'filmen' ? (
+        <section class="film-onder">
+          <p class={`film-tip ${teSnel ? 'film-tip-snel' : ''}`} role="status">
+            {teSnel
+              ? 'Iets langzamer, dan mist de app niets.'
+              : twijfel
+                ? 'Kantel de doosjes met een vraagteken, of tik erop.'
+                : 'Beweeg langzaam over de kolom en zorg dat de elastiekjes in beeld zijn.'}
+          </p>
+          <div class="film-tellers">
+            <Teller n={telt.length - aangebroken - twijfel} tekst="vol" soort="vol" />
+            <Teller n={aangebroken} tekst="aangebroken" soort="aangebroken" />
+            <Teller n={twijfel} tekst="twijfel" soort="twijfel" />
+          </div>
+          {lade.kolommen[kolom].vakken.length > 0 && (
+            <ul class="film-vakken" aria-label="Vakken in deze kolom">
+              {groepen
+                .filter((g) => g.vak)
+                .map((g) => (
+                  <li key={g.sleutel} class={g.bevestigd ? 'film-vak-klaar' : ''}>
+                    {g.bevestigd && <I als={Check} maat={14} />}
+                    {g.delen.middel} {g.delen.sterkte}
+                    <span class="sr-only">{g.bevestigd ? ', herkend' : ', nog niet herkend'}</span>
+                  </li>
+                ))}
+            </ul>
+          )}
+          <Pil breed icoon={Check} onClick={props.onKlaar} disabled={!cam.camera && !telt.length}>
+            Kolom klaar
+          </Pil>
+        </section>
+      ) : (
+        doel && (
+          <section class="film-onder">
+            <div key={doel.sleutel} class={`film-til ${gelukt ? 'film-til-klaar' : ''}`} role="status">
+              <span class="film-til-ic" aria-hidden="true">
+                {gelukt ? <I als={Check} maat={30} /> : props.nogOpen}
+              </span>
+              <div>
+                <h2>
+                  {doel.delen.middel} {doel.delen.sterkte}
+                </h2>
+                <p class="film-til-merk">{doel.delen.merk}</p>
+                <p>{gelukt ? 'Code gelezen' : 'Til het voorste doosje op en houd de code voor de camera.'}</p>
+              </div>
+            </div>
+            {vreemd && !gelukt && (
+              <div class="film-vreemd" role="alert">
+                <p>
+                  <strong>{vreemd.naam}</strong> hoort volgens de indeling niet in dit vak.
+                </p>
+                <Pil soort="zacht" class="pil-klein" onClick={() => voegToe(vreemd.code)}>
+                  Toch meetellen
+                </Pil>
+              </div>
+            )}
+            <div class="benu-actie benu-actie-twee">
+              <Pil soort="zacht" disabled={!!gelukt} onClick={() => props.onVakKlaar(doel.sleutel)}>
+                {doel.dozen.length ? 'Overslaan' : 'Vak is leeg'}
+              </Pil>
+            </div>
+          </section>
+        )
+      )}
+    </div>
+  );
+}
+
+function Teller(props: { n: number; tekst: string; soort: string }) {
+  return (
+    <span class={`film-teller film-teller-${props.soort}`}>
+      <RolGetal waarde={props.n} /> {props.tekst}
+    </span>
+  );
+}
+
+function Nakijken(props: {
+  lade: Lade;
+  kolom: 0 | 1;
+  volger: KolomVolger;
+  groepen: LiveGroep[];
+  producten: KastGegevens['producten'];
+  terug: string;
+  onWijzig: () => void;
+  onFilmen: () => void;
+}) {
+  const { lade, kolom, volger, groepen } = props;
+  const verval = useVerval();
+  const [bezig, setBezig] = useState(false);
+  /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
+  const [koppel, setKoppel] = useState<string>();
+  const aantal = volger.dozen.filter((d) => d.telt).length;
+  useEffect(() => window.scrollTo(0, 0), []);
+
+  function wissel(d: LiveDoos) {
+    d.status = d.status === 'aangebroken' ? 'vol' : 'aangebroken';
+    d.handmatig = true;
+    haptiek('tik');
+    props.onWijzig();
+  }
+  function erbij(g: LiveGroep) {
+    const gtin = g.dozen.find((d) => d.gtin)?.gtin ?? g.vak?.gtins[0];
+    volger.dozen.push(extraDoos({ gtin, plek: g.dozen[g.dozen.length - 1]?.plek ?? { x: 0, y: 0 }, handmatig: true }));
+    haptiek('tik');
+    props.onWijzig();
+  }
+  function eraf(g: LiveGroep) {
+    const weg = [...g.dozen].reverse().find((d) => d.soort !== 'code');
+    if (weg) volger.dozen = volger.dozen.filter((d) => d !== weg);
+    haptiek('tik');
+    props.onWijzig();
+  }
+
+  async function opslaan() {
+    setBezig(true);
+    try {
+      let tid = getInstellingen().actieveTellingId;
+      const t = (await tellingen()).find((x) => x.id === tid);
+      if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
+      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen);
+      setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
+      haptiek('succes');
+      if (uit.verplaatst)
+        toon(
+          uit.verplaatst === 1
+            ? '1 doosje was al in een andere lade geteld en is hierheen verplaatst.'
+            : `${uit.verplaatst} doosjes waren al in een andere lade geteld en zijn hierheen verplaatst.`,
+        );
+      location.hash = props.terug;
+    } catch (e) {
+      meldFout('het opslaan van de kolom', e);
+      setBezig(false);
+    }
+  }
+
+  return (
+    <div class="benu-scherm film-nakijken">
+      <KopKaart titel={`Lade ${lade.nummer} nakijken`} sub={`${KOLOMNAAM[kolom]} · ${aantal} ${aantal === 1 ? 'doosje' : 'doosjes'}`} />
+      {groepen.length === 0 && <p class="benu-hint">Nog geen doosjes herkend. Film de kolom nog een keer.</p>}
+      {groepen.length > 0 && <p class="benu-hint">Tik op een blokje om vol of aangebroken te kiezen.</p>}
+      {groepen.map((g, i) => {
+        const naam = `${g.delen.middel} ${g.delen.sterkte}`.trim();
+        const v = verval(g.vroegste);
+        const onbekend = g.dozen.find((d) => d.gtin && (props.producten.get(d.gtin)?.onbekend ?? true))?.gtin;
+        const los = g.dozen.some((d) => d.soort !== 'code');
+        const kanErbij = g.dozen.some((d) => d.gtin) || !!g.vak?.gtins.length;
+        return (
+          <section
+            key={g.sleutel}
+            class={`benu-kaart na-vak ${g.twijfel ? 'na-vak-twijfel' : ''}`}
+            style={{ '--i': i } as CSSProperties}
+            aria-label={naam}
+          >
+            <div class="na-vak-kop">
+              <h2>{naam}</h2>
+              <p>
+                {g.delen.merk || 'Merk onbekend'}
+                {!g.vak && ' · nog geen vak'}
+              </p>
+            </div>
+            {onbekend && (
+              <Pil soort="zacht" icoon={Search} onClick={() => setKoppel(onbekend)}>
+                Product kiezen
+              </Pil>
+            )}
+            <div class="na-blokjes">
+              {g.dozen.map((d, n) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  class={`na-blok na-blok-${d.status}`}
+                  onClick={() => wissel(d)}
+                  aria-label={`Doosje ${n + 1}: ${d.status === 'twijfel' ? 'vol of aangebroken?' : d.status}`}
+                >
+                  <span aria-hidden="true">{d.status === 'twijfel' ? '?' : ''}</span>
+                </button>
+              ))}
+              {g.dozen.length === 0 && <span class="benu-hint">Geen doosjes gezien</span>}
+            </div>
+            <div class="na-vak-onder">
+              <p>
+                {g.vol} vol · {g.aangebroken} aangebroken{g.twijfel > 0 && ` · ${g.twijfel} twijfel`}
+              </p>
+              <div class="stapper" role="group" aria-label={`Aantal doosjes ${naam}`}>
+                <button type="button" class="stapper-knop" disabled={!los} onClick={() => eraf(g)} aria-label={`${naam}: doosje eraf`}>
+                  <I als={Minus} maat={20} />
+                </button>
+                <RolGetal waarde={g.dozen.length} class="stapper-waarde" />
+                <button
+                  type="button"
+                  class="stapper-knop"
+                  disabled={!kanErbij}
+                  onClick={() => erbij(g)}
+                  aria-label={`${naam}: doosje erbij`}
+                >
+                  <I als={Plus} maat={20} />
+                </button>
+              </div>
+            </div>
+            {g.vroegste && (
+              <p class={`na-datum ${v === 'ok' ? '' : 'na-datum-let-op'}`}>
+                Vroegste gescande datum: <strong>{maandJaar(g.vroegste)}</strong>
+                {v !== 'ok' && <StatusChip soort="tht">{v === 'verlopen' ? 'Verlopen' : 'THT let op'}</StatusChip>}
+              </p>
+            )}
+          </section>
+        );
+      })}
+      {koppel && (
+        <ProductFormulier
+          product={props.producten.get(koppel) ?? { gtin: koppel, naam: '', onbekend: true, handmatig: false }}
+          onKlaar={() => setKoppel(undefined)}
+        />
+      )}
+      <div class="benu-actie benu-stapel-knoppen na-acties">
+        <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
+          Kolom opslaan
+        </Pil>
+        <Pil breed soort="zacht" disabled={bezig} onClick={props.onFilmen}>
+          Verder filmen
+        </Pil>
+      </div>
+    </div>
+  );
+}

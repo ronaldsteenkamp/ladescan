@@ -159,6 +159,8 @@ export interface Doos {
   fotoIds?: string[];
   /** plek in de lade volgens de schotjes op de vakfoto */
   plek?: DoosPlek;
+  /** zonder unieke code toegevoegd bij het filmen van een kolom (`ladeId:kolom`); opnieuw filmen vervangt ze */
+  live?: string;
 }
 
 /** Tussen welke schotjes een doosje ligt, afgeleid uit een vakfoto. */
@@ -294,7 +296,7 @@ export interface Kast {
   id: string;
   /** "Ladekast A" */
   naam: string;
-  /** letter van de ladenummers ("A" → A-01) */
+  /** letter van de ladenummers ("A" → A-01); bij nummering 'letter' de letter van de eerste kolom */
   letter: string;
   bron: 'foto' | 'handmatig';
   /** rechtgetrokken foto van de kast (JPEG als ArrayBuffer, zoals LadeFoto) */
@@ -303,7 +305,11 @@ export interface Kast {
   fotoDatum?: number;
   rijen: number;
   kolommen: number;
-  nummering: 'rij' | 'kolom';
+  /**
+   * 'letter': elke kolom een eigen letter (A links), cijfers van boven naar beneden: A-01, A-02, … rechts ernaast B-01.
+   * 'rij' en 'kolom': één letter voor de hele kast, doorgeteld per rij of per kolom.
+   */
+  nummering: 'letter' | 'rij' | 'kolom';
   gemaakt: number;
 }
 

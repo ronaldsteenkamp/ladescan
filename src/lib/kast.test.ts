@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDbForTests } from './db';
 import { nieuweTelling, nieuwVak, vakken } from './counting';
 import {
+  alleKasten,
   bereikUitIndeling,
   getLade,
   ladenVan,
@@ -11,6 +12,7 @@ import {
   maakKast,
   scanVakkenVan,
   voorstelIndeling,
+  verwijderKast,
   vrijeLetter,
   wijzigRaster,
   type DoosProduct,
@@ -42,6 +44,11 @@ const PRODUCTEN: Record<string, DoosProduct> = {
 const productVan = (d: Doos) => (d.gtin ? PRODUCTEN[d.gtin] : undefined);
 
 describe('nummering', () => {
+  it('letter per kolom, cijfers van boven naar beneden', () => {
+    const p = ladePlekken(2, 3, 'letter', 'A');
+    expect(p.map((x) => x.nummer)).toEqual(['A-01', 'B-01', 'C-01', 'A-02', 'B-02', 'C-02']);
+    expect(ladePlekken(1, 3, 'letter', 'Y').map((x) => x.nummer)).toEqual(['Y-01', 'Z-01', 'AA-01']);
+  });
   it('rij voor rij', () => {
     const p = ladePlekken(2, 3, 'rij', 'A');
     expect(p.map((x) => x.nummer)).toEqual(['A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06']);
@@ -56,7 +63,9 @@ describe('nummering', () => {
   });
   it('vrije letter', () => {
     expect(vrijeLetter([])).toBe('A');
-    expect(vrijeLetter(['A', 'C'])).toBe('B');
+    expect(vrijeLetter([{ letter: 'A', nummering: 'rij', kolommen: 4 }])).toBe('B');
+    // elke kolom heeft een letter: A t/m D zijn bezet
+    expect(vrijeLetter([{ letter: 'A', nummering: 'letter', kolommen: 4 }])).toBe('E');
   });
 });
 
@@ -187,5 +196,22 @@ describe('levothyroxine: één vak per sterkte', () => {
       ['50 mcg', '75 mcg'],
       ['100 mcg', '25 mcg'],
     ]);
+  });
+});
+
+describe('letter per kolom', () => {
+  it('omzetten houdt tellingen gekoppeld, en een bredere kast schuift de volgende door', async () => {
+    for (const k of await alleKasten()) await verwijderKast(k.id);
+    const a = await maakKast({ rijen: 2, kolommen: 2, nummering: 'rij' });
+    const b = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    expect([a.naam, b.naam, b.letter]).toEqual(['Ladekast A', 'Ladekast 2', 'B']);
+    const t = await nieuweTelling('letters');
+    await nieuwVak(t.id, 'Lade A-02 – vak 1'); // rechtsboven in kast 1
+    await nieuwVak(t.id, 'Lade B-01 – vak 1'); // kast 2
+    await wijzigRaster(a.id, 2, 2, 'letter');
+    expect((await ladenVan(a.id)).map((l) => l.nummer)).toEqual(['A-01', 'B-01', 'A-02', 'B-02']);
+    expect((await ladenVan(b.id)).map((l) => l.nummer)).toEqual(['C-01']);
+    expect((await vakken(t.id)).map((v) => v.naam)).toEqual(['Lade B-01 – vak 1', 'Lade C-01 – vak 1']);
+    expect((await alleKasten()).map((k) => k.naam)).toEqual(['Ladekast 1', 'Ladekast 2']);
   });
 });

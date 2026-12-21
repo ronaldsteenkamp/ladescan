@@ -28,8 +28,9 @@ export function ladePlekken(rijen: number, kolommen: number, nummering: Kast['nu
   const uit: LadePlek[] = [];
   for (let r = 0; r < rijen; r++)
     for (let k = 0; k < kolommen; k++) {
-      const n = nummering === 'rij' ? r * kolommen + k + 1 : k * rijen + r + 1;
-      uit.push({ nummer: `${letter}-${String(n).padStart(2, '0')}`, rij: r, kolom: k });
+      const n = nummering === 'letter' ? r + 1 : nummering === 'rij' ? r * kolommen + k + 1 : k * rijen + r + 1;
+      const l = nummering === 'letter' ? letterVan(letterNr(letter) + k) : letter;
+      uit.push({ nummer: `${l}-${String(n).padStart(2, '0')}`, rij: r, kolom: k });
     }
   return uit;
 }
@@ -40,20 +41,52 @@ export function ladeId(kastId: string, rij: number, kolom: number): string {
 
 const legeKolommen = (): [Kolom, Kolom] => [{ vakken: [] }, { vakken: [] }];
 
-/** Volgende vrije letter (A, B, …) voor een nieuwe kast. */
-export function vrijeLetter(bestaand: string[]): string {
-  for (let c = 65; c <= 90; c++) {
-    const l = String.fromCharCode(c);
-    if (!bestaand.includes(l)) return l;
-  }
-  return 'Z';
+/** A = 0, B = 1, …, Z = 25, AA = 26 */
+export function letterNr(letter: string): number {
+  return [...letter].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+}
+
+export function letterVan(nr: number): string {
+  return (nr >= 26 ? letterVan(Math.floor(nr / 26) - 1) : '') + String.fromCharCode(65 + (nr % 26));
+}
+
+type Letters = Pick<Kast, 'letter' | 'nummering' | 'kolommen'>;
+/** eerste letter ná deze kast */
+const letterNa = (k: Letters) => letterNr(k.letter) + (k.nummering === 'letter' ? k.kolommen : 1);
+
+/**
+ * Eerste letter voor een nieuwe kast: na de letters van alle bestaande kasten. Tellingen horen bij een lade via het
+ * ladenummer, dus twee kasten mogen nooit dezelfde nummers hebben.
+ */
+export function vrijeLetter(bestaand: Letters[]): string {
+  return letterVan(Math.max(0, ...bestaand.map(letterNa)));
+}
+
+/** Nieuwe letters voor kasten die door een bredere kast ervoor overlappen; de rest blijft zoals hij was. */
+function schuifLetters(kasten: Kast[]): Kast[] {
+  let vrij = 0;
+  return [...kasten]
+    .sort((a, b) => letterNr(a.letter) - letterNr(b.letter) || a.gemaakt - b.gemaakt)
+    .map((k, i) => {
+      const letter = letterVan(Math.max(vrij, letterNr(k.letter)));
+      const n = { ...k, letter };
+      // alleen namen die de app zelf gaf
+      if (/^Ladekast ([A-Z]+|\d+)$/.test(k.naam)) n.naam = kastNaam(n, i);
+      vrij = letterNa(n);
+      return n;
+    });
+}
+
+/** Met een letter per kolom is "Ladekast A" verwarrend: dan krijgt de kast een cijfer. */
+function kastNaam(k: Letters, index: number): string {
+  return `Ladekast ${k.nummering === 'letter' ? index + 1 : k.letter}`;
 }
 
 /* ---------------- Opslag ---------------- */
 
 export async function alleKasten(): Promise<Kast[]> {
   const l = await (await getDb()).getAll('kasten');
-  return l.sort((a, b) => a.letter.localeCompare(b.letter));
+  return l.sort((a, b) => letterNr(a.letter) - letterNr(b.letter));
 }
 
 export async function getKast(id: string): Promise<Kast | undefined> {
@@ -71,10 +104,11 @@ export async function getLade(id: string): Promise<Lade | undefined> {
 
 export async function maakKast(k: { rijen: number; kolommen: number; nummering: Kast['nummering']; bron?: Kast['bron'] }): Promise<Kast> {
   const db = await getDb();
-  const letter = vrijeLetter((await db.getAll('kasten')).map((x) => x.letter));
+  const bestaand = await db.getAll('kasten');
+  const letter = vrijeLetter(bestaand);
   const kast: Kast = {
     id: uid(),
-    naam: `Ladekast ${letter}`,
+    naam: '',
     letter,
     bron: k.bron ?? 'handmatig',
     rijen: clamp(k.rijen, 1, MAX_RIJEN),
@@ -82,6 +116,7 @@ export async function maakKast(k: { rijen: number; kolommen: number; nummering: 
     nummering: k.nummering,
     gemaakt: Date.now(),
   };
+  kast.naam = kastNaam(kast, bestaand.length);
   const tx = db.transaction(['kasten', 'laden'], 'readwrite');
   await tx.objectStore('kasten').put(kast);
   for (const p of ladePlekken(kast.rijen, kast.kolommen, kast.nummering, letter))
@@ -101,7 +136,8 @@ export async function maakKast(k: { rijen: number; kolommen: number; nummering: 
 
 /**
  * Raster of nummering wijzigen. Laden op een plek die blijft bestaan, houden hun indeling; scan-vakken in
- * lopende tellingen krijgen het nieuwe ladenummer, zodat de tellingen gekoppeld blijven.
+ * lopende tellingen krijgen het nieuwe ladenummer, zodat de tellingen gekoppeld blijven. Heeft de kast meer letters
+ * nodig, dan schuiven de kasten erna door.
  */
 export async function wijzigRaster(kastId: string, rijen: number, kolommen: number, nummering: Kast['nummering']): Promise<void> {
   const db = await getDb();
@@ -109,19 +145,26 @@ export async function wijzigRaster(kastId: string, rijen: number, kolommen: numb
   const kast = await tx.objectStore('kasten').get(kastId);
   if (!kast) return;
   const nieuw = { ...kast, rijen: clamp(rijen, 1, MAX_RIJEN), kolommen: clamp(kolommen, 1, MAX_KOLOMMEN), nummering };
-  const oud = await tx.objectStore('laden').index('kast').getAll(kastId);
-  const plekken = ladePlekken(nieuw.rijen, nieuw.kolommen, nummering, kast.letter);
   const hernoem = new Map<string, string>();
+  const alle = (await tx.objectStore('kasten').getAll()).map((k) => (k.id === kastId ? nieuw : k));
+  const oud = await tx.objectStore('laden').index('kast').getAll(kastId);
   for (const l of oud) if (l.rij >= nieuw.rijen || l.kolom >= nieuw.kolommen) await tx.objectStore('laden').delete(l.id);
-  for (const p of plekken) {
-    const id = ladeId(kastId, p.rij, p.kolom);
-    const l = oud.find((x) => x.id === id);
-    if (l && l.nummer !== p.nummer) hernoem.set(l.nummer, p.nummer);
-    await tx
-      .objectStore('laden')
-      .put(
-        l ? { ...l, nummer: p.nummer } : { id, kastId, nummer: p.nummer, bereik: '', rij: p.rij, kolom: p.kolom, kolommen: legeKolommen() },
-      );
+  for (const k of schuifLetters(alle)) {
+    const laden = new Map((await tx.objectStore('laden').index('kast').getAll(k.id)).map((l) => [l.id, l]));
+    for (const p of ladePlekken(k.rijen, k.kolommen, k.nummering, k.letter)) {
+      const id = ladeId(k.id, p.rij, p.kolom);
+      const l = laden.get(id);
+      if (l?.nummer === p.nummer) continue;
+      if (l) hernoem.set(l.nummer, p.nummer);
+      await tx
+        .objectStore('laden')
+        .put(
+          l
+            ? { ...l, nummer: p.nummer }
+            : { id, kastId: k.id, nummer: p.nummer, bereik: '', rij: p.rij, kolom: p.kolom, kolommen: legeKolommen() },
+        );
+    }
+    await tx.objectStore('kasten').put(k);
   }
   if (hernoem.size)
     for (const v of await tx.objectStore('vakken').getAll()) {
@@ -129,7 +172,6 @@ export async function wijzigRaster(kastId: string, rijen: number, kolommen: numb
       const naar = info && hernoem.get(info.lade);
       if (naar) await tx.objectStore('vakken').put({ ...v, naam: `Lade ${naar} – vak ${info.nr}` });
     }
-  await tx.objectStore('kasten').put(nieuw);
   await tx.done;
   dataChanged();
 }

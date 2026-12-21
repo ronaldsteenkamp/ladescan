@@ -35,6 +35,8 @@ async function maakKast(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Nieuwe ladekast' })).toBeVisible();
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Rijen (hoog): minder' }).click();
   await page.getByRole('button', { name: 'Kolommen (breed): minder' }).click();
+  // deze tests gaan uit van doorgetelde nummers (A-01 t/m A-06); de standaard staat in filmen.spec.ts
+  await page.getByRole('radio', { name: 'Rij voor rij' }).click();
   await expect(page.getByRole('img', { name: 'Voorbeeld: 2 rijen bij 3 kolommen, 6 laden' })).toBeVisible();
   await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
   await expect(page.getByRole('heading', { name: 'Ladekast A' })).toBeVisible();
@@ -129,7 +131,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   const detail = page.getByRole('dialog', { name: /^Testamol 500 mg/ });
   await expect(detail).toContainText('1 aangebroken');
   await expect(detail).toContainText('±7');
-  await expect(detail).toContainText('06-31');
+  await expect(detail).toContainText('Vroegste gescande datum:06-2031');
   await verwachtToegankelijk(page, 'doos-detail', VAK_LABEL);
   await detail.getByRole('button', { name: 'Klopt' }).click();
   await expect(detail).toHaveCount(0);

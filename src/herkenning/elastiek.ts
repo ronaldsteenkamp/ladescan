@@ -1,0 +1,117 @@
+/**
+ * Elastiekje om een doosje herkennen, op het toestel. Eerste versie zonder model: een elastiekje is een smalle, egaal
+ * gekleurde streep die duidelijk afsteekt tegen de doos aan weerszijden. Een bedrukte streep lijkt daarop: die kan een vals
+ * "aangebroken" geven. Een kier tussen twee doosjes is altijd een grijze of donkere streep; die telt daarom niet. Gevolg:
+ * een zwart, grijs of wit elastiekje herkent deze versie niet, dat tik je zelf aan.
+ * Later te vervangen door een getraind model: houd dan `ElastiekZoeker` aan.
+ */
+export interface KleurBeeld {
+  b: number;
+  h: number;
+  rgba: Uint8ClampedArray;
+}
+
+/** Zo groot (pixels) staat de DataMatrix in de uitsnede. Een code is ± 12 mm, dus dit legt de schaal vast. */
+export const CODE_PX = 16;
+
+/** Score 0–1: hoe zeker zit er een elastiekje om. `code`: midden van de DataMatrix in de uitsnede. */
+export type ElastiekZoeker = (uitsnede: KleurBeeld, code: { x: number; y: number }) => number;
+
+export const zoekElastiek: ElastiekZoeker = (u, code) => Math.max(langsteStreep(u, code, false), langsteStreep(u, code, true));
+
+const CONTRAST = 60;
+/** zoveel mag een kleur afwijken van het verloop tussen band en doos (onscherpte, ruis van de camera) */
+const MENG = 26;
+
+function langsteStreep({ b, h, rgba }: KleurBeeld, code: { x: number; y: number }, staand: boolean): number {
+  // `lang` loopt met de streep mee, `dwars` erop
+  const lang = staand ? h : b,
+    dwars = staand ? b : h;
+  const px = (l: number, d: number) => (staand ? (l * b + d) * 4 : (d * b + l) * 4);
+  const verschil = (i: number, j: number) =>
+    Math.abs(rgba[i] - rgba[j]) + Math.abs(rgba[i + 1] - rgba[j + 1]) + Math.abs(rgba[i + 2] - rgba[j + 2]);
+  /** past deze kleur niet op de overgang van bandkleur naar dooskleur? */
+  const vreemd = (i: number, band: number, vlak: number) => {
+    let boven = 0,
+      onder = 0;
+    for (let c = 0; c < 3; c++) {
+      const d = rgba[vlak + c] - rgba[band + c];
+      boven += (rgba[i + c] - rgba[band + c]) * d;
+      onder += d * d;
+    }
+    const t = Math.max(0, Math.min(1, boven / (onder || 1)));
+    let rest = 0;
+    for (let c = 0; c < 3; c++) rest += Math.abs(rgba[i + c] - rgba[band + c] - t * (rgba[vlak + c] - rgba[band + c]));
+    return rest > MENG;
+  };
+  const codeL = staand ? code.y : code.x,
+    codeD = staand ? code.x : code.y;
+  const vrij = CODE_PX * 0.65;
+  let beste = 0;
+
+  for (const flank of [3, 4, 6]) {
+    for (let d0 = flank; d0 < dwars - flank; d0++) {
+      let d = d0,
+        lengte = 0,
+        gat = 0;
+      const som = [0, 0, 0];
+      const klaar = () => {
+        if (lengte > CODE_PX) beste = Math.max(beste, score(lengte, som));
+        lengte = gat = 0;
+        som[0] = som[1] = som[2] = 0;
+        d = d0;
+      };
+      for (let l = 0; l < lang; l++) {
+        // de blokjes van de code zelf zijn geen elastiekje
+        if (Math.abs(l - codeL) < vrij && Math.abs(d - codeD) < vrij) {
+          klaar();
+          continue;
+        }
+        let sterkst = 0,
+          plek = d;
+        // een elastiekje ligt zelden kaarsrecht: per pixel mag de streep één pixel opschuiven
+        for (const k of lengte ? [d, d - 1, d + 1] : [d]) {
+          if (k < flank || k >= dwars - flank) continue;
+          const m = px(l, k),
+            p = px(l, k - flank),
+            q = px(l, k + flank);
+          const c = Math.min(verschil(m, p), verschil(m, q));
+          if (c < CONTRAST || verschil(p, q) > c * 0.6) continue;
+          // tussen band en doos zit niets anders: een kier met daarnaast de gekleurde rand van een doosje is geen elastiekje
+          let derde = false;
+          for (let t = 1; t < flank && !derde; t++) derde = vreemd(px(l, k - t), m, p) || vreemd(px(l, k + t), m, q);
+          if (derde) continue;
+          if (lengte) {
+            const anders =
+              Math.abs(rgba[m] - som[0] / lengte) + Math.abs(rgba[m + 1] - som[1] / lengte) + Math.abs(rgba[m + 2] - som[2] / lengte);
+            if (anders > 55) continue;
+          }
+          if (c > sterkst) {
+            sterkst = c;
+            plek = k;
+          }
+        }
+        if (sterkst) {
+          d = plek;
+          const m = px(l, d);
+          som[0] += rgba[m];
+          som[1] += rgba[m + 1];
+          som[2] += rgba[m + 2];
+          lengte++;
+          gat = 0;
+        } else if (lengte && ++gat > 2) klaar();
+      }
+      klaar();
+    }
+  }
+  return beste;
+}
+
+function score(lengte: number, som: number[]): number {
+  const [r, g, b] = som.map((x) => x / lengte);
+  const max = Math.max(r, g, b);
+  const kleurrijk = max > 0 ? (max - Math.min(r, g, b)) / max : 0;
+  // vanaf 1 codebreedte (12 mm) telt het mee, vanaf 2 (24 mm) is het een duidelijke streep
+  const s = Math.min(1, (lengte / CODE_PX - 1) / 1);
+  return max < 60 || kleurrijk < 0.2 ? Math.min(0.3, s) : s;
+}

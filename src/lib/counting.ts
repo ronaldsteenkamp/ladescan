@@ -120,7 +120,7 @@ export type ScanUitkomst =
   | { soort: 'ander_vak'; doos: Doos; vak?: Vak }
   | { soort: 'bevestig_ean'; data: Gs1Data };
 
-function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: DoosStatus = 'nieuw'): Doos {
+export function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: DoosStatus = 'nieuw'): Doos {
   const d: Doos = {
     id: uid(),
     tellingId,

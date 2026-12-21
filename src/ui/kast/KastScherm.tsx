@@ -8,17 +8,19 @@
  *   #/kast/lade/A-14/vak/<id>  doos-detail
  *   #/kast/indeling/A-14       vakindeling bewerken
  *   #/kast/klaar/A-14          lade klaar
+ *   #/kast/film/A-14/0         linkerkolom (0) of rechterkolom (1) live filmen
  */
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, ScanLine, Settings } from 'lucide-preact';
-import { bereikVan, type LadeStand } from '../../lib/kast';
+import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
 import { setInstellingen, useInstellingen } from '../../lib/settings';
 import type { Kast, Lade } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek, vang } from './beweging';
 import { DoosDetail } from './DoosDetail';
+import { FilmKolom } from './FilmKolom';
 import { IndelingEditor } from './IndelingEditor';
 import { LadeKlaar } from './LadeKlaar';
 import type { Lade3DProps } from './Lade3D';
@@ -30,7 +32,8 @@ import { tijdOfDatum } from './tekst';
 import { useKast, verderMetLade } from './useKast';
 
 interface Route {
-  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar';
+  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar' | 'film';
+  kolom?: 0 | 1;
   nummer?: string;
   vakId?: string;
   params: URLSearchParams;
@@ -44,6 +47,7 @@ export function leesRoute(hash = location.hash): Route {
   if (d[1] === 'indeling' && !d[2]) return { deel: 'indeling', params };
   if ((d[1] === 'lade' || d[1] === 'indeling' || d[1] === 'klaar') && d[2])
     return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, params };
+  if (d[1] === 'film' && d[2]) return { deel: 'film', nummer: d[2], kolom: d[3] === '1' ? 1 : 0, params };
   return { deel: 'overzicht', params };
 }
 
@@ -117,11 +121,13 @@ export function KastScherm() {
   if (!g.geladen) return <div class="benu-scherm" aria-busy="true" />;
   if (route.deel === 'nieuw' || !g.kast) {
     if (route.deel !== 'nieuw' && !g.kasten.length) return <GeenKast />;
-    return <NieuweKast letter={volgendeLetter(g.kasten)} />;
+    return <NieuweKast letter={vrijeLetter(g.kasten)} />;
   }
   if (route.deel === 'foto') return <NieuweKast letter={g.kast.letter} kastId={g.kast.id} />;
   if (route.deel === 'raster') return <RasterAanpassen kast={g.kast} />;
   if (route.deel === 'indeling') return <IndelingEditor lade={lade} laden={g.laden} gegevens={g} />;
+  if (route.deel === 'film' && lade)
+    return <FilmKolom key={`${lade.id}:${route.kolom}`} lade={lade} kolom={route.kolom ?? 0} gegevens={g} />;
   if (route.deel === 'klaar' && lade) return <LadeKlaar lade={lade} gegevens={g} />;
 
   const openLade = open && g.laden.find((l) => l.id === open.id);
@@ -167,11 +173,6 @@ export function KastScherm() {
 
 function ladeHash(l: Lade): string {
   return `#/kast/lade/${encodeURIComponent(l.nummer)}`;
-}
-
-function volgendeLetter(kasten: Kast[]): string {
-  for (let c = 65; c <= 90; c++) if (!kasten.some((k) => k.letter === String.fromCharCode(c))) return String.fromCharCode(c);
-  return 'Z';
 }
 
 /** Tandwiel rechts in de kop: Instellingen heeft geen eigen tab. */

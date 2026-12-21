@@ -7,8 +7,15 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [Nog niet uitgebracht]
 
+### Toegevoegd
+
+- **Kolom live filmen.** Vanuit een lade film je de linker- of rechterkolom. Elk doosje waarvan de code gelezen is, krijgt meteen een vinkje; een gekleurd elastiekje maakt het *aangebroken*. Bij twijfel vraagt de app het doosje te kantelen; tikken kan ook. Van vakken waarvan nog geen code gelezen is, til je het voorste doosje op. Daarna controleer je de aantallen per vak en sla je op. Opnieuw filmen telt niet dubbel. Alles gebeurt op het toestel, er gaan geen beelden naar de Worker. *Scan deze lade* (foto per vak, met AI) blijft bestaan.
+- Onbekend doosje na het filmen: met **Product kiezen** koppel je het aan een artikel uit het assortiment.
+- **Ladenummering met een letter per kolom**, nu de standaard voor een nieuwe ladekast: A is de linkerkolom, 01 bovenaan. Een volgende kast gaat verder met de volgende vrije letter. Een bestaande kast zet je om bij *Raster aanpassen*; de tellingen verhuizen mee.
+
 ### Gewijzigd
 
+- Vak-detail en nakijken tonen de datum als *Vroegste gescande datum: 03-2027*: hij geldt voor de gescande doosjes.
 - **De lade ligt eerst plat voordat hij de kast in gaat.** Bij het sluiten kantelde de lade nog terwijl het front al naar de kast ging, en hing de bak eronder of erboven. Eerder of later plat: `platBij` in `src/ui/kast/ladeWaarden.ts`.
 
 ## [0.3.0] – 2026-12-21

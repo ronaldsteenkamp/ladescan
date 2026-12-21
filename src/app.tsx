@@ -89,8 +89,12 @@ function tabVan(s: Scherm): Tab {
   return s === 'controleren' || s === 'overzicht' ? s : 'kast';
 }
 
+const isFilm = () => location.hash.startsWith('#/kast/film/');
+
 export function App() {
   const [scherm, setScherm] = useState<Scherm>(uitHash);
+  /** camera over het hele scherm, zonder tabbalk en updatemelding */
+  const [filmt, setFilmt] = useState(isFilm);
   const inst = useInstellingen();
   const tid = inst.actieveTellingId;
   const dozen = useQuery(() => (tid ? dozenInTelling(tid) : Promise.resolve([])), [tid], []);
@@ -101,6 +105,7 @@ export function App() {
     const f = () => {
       const s = uitHash();
       setScherm(s);
+      setFilmt(isFilm());
       zetActie(`het scherm ${SCHERMNAAM[s]}`);
       // binnen de ladekast niet naar boven springen: de lade schuift uit zijn eigen plek
       if (s !== vorig || s !== 'kast') window.scrollTo(0, 0);
@@ -139,7 +144,7 @@ export function App() {
         </Foutgrens>
       </main>
       <Bevestiging />
-      {scherm !== 'scan' && (
+      {scherm !== 'scan' && !filmt && (
         <nav class="tabbalk" aria-label="Hoofdmenu">
           {TABS.map((t) => {
             const n = t.id === 'controleren' ? teControleren : 0;
@@ -160,7 +165,7 @@ export function App() {
           })}
         </nav>
       )}
-      <UpdateMelding verbergen={scherm === 'scan'} />
+      <UpdateMelding verbergen={scherm === 'scan' || filmt} />
       <Toasts />
     </div>
   );
