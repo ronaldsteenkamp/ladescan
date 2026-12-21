@@ -1,43 +1,46 @@
 /**
- * De lade als 3D-object: bodem met verzonken vakken, vier binnenwanden en een groot front.
- * Schuift uit de kast naar de kijker en kantelt naar een bovenaanzicht (≈950 ms), en terug.
- * Eén Web Animations-tijdlijn voor alle lagen: onderbreekbaar en scrubbable (veeg omlaag om te sluiten).
+ * De lade als 3D-object: bodem met verzonken vakken, vier binnenwanden en het front uit de kast.
+ * Schuift uit de kast naar de kijker, kantelt naar een bovenaanzicht, en terug.
+ *
+ * De beweging is een veer (ladeFysica.ts, waarden in ladeWaarden.ts) die vooraf wordt uitgerekend en als keyframes op de
+ * compositor draait: tijdens het schuiven doet JavaScript niets. Omkeren kan altijd: plek en snelheid volgen uit de
+ * formule. Alleen tijdens het slepen zet JavaScript de lade zelf neer, hoogstens één keer per frame.
  */
 import type { ComponentChildren, CSSProperties } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ChevronUp, LayoutPanelTop } from 'lucide-preact';
 import { I } from '../ds';
-import { EASE, haptiek, minderBeweging, naAnimaties, vang } from './beweging';
+import { haptiek, minderBeweging, naAnimaties, vang } from './beweging';
+import { klem, ladeTransform, lijn, metRek, sluitNaLoslaten, veer, vloeiend, type Meting, type Verloop } from './ladeFysica';
+import { LADE } from './ladeWaarden';
 
-const DUUR = 950;
-const HOEK_START = 84;
-const HOEK_TREK = 80;
-const SCHAAL_TREK = 0.31 / 0.22; // van 0.22 naar 0.31 in de opdracht: dezelfde verhouding op elke kastmaat
-const ZAKKEN = 36;
+/** ms tussen twee keyframes; daartussen rekent de compositor zelf */
+const STAP = 12;
 
-/** Alle animaties van één opening, als één tijdlijn bestuurd. */
-class Tijdlijn {
-  constructor(public animaties: Animation[]) {}
-  get tijd(): number {
-    return Number(this.animaties[0]?.currentTime ?? 0);
-  }
-  zet(ms: number) {
-    for (const a of this.animaties) {
-      a.pause();
-      a.currentTime = Math.max(0, Math.min(DUUR, ms));
-    }
-  }
-  speel(richting: 1 | -1, snelheid = 1): Promise<void> {
-    const rest = richting === 1 ? DUUR - this.tijd : this.tijd;
-    for (const a of this.animaties) {
-      a.playbackRate = richting * snelheid;
-      a.play();
-    }
-    return naAnimaties(this.animaties, rest / snelheid);
-  }
-  stop() {
-    for (const a of this.animaties) a.cancel();
-  }
+interface Stijl {
+  transform?: string;
+  opacity?: number;
+}
+/** Eén bewegend element met zijn stijl bij voortgang p (0 = in de kast, 1 = open) en y px omlaag gesleept */
+interface Laag {
+  el: HTMLElement;
+  stijl: (p: number, y: number) => Stijl;
+}
+interface Loop {
+  doel: 0 | 1;
+  p: Verloop;
+  y: Verloop;
+  anims: Animation[];
+}
+interface Veeg {
+  id: number;
+  x0: number;
+  y0: number;
+  /** sleepafstand van de lade toen je hem vastpakte */
+  begin: number;
+  actief: boolean;
+  /** laatste punten, voor de snelheid bij het loslaten */
+  spoor: { y: number; t: number }[];
 }
 
 export interface Lade3DProps {
@@ -49,11 +52,17 @@ export interface Lade3DProps {
   /** bodem: de kolommen met vakken */
   children: ComponentChildren;
   voet: ComponentChildren;
-  /** 'open': uitschuiven bij mount; 'dicht-start': direct open tonen en meteen terugschuiven */
-  start: 'open' | 'direct' | 'dicht-start';
+  /**
+   * 'wacht': onzichtbaar klaarzetten (vinger op het front); 'open': uitschuiven; 'direct': meteen open;
+   * 'dicht-start': open tonen en meteen terugschuiven
+   */
+  start: 'wacht' | 'open' | 'direct' | 'dicht-start';
   /** zet op true om de lade terug te schuiven (bijv. na Terug in de browser) */
   sluiten: boolean;
-  onGesloten: () => void;
+  /** `volgende`: id van een andere lade die tijdens het terugschuiven is aangetikt */
+  onGesloten: (volgende?: string) => void;
+  /** tijdens het terugschuiven omgekeerd: de lade gaat weer open */
+  onHeropen: () => void;
   onIndeling: () => void;
 }
 
@@ -61,187 +70,326 @@ export function Lade3D(props: Lade3DProps) {
   const laag = useRef<HTMLDivElement>(null);
   const obj = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
+  const schaduw = useRef<HTMLDivElement>(null);
   const gat = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const kop = useRef<HTMLElement>(null);
   const voet = useRef<HTMLElement>(null);
   const bodem = useRef<HTMLDivElement>(null);
-  const tl = useRef<Tijdlijn | undefined>(undefined);
-  const bezig = useRef(false);
-  const sluitend = useRef(false);
 
-  /** Tijdlijn opbouwen vanaf de plek van het front in de kast. Geen front gevonden (of minder beweging): crossfade. */
-  function bouw(): Tijdlijn | undefined {
+  const eigenschappen = useRef(props);
+  eigenschappen.current = props;
+  const meting = useRef<Meting | undefined>(undefined);
+  const lagen = useRef<Laag[]>([]);
+  const loop = useRef<Loop | undefined>(undefined);
+  /** stand als er geen animatie loopt (in rust of onder de vinger) */
+  const stand = useRef({ p: 0, y: 0 });
+  const volgende = useRef<string | undefined>(undefined);
+
+  const kastFront = () => document.querySelector<HTMLElement>(`[data-lade="${CSS.escape(props.ladeId)}"]`);
+
+  /** Eén keer meten, vóór de beweging. Geen front in de kast, of minder beweging: crossfade. */
+  function meet(): void {
+    const l = laag.current!;
     const o = obj.current!;
-    const el = document.querySelector<HTMLElement>(`[data-lade="${CSS.escape(props.ladeId)}"]`);
-    if (minderBeweging() || !el) return undefined;
-    const f = el.getBoundingClientRect();
-    o.style.transform = 'none';
-    const r = o.getBoundingClientRect();
-    const s0 = f.width / r.width;
-    const sin0 = Math.sin((HOEK_START * Math.PI) / 180);
-    // front zo hoog dat het bij 84° precies het ladefront in de kast bedekt (en nooit voorbij het perspectief)
-    const hf = Math.min(420, f.height / (s0 * sin0));
-    front.current!.style.height = `${hf}px`;
-    const dx = f.left + f.width / 2 - (r.left + r.width / 2);
-    const dy = f.bottom - r.bottom;
-    const t = (x: number, y: number, s: number, hoek: number) => `translate(${x}px, ${y}px) scale(${s}) rotateX(${hoek}deg)`;
-    const g = gat.current!;
-    Object.assign(g.style, { left: `${f.left}px`, top: `${f.top}px`, width: `${f.width}px`, height: `${f.height}px` });
-    const opties: KeyframeAnimationOptions = { duration: DUUR, fill: 'both', easing: 'linear' };
-    const anims = [
-      o.animate(
-        [
-          { transform: t(dx, dy, s0, HOEK_START), easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' },
-          { offset: 0.32, transform: t(dx, dy + ZAKKEN, s0 * SCHAAL_TREK, HOEK_TREK), easing: EASE },
-          { transform: t(0, 0, 1, 0) },
-        ],
-        opties,
-      ),
-      front.current!.animate(
-        [
-          { opacity: 1 },
-          { offset: 0.28, opacity: 1, easing: 'ease-in-out' },
-          { offset: 0.55, opacity: 0, visibility: 'visible' },
-          { offset: 0.56, opacity: 0, visibility: 'hidden' },
-          { opacity: 0, visibility: 'hidden' },
-        ],
-        opties,
-      ),
-      g.animate([{ opacity: 0 }, { offset: 0.08, opacity: 1 }, { opacity: 1 }], opties),
-      scrim.current!.animate([{ opacity: 0 }, { offset: 0.45, opacity: 1 }, { opacity: 1 }], opties),
-      ...[kop.current!, voet.current!].map((e) =>
-        e.animate(
-          [
-            { opacity: 0, transform: 'translateY(10px)' },
-            { offset: 700 / DUUR, opacity: 0, transform: 'translateY(10px)', easing: EASE },
-            { opacity: 1, transform: 'translateY(0)' },
-          ],
-          opties,
-        ),
-      ),
-    ];
-    // het front in de kast verdwijnt in het gat
-    el.classList.add('lade-is-uit');
-    return new Tijdlijn(anims);
-  }
-
-  function crossfade(richting: 1 | -1): Promise<void> {
-    const a = laag.current!.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 150,
-      fill: 'both',
-      easing: 'ease-out',
-      direction: richting === 1 ? 'normal' : 'reverse',
-    });
-    return naAnimaties([a], 150);
-  }
-
-  async function open() {
-    tl.current = bouw();
-    if (!tl.current) {
-      laag.current!.classList.add('lade-plat');
-      await crossfade(1);
+    const el = kastFront();
+    const plat = minderBeweging() || !el;
+    l.classList.toggle('lade-plat', plat);
+    if (plat) {
+      meting.current = undefined;
+      lagen.current = [{ el: l, stijl: (p) => ({ opacity: klem(p) }) }];
       return;
     }
-    bezig.current = true;
-    await tl.current.speel(1);
-    bezig.current = false;
+    // eerst alles lezen, dan pas schrijven
+    const f = el.getBoundingClientRect();
+    const r = o.getBoundingClientRect();
+    const [fb, fh] = [el.offsetWidth, el.offsetHeight];
+    const ingedrukt = new DOMMatrixReadOnly(getComputedStyle(el).transform).a || 1;
+    const breedte = f.width / ingedrukt;
+    const hoogte = f.height / ingedrukt;
+    const [midden, onder] = [f.left + f.width / 2, f.top + f.height / 2 + hoogte / 2];
+    const m: Meting = {
+      dx: midden - (r.left + r.width / 2),
+      dy: onder - r.bottom,
+      schaal: breedte / r.width,
+      hoogte: r.height,
+    };
+    meting.current = m;
+    // front zo hoog dat het onder de beginhoek precies het ladefront in de kast bedekt (en nooit voorbij het perspectief)
+    const frontHoogte = Math.min(420, hoogte / (m.schaal * Math.sin((LADE.hoekInKast * Math.PI) / 180)));
+    front.current!.style.height = `${frontHoogte}px`;
+    zetKopie(front.current!, el, fb, fh, r.width / fb, frontHoogte / fh);
+    Object.assign(gat.current!.style, {
+      left: `${midden - breedte / 2}px`,
+      top: `${onder - hoogte}px`,
+      width: `${breedte}px`,
+      height: `${hoogte}px`,
+    });
+    /** kop en voet: pas aan het eind, en weg zodra je de lade wegtrekt */
+    const rand = (p: number, y: number): Stijl => {
+      const o = vloeiend(p, 0.7, 0.98) * (1 - klem(y / 200));
+      return { opacity: o, transform: `translateY(${((1 - o) * 10).toFixed(2)}px)` };
+    };
+    lagen.current = [
+      { el: o, stijl: (p, y) => ({ transform: ladeTransform(Math.max(0, p), y, m) }) },
+      { el: front.current!, stijl: (p) => ({ opacity: 1 - vloeiend(p, 0.28, 0.58) }) },
+      {
+        el: schaduw.current!,
+        stijl: (p) => ({ opacity: klem(p), transform: `translate3d(0, ${((1 - klem(p)) * -24).toFixed(2)}px, -1px)` }),
+      },
+      { el: gat.current!, stijl: (p) => ({ opacity: klem(p / 0.06) }) },
+      { el: scrim.current!, stijl: (p, y) => ({ opacity: vloeiend(p, 0, 0.6) * (1 - 0.6 * klem(y / m.hoogte)) }) },
+      { el: kop.current!, stijl: rand },
+      { el: voet.current!, stijl: rand },
+    ];
   }
 
-  async function dicht(snelheid = 1) {
-    if (sluitend.current) return;
-    sluitend.current = true;
-    if (tl.current) {
-      bezig.current = true;
-      await tl.current.speel(-1, snelheid);
-    } else await crossfade(-1);
-    document.querySelector(`[data-lade="${CSS.escape(props.ladeId)}"]`)?.classList.remove('lade-is-uit');
-    props.onGesloten();
+  /** Waar is de lade nu, en hoe snel gaat hij? Uit de formule, zonder de layout te lezen. */
+  function nu() {
+    const l = loop.current;
+    if (!l) return { ...stand.current, vp: 0, vy: 0 };
+    const t = Number(l.anims[0]?.currentTime ?? 0);
+    return { p: l.p.pos(t), y: l.y.pos(t), vp: l.p.snelheid(t), vy: l.y.snelheid(t) };
+  }
+
+  /** De lade stilzetten op (p, y): de stijl staat op de elementen, er loopt geen animatie. */
+  function zet(p: number, y: number): void {
+    stand.current = { p, y };
+    for (const { el, stijl } of lagen.current) {
+      const s = stijl(p, y);
+      if (s.transform !== undefined) el.style.transform = s.transform;
+      if (s.opacity !== undefined) el.style.opacity = String(s.opacity);
+    }
+    const oud = loop.current;
+    loop.current = undefined;
+    oud?.anims.forEach((a) => a.cancel());
+  }
+
+  /** Open en in rust: dat is de gewone CSS, zonder animaties, inline stijlen of will-change. */
+  function rustOpen(): void {
+    zet(1, 0);
+    for (const { el } of lagen.current) el.style.transform = el.style.opacity = '';
+    laag.current!.classList.remove('lade-beweegt');
+    laag.current!.classList.add('lade-open');
+    if (meting.current) kastFront()?.classList.add('lade-is-uit');
+  }
+
+  /** Vanaf de huidige plek en snelheid naar open (1) of dicht (0). `los`: snelheid van de vinger bij het loslaten (px/ms). */
+  async function speel(doel: 0 | 1, los?: number): Promise<void> {
+    const l = laag.current!;
+    const van = nu();
+    const uitRust = !loop.current && los === undefined;
+    l.classList.remove('lade-wacht');
+    if (uitRust) meet(); // in rust staat de lade ongetransformeerd, dus is dit een schone meting
+    const m = meting.current;
+    let p: Verloop;
+    let y: Verloop;
+    if (m) {
+      const w = doel ? LADE.veerOpen : LADE.veerDicht;
+      const vp = los === undefined ? van.vp : doel ? 0 : -klem((los * 1000) / m.hoogte, 0, 5);
+      p = veer(van.p, doel, vp, w, 0.0008);
+      y = veer(van.y, 0, los === undefined ? van.vy : klem(los, -4, 4) * 1000, w, 0.3);
+    } else {
+      p = lijn(van.p, doel, LADE.crossfade);
+      y = lijn(0, 0, 0);
+    }
+    const duur = Math.max(p.duur, y.duur, 1);
+    const n = Math.max(1, Math.ceil(duur / STAP));
+    const oud = loop.current;
+    l.classList.add('lade-beweegt');
+    l.classList.remove('lade-open');
+    if (m) kastFront()?.classList.add('lade-is-uit');
+    const anims = lagen.current.map(({ el, stijl }) => {
+      const beelden: Keyframe[] = [];
+      for (let i = 0; i < n; i++) beelden.push({ ...stijl(p.pos((i / n) * duur), y.pos((i / n) * duur)) });
+      beelden.push({ ...stijl(doel, 0) });
+      return el.animate(beelden, { duration: duur, fill: 'both', easing: 'linear' });
+    });
+    const deze: Loop = { doel, p, y, anims };
+    loop.current = deze;
+    oud?.anims.forEach((a) => a.cancel());
+    const tellingen = doel && uitRust && m ? toonTellingen() : [];
+    await naAnimaties(anims, duur);
+    if (loop.current !== deze) return; // onderweg omgekeerd, vastgepakt of weggehaald
+    haptiek('tik');
+    if (doel) {
+      // pas opruimen als ook de getallen er staan; tot dan staat de lade stil op zijn laatste keyframe
+      if (tellingen.length) await naAnimaties(tellingen, LADE.tellingStart + LADE.tellingSpreiding + LADE.tellingDuur);
+      if (loop.current === deze) rustOpen();
+      return;
+    }
+    kastFront()?.classList.remove('lade-is-uit');
+    eigenschappen.current.onGesloten(volgende.current);
+  }
+
+  /** De getallen per vak komen zacht na elkaar op. Staat los van de hoofdbeweging en loopt bij omkeren gewoon door. */
+  function toonTellingen(): Animation[] {
+    const t = [...bodem.current!.querySelectorAll<HTMLElement>('.vak-telling')];
+    const stap = Math.min(LADE.tellingStap, LADE.tellingSpreiding / Math.max(1, t.length - 1));
+    return t.map((el, i) =>
+      el.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        {
+          duration: LADE.tellingDuur,
+          delay: LADE.tellingStart + i * stap,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        },
+      ),
+    );
+  }
+
+  function heropen(): void {
+    volgende.current = undefined;
+    void speel(1);
+    eigenschappen.current.onHeropen();
   }
 
   useLayoutEffect(() => {
-    if (props.start === 'direct') {
-      tl.current = bouw();
-      if (tl.current) tl.current.zet(DUUR);
-      else laag.current!.classList.add('lade-plat');
-      return;
-    }
-    if (props.start === 'dicht-start') {
-      tl.current = bouw();
-      if (tl.current) tl.current.zet(DUUR);
-      else laag.current!.classList.add('lade-plat');
-      requestAnimationFrame(() => void dicht());
-      return;
-    }
-    void open();
-    return () => tl.current?.stop();
+    // de blokjes horen bij de lade: ze vullen alleen aan als er later een telling bij komt
+    bodem.current!.getAnimations({ subtree: true }).forEach((a) => a.finish());
+    return () => {
+      const l = loop.current;
+      loop.current = undefined;
+      l?.anims.forEach((a) => a.cancel());
+      kastFront()?.classList.remove('lade-is-uit');
+    };
   }, []);
 
   useLayoutEffect(() => {
-    if (props.sluiten) void dicht();
+    if (props.start === 'wacht') laag.current!.classList.add('lade-beweegt', 'lade-wacht');
+    else if (props.start === 'open') void speel(1);
+    else {
+      meet();
+      rustOpen();
+      if (props.start === 'direct') return;
+      const f = requestAnimationFrame(() => void speel(0));
+      return () => cancelAnimationFrame(f);
+    }
+  }, [props.start]);
+
+  useLayoutEffect(() => {
+    if (props.sluiten && loop.current?.doel !== 0) void speel(0);
   }, [props.sluiten]);
 
-  /* ---- veeg omlaag: de lade volgt de vinger ---- */
-  const veeg = useRef<
-    { id: number; y0: number; t0: number; tijd0: number; actief: boolean; laatsteY: number; laatsteT: number; v: number } | undefined
-  >(undefined);
-  function neer(e: PointerEvent) {
-    if (!tl.current || sluitend.current) return;
-    if (bodem.current && bodem.current.scrollTop > 0 && (e.target as HTMLElement).closest('.lade-kolommen')) return;
-    veeg.current = {
-      id: e.pointerId,
-      y0: e.clientY,
-      t0: e.timeStamp,
-      tijd0: tl.current.tijd,
-      actief: false,
-      laatsteY: e.clientY,
-      laatsteT: e.timeStamp,
-      v: 0,
+  /* ---- tikken tijdens de beweging: omkeren ---- */
+  const negeerKlik = useRef(false);
+  function klik(e: MouseEvent) {
+    const stop = () => {
+      e.stopPropagation();
+      e.preventDefault();
     };
+    if (negeerKlik.current && e.detail > 0) {
+      negeerKlik.current = false;
+      return stop();
+    }
+    const l = loop.current;
+    if (!l) return;
+    const { p } = nu();
+    if (l.doel) {
+      if (p >= LADE.tikKeertOmTot) return; // zo goed als open: de tik is voor het vak of de knop
+      stop();
+      void speel(0);
+      return;
+    }
+    stop();
+    // twee keer op "terugschuiven" blijft terugschuiven
+    if ((e.target as Element).closest('.lade-terug')) return;
+    const ander = p < 0.5 ? frontOnder(e, props.ladeId) : undefined;
+    if (ander) volgende.current = ander;
+    else heropen();
+  }
+
+  /* ---- slepen: de lade volgt de vinger ---- */
+  const veeg = useRef<Veeg | undefined>(undefined);
+  const teken = useRef(0);
+  /** scrollbare vakken: alleen slepen als de lijst bovenaan staat en je omlaag veegt */
+  function magSlepen(doel: EventTarget | null, dy: number): boolean {
+    const k = (doel as Element | null)?.closest('.lade-kolommen');
+    if (!k || loop.current || k.scrollHeight <= k.clientHeight + 1) return true;
+    return dy > 0 && k.scrollTop <= 0;
+  }
+  function neer(e: PointerEvent) {
+    negeerKlik.current = false;
+    if (!meting.current || veeg.current || e.button !== 0) return;
+    veeg.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, begin: 0, actief: false, spoor: [] };
   }
   function beweeg(e: PointerEvent) {
     const v = veeg.current;
-    if (!v || v.id !== e.pointerId || !tl.current) return;
-    const dy = e.clientY - v.y0;
+    const m = meting.current;
+    if (!v || !m || v.id !== e.pointerId) return;
     if (!v.actief) {
-      if (dy < 10) return;
-      v.actief = true;
+      const dy = e.clientY - v.y0;
+      if (Math.abs(dy) < LADE.sleepVanaf || Math.abs(dy) < Math.abs(e.clientX - v.x0) || !magSlepen(e.target, dy)) return;
       vang(e.currentTarget, e.pointerId);
-      laag.current!.classList.add('lade-sleept');
+      const { p, y } = nu();
+      laag.current!.classList.add('lade-beweegt', 'lade-sleept');
+      laag.current!.classList.remove('lade-open');
+      zet(p, y); // vastpakken waar de lade nu is
+      volgende.current = undefined;
+      v.actief = true;
+      v.y0 = e.clientY;
+      v.begin = y;
     }
-    const hoogte = obj.current!.offsetHeight || 400;
-    tl.current.zet(v.tijd0 - (dy / (hoogte * 0.9)) * DUUR);
-    const dt = e.timeStamp - v.laatsteT;
-    if (dt > 0) v.v = 0.7 * ((e.clientY - v.laatsteY) / dt) + 0.3 * v.v;
-    v.laatsteY = e.clientY;
-    v.laatsteT = e.timeStamp;
+    v.spoor.push({ y: e.clientY, t: e.timeStamp });
+    while (v.spoor.length > 2 && e.timeStamp - v.spoor[0].t > 80) v.spoor.shift();
+    stand.current.y = metRek(v.begin + e.clientY - v.y0, m.hoogte * 0.8);
+    teken.current ||= requestAnimationFrame(() => {
+      teken.current = 0;
+      if (veeg.current?.actief) zet(stand.current.p, stand.current.y);
+    });
   }
   function los(e: PointerEvent) {
     const v = veeg.current;
+    if (!v || v.id !== e.pointerId) return;
     veeg.current = undefined;
-    if (!v || !v.actief || !tl.current) return;
+    cancelAnimationFrame(teken.current);
+    teken.current = 0;
+    if (!v.actief) return;
     laag.current!.classList.remove('lade-sleept');
-    // klik na het slepen niet laten doorgaan naar een vak
-    const blok = (k: Event) => {
-      k.stopPropagation();
-      k.preventDefault();
-    };
-    e.currentTarget?.addEventListener('click', blok, { capture: true, once: true });
-    setTimeout(() => e.currentTarget?.removeEventListener('click', blok, { capture: true }), 0);
-    const p = tl.current.tijd / DUUR;
-    if (v.v > 0.5 || p < 0.6) {
-      haptiek('tik');
-      void dicht(Math.min(2.2, Math.max(1, v.v * 1.4)));
-    } else void tl.current.speel(1, 1.4);
+    negeerKlik.current = true; // de klik na het slepen is niet voor een vak
+    const [a, b] = [v.spoor[0], v.spoor[v.spoor.length - 1]];
+    // even stilgehouden vóór het loslaten: geen snelheid
+    const snelheid = b.t > a.t && e.timeStamp - b.t < 80 ? (b.y - a.y) / (b.t - a.t) : 0;
+    const dicht = sluitNaLoslaten(stand.current.y, snelheid, stand.current.p, meting.current!.hoogte);
+    if (!dicht && eigenschappen.current.sluiten) eigenschappen.current.onHeropen();
+    void speel(dicht ? 0 : 1, snelheid);
   }
+  useLayoutEffect(() => {
+    // zonder preventDefault op de eerste touchmove neemt de browser het gebaar over om te scrollen
+    const l = laag.current!;
+    let y0 = 0;
+    const start = (e: TouchEvent) => (y0 = e.touches[0].clientY);
+    const move = (e: TouchEvent) => {
+      if (!e.cancelable || e.touches.length > 1 || !meting.current) return;
+      if (veeg.current?.actief || magSlepen(e.target, e.touches[0].clientY - y0)) e.preventDefault();
+    };
+    l.addEventListener('touchstart', start, { passive: true });
+    l.addEventListener('touchmove', move, { passive: false });
+    return () => {
+      l.removeEventListener('touchstart', start);
+      l.removeEventListener('touchmove', move);
+      cancelAnimationFrame(teken.current);
+    };
+  }, []);
 
   return (
-    <div ref={laag} class="lade-laag" role="dialog" aria-modal="true" aria-label={`Lade ${props.nummer}, ${props.bereik}`}>
+    <div
+      ref={laag}
+      class="lade-laag"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Lade ${props.nummer}, ${props.bereik}`}
+      onClickCapture={klik}
+    >
       <div ref={scrim} class="lade-scrim" />
       <div ref={gat} class="lade-gat" aria-hidden="true" />
       <div class="lade-scene" onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los}>
         <header ref={kop} class="lade-kop">
-          <button type="button" class="lade-terug" onClick={() => void dicht()} aria-label="Lade terugschuiven">
+          <button type="button" class="lade-terug" onClick={() => void speel(0)} aria-label="Lade terugschuiven">
             <I als={ChevronUp} maat={22} />
           </button>
           <div class="lade-kop-tekst">
@@ -254,6 +402,7 @@ export function Lade3D(props: Lade3DProps) {
         </header>
         <div class="lade-plek">
           <div ref={obj} class="lade-obj">
+            <div ref={schaduw} class="lade-schaduw" aria-hidden="true" />
             <div class="lade-wand wand-achter" aria-hidden="true" />
             <div class="lade-wand wand-links" aria-hidden="true" />
             <div class="lade-wand wand-rechts" aria-hidden="true" />
@@ -261,13 +410,8 @@ export function Lade3D(props: Lade3DProps) {
               {props.children}
             </div>
             <div class="lade-wand wand-voor" aria-hidden="true" />
-            <div ref={front} class="lade-front-groot" aria-hidden="true">
-              <span class="groot-label">
-                <strong>{props.nummer}</strong>
-                <span>{props.bereik}</span>
-              </span>
-              <span class="groot-greep" />
-            </div>
+            {/* hierin komt een kopie van het front uit de kast (zetKopie) */}
+            <div ref={front} class="lade-front-groot" aria-hidden="true" />
           </div>
         </div>
         <footer ref={voet} class="lade-voet">
@@ -276,6 +420,24 @@ export function Lade3D(props: Lade3DProps) {
       </div>
     </div>
   );
+}
+
+/** Kopie van het ladefront uit de kast, zodat begin en eind van de beweging precies op de kast passen. */
+function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte: number, sx: number, sy: number): void {
+  const k = document.createElement('div');
+  k.className = [...bron.classList].filter((c) => !['front-golf', 'front-gloei', 'lade-is-uit'].includes(c)).join(' ');
+  k.append(...[...bron.childNodes].map((n) => n.cloneNode(true)));
+  Object.assign(k.style, { width: `${breedte}px`, height: `${hoogte}px`, transform: `scale(${sx}, ${sy})` });
+  doel.replaceChildren(k);
+}
+
+/** Id van een ander ladefront onder de vinger, achter de lade die terugschuift. */
+function frontOnder(e: MouseEvent, eigen: string): string | undefined {
+  for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+    const id = el.closest<HTMLElement>('[data-lade]')?.dataset.lade;
+    if (id && id !== eigen) return id;
+  }
+  return undefined;
 }
 
 /** Twee kolommen met vakken; zonder indeling lege, gestippelde vakken. */

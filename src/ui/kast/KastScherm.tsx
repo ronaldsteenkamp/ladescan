@@ -10,7 +10,7 @@
  *   #/kast/klaar/A-14          lade klaar
  */
 import type { CSSProperties } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Plus, ScanLine, Settings } from 'lucide-preact';
 import { bereikVan, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
@@ -21,6 +21,7 @@ import { haptiek, vang } from './beweging';
 import { DoosDetail } from './DoosDetail';
 import { IndelingEditor } from './IndelingEditor';
 import { LadeKlaar } from './LadeKlaar';
+import type { Lade3DProps } from './Lade3D';
 import { LadeOpen } from './LadeOpen';
 import { NieuweKast } from './NieuweKast';
 import { RasterAanpassen } from './RasterAanpassen';
@@ -62,24 +63,56 @@ export function KastScherm() {
   const lade = route.nummer ? g.laden.find((l) => l.nummer === route.nummer) : undefined;
 
   // lade-overlay houdt zijn eigen leven: bij Terug in de browser schuift hij eerst dicht
-  const [open, setOpen] = useState<{ id: string; start: 'open' | 'direct' | 'dicht-start' }>();
+  const [open, setOpen] = useState<{ id: string; start: Lade3DProps['start'] }>();
   const [sluiten, setSluiten] = useState(false);
   // de golf bij het laden alleen als je op het overzicht binnenkomt (anders meet de lade een front dat nog beweegt)
   const [golf] = useState(() => leesRoute().deel === 'overzicht');
   const vorigeRoute = useRef<Route | undefined>(undefined);
-  useEffect(() => {
+  // layout-effect: de lade vertrekt in hetzelfde frame als de tik
+  useLayoutEffect(() => {
     const vorige = vorigeRoute.current;
     vorigeRoute.current = route;
     if (route.deel === 'lade' && lade) {
-      if (open?.id !== lade.id) {
+      if (open?.id !== lade.id || open.start === 'wacht') {
         const terug = route.params.get('terug') === '1';
         const vanKast = vorige?.deel === 'overzicht';
         setSluiten(false);
         setOpen({ id: lade.id, start: terug ? 'dicht-start' : vanKast ? 'open' : 'direct' });
       }
-    } else if (open && route.deel === 'overzicht') setSluiten(true);
+    } else if (open && open.start !== 'wacht' && route.deel === 'overzicht') setSluiten(true);
     else if (open) setOpen(undefined);
   }, [route.deel, route.nummer, lade?.id]);
+
+  /** vinger op een front: de lade alvast onzichtbaar opbouwen, zodat er tijdens het schuiven niets meer hoeft */
+  const klaarzetten = useCallback((l: Lade) => setOpen((o) => (o && o.start !== 'wacht' ? o : { id: l.id, start: 'wacht' })), []);
+  /** toch geen tik (bijv. scrollen) */
+  const vergeten = useCallback(() => setOpen((o) => (o?.start === 'wacht' ? undefined : o)), []);
+  useEffect(() => {
+    if (open?.start !== 'wacht') return;
+    // losgelaten naast het front: er komt geen klik, dus ook geen lade
+    let t: ReturnType<typeof setTimeout>;
+    const op = () => (t = setTimeout(vergeten, 400));
+    addEventListener('pointerup', op, { once: true });
+    return () => (clearTimeout(t), removeEventListener('pointerup', op));
+  }, [open?.start, open?.id]);
+  const gloei = route.params.get('gloei') ?? undefined;
+  // zelfde vnode zolang de gegevens gelijk blijven: openen en sluiten rendert de kast niet opnieuw
+  const overzicht = useMemo(
+    () =>
+      g.kast && (
+        <KastOverzicht
+          kast={g.kast}
+          kasten={g.kasten}
+          laden={g.laden}
+          standen={g.standen}
+          gloei={gloei}
+          golf={golf}
+          onVinger={klaarzetten}
+          onVingerWeg={vergeten}
+        />
+      ),
+    [g.kast, g.kasten, g.laden, g.standen, gloei, golf],
+  );
 
   if (!g.geladen) return <div class="benu-scherm" aria-busy="true" />;
   if (route.deel === 'nieuw' || !g.kast) {
@@ -94,14 +127,7 @@ export function KastScherm() {
   const openLade = open && g.laden.find((l) => l.id === open.id);
   return (
     <>
-      <KastOverzicht
-        kast={g.kast}
-        kasten={g.kasten}
-        laden={g.laden}
-        standen={g.standen}
-        gloei={route.params.get('gloei') ?? undefined}
-        golf={golf}
-      />
+      {overzicht}
       {openLade && open && (
         <LadeOpen
           key={open.id}
@@ -110,7 +136,20 @@ export function KastScherm() {
           gegevens={g}
           start={open.start}
           sluiten={sluiten}
-          onGesloten={() => {
+          onHeropen={() => {
+            setSluiten(false);
+            if (route.deel === 'overzicht') location.hash = ladeHash(openLade);
+          }}
+          onGesloten={(volgendeId) => {
+            const volgende = g.laden.find((l) => l.id === volgendeId);
+            if (volgende) {
+              // tijdens het terugschuiven al een andere lade aangetikt
+              setSluiten(false);
+              setOpen({ id: volgende.id, start: 'open' });
+              if (route.deel === 'overzicht') location.hash = ladeHash(volgende);
+              else location.replace(ladeHash(volgende));
+              return;
+            }
             const geteld = open.start === 'dicht-start';
             setOpen(undefined);
             setSluiten(false);
@@ -124,6 +163,10 @@ export function KastScherm() {
       )}
     </>
   );
+}
+
+function ladeHash(l: Lade): string {
+  return `#/kast/lade/${encodeURIComponent(l.nummer)}`;
 }
 
 function volgendeLetter(kasten: Kast[]): string {
@@ -165,6 +208,8 @@ function KastOverzicht(props: {
   standen: Map<string, LadeStand>;
   gloei?: string;
   golf: boolean;
+  onVinger: (l: Lade) => void;
+  onVingerWeg: () => void;
 }) {
   const { kast, laden, standen } = props;
   const { actieveLadeId } = useInstellingen();
@@ -183,7 +228,7 @@ function KastOverzicht(props: {
 
   function openen(l: Lade) {
     haptiek('tik');
-    location.hash = `#/kast/lade/${encodeURIComponent(l.nummer)}`;
+    location.hash = ladeHash(l);
   }
 
   return (
@@ -211,7 +256,15 @@ function KastOverzicht(props: {
         </div>
       )}
       {fotoUrl ? (
-        <FotoKast url={fotoUrl} laden={laden} standen={standen} onLade={openen} gloei={props.gloei} />
+        <FotoKast
+          url={fotoUrl}
+          laden={laden}
+          standen={standen}
+          onLade={openen}
+          onVinger={props.onVinger}
+          onVingerWeg={props.onVingerWeg}
+          gloei={props.gloei}
+        />
       ) : (
         <div class={`kast-frame ${props.golf ? '' : 'zonder-golf'}`}>
           <div class="kast-raster" style={{ '--kolommen': kast.kolommen, '--rijen': kast.rijen } as CSSProperties}>
@@ -221,6 +274,8 @@ function KastOverzicht(props: {
                 lade={l}
                 stand={standen.get(l.id)}
                 onOpen={() => openen(l)}
+                onVinger={() => props.onVinger(l)}
+                onVingerWeg={props.onVingerWeg}
                 golf={l.rij + l.kolom}
                 gloei={props.gloei === l.id}
               />
@@ -270,6 +325,8 @@ export function LadeFront(props: {
   lade: Lade;
   stand?: LadeStand;
   onOpen: () => void;
+  onVinger?: () => void;
+  onVingerWeg?: () => void;
   golf?: number;
   gloei?: boolean;
   opFoto?: CSSProperties;
@@ -281,6 +338,8 @@ export function LadeFront(props: {
       type="button"
       class={`lade-front st-${st} ${props.gloei ? 'front-gloei' : ''} ${props.opFoto ? 'front-op-foto' : 'front-golf'}`}
       data-lade={props.lade.id}
+      onPointerDown={props.onVinger}
+      onPointerCancel={props.onVingerWeg}
       onClick={props.onOpen}
       aria-label={ladeLabel(props.lade, props.stand)}
       style={{ '--i': props.golf ?? 0, ...props.opFoto } as CSSProperties}
@@ -297,7 +356,15 @@ export function LadeFront(props: {
 }
 
 /** Kast met foto: kaders over de rechtgetrokken foto, knijpen om te zoomen, slepen om te verschuiven. */
-function FotoKast(props: { url: string; laden: Lade[]; standen: Map<string, LadeStand>; onLade: (l: Lade) => void; gloei?: string }) {
+function FotoKast(props: {
+  url: string;
+  laden: Lade[];
+  standen: Map<string, LadeStand>;
+  onLade: (l: Lade) => void;
+  onVinger: (l: Lade) => void;
+  onVingerWeg: () => void;
+  gloei?: string;
+}) {
   const binnen = useRef<HTMLDivElement>(null);
   const st = useRef({
     s: 1,
@@ -376,6 +443,8 @@ function FotoKast(props: { url: string; laden: Lade[]; standen: Map<string, Lade
               lade={l}
               stand={props.standen.get(l.id)}
               onOpen={() => props.onLade(l)}
+              onVinger={() => props.onVinger(l)}
+              onVingerWeg={props.onVingerWeg}
               gloei={props.gloei === l.id}
               opFoto={stijl}
             />
