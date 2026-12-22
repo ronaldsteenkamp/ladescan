@@ -87,11 +87,11 @@ export function InstellingenScherm() {
 
       <Sectie
         titel="Vervaldatum"
-        voet="Doosjes die binnen deze termijn verlopen krijgen een THT-waarschuwing. Alles wordt direct opnieuw berekend."
+        voet="Doosjes die binnen deze termijn verlopen krijgen een waarschuwing voor de vervaldatum. Alles wordt direct opnieuw berekend."
       >
         <div class="rij stepper-rij">
           <span class="rij-label">Waarschuwen binnen</span>
-          <div class="stepper" role="group" aria-label="THT-termijn">
+          <div class="stepper" role="group" aria-label="Termijn vervaldatum">
             <button type="button" class="stepper-knop" onClick={() => zet(lager)} disabled={!lager} aria-label="Kortere termijn">
               <I als={Minus} />
             </button>

@@ -41,6 +41,8 @@ const WEG_MS = 2000;
  * dat nog in de lade ligt niet als aangebroken, ook al is het in beeld.
  */
 const OPGEPAKT = 1.3;
+/** zo lang blijft de melding van een verlopen of bijna verlopen doosje staan bij het filmen */
+const THT_MS = 8000;
 
 export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
   const { lade, kolom } = props;
@@ -138,6 +140,13 @@ function FilmCamera(props: {
   const [laatste, setLaatste] = useState<{ id: string; naam: string; soort: 'al' | 'gemarkeerd' | 'nieuw' }>();
   /** aangebroken: een doosje dat volgens de indeling in de andere kolom hoort */
   const [andere, setAndere] = useState<string>();
+  /** filmen: het laatste doosje dat verlopen is of binnen de termijn valt */
+  const [tht, setTht] = useState<{ soort: 'verlopen' | 'binnenkort'; naam: string; datum: string; tot: number }>();
+  useEffect(() => {
+    if (!tht) return;
+    const t = setTimeout(() => setTht(undefined), Math.max(0, tht.tot - performance.now()));
+    return () => clearTimeout(t);
+  }, [tht]);
   /** aangebroken: het doosje waarvan nu de tabletten geteld worden */
   const [tellen, setTellen] = useState<string>();
   const tellenDoos = tellen ? volger.dozen.find((d) => d.id === tellen) : undefined;
@@ -151,7 +160,14 @@ function FilmCamera(props: {
     magMee: (c) => !inAndereKolom(lade, kolom, c.data.gtin, props.productVan),
     opNieuw: (nieuw) => {
       const s = nieuw.map((d) => verval(d.data?.expiry));
-      signaal(s.includes('verlopen') ? 'verlopen' : s.includes('binnenkort') ? 'binnenkort' : 'nieuw');
+      const soort = s.includes('verlopen') ? 'verlopen' : s.includes('binnenkort') ? 'binnenkort' : undefined;
+      signaal(soort ?? 'nieuw');
+      // meteen in beeld welk doosje het is, niet alleen een geluid
+      const d = soort && nieuw[s.indexOf(soort)];
+      if (soort && d?.data?.expiry) {
+        const naam = props.productVan({ gtin: d.data.gtin })?.naam ?? `GTIN ${d.data.gtin}`;
+        setTht({ soort, naam, datum: maandJaar(d.data.expiry), tot: performance.now() + THT_MS });
+      }
     },
   });
 
@@ -346,6 +362,11 @@ function FilmCamera(props: {
             {filmTip(stand)}
           </p>
           {volger.zichtbaar().some((d) => !d.telt) && <p class="film-tip film-tip-extra">Draai doosjes zonder code om, of tik ze aan.</p>}
+          {tht && (
+            <p class={`film-tht film-tht-${tht.soort}`} role="alert">
+              <strong>{tht.soort === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</strong> {tht.naam} · vervaldatum {tht.datum}
+            </p>
+          )}
           {tellers}
           {lade.kolommen[kolom].vakken.length > 0 && (
             <ul class="film-vakken" aria-label="Vakken in deze kolom">
@@ -733,9 +754,11 @@ function Nakijken(props: {
               </div>
             </div>
             {g.vroegste && (
-              <p class={`na-datum ${v === 'ok' ? '' : 'na-datum-let-op'}`}>
+              <p class={`na-datum ${v === 'verlopen' || v === 'binnenkort' ? `na-datum-${v}` : ''}`}>
                 Vroegste gescande datum: <strong>{maandJaar(g.vroegste)}</strong>
-                {v !== 'ok' && <StatusChip soort="tht">{v === 'verlopen' ? 'Verlopen' : 'THT let op'}</StatusChip>}
+                {(v === 'verlopen' || v === 'binnenkort') && (
+                  <StatusChip soort={v}>{v === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</StatusChip>
+                )}
               </p>
             )}
           </section>

@@ -113,6 +113,7 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
    - **Geen code gelezen**: ga iets dichterbij, of zet de zaklamp aan.
    - **+** (oranje, met de melding *Draai doosjes zonder code om, of tik ze aan*): mogelijk een doosje waarvan de code niet boven ligt. Draai het om, of tik erop; dan telt het mee.
    - Een doosje met alleen een gewone streepjescode telt vanzelf mee zodra de app de code twee keer gelezen heeft.
+   - **Verlopen** (rood) of **Binnen termijn** (geel): de app meldt het meteen, met een geluid, een label bij het doosje en onderin de naam en de vervaldatum. Rood is alleen voor doosjes die echt verlopen zijn. De termijn stel je in bij Instellingen.
 3. Tik op **Kolom klaar**. Heeft een vak nog geen gelezen code, dan vraagt de app om het voorste doosje op te tillen.
 4. **Aangebroken doosjes aanwijzen.** Pak elk doosje met een elastiekje op en houd de code **dicht bij de camera**: dichterbij dan bij het filmen, anders denkt de app dat het doosje nog in de lade ligt. Het serienummer zegt precies welk doosje het is. Lag het doosje bij het filmen met de code omlaag, dan telt het nu alsnog mee.
    - **Meteen de tabletten tellen:** haal de strips uit het doosje, leg ze plat onder de camera (kuipjes naar boven) en tik op **Foto maken**. De AI telt de tabletten; pas het aantal zo nodig aan met **−** en **+** en tik op **Aantal opslaan**. Zonder AI-hulp vul je het aantal zelf in. Vergist? Tik op **Toch vol**. Liever later? Tik op **Later tellen**.
@@ -128,7 +129,7 @@ De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Ee
 1. Tik op de **Ladekast** op een lade en dan op **Scan deze lade**; je begint meteen bij vak 1. Werk je zonder ladekast, tik dan op **Scannen zonder ladekast** of bij **Telling** op **Lade scannen**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
 2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
 3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit, leg ze onder de camera en maak een foto; de AI telt het losse aantal (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.
-4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
+4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de termijn vervallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
 5. Tik op **Volgende lade**. Scan je vanuit de ladekast, dan kom je op *Lade klaar* met een knop naar de volgende lade; anders vraagt de app om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
 **Elk doosje telt één keer per lade.** Staat een doosje ook op de foto van het vak ernaast, dan telt het niet nog eens. Voor doosjes zonder leesbare code neemt de app per product het hoogste aantal dat op één foto te zien is. Ligt hetzelfde product op twee plekken in de lade, zorg dan dat de codes leesbaar zijn, anders kan de app te weinig tellen.
@@ -137,7 +138,9 @@ De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Ee
 
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 
-<img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een THT-waarschuwing" width="200">
+<img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een waarschuwing voor de vervaldatum" width="200">
+
+**Kleuren in de ladekast:** een gele rand, een klokje op het front en de gele chip *Vervalt* betekenen dat een doosje binnen de ingestelde termijn vervalt; rood (een verbodsteken op het front, *Verlopen* bij het vak) betekent dat het al verlopen is.
 
 **Een brede kast?** Een ladekast kan tot 14 rijen hoog en 26 kolommen breed zijn. Bij meer dan 8 kolommen veeg je in het overzicht opzij naar de volgende kolommen. Een bestaande kast maak je breder bij **Instellingen → Raster aanpassen**.
 
@@ -147,9 +150,9 @@ Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **La
 
 Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeger live: houd de telefoon boven het vak, elke gelezen code krijgt een kader, en met **Vak klaar** kies je het volgende vak. Zo'n vak begin je bij **Telling → Per vak → Ander of nieuw vak scannen**. Daarvoor gelden ook de punten hieronder.
 
-<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Scanscherm met de knop Foto vak 1" width="200"> <img src="afbeeldingen/05-lade-klaar.png" alt="Na Lade klaar: per vak het aantal doosjes en de THT-waarschuwingen" width="200">
+<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Scanscherm met de knop Foto vak 1" width="200"> <img src="afbeeldingen/05-lade-klaar.png" alt="Na Lade klaar: per vak het aantal doosjes en de waarschuwingen voor de vervaldatum" width="200">
 
-- **Rood of oranje kader:** het doosje is verlopen of verloopt binnenkort. Onderin verschijnt een kaart met de naam, de THT en het lot. Bij *THT binnen termijn* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
+- **Rood of geel kader:** rood is verlopen, geel betekent dat de vervaldatum binnen de ingestelde termijn valt. Onderin verschijnt een kaart met de naam, de vervaldatum en het lot. Bij *Vervalt binnen …* verdwijnt die na 3 seconden; *Verlopen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
 - **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".
 - **Geluid en trillen** zet je rechtsboven aan of uit.
 - **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.

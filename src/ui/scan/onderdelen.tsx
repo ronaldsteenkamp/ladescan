@@ -28,20 +28,20 @@ export interface AnderVak {
   product: ProductInfo;
 }
 
-/** THT-waarschuwing als kaart van onderen: product, THT groot en het lot. */
+/** Waarschuwing voor de vervaldatum als kaart van onderen: product, vervaldatum groot en het lot. */
 export function ThtKaart(props: { banner: Banner; meer: number; termijnTekst: string; onVolgende: () => void }) {
   const b = props.banner;
   return (
     <div class={`scan-kaart kaart-${b.soort}`} key={b.id} role="alert">
       <p class="kaart-kop">
         <I als={b.soort === 'verlopen' ? Ban : Clock} />
-        {b.soort === 'verlopen' ? 'Verlopen' : `THT binnen ${props.termijnTekst}`}
+        {b.soort === 'verlopen' ? 'Verlopen' : `Vervalt binnen ${props.termijnTekst}`}
         {props.meer > 0 && <span class="kaart-meer mono">+{props.meer}</span>}
       </p>
       <p class="kaart-naam">{b.naam}</p>
       <div class="kaart-feiten">
         <span>
-          <span class="kaart-lbl">THT</span>
+          <span class="kaart-lbl">Vervaldatum</span>
           <span class="kaart-groot mono">{formatExpiry(b.expiry)}</span>
         </span>
         {b.lot && (
@@ -230,7 +230,7 @@ export function LadeAnalyse(props: {
             </span>
             {!!(r.verlopen || r.binnenkort) && (
               <span class={`lade-regel-tht ${r.verlopen ? 'lade-regel-verlopen' : ''}`}>
-                {[r.verlopen && `${r.verlopen} verlopen`, r.binnenkort && `${r.binnenkort} THT binnenkort`].filter(Boolean).join(' · ')}
+                {[r.verlopen && `${r.verlopen} verlopen`, r.binnenkort && `${r.binnenkort} vervalt binnenkort`].filter(Boolean).join(' · ')}
               </span>
             )}
             {r.melding && <span class="lade-regel-melding">{r.melding}</span>}

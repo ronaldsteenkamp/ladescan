@@ -75,7 +75,7 @@ export function ScanKop(props: {
           {tht > 0 && (
             <span class="teller-st teller-tht">
               <I als={Clock} maat={16} />
-              <span class="mono">{tht}</span> THT
+              <span class="mono">{tht}</span> vervalt
             </span>
           )}
           {zonderCodeOpen > 0 && (

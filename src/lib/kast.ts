@@ -14,7 +14,9 @@ export const MAX_RIJEN = 14;
 /** A t/m Z; boven de 8 kolommen schuift de kast opzij */
 export const MAX_KOLOMMEN = 26;
 
-export type LadeStatus = 'nietGeteld' | 'geteld' | 'thtLetOp';
+/** THT-waarschuwing: verlopen (rood) of binnen de ingestelde termijn (geel). */
+export type ThtNiveau = 'verlopen' | 'binnenkort';
+export type LadeStatus = 'nietGeteld' | 'geteld' | 'thtBinnenkort' | 'thtVerlopen';
 
 /* ---------------- Nummering ---------------- */
 
@@ -278,13 +280,24 @@ export interface VakStand {
   /** vroegste THT (JJJJ-MM-DD) */
   tht?: string;
   thtWaarschuwing: boolean;
+  /** het ergste van de doosjes in dit vak; leeg als niets binnen de termijn valt */
+  thtNiveau?: ThtNiveau;
 }
 
 export interface LadeStand {
   status: LadeStatus;
   kolommen: [VakStand[], VakStand[]];
   /** doosjes zonder vak in de indeling, gegroepeerd: voorstel voor nieuwe vakken */
-  voorstellen: { delen: MiddelDelen; dozen: Doos[]; gtins: string[]; zi?: string; hpk?: string; tht?: string; thtWaarschuwing: boolean }[];
+  voorstellen: {
+    delen: MiddelDelen;
+    dozen: Doos[];
+    gtins: string[];
+    zi?: string;
+    hpk?: string;
+    tht?: string;
+    thtWaarschuwing: boolean;
+    thtNiveau?: ThtNiveau;
+  }[];
   laatstGeteld?: number;
   aantalDozen: number;
 }
@@ -327,15 +340,16 @@ export function ladeStand(
     if (d.gtin && !g.gtins.includes(d.gtin)) g.gtins.push(d.gtin);
     los.set(k, g);
   }
-  let tht = false;
+  let tht: ThtNiveau | undefined;
   const vroegsteTht = (dz: Doos[]) => {
     const vroegst = dz
       .map((d) => d.expiry)
       .filter((e): e is string => !!e)
       .sort()[0];
-    const waarschuwing = !!vroegst && vervalStatus(vroegst, termijn, now) !== 'ok';
-    if (waarschuwing) tht = true;
-    return { tht: vroegst, thtWaarschuwing: waarschuwing };
+    const v = vroegst ? vervalStatus(vroegst, termijn, now) : 'ok';
+    const niveau = v === 'verlopen' || v === 'binnenkort' ? v : undefined;
+    if (niveau && tht !== 'verlopen') tht = niveau;
+    return { tht: vroegst, thtWaarschuwing: !!niveau, thtNiveau: niveau };
   };
   const kolommen = lade.kolommen.map((kol, ki) =>
     [...kol.vakken]
@@ -355,7 +369,7 @@ export function ladeStand(
   for (const g of los.values()) Object.assign(g, vroegsteTht(g.dozen));
   const laatst = dozen.reduce((m, d) => Math.max(m, d.gescand), 0);
   return {
-    status: !geteld && !dozen.length ? 'nietGeteld' : tht ? 'thtLetOp' : 'geteld',
+    status: !geteld && !dozen.length ? 'nietGeteld' : tht === 'verlopen' ? 'thtVerlopen' : tht ? 'thtBinnenkort' : 'geteld',
     kolommen,
     voorstellen: [...los.values()],
     laatstGeteld: laatst || undefined,

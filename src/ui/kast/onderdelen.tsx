@@ -116,20 +116,28 @@ export function RolGetal(props: { waarde: number | string; class?: string }) {
   );
 }
 
-const STATUS_TEKST: Record<LadeStatus, string> = { nietGeteld: 'nog niet geteld', geteld: 'geteld', thtLetOp: 'geteld, THT let op' };
+const STATUS_TEKST: Record<LadeStatus, string> = {
+  nietGeteld: 'nog niet geteld',
+  geteld: 'geteld',
+  thtBinnenkort: 'geteld, vervalt binnen termijn',
+  thtVerlopen: 'geteld, verlopen doosje',
+};
 
 export function statusTekst(s: LadeStatus): string {
   return STATUS_TEKST[s];
 }
 
-/** Statuschip: "THT" (rood), "Aangebroken" (oranje), "Geteld" (groen). Vorm + label, niet alleen kleur. */
+/** Statuschip: "Verlopen" (rood), "Vervalt" binnen termijn (geel), "Aangebroken" (oranje), "Geteld" (groen). Vorm + label, niet alleen kleur. */
 export function StatusChip(props: {
-  soort: 'tht' | 'aangebroken' | 'vol' | 'geteld' | 'open';
+  soort: 'verlopen' | 'binnenkort' | 'aangebroken' | 'vol' | 'geteld' | 'open';
   children?: ComponentChildren;
   puls?: boolean;
 }) {
   const tekst =
-    props.children ?? { tht: 'THT', aangebroken: 'Aangebroken', vol: 'VOL', geteld: 'Geteld', open: 'Nog niet geteld' }[props.soort];
+    props.children ??
+    { verlopen: 'Verlopen', binnenkort: 'Vervalt', aangebroken: 'Aangebroken', vol: 'VOL', geteld: 'Geteld', open: 'Nog niet geteld' }[
+      props.soort
+    ];
   return <span class={`status-chip chip-${props.soort} ${props.puls ? 'chip-puls' : ''}`}>{tekst}</span>;
 }
 
@@ -169,12 +177,12 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
   }
   const { aantal, schatting } = aantalTekst(s);
   const geteld = s.dozen.length > 0;
-  const klasse = s.thtWaarschuwing ? 'vak-tht' : s.aangebroken.length ? 'vak-aangebroken' : geteld ? 'vak-geteld' : 'vak-open';
+  const klasse = s.thtNiveau ? `vak-tht-${s.thtNiveau}` : s.aangebroken.length ? 'vak-aangebroken' : geteld ? 'vak-geteld' : 'vak-open';
   const sr = [
     `${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk || 'merk onbekend'}`,
     geteld ? `${s.vol} vol` : 'nog niet geteld',
     s.aangebroken.length ? `${s.aangebroken.length} aangebroken${schatting ? `, ongeveer ${schatting.slice(1)} tabletten` : ''}` : '',
-    s.thtWaarschuwing && s.tht ? `THT let op: ${formatTht(s.tht)}` : '',
+    s.thtNiveau && s.tht ? `${s.thtNiveau === 'verlopen' ? 'verlopen' : 'vervalt binnen termijn'}: ${formatTht(s.tht)}` : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -185,7 +193,7 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
           <span class="vak-titel">
             <span class="vak-middel">{s.vak.middel || 'Middel?'}</span> <span class="vak-sterkte">{s.vak.sterkte}</span>
           </span>
-          {s.thtWaarschuwing && <StatusChip soort="tht" />}
+          {s.thtNiveau && <StatusChip soort={s.thtNiveau} />}
         </span>
         <span class="vak-regel2">
           <span class="vak-merk">{s.vak.merk || '—'}</span>

@@ -395,8 +395,11 @@
 .lade-front.st-geteld {
   border-color: var(--benu-groen);
 }
-.lade-front.st-thtLetOp {
+.lade-front.st-thtVerlopen {
   border-color: var(--benu-tht-rand);
+}
+.lade-front.st-thtBinnenkort {
+  border-color: var(--benu-binnen-rand);
 }
 .front-top {
   display: flex;
@@ -445,6 +448,8 @@
 }
 .mini-chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
   font-size: var(--t-11);
   font-weight: var(--gewicht-kop);
   line-height: 1;
@@ -452,6 +457,10 @@
   border-radius: var(--rond-pil);
   background: var(--benu-tht-chip);
   color: var(--benu-tht-tekst);
+}
+.mini-chip-binnenkort {
+  background: var(--benu-binnen-chip);
+  color: var(--benu-binnen-tekst);
 }
 .front-golf {
   animation: front-golf 420ms var(--ease-benu) both;
@@ -542,8 +551,11 @@
 .legenda-front.st-geteld {
   border-color: var(--benu-groen);
 }
-.legenda-front.st-thtLetOp {
+.legenda-front.st-thtVerlopen {
   border-color: var(--benu-tht-rand);
+}
+.legenda-front.st-thtBinnenkort {
+  border-color: var(--benu-binnen-rand);
 }
 .voortgang-kaart {
   margin-top: auto;
@@ -1019,8 +1031,11 @@
 .vak-aangebroken {
   border-color: var(--benu-aangebroken-rand);
 }
-.vak-tht {
+.vak-tht-verlopen {
   border-color: var(--benu-tht-rand);
+}
+.vak-tht-binnenkort {
+  border-color: var(--benu-binnen-rand);
 }
 .vak-leeg {
   border: 2px dashed var(--benu-rand-open);
@@ -1141,9 +1156,13 @@
   border-radius: var(--rond-pil);
   white-space: nowrap;
 }
-.chip-tht {
+.chip-verlopen {
   background: var(--benu-tht-chip);
   color: var(--benu-tht-tekst);
+}
+.chip-binnenkort {
+  background: var(--benu-binnen-chip);
+  color: var(--benu-binnen-tekst);
 }
 .chip-aangebroken {
   background: #fdf0dd;
@@ -1285,9 +1304,13 @@
   font-size: var(--t-20);
   font-weight: var(--gewicht-kop);
 }
-.detail-tht-let-op {
+.detail-tht-verlopen {
   background: var(--benu-tht-chip);
   color: var(--benu-tht-tekst);
+}
+.detail-tht-binnenkort {
+  background: var(--benu-binnen-chip);
+  color: var(--benu-binnen-tekst);
 }
 ::view-transition-group(vak-detail) {
   animation-duration: 380ms;
@@ -1623,6 +1646,23 @@
   font-size: var(--t-14);
   color: var(--benu-aangebroken-tekst);
 }
+/* verlopen (rood) of binnen de termijn (geel): meteen bij het filmen */
+.film-tht {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--rond-kaart-klein);
+  font-size: var(--t-14);
+}
+.film-tht-verlopen {
+  background: var(--benu-tht-chip);
+  color: var(--benu-tht-tekst);
+  box-shadow: inset 4px 0 0 var(--benu-tht-rand);
+}
+.film-tht-binnenkort {
+  background: var(--benu-binnen-chip);
+  color: var(--benu-binnen-tekst);
+  box-shadow: inset 4px 0 0 var(--benu-binnen-rand);
+}
 /* tabletten tellen in een aangewezen doosje */
 .film-strips-aantal {
   display: flex;
@@ -1857,8 +1897,11 @@
   font-size: var(--t-14);
   color: var(--benu-tekst-2);
 }
-.na-datum-let-op {
+.na-datum-verlopen {
   color: var(--benu-tht-tekst);
+}
+.na-datum-binnenkort {
+  color: var(--benu-binnen-tekst);
 }
 .na-acties {
   position: fixed;

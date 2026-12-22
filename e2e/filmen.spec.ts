@@ -104,6 +104,9 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await page.screenshot({ path: info.outputPath('zonder-code.png') });
   await filmNaar(page, 1640);
   await expect(teller(page, 'vol')).toHaveText('5');
+  // het verlopen doosje wordt meteen gemeld, in rood
+  await expect(page.locator('.film-tht-verlopen')).toHaveText(/^Verlopen Fictivastatine 20 mg.* · vervaldatum 01-2025$/);
+  await page.screenshot({ path: info.outputPath('verlopen.png') });
   // terugbewegen telt niets dubbel
   await filmNaar(page, 0);
   await page.waitForTimeout(800);

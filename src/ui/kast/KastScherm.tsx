@@ -13,7 +13,7 @@
  */
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Plus, ScanLine, Settings } from 'lucide-preact';
+import { Ban, Clock, Plus, ScanLine, Settings } from 'lucide-preact';
 import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
 import { setInstellingen, useInstellingen } from '../../lib/settings';
@@ -296,7 +296,10 @@ function KastOverzicht(props: {
           <span class="legenda-front st-geteld" aria-hidden="true" /> Geteld
         </li>
         <li>
-          <span class="legenda-front st-thtLetOp" aria-hidden="true" /> THT let op
+          <span class="legenda-front st-thtBinnenkort" aria-hidden="true" /> Vervalt binnen termijn
+        </li>
+        <li>
+          <span class="legenda-front st-thtVerlopen" aria-hidden="true" /> Verlopen
         </li>
         <li>
           <span class="legenda-front st-nietGeteld" aria-hidden="true" /> Nog niet geteld
@@ -355,7 +358,16 @@ export function LadeFront(props: {
       <span class="front-top">
         <span class="front-nummer">{props.lade.nummer}</span>
         {st === 'geteld' && <span class="front-stip" aria-hidden="true" />}
-        {st === 'thtLetOp' && <span class="mini-chip">THT</span>}
+        {st === 'thtVerlopen' && (
+          <span class="mini-chip" aria-hidden="true">
+            <I als={Ban} maat={11} />
+          </span>
+        )}
+        {st === 'thtBinnenkort' && (
+          <span class="mini-chip mini-chip-binnenkort" aria-hidden="true">
+            <I als={Clock} maat={11} />
+          </span>
+        )}
       </span>
       <span class="front-bereik">{b}</span>
       <span class="front-greep" aria-hidden="true" />
