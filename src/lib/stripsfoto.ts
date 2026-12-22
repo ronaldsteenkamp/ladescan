@@ -91,21 +91,21 @@ export async function telStrips(bron: ImageBitmap, opties: { doos?: Doos; contex
   }
 }
 
-/** Uitkomst van één live telling (camera aan): nog niets opgeslagen. */
-export interface LiveTelling {
+/** Uitkomst van een stripfoto bij het filmen van een kolom: nog niets opgeslagen, het doosje bestaat dan nog niet. */
+export interface VoorlopigeTelling {
   beeld: Blob;
   antwoord: StripsAntwoord;
   uitslag: StripsUitslag;
 }
 
 /**
- * Live tellen: één videobeeld naar de AI, zonder iets op te slaan. Het resultaat wordt pas bewaard
- * (foto + aantal van de AI) als de gebruiker het aantal opslaat, met `legLiveTellingVast`.
+ * Stripfoto naar de AI, zonder iets op te slaan. Het resultaat wordt pas bewaard (foto + aantal van de AI) als de kolom is
+ * opgeslagen, met `legTellingVast`.
  */
-export async function telStripsLive(
+export async function telStripsVoorlopig(
   bron: ImageBitmap,
   context?: StripsContext,
-): Promise<{ ok: true; telling: LiveTelling } | { ok: false; fout: string; limiet: boolean }> {
+): Promise<{ ok: true; telling: VoorlopigeTelling } | { ok: false; fout: string; limiet: boolean }> {
   const beeld = await verkleind(bron, STRIPS_MAX, 0.85);
   try {
     const r = await vraagAnalyse('strips', beeld, context);
@@ -113,14 +113,14 @@ export async function telStripsLive(
     const antwoord = r.antwoord as StripsAntwoord;
     return { ok: true, telling: { beeld, antwoord, uitslag: beoordeelStrips(antwoord, DREMPEL, context?.verpakking) } };
   } catch (e) {
-    // limiet of storing: even wachten voor de volgende poging
+    // limiet of storing: later nog eens proberen
     if (e instanceof TijdelijkeFout) return { ok: false, fout: e.message, limiet: true };
     throw e;
   }
 }
 
-/** Live telling bewaren bij het doosje: de foto (als foto's bewaren aan staat) en het aantal van de AI. */
-export async function legLiveTellingVast(d: Doos, t: LiveTelling): Promise<void> {
+/** Voorlopige telling bewaren bij het doosje: de foto (als foto's bewaren aan staat) en het aantal van de AI. */
+export async function legTellingVast(d: Doos, t: VoorlopigeTelling): Promise<void> {
   if (getInstellingen().fotosBewaren) {
     const foto: Foto = {
       id: uid(),

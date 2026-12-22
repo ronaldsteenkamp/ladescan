@@ -80,6 +80,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(kaart).toContainText('Vak 1: aangebroken doosje', { timeout: 30_000 });
   await kaart.getByRole('button', { name: 'Nu tellen' }).click();
   await zetCamerabeeld(page, 'strips');
+  await page.getByRole('button', { name: 'Foto maken' }).click();
   await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
   await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
   await expect(page).toHaveURL(/#\/scan$/, { timeout: 30_000 });

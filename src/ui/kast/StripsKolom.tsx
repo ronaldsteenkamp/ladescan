@@ -137,7 +137,6 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
           vak={`Lade ${lade.nummer} ${KOLOMNAAM[kolom]}`}
           verpakking={doos.gtin ? gegevens.producten.get(doos.gtin)?.verpakking : undefined}
           volgende={over.find((d) => d.id !== doos.id)}
-          liveUit
           codeVooraf={gelezen?.id === doos.id ? gelezen.uitslag : undefined}
           leesCode={(video, bezet) => leesCode(doos.id, video, bezet)}
           onVolgende={(id) => setOpen(id)}

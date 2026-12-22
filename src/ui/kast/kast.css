@@ -1623,6 +1623,37 @@
   font-size: var(--t-14);
   color: var(--benu-aangebroken-tekst);
 }
+/* tabletten tellen in een aangewezen doosje */
+.film-strips-aantal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.film-strips-aantal label {
+  font-weight: var(--gewicht-label);
+}
+.film-strips-aantal .stapper {
+  gap: 8px;
+}
+.film-strips-aantal input {
+  width: 4ch;
+  min-height: var(--benu-raak);
+  border: 0;
+  border-bottom: 2px solid var(--benu-groen);
+  background: transparent;
+  color: var(--benu-tekst);
+  font-family: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.film-strips-aantal input::-webkit-inner-spin-button,
+.film-strips-aantal input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 .film-tellers {
   display: flex;
   gap: 8px;
@@ -1845,40 +1876,6 @@
 .lade-film .pil {
   flex: 1;
   padding: 0 12px;
-}
-.tel-modus {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  width: 100%;
-  padding: 4px;
-  border-radius: var(--rond-kaart);
-  background: var(--benu-kaart);
-}
-.tel-modus button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--benu-raak);
-  padding: 6px 8px;
-  border: 0;
-  border-radius: calc(var(--rond-kaart) - 4px);
-  background: transparent;
-  color: var(--benu-tekst);
-  font-size: var(--t-14);
-}
-.tel-modus span {
-  font-size: var(--t-13);
-  color: var(--benu-tekst-2);
-}
-.tel-modus [aria-checked='true'] {
-  background: var(--benu-lichtgroen);
-  color: var(--benu-groen-tekst);
-  box-shadow: inset 0 0 0 2px var(--benu-groen);
-}
-.tel-modus [aria-checked='true'] span {
-  color: var(--benu-groen-tekst);
 }
 .strips-pak {
   font-weight: 800;

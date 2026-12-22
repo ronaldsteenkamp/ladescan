@@ -6,7 +6,6 @@ import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand }
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
 import type { Lade, LadeVak } from '../../lib/types';
-import { setInstellingen, useInstellingen } from '../../lib/settings';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
@@ -22,7 +21,6 @@ export function LadeOpen(props: {
   onHeropen: () => void;
 }) {
   const { lade, stand } = props;
-  const { telModus } = useInstellingen();
   const heeftIndeling = lade.kolommen[0].vakken.length + lade.kolommen[1].vakken.length > 0;
   const nietGeteld = !stand || stand.status === 'nietGeteld';
   const b = bereikVan(lade);
@@ -111,14 +109,6 @@ export function LadeOpen(props: {
               </div>
             ))}
           {!nietGeteld && <VakLegenda />}
-          <div class="tel-modus" role="radiogroup" aria-label="Soort telling">
-            {(['snel', 'volledig'] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={telModus === m} onClick={() => setInstellingen({ telModus: m })}>
-                <strong>{m === 'snel' ? 'Snelle telling' : 'Volledige telling'}</strong>
-                <span>{m === 'snel' ? 'Vol en aangebroken' : 'Ook tabletten tellen'}</span>
-              </button>
-            ))}
-          </div>
           <div class="lade-film" role="group" aria-label="Kolom live filmen">
             {([0, 1] as const).map((k) => (
               <Pil

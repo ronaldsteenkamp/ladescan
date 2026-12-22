@@ -4,6 +4,7 @@
  * Een DataMatrix met serienummer is altijd de sleutel; plek is alleen nodig voor doosjes zonder zo'n code.
  */
 import { boxKey, type Gs1Data } from '../lib/gs1';
+import type { VoorlopigeTelling } from '../lib/stripsfoto';
 import type { Kader, Schot } from './doosjes';
 
 export interface Plek {
@@ -36,6 +37,8 @@ export interface LiveDoos {
   laatst: number;
   /** wanneer hij (voor het eerst) telde, voor de animatie */
   sinds: number;
+  /** aangebroken: de losse tabletten, meteen na het aanwijzen geteld; `telling` is de foto met wat de AI telde */
+  strips?: { aantal: number; telling?: VoorlopigeTelling };
 }
 
 /** zo vaak moet een rechthoek op dezelfde plek staan voordat hij in beeld komt */
@@ -203,7 +206,7 @@ export class KolomVolger {
     if (nieuw) this.dozen = this.dozen.filter((d) => d.id !== id);
     else {
       const d = this.dozen.find((x) => x.id === id);
-      if (d) d.status = 'vol';
+      if (d) Object.assign(d, { status: 'vol', strips: undefined });
     }
   }
 

@@ -47,21 +47,19 @@ async function bovenKolom(page: Page, y: number): Promise<void> {
   );
 }
 
-/** Na het filmen: de doosjes met een elastiekje (KOL0002 en KOL0005) oppakken en de code laten zien. */
-async function wijsAangebrokenAan(page: Page): Promise<void> {
+/** Een aangebroken doosje oppakken en de code laten zien (`y`: bovenkant in de kolom): het telvenster voor de tabletten opent. */
+async function pakOp(page: Page, y: number, naam: string) {
+  await opgepakt(page, y, 1.6);
+  const deel = page.getByRole('region', { name: `Tabletten tellen: ${naam}` });
+  await expect(deel).toBeVisible({ timeout: 15_000 });
+  return deel;
+}
+
+/** Na het filmen: de lade in beeld, wat daar ligt is niet opgepakt. */
+async function nogNietsAangewezen(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Aangebroken doosjes' })).toBeVisible();
-  // de lade in beeld: wat daar ligt, is niet opgepakt
   await page.waitForTimeout(1500);
   await expect(teller(page, 'aangebroken')).toHaveText('0');
-  await opgepakt(page, 520, 1.6);
-  await expect(page.getByText(/^Testamol 500 mg.* is aangebroken\.$/)).toBeVisible({ timeout: 15_000 });
-  await expect(teller(page, 'aangebroken')).toHaveText('1');
-  await opgepakt(page, 2020, 1.6);
-  await expect(page.getByText(/^Fictivastatine 20 mg.* is aangebroken\.$/)).toBeVisible({ timeout: 15_000 });
-  await expect(teller(page, 'aangebroken')).toHaveText('2');
-  await expect(teller(page, 'vol')).toHaveText('3');
-  // het doosje weer weggelegd: niets meer voor de camera
-  await zetCamerabeeld(page, 'strips');
 }
 
 async function toegankelijk(page: Page, scherm: string): Promise<void> {
@@ -113,13 +111,28 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await toegankelijk(page, 'filmen');
 
   // 2. Aangebroken doosjes oppakken en de code laten zien; een vergissing is terug te draaien
+  // zonder AI-hulp: geen foto, het aantal tabletten vul je zelf in
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
-  await wijsAangebrokenAan(page);
-  await opgepakt(page, 200, 1.6);
-  await expect(teller(page, 'aangebroken')).toHaveText('3', { timeout: 15_000 });
-  await expect(teller(page, 'aangebroken')).toHaveText('3');
-  await page.getByRole('button', { name: 'Toch vol' }).click();
+  await nogNietsAangewezen(page);
+  let deel = await pakOp(page, 520, 'Testamol 500 mg');
+  await expect(deel.getByRole('button', { name: 'Foto maken' })).toHaveCount(0);
+  await toegankelijk(page, 'tabletten');
+  await page.screenshot({ path: info.outputPath('tabletten.png') });
+  await deel.getByLabel('Losse tabletten').fill('7');
+  await deel.getByRole('button', { name: 'Aantal opslaan' }).click();
+  await expect(page.getByText(/^Testamol 500 mg.* is aangebroken: 7 tabletten\.$/)).toBeVisible();
+  deel = await pakOp(page, 2020, 'Fictivastatine 20 mg');
+  await deel.getByLabel('Losse tabletten').fill('12');
+  await deel.getByRole('button', { name: 'Eén tablet meer' }).click();
+  await deel.getByRole('button', { name: 'Aantal opslaan' }).click();
+  await expect(page.getByText(/^Fictivastatine 20 mg.* is aangebroken: 13 tabletten\.$/)).toBeVisible();
   await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await expect(teller(page, 'vol')).toHaveText('3');
+  // een vergissing: dit doosje is toch vol
+  deel = await pakOp(page, 200, 'Testamol 500 mg');
+  await deel.getByRole('button', { name: 'Toch vol' }).click();
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await expect(teller(page, 'vol')).toHaveText('3');
   await zetCamerabeeld(page, 'strips');
   await toegankelijk(page, 'aangebroken');
   await page.screenshot({ path: info.outputPath('aangebroken.png') });
@@ -128,6 +141,8 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   // 3. Nakijken: aantallen, vroegste gescande datum, en een doosje erbij
   const testamol = page.getByRole('region', { name: 'Testamol 500 mg' });
   await expect(testamol).toContainText('2 vol · 1 aangebroken');
+  await expect(testamol).toContainText('1 aangebroken (7 tabletten)');
+  await expect(testamol.getByRole('button', { name: /aangebroken, 7 tabletten/ })).toBeVisible();
   await expect(testamol).toContainText('Vroegste gescande datum: 03-2030');
   await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('Verlopen');
   await page.getByRole('button', { name: 'Testamol 500 mg: doosje erbij' }).click();
@@ -208,11 +223,11 @@ test('snel bewegen: ook als de app de beweging kwijtraakt, telt hij niets dubbel
   await expect(teller(page, 'vol')).toHaveText('5');
 });
 
-test('volledige telling: na het filmen de tabletten in de aangebroken doosjes tellen', async ({ page }, info) => {
+test('tabletten tellen: meteen na het aanwijzen met een foto, of later in Strips tellen', async ({ page }, info) => {
   await nepCamera(page, beeld('kolom'));
   await page.addInitScript(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
   const verzoeken = await nepWorker(page);
-  // de AI-hulp staat aan: ook dan gaat er zonder tik geen beeld naar buiten
+  // de AI-hulp staat aan: ook dan gaat er zonder tik op Foto maken geen beeld naar buiten
   await page.goto('#/instellingen');
   await page.fill('#token', TOKEN);
   await page.goto('#/producten');
@@ -223,11 +238,7 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
   await page.getByRole('button', { name: /^Lade A-01,/ }).click();
   await animatiesKlaar(page);
-  await expect(page.getByRole('radio', { name: /Snelle telling/ })).toBeChecked();
-  await page.getByRole('radio', { name: /Volledige telling/ }).click();
-  await expect(page.getByRole('radio', { name: /Volledige telling/ })).toBeChecked();
-  await toegankelijk(page, 'keuze');
-  await page.screenshot({ path: info.outputPath('keuze.png') });
+  await expect(page.getByRole('radio', { name: /telling/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Film linkerkolom' }).click();
   await expect(teller(page, 'vol')).toHaveText('2');
@@ -236,47 +247,57 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await filmNaar(page, 1640);
   await expect(teller(page, 'vol')).toHaveText('5');
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
-  await wijsAangebrokenAan(page);
+  await nogNietsAangewezen(page);
+  // Testamol: de strips onder de camera en één foto; de AI telt 7, er komt er met de hand één bij
+  let deel = await pakOp(page, 520, 'Testamol 500 mg');
+  await zetCamerabeeld(page, 'strips');
+  expect(verzoeken).toEqual([]);
+  await deel.getByRole('button', { name: 'Foto maken' }).click();
+  await expect(deel.getByLabel('Losse tabletten')).toHaveValue('7', { timeout: 15_000 });
+  expect(verzoeken).toEqual(['strips']);
+  await deel.getByRole('button', { name: 'Eén tablet meer' }).click();
+  await page.screenshot({ path: info.outputPath('stripsfoto.png') });
+  await deel.getByRole('button', { name: 'Aantal opslaan' }).click();
+  await expect(page.getByText(/^Testamol 500 mg.* is aangebroken: 8 tabletten\.$/)).toBeVisible();
+  // Fictivastatine later tellen
+  deel = await pakOp(page, 2020, 'Fictivastatine 20 mg');
+  await deel.getByRole('button', { name: 'Later tellen' }).click();
+  await expect(teller(page, 'aangebroken')).toHaveText('2');
+  await zetCamerabeeld(page, 'strips');
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
 
   await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
-  await expect(page.getByText('0 van 2 geteld')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('Pak het aangebroken doosje op.');
+  await expect(page.getByText('1 van 2 geteld')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('8');
   // het aangewezen Fictivastatine-doosje is het onderste, niet dat erboven (01-2025)
   await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('lot LOT2 · 01-2031');
   await toegankelijk(page, 'strips');
   await page.screenshot({ path: info.outputPath('strips.png') });
-  // het andere doosje opgepakt: de app leest de code en springt ernaartoe
+  // het doosje dat al geteld is, opgepakt: niet nog eens tellen
   await bovenKolom(page, 1640);
-  await page.getByRole('button', { name: 'Tellen starten' }).click();
+  await page.getByRole('button', { name: 'Volgend doosje' }).click();
   await expect(page.getByText('Houd één doosje tegelijk voor de camera.')).toBeVisible();
+  await opgepakt(page, 520);
+  await expect(page.getByText('Van dit doosje zijn de tabletten al geteld. Pak een ander doosje.')).toBeVisible();
   await opgepakt(page, 2020);
   const venster = page.getByRole('dialog', { name: 'Fictivastatine 20 mg' });
   await expect(venster.getByText('Juiste doosje. Vervalt 01-2031.')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Live tellen' })).not.toBeChecked();
-  await page.waitForTimeout(2500); // langer dan de app nodig heeft om vanzelf te gaan tellen
+  // alleen met een foto: geen live tellen meer
+  await expect(page.getByRole('checkbox', { name: 'Live tellen' })).toHaveCount(0);
+  await expect(venster.getByRole('button', { name: 'Foto maken' })).toBeVisible();
+  await toegankelijk(page, 'telvenster');
   await page.getByLabel('Resterend aantal').fill('12');
   await page.getByRole('button', { name: 'Eén meer' }).click();
   await page.screenshot({ path: info.outputPath('tellen.png') });
-  await page.getByRole('button', { name: 'Opslaan, volgende' }).click();
-  await expect(page.getByText('1 van 2 geteld')).toBeVisible();
-  // hetzelfde doosje ligt nog voor de camera: niet nog eens tellen
-  await expect(page.getByText('Van dit doosje zijn de tabletten al geteld. Pak een ander doosje.')).toBeVisible();
-  await opgepakt(page, 520);
-  await expect(page.getByRole('dialog', { name: 'Testamol 500 mg' }).getByText('Juiste doosje. Vervalt 06-2031.')).toBeVisible();
-  await toegankelijk(page, 'telvenster');
-  await page.getByLabel('Resterend aantal').fill('7');
   await page.getByRole('button', { name: 'Aantal opslaan' }).click();
   await expect(page.getByText('2 van 2 geteld')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('13');
-  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('7');
+  await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('8');
   await page.screenshot({ path: info.outputPath('geteld.png') });
   await page.getByRole('button', { name: 'Klaar', exact: true }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-01$/);
-  // de keuze blijft staan
-  await expect(page.getByRole('radio', { name: /Volledige telling/ })).toBeChecked();
-  expect(verzoeken).toEqual([]);
+  expect(verzoeken).toEqual(['strips']);
 });
 
 test('wazig videobeeld: de app leest uit de scherpe foto zodra de telefoon stil is', async ({ page }) => {

@@ -7,7 +7,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 - Ladescan telt **voorraad**: doosjes geneesmiddelen in de lades van de apotheek. De app verwerkt **geen patiëntgegevens**. Er zijn geen velden voor namen, BSN's, recepten of iets anders over patiënten.
 - Alles wat je telt, staat **alleen op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
 - Alleen als de **AI-hulp** is ingesteld, gaat er iets naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
-- Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. Bij het strips tellen daarna (*Volledige telling*) gaat er pas een beeld naar de AI als je *Live tellen* aanzet of een foto maakt.
+- Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. Bij het tellen van de tabletten in een aangebroken doosje gaat er pas een beeld naar de AI als je op *Foto maken* tikt: één foto van de strips.
 - De productlijst (taxe-export) wordt alleen op het toestel ingelezen. Hij gaat nooit naar de Worker en staat nooit in de broncode.
 
 ## Welke gegevens, en waar staan ze?
