@@ -35,6 +35,18 @@ async function opgepakt(page: Page, y: number, dichtbij = 1): Promise<void> {
   );
 }
 
+/** De camera weer boven de kolom, op hoogte `y`; ook als de camera uit staat (dan valt er niets te controleren). */
+async function bovenKolom(page: Page, y: number): Promise<void> {
+  await page.evaluate(
+    async ([u, y]) => {
+      const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
+      w.__kijk = { y, naar: y };
+      await w.__zetCamerabeeld(u as string);
+    },
+    [beeld('kolom'), y] as const,
+  );
+}
+
 /** Na het filmen: de doosjes met een elastiekje (KOL0002 en KOL0005) oppakken en de code laten zien. */
 async function wijsAangebrokenAan(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Aangebroken doosjes' })).toBeVisible();
@@ -48,8 +60,8 @@ async function wijsAangebrokenAan(page: Page): Promise<void> {
   await expect(page.getByText(/^Fictivastatine 20 mg.* is aangebroken\.$/)).toBeVisible({ timeout: 15_000 });
   await expect(teller(page, 'aangebroken')).toHaveText('2');
   await expect(teller(page, 'vol')).toHaveText('3');
-  // weer de lade in beeld, zoals de camera hem bij het filmen zag
-  await zetCamerabeeld(page, 'kolom');
+  // het doosje weer weggelegd: niets meer voor de camera
+  await zetCamerabeeld(page, 'strips');
 }
 
 async function toegankelijk(page: Page, scherm: string): Promise<void> {
@@ -108,7 +120,7 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await expect(teller(page, 'aangebroken')).toHaveText('3');
   await page.getByRole('button', { name: 'Toch vol' }).click();
   await expect(teller(page, 'aangebroken')).toHaveText('2');
-  await zetCamerabeeld(page, 'kolom');
+  await zetCamerabeeld(page, 'strips');
   await toegankelijk(page, 'aangebroken');
   await page.screenshot({ path: info.outputPath('aangebroken.png') });
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
@@ -131,7 +143,7 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await page.screenshot({ path: info.outputPath('lade.png') });
 
   // 4. Opnieuw filmen, maar alleen het bovenste deel: Fictivastatine is niet gezien, dus voorste doosje optillen
-  await page.evaluate(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
+  await bovenKolom(page, 0);
   await page.getByRole('button', { name: 'Film linkerkolom' }).click();
   await expect(teller(page, 'vol')).toHaveText('2', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
@@ -236,6 +248,7 @@ test('volledige telling: na het filmen de tabletten in de aangebroken doosjes te
   await toegankelijk(page, 'strips');
   await page.screenshot({ path: info.outputPath('strips.png') });
   // het andere doosje opgepakt: de app leest de code en springt ernaartoe
+  await bovenKolom(page, 1640);
   await page.getByRole('button', { name: 'Tellen starten' }).click();
   await expect(page.getByText('Houd één doosje tegelijk voor de camera.')).toBeVisible();
   await opgepakt(page, 2020);
