@@ -165,6 +165,20 @@ describe('kolom opslaan', () => {
     await bewaarKolom(lade(), 0, tid, [metCode('1'), los()]);
     expect((await tel()).alle).toBe(2);
   });
+  it('de tabletten die bij het filmen geteld zijn, staan bij het opgeslagen doosje', async () => {
+    const metStrips = (d: LiveDoos, aantal: number) => Object.assign(d, { strips: { aantal } });
+    const uit = await bewaarKolom(lade(), 0, tid, [
+      metCode('1'),
+      metStrips(metCode('2', 'aangebroken'), 12),
+      metStrips(los('aangebroken'), 5),
+    ]);
+    expect(uit.doosVan.size).toBe(3);
+    const open = (await dozenInTelling(tid)).filter((d) => d.status === 'aangebroken');
+    expect(open.map((d) => [d.aantal, d.telStatus]).sort()).toEqual([
+      [12, 'geteld'],
+      [5, 'geteld'],
+    ]);
+  });
   it('gooit een geteld aangebroken doosje niet weg', async () => {
     await bewaarKolom(lade(), 0, tid, [los('aangebroken')]);
     const [d] = await dozenInTelling(tid);
@@ -178,7 +192,7 @@ describe('kolom opslaan', () => {
     const s = await registreerScan(data('1'), tid, elders.id);
     if (s.soort !== 'nieuw') throw new Error('verwacht nieuw');
     await updateDoos(s.doos.id, { status: 'aangebroken', handmatig: true });
-    expect(await bewaarKolom(lade(), 0, tid, [metCode('1')])).toEqual({ nieuw: 0, bijgewerkt: 1, verplaatst: 1 });
+    expect(await bewaarKolom(lade(), 0, tid, [metCode('1')])).toMatchObject({ nieuw: 0, bijgewerkt: 1, verplaatst: 1 });
     const [d] = await dozenInTelling(tid);
     expect(d.status).toBe('aangebroken');
     expect(d.vakId).not.toBe(elders.id);

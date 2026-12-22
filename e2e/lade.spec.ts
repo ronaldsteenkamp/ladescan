@@ -40,9 +40,11 @@ test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ 
   await expect(page.getByRole('dialog', { name: 'Al gescand in ander vak' })).toHaveCount(0);
   await kaart.getByRole('button', { name: 'Nu tellen' }).click();
   await expect(page).toHaveURL(/#\/controleren\?tellen=.*terug=scan/);
+  // alleen met een foto: de AI telt pas na de tik
   await zetCamerabeeld(page, 'strips');
-  await expect(page.locator('.live-teller')).toContainText('7', { timeout: 30_000 });
-  await expect(page.locator('#tel-aantal')).toHaveValue('7');
+  expect(verzoeken.filter((v) => v === 'strips')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Foto maken' }).click();
+  await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
   await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
 
   // 4. Alles geteld → vanzelf terug naar dezelfde lade, verder met vak 2

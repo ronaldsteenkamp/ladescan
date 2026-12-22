@@ -11,7 +11,7 @@ Mobiele webapp (PWA) om in de apotheek lade voor lade de voorraad te tellen met 
 - **Ladekast:** de app opent op een raster van laden met per lade de status. Een lade schuift open naar een bovenaanzicht met de vakken, volle en aangebroken dozen.
 - **Scannen** met de achtercamera, meerdere DataMatrix-codes per beeld (plus EAN). Elk doosje (GTIN + serienummer) telt één keer.
 - **Vervaldatum:** waarschuwing bij verlopen of bijna verlopen doosjes.
-- **AI-hulp** (via een eigen Cloudflare Worker, met Gemini, Workers AI of Claude): elastiekjes (aangebroken), doosjes zonder leesbare code, live strips tellen en onbekende GTIN's koppelen aan het assortiment.
+- **AI-hulp** (via een eigen Cloudflare Worker, met Gemini, Workers AI of Claude): elastiekjes (aangebroken), doosjes zonder leesbare code, strips tellen met één foto en onbekende GTIN's koppelen aan het assortiment.
 - **Assortiment** uit Pharmacom en Brocacef (Brokis), te delen met het team via de Worker.
 - **Overzicht per ZI-nummer** met volle verpakkingen en losse stuks, en het verschil met de voorraadstand uit het Pharmacom-rapport *Inventarisatie-overzicht*. Ook als CSV.
 - **Offline**, en alle tellingen staan alleen op het toestel. Back-up en terugzetten via een bestand.

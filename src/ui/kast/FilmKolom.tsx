@@ -2,17 +2,21 @@
  * Eén kolom (halve lade) live filmen, in vier fasen:
  *   filmen       langzaam langs de kolom, met de codes naar boven; elk herkend doosje telt als vol
  *   optillen     alleen voor vakken waarvan nog geen code is gelezen: het voorste doosje voor de camera houden
- *   aangebroken  elk doosje met een elastiekje oppakken en de code laten zien; het serienummer zegt welk doosje het is
+ *   aangebroken  elk doosje met een elastiekje oppakken en de code laten zien; het serienummer zegt welk doosje het is.
+ *                Meteen daarna de strips uit dat doosje fotograferen: de AI telt de tabletten
  *   nakijken     aantallen per vak controleren en opslaan
- * De beelden blijven op het toestel.
+ * De beelden van het filmen blijven op het toestel; alleen een stripfoto gaat naar de AI, na een tik op Foto maken.
  */
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
+import { Camera as CameraIc, Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
 import type { FilmStand } from '../../herkenning/stilstand';
 import { extraDoos, KolomVolger, type LiveDoos } from '../../herkenning/volger';
+import { aiStaat } from '../../lib/ai';
+import { maakFoto } from '../../lib/beeld';
 import { nieuweTelling, tellingen } from '../../lib/counting';
-import { meldFout, toon } from '../../lib/fouten';
+import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
+import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
 import { bewaarKolom, groepeer, inAndereKolom, KOLOMNAAM, maandJaar, vakVan, vulProductAan, type LiveGroep } from '../../lib/livekolom';
 import { boxKey } from '../../lib/gs1';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
@@ -84,6 +88,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
       doel={fase === 'optillen' ? open[0] : undefined}
       nogOpen={open.length}
       productVan={productVan}
+      producten={props.gegevens.producten}
       onWijzig={ververs}
       onKlaar={filmKlaar}
       onVakKlaar={(sleutel) => {
@@ -108,6 +113,7 @@ function FilmCamera(props: {
   doel?: LiveGroep;
   nogOpen: number;
   productVan: Parameters<typeof vakVan>[2];
+  producten: KastGegevens['producten'];
   onWijzig: () => void;
   onKlaar: () => void;
   onVakKlaar: (sleutel: string) => void;
@@ -132,6 +138,9 @@ function FilmCamera(props: {
   const [laatste, setLaatste] = useState<{ id: string; naam: string; soort: 'al' | 'gemarkeerd' | 'nieuw' }>();
   /** aangebroken: een doosje dat volgens de indeling in de andere kolom hoort */
   const [andere, setAndere] = useState<string>();
+  /** aangebroken: het doosje waarvan nu de tabletten geteld worden */
+  const [tellen, setTellen] = useState<string>();
+  const tellenDoos = tellen ? volger.dozen.find((d) => d.id === tellen) : undefined;
   /** wanneer elke code voor het laatst voor de camera was */
   const gezien = useRef(new Map<string, number>());
   useEffect(() => setVreemd(undefined), [props.doel?.sleutel]);
@@ -197,6 +206,11 @@ function FilmCamera(props: {
     const nu = performance.now();
     const gefilmd = volger.dozen.filter((d) => d.telt && d.maat > 0);
     const gewoon = mediaan(gefilmd.map((d) => d.maat));
+    // de tabletten van een doosje worden geteld: wat dan voor de camera is, is dat doosje of zijn strips
+    if (tellen) {
+      for (const c of codes) gezien.current.set(boxKey(c.data) ?? c.data.gtin, nu);
+      return;
+    }
     for (const c of codes) {
       const id = boxKey(c.data) ?? c.data.gtin;
       const zelfde = gefilmd.find((d) => (d.sleutel ?? d.gtin) === id);
@@ -215,17 +229,28 @@ function FilmCamera(props: {
       const uit = volger.markeerAangebroken(c.data, nu);
       setAndere(undefined);
       setLaatste({ id: uit.doos.id, naam, soort: uit.soort });
+      // meteen de tabletten tellen, als dat voor dit doosje nog niet is gedaan
+      if (!uit.doos.strips) setTellen(uit.doos.id);
       if (uit.soort !== 'al') {
         signaal('nieuw');
         haptiek('licht');
       }
+      return;
     }
+  }
+
+  function tabletten(aantal: number, telling?: VoorlopigeTelling) {
+    if (tellenDoos) tellenDoos.strips = { aantal, telling };
+    setTellen(undefined);
+    haptiek('succes');
+    props.onWijzig();
   }
 
   function ongedaan() {
     if (!laatste) return;
     volger.ongedaan(laatste.id, laatste.soort === 'nieuw');
     setLaatste(undefined);
+    setTellen(undefined);
     haptiek('tik');
     props.onWijzig();
   }
@@ -339,6 +364,18 @@ function FilmCamera(props: {
             Kolom klaar
           </Pil>
         </section>
+      ) : fase === 'aangebroken' && tellenDoos && laatste ? (
+        <StripsTellen
+          key={tellenDoos.id}
+          naam={laatste.naam}
+          nieuw={laatste.soort === 'nieuw'}
+          nr={aangebroken}
+          verpakking={tellenDoos.gtin ? props.producten.get(tellenDoos.gtin)?.verpakking : undefined}
+          foto={() => (videoRef.current ? maakFoto(videoRef.current, cam.camera?.track) : undefined)}
+          onOpslaan={tabletten}
+          onTochVol={ongedaan}
+          onLater={() => setTellen(undefined)}
+        />
       ) : fase === 'aangebroken' ? (
         <section class="film-onder">
           <div class="film-til" role="status">
@@ -347,18 +384,13 @@ function FilmCamera(props: {
             </span>
             <div>
               <h2>Aangebroken doosjes</h2>
-              <p>Pak elk doosje met een elastiekje op en houd de code dicht bij de camera.</p>
+              <p>Pak elk doosje met een elastiekje op en houd de code dicht bij de camera. Daarna tel je de tabletten erin.</p>
             </div>
           </div>
           {laatste && (
             <div class="film-vreemd film-aangewezen" role="status">
               <p>
-                <strong>{laatste.naam}</strong>{' '}
-                {laatste.soort === 'al'
-                  ? 'was al aangebroken.'
-                  : laatste.soort === 'nieuw'
-                    ? 'is aangebroken. Dit doosje was bij het filmen niet gezien en telt nu mee.'
-                    : 'is aangebroken.'}
+                <strong>{laatste.naam}</strong> {aangewezenTekst(laatste.soort, volger.dozen.find((d) => d.id === laatste.id)?.strips)}
               </p>
               {laatste.soort !== 'al' && (
                 <Pil soort="zacht" class="pil-klein" onClick={ongedaan}>
@@ -414,6 +446,142 @@ function FilmCamera(props: {
   );
 }
 
+/** De getelde tabletten in de aangebroken doosjes van een vak, bijvoorbeeld "7 + 12 tabletten". */
+function tablettenTekst(dozen: LiveDoos[]): string {
+  const n = dozen.filter((d) => d.status === 'aangebroken' && d.strips).map((d) => d.strips!.aantal);
+  return n.length ? ` (${n.join(' + ')} ${n.length === 1 && n[0] === 1 ? 'tablet' : 'tabletten'})` : '';
+}
+
+function aangewezenTekst(soort: 'al' | 'gemarkeerd' | 'nieuw', strips?: LiveDoos['strips']): string {
+  const n = strips ? `: ${strips.aantal} ${strips.aantal === 1 ? 'tablet' : 'tabletten'}` : '';
+  if (soort === 'al') return `was al aangebroken${n}.`;
+  if (soort === 'nieuw') return `is aangebroken${n}. Dit doosje was bij het filmen niet gezien en telt nu mee.`;
+  return `is aangebroken${n}.`;
+}
+
+/**
+ * De tabletten in het net aangewezen doosje: de strips plat onder de camera en één foto, die de AI telt. Zonder AI, of als
+ * het tellen niet lukt, vul je het aantal zelf in. Er gaat alleen een beeld naar buiten na een tik op Foto maken.
+ */
+function StripsTellen(props: {
+  naam: string;
+  /** bij het filmen niet gezien: telt pas mee doordat het nu is aangewezen */
+  nieuw: boolean;
+  nr: number;
+  verpakking?: number;
+  foto: () => Promise<ImageBitmap> | undefined;
+  onOpslaan: (aantal: number, telling?: VoorlopigeTelling) => void;
+  onTochVol: () => void;
+  onLater: () => void;
+}) {
+  const ai = aiStaat() === 'aan';
+  const [aantal, setAantal] = useState<number>();
+  const [telling, setTelling] = useState<VoorlopigeTelling>();
+  const [bezig, setBezig] = useState(false);
+  const [melding, setMelding] = useState<string>();
+
+  async function maakStripsFoto() {
+    const beeld = props.foto();
+    if (!beeld) return;
+    setBezig(true);
+    setMelding(undefined);
+    try {
+      const r = await telStripsVoorlopig(await beeld, { naam: props.naam, verpakking: props.verpakking });
+      if (r.ok) {
+        setTelling(r.telling);
+        setAantal(r.telling.uitslag.aantal);
+        const w = [...r.telling.uitslag.waarschuwingen, r.telling.antwoord.opmerking].filter(Boolean).join(' ');
+        setMelding(r.telling.uitslag.telStatus === 'twijfel' ? `Controleer het aantal. ${w}`.trim() : w || undefined);
+        haptiek('licht');
+      } else
+        setMelding(
+          r.limiet
+            ? 'Even wachten: te veel tellingen achter elkaar. Maak zo een nieuwe foto, of vul het aantal zelf in.'
+            : `Tellen lukt nu niet: ${r.fout}. Vul het aantal zelf in.`,
+        );
+    } catch (e) {
+      logRegel('fout', `strips tellen bij filmen: ${foutTekst(e)}`);
+      setMelding('Tellen lukt nu niet. Vul het aantal zelf in.');
+    } finally {
+      setBezig(false);
+    }
+  }
+
+  const zet = (n: number) => setAantal(Math.max(0, Math.round(n)));
+  return (
+    <section class="film-onder film-strips" aria-label={`Tabletten tellen: ${props.naam}`}>
+      <div class="film-til" role="status">
+        <span class="film-til-ic" aria-hidden="true">
+          {props.nr}
+        </span>
+        <div>
+          <h2>{props.naam}</h2>
+          <p>
+            {props.nieuw ? 'Aangebroken, en bij het filmen niet gezien: telt nu mee. ' : 'Aangebroken. '}
+            {ai
+              ? 'Leg de strips uit dit doosje plat onder de camera, kuipjes naar boven, en maak een foto.'
+              : 'Tel de tabletten uit dit doosje en vul het aantal in.'}
+          </p>
+        </div>
+      </div>
+      {bezig && (
+        <p class="film-tip" role="status">
+          Tellen…
+        </p>
+      )}
+      {melding && <p class="film-tip film-tip-extra">{melding}</p>}
+      <div class="film-strips-aantal">
+        <label for="film-tabletten">Losse tabletten</label>
+        <div class="stapper">
+          <button
+            type="button"
+            class="stapper-knop"
+            disabled={!aantal}
+            onClick={() => zet((aantal ?? 0) - 1)}
+            aria-label="Eén tablet minder"
+          >
+            <I als={Minus} maat={20} />
+          </button>
+          <input
+            id="film-tabletten"
+            class="stapper-waarde"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={aantal ?? ''}
+            onInput={(e) => {
+              const v = e.currentTarget.value;
+              if (v === '') setAantal(undefined);
+              else zet(Number(v));
+            }}
+          />
+          <button type="button" class="stapper-knop" onClick={() => zet((aantal ?? 0) + 1)} aria-label="Eén tablet meer">
+            <I als={Plus} maat={20} />
+          </button>
+        </div>
+      </div>
+      {ai && (
+        <Pil breed soort={aantal === undefined ? 'hoofd' : 'zacht'} icoon={CameraIc} disabled={bezig} onClick={() => void maakStripsFoto()}>
+          {telling ? 'Nieuwe foto' : 'Foto maken'}
+        </Pil>
+      )}
+      {(aantal !== undefined || !ai) && (
+        <Pil breed icoon={Check} disabled={aantal === undefined || bezig} onClick={() => props.onOpslaan(aantal!, telling)}>
+          Aantal opslaan
+        </Pil>
+      )}
+      <div class="benu-actie benu-actie-twee">
+        <Pil soort="zacht" disabled={bezig} onClick={props.onTochVol}>
+          {props.nieuw ? 'Niet meetellen' : 'Toch vol'}
+        </Pil>
+        <Pil soort="zacht" disabled={bezig} onClick={props.onLater}>
+          Later tellen
+        </Pil>
+      </div>
+    </section>
+  );
+}
+
 function mediaan(l: number[]): number | undefined {
   const s = [...l].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)];
@@ -451,9 +619,9 @@ function Nakijken(props: {
   /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
   const [koppel, setKoppel] = useState<string>();
   const aantal = volger.dozen.filter((d) => d.telt).length;
-  const { telModus } = useInstellingen();
-  /** volledige telling: na het opslaan door naar de strips van de aangebroken doosjes */
-  const strips = telModus === 'volledig' && volger.dozen.some((d) => d.telt && d.status === 'aangebroken');
+  /** aangebroken doosjes waarvan de tabletten nog niet geteld zijn: die tel je na het opslaan */
+  const nogTellen = (d: LiveDoos) => d.telt && d.status === 'aangebroken' && !d.strips;
+  const strips = volger.dozen.some(nogTellen);
   useEffect(() => window.scrollTo(0, 0), []);
 
   function wissel(d: LiveDoos) {
@@ -490,7 +658,9 @@ function Nakijken(props: {
             ? '1 doosje was al in een andere lade geteld en is hierheen verplaatst.'
             : `${uit.verplaatst} doosjes waren al in een andere lade geteld en zijn hierheen verplaatst.`,
         );
-      location.hash = strips ? `#/kast/strips/${encodeURIComponent(lade.nummer)}/${kolom}` : props.terug;
+      // ook een geteld doosje dat niet bij een opgeslagen doosje terechtkwam, moet nog geteld worden
+      const rest = volger.dozen.some((d) => nogTellen(d) || (d.telt && d.status === 'aangebroken' && !uit.doosVan.has(d.id)));
+      location.hash = rest ? `#/kast/strips/${encodeURIComponent(lade.nummer)}/${kolom}` : props.terug;
     } catch (e) {
       meldFout('het opslaan van de kolom', e);
       setBezig(false);
@@ -534,7 +704,7 @@ function Nakijken(props: {
                   type="button"
                   class={`na-blok na-blok-${d.status}`}
                   onClick={() => wissel(d)}
-                  aria-label={`Doosje ${n + 1}: ${d.status === 'twijfel' ? 'vol of aangebroken?' : d.status}`}
+                  aria-label={`Doosje ${n + 1}: ${d.status === 'twijfel' ? 'vol of aangebroken?' : d.status}${d.status === 'aangebroken' && d.strips ? `, ${d.strips.aantal} tabletten` : ''}`}
                 >
                   <span aria-hidden="true">{d.status === 'twijfel' ? '?' : ''}</span>
                 </button>
@@ -544,6 +714,7 @@ function Nakijken(props: {
             <div class="na-vak-onder">
               <p>
                 {g.vol} vol · {g.aangebroken} aangebroken{g.twijfel > 0 && ` · ${g.twijfel} twijfel`}
+                {tablettenTekst(g.dozen)}
               </p>
               <div class="stapper" role="group" aria-label={`Aantal doosjes ${naam}`}>
                 <button type="button" class="stapper-knop" disabled={!los} onClick={() => eraf(g)} aria-label={`${naam}: doosje eraf`}>

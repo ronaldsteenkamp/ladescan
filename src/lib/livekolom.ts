@@ -4,6 +4,7 @@
  */
 import { afstand, type LiveDoos } from '../herkenning/volger';
 import { nieuweDoos, TellingAfgerondFout } from './counting';
+import { legTellingVast, zetAantal } from './stripsfoto';
 import { dataChanged, getDb, uid } from './db';
 import { boxKey, type Gs1Data } from './gs1';
 import { delenVan, scanVakkenVan, vindVak, type DoosProduct } from './kast';
@@ -178,6 +179,8 @@ export interface BewaarUitkomst {
   bijgewerkt: number;
   /** doosjes die eerder in een andere lade waren geteld en nu hier liggen */
   verplaatst: number;
+  /** opgeslagen doosje per gefilmd doosje (id → id) */
+  doosVan: Map<string, string>;
 }
 
 const telStatus = (status: DoosStatus, d?: Doos): Doos['telStatus'] =>
@@ -197,7 +200,8 @@ export async function bewaarKolom(
   /** gefilmde schotjes (kolomhoogtes): het vak tussen de schotjes wordt de plek van het doosje */
   grenzen: number[] = [],
 ): Promise<BewaarUitkomst> {
-  const uit: BewaarUitkomst = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
+  const uit: Omit<BewaarUitkomst, 'doosVan'> = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
+  const doosVan = new Map<string, string>();
   const merk = `${lade.id}:${kolom}`;
   const dozen = live.filter((d) => d.telt).sort((a, b) => a.plek.y - b.plek.y);
   const db = await getDb();
@@ -243,6 +247,7 @@ export async function bewaarKolom(
       if (d.handmatig) n.handmatig = true;
       await store.put(n);
       gezien.add(n.id);
+      doosVan.set(d.id, n.id);
       uit.nieuw++;
       continue;
     }
@@ -261,6 +266,7 @@ export async function bewaarKolom(
       gescand: nu,
     });
     gezien.add(oud.id);
+    doosVan.set(d.id, oud.id);
     uit.bijgewerkt++;
   }
 
@@ -302,10 +308,27 @@ export async function bewaarKolom(
       }
       if (d.data) n.raw = d.data.raw;
       await store.put(n);
+      doosVan.set(d.id, n.id);
       uit.nieuw++;
     }
   }
   await tx.done;
+  await bewaarStrips(
+    live.filter((d) => d.telt && d.status === 'aangebroken'),
+    doosVan,
+  );
   dataChanged();
-  return uit;
+  return { ...uit, doosVan };
+}
+
+/** De tabletten die bij het filmen al geteld zijn, bij de opgeslagen doosjes: eerst wat de AI telde (met de foto), dan het aantal. */
+async function bewaarStrips(live: LiveDoos[], doosVan: Map<string, string>): Promise<void> {
+  for (const d of live) {
+    const id = doosVan.get(d.id);
+    if (!d.strips || !id) continue;
+    const doos = await (await getDb()).get('dozen', id);
+    if (!doos) continue;
+    if (d.strips.telling) await legTellingVast(doos, d.strips.telling);
+    await zetAantal(id, d.strips.aantal);
+  }
 }

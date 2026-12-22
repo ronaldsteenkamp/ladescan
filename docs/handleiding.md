@@ -106,24 +106,26 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 
 ### Kolom live filmen
 
-1. Tik op een lade en kies **Snelle telling** (volle en aangebroken doosjes) of **Volledige telling** (ook de tabletten in de aangebroken doosjes). De app onthoudt je keuze. Tik dan op **Linkerkolom** of **Rechterkolom**.
+1. Tik op een lade en dan op **Linkerkolom** of **Rechterkolom**.
 2. Leg de doosjes met de **vierkante code naar boven**. Houd de telefoon **stil** boven een stuk van de kolom, met de codes in beeld. De app maakt dan zelf een scherpe foto. Zie je **Gelukt**, schuif dan door naar het volgende stuk en houd weer stil. Je hoeft nergens op te tikken. Een groen vinkje betekent: herkend en geteld als vol.
    - **Geen code gelezen**: ga iets dichterbij, of zet de zaklamp aan.
    - **+** (oranje, met de melding *Draai doosjes zonder code om, of tik ze aan*): mogelijk een doosje waarvan de code niet boven ligt. Draai het om, of tik erop; dan telt het mee.
    - Een doosje met alleen een gewone streepjescode telt vanzelf mee zodra de app de code twee keer gelezen heeft.
 3. Tik op **Kolom klaar**. Heeft een vak nog geen gelezen code, dan vraagt de app om het voorste doosje op te tillen.
-4. **Aangebroken doosjes aanwijzen.** Pak elk doosje met een elastiekje op en houd de code **dicht bij de camera**: dichterbij dan bij het filmen, anders denkt de app dat het doosje nog in de lade ligt. Het serienummer zegt precies welk doosje het is. Vergist? Tik op **Toch vol**. Lag het doosje bij het filmen met de code omlaag, dan telt het nu alsnog mee. Klaar, of geen aangebroken doosjes? Tik op **Klaar met aangebroken** of **Geen aangebroken doosjes**.
-5. Controleer de aantallen. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
-6. Tik op **Kolom opslaan**. Bij een volledige telling met aangebroken doosjes heet deze knop **Opslaan en strips tellen**.
-7. Alleen bij een volledige telling: pak per vak de aangebroken doosjes op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer. Vul het aantal tabletten in, of gebruik **−** en **+**, en tik op **Opslaan, volgende**. Met **Later tellen** stop je; de doosjes blijven staan bij **Let op**.
+4. **Aangebroken doosjes aanwijzen.** Pak elk doosje met een elastiekje op en houd de code **dicht bij de camera**: dichterbij dan bij het filmen, anders denkt de app dat het doosje nog in de lade ligt. Het serienummer zegt precies welk doosje het is. Lag het doosje bij het filmen met de code omlaag, dan telt het nu alsnog mee.
+   - **Meteen de tabletten tellen:** haal de strips uit het doosje, leg ze plat onder de camera (kuipjes naar boven) en tik op **Foto maken**. De AI telt de tabletten; pas het aantal zo nodig aan met **−** en **+** en tik op **Aantal opslaan**. Zonder AI-hulp vul je het aantal zelf in. Vergist? Tik op **Toch vol**. Liever later? Tik op **Later tellen**.
+   - Pak daarna het volgende aangebroken doosje. Klaar, of geen aangebroken doosjes? Tik op **Klaar met aangebroken** of **Geen aangebroken doosjes**.
+5. Controleer de aantallen. Onder elk vak staat hoeveel tabletten je in de aangebroken doosjes hebt geteld. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
+6. Tik op **Kolom opslaan**. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
+7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of vul het aantal zelf in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je; de doosjes blijven staan bij **Let op**.
 
-De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Een elastiekje zoekt de app niet zelf: dat zit vaak aan de onderkant, of is beige of zwart, en dan is het van boven niet te zien. Bij het filmen gaan er geen beelden naar buiten. Bij het tellen van strips alleen als je zelf **Live tellen** aanzet of een foto maakt; dan telt de AI mee.
+De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Een elastiekje zoekt de app niet zelf: dat zit vaak aan de onderkant, of is beige of zwart, en dan is het van boven niet te zien. Bij het filmen gaan er geen beelden naar buiten. Alleen een foto van de strips gaat naar de AI, en pas als je op **Foto maken** tikt.
 
 ### Foto per vak (met AI-hulp)
 
 1. Tik op de **Ladekast** op een lade en dan op **Scan deze lade**; je begint meteen bij vak 1. Werk je zonder ladekast, tik dan op **Scannen zonder ladekast** of bij **Telling** op **Lade scannen**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
 2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
-3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit en houd ze onder de camera, de app telt het losse aantal live (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.
+3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit, leg ze onder de camera en maak een foto; de AI telt het losse aantal (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.
 4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de THT-termijn vallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
 5. Tik op **Volgende lade**. Scan je vanuit de ladekast, dan kom je op *Lade klaar* met een knop naar de volgende lade; anders vraagt de app om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
 
@@ -158,8 +160,8 @@ Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog nate
 
 1. Open **Let op**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
 2. Tik op een aangebroken doosje. Haal de strips uit het doosje en leg ze plat neer, kuipjes naar boven.
-3. **Live tellen** staat aan: houd de telefoon even stil boven de strips. Het aantal tabletten verschijnt groot in beeld. Leg je een strip anders of komt er een bij, dan telt de app na een paar seconden opnieuw. Liever één foto? Zet **Live tellen** uit en tik op **Foto maken**.
-4. Klopt het aantal niet? Pas het aan met **−** en **+** (dan telt live tellen er niet meer overheen). Tik op **Aantal opslaan**.
+3. Tik op **Foto maken**. De AI telt de tabletten op de foto. Leg alle strips in één keer in beeld.
+4. Klopt het aantal niet? Pas het aan met **−** en **+**, of maak een nieuwe foto. Tik op **Aantal opslaan**.
 5. Zonder AI-hulp vul je het aantal met de hand in.
 
 Tellen in het doosje zelf (zonder de strips eruit te halen) kan niet: de AI ziet de tabletten dan niet betrouwbaar.

@@ -2,9 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 
 export type TermijnEenheid = 'dagen' | 'weken' | 'maanden';
 
-/** Snelle telling: volle en aangebroken doosjes. Volledige telling: daarna ook de tabletten in de aangebroken doosjes. */
-export type TelModus = 'snel' | 'volledig';
-
 export interface Instellingen {
   /** Vervaldatumwaarschuwing */
   termijnWaarde: number;
@@ -19,8 +16,6 @@ export interface Instellingen {
   trillen: boolean;
   /** Kolommen in het geëxporteerde overzicht */
   exportKolommen: string[];
-  /** Bij het filmen van een kolom: snelle of volledige telling */
-  telModus: TelModus;
   /** Teller van API-verzoeken */
   apiVerzoeken: number;
   /** Actieve telling en vak */
@@ -42,7 +37,6 @@ export const STANDAARD: Instellingen = {
   geluid: true,
   trillen: true,
   exportKolommen: ['zi', 'rvg', 'naam', 'vol', 'stuks_aangebroken', 'vervaldatum', 'open'],
-  telModus: 'snel',
   apiVerzoeken: 0,
 };
 
@@ -62,7 +56,17 @@ const OUDE_KOLOMMEN = 'zi,rvg,naam,vol,aangebroken,totaal,vervaldatum';
  * Instellingen die niet meer bestaan; een bewaarde waarde wordt weggegooid zodat er geen onzichtbare afwijking blijft.
  * `beheerToken`: uit een kortlevende eerdere versie, het beheerwachtwoord wordt nooit meer bewaard.
  */
-const VERVALLEN = ['beheerToken', 'drempel', 'omdraaien', 'trainingsdata', 'workerUrl', 'scanner', 'exportScheiding', 'eanCooldownMs'];
+const VERVALLEN = [
+  'telModus',
+  'beheerToken',
+  'drempel',
+  'omdraaien',
+  'trainingsdata',
+  'workerUrl',
+  'scanner',
+  'exportScheiding',
+  'eanCooldownMs',
+];
 type Listener = (s: Instellingen) => void;
 const listeners = new Set<Listener>();
 
