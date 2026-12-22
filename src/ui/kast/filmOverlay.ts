@@ -10,6 +10,8 @@ export interface FilmBeeld {
   verval: (expiry?: string) => VervalStatus;
   nu: number;
   rustig: boolean;
+  /** gevonden schotjes, in kolomcoördinaten */
+  schotjes?: number[];
 }
 
 /** Waar elk doosje op het scherm staat, voor het aantikken. */
@@ -30,6 +32,20 @@ export function tekenFilm(canvas: HTMLCanvasElement, video: HTMLVideoElement, f:
   const groen = token('benu-groen', '#58a618'),
     oranje = token('benu-aangebroken', '#f39200'),
     rood = token('benu-tht-tekst', '#a3122b');
+
+  // schotjes: een streep over het beeld, zodat je ziet waar de app een nieuw vak laat beginnen
+  for (const sy of f.schotjes ?? []) {
+    const p = map({ x: 0, y: sy - f.offset.y });
+    if (p.y < 0 || p.y > ch) continue;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(0, p.y);
+    ctx.lineTo(cw, p.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   for (const d of f.dozen) {
     const p = map({ x: d.plek.x - f.offset.x, y: d.plek.y - f.offset.y });
@@ -92,7 +108,7 @@ export function tekenFilm(canvas: HTMLCanvasElement, video: HTMLVideoElement, f:
     ctx.restore();
 
     const tekst = !d.telt
-      ? 'Tik om mee te tellen'
+      ? 'Geen code: draai om of tik aan'
       : d.status === 'twijfel'
         ? 'Kantel dit doosje'
         : verval === 'verlopen'

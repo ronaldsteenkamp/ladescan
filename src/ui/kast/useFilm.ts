@@ -1,11 +1,9 @@
-/** Beeldverwerking tijdens het filmen: beweging volgen, codes, doosjes en elastiekjes. Alles op het toestel. */
+/** Beeldverwerking tijdens het filmen: beweging volgen, codes, doosjes zonder code en schotjes. Alles op het toestel. */
 import type { RefObject } from 'preact';
 import { useRef } from 'preact/hooks';
 import { anderStuk, naarGrijs, schatVerschuiving, type GrijsBeeld } from '../../herkenning/beweging';
-import { zoekDoosjes } from '../../herkenning/doosjes';
-import { CODE_PX, FIJNER, gemiddeld, zoekElastiek } from '../../herkenning/elastiek';
+import { ontleedKolom } from '../../herkenning/doosjes';
 import { Stilstand, type FilmStand } from '../../herkenning/stilstand';
-import { uitsnede } from '../../herkenning/uitsnede';
 import type { KolomVolger, LiveDoos } from '../../herkenning/volger';
 import { parseCode, type Gs1Data } from '../../lib/gs1';
 import type { Detectie } from '../../scan/scanner';
@@ -14,6 +12,10 @@ import type { LeesBeeld } from '../../scan/useCamera';
 
 /** breedte van het kleine beeld voor beweging en randen */
 const KLEIN = 160;
+/** breedte van het beeld waarin de app doosjes zonder code en schotjes zoekt: een schotje is maar een paar pixels dik */
+const DETAIL = 320;
+/** zover (deel van de beeldhoogte) mag hetzelfde schotje in een volgend beeld verschoven lijken */
+const SCHOT_MARGE = 0.04;
 const BEWEGING_MS = 33;
 /** zo vaak vergelijkt de app het beeld met dat van de laatste foto; twee keer anders is echt anders */
 const VERGELIJK_MS = 300;
@@ -21,12 +23,6 @@ const VERGELIJK_KEER = 2;
 /** alleen het middelste deel van het beeld hoort bij de kolom */
 export const KOLOM_LINKS = 0.1;
 export const KOLOM_RECHTS = 0.9;
-/** hoogstens zoveel doosjes per beeld beoordelen, zodat het beeld vloeiend blijft */
-const ELASTIEK_PER_BEELD = 4;
-/** een oordeel op een scherpe foto telt zo zwaar als genoeg losse videobeelden om te beslissen */
-const FOTO_GEWICHT = 3;
-/** beeldhoogtes per seconde; sneller is het beeld te wazig om over een elastiekje te oordelen */
-const SNEL_VOOR_ELASTIEK = 0.25;
 
 export interface GelezenCode {
   data: Gs1Data;
@@ -54,7 +50,6 @@ export function useFilm(
     vorigNu: number;
     offset: { x: number; y: number };
     snelheid: number;
-    beurt: number;
     stil: Stilstand;
     /** videobeeld bij de laatste foto */
     ref?: { beeld: GrijsBeeld; nu: number; anders: number };
@@ -70,7 +65,6 @@ export function useFilm(
     vorigNu: 0,
     offset: { x: 0, y: 0 },
     snelheid: 0,
-    beurt: 0,
     stil: new Stilstand(),
     foto: false,
     naarVideo: 1,
@@ -110,7 +104,7 @@ export function useFilm(
 
   /**
    * Vlak voor het lezen: het beeld en de plek van de camera vasthouden, want lezen duurt even.
-   * De codes moeten uit ditzelfde beeld komen: in een later beeld staan ze al ergens anders dan het elastiekje.
+   * De codes moeten uit ditzelfde beeld komen: in een later beeld staan ze al ergens anders dan de doosjes.
    * Is de telefoon stil, dan is het een scherpe foto; anders gewoon het videobeeld, zodat er onderweg ook al vinkjes komen.
    */
   async function legVast(): Promise<LeesBeeld | undefined> {
@@ -121,7 +115,7 @@ export function useFilm(
     s.naarVideo = 1;
     // liep het lezen van de vorige foto stuk, dan niet blijven wachten
     s.stil.mislukt();
-    if (opties.fotos && s.vorig && s.stil.magFoto(performance.now(), twijfelInBeeld(v))) return legFotoVast(v, s.vorig);
+    if (opties.fotos && s.vorig && s.stil.magFoto(performance.now(), false)) return legFotoVast(v, s.vorig);
     if (s.moment.canvas.width !== v.videoWidth || s.moment.canvas.height !== v.videoHeight) {
       s.moment.canvas.width = v.videoWidth;
       s.moment.canvas.height = v.videoHeight;
@@ -154,14 +148,6 @@ export function useFilm(
     return { beeld: s.moment.canvas, grondig: true };
   }
 
-  function twijfelInBeeld(v: HTMLVideoElement): boolean {
-    return volger.dozen.some((d) => {
-      const x = d.plek.x - volger.offset.x,
-        y = d.plek.y - volger.offset.y;
-      return d.soort === 'code' && d.status === 'twijfel' && !d.handmatig && x > 0 && y > 0 && x < v.videoWidth && y < v.videoHeight;
-    });
-  }
-
   /** Gelezen codes van het vastgehouden beeld verwerken. */
   function verwerk(dets: Detectie[]): GelezenCode[] {
     const nu = performance.now();
@@ -177,44 +163,28 @@ export function useFilm(
     const offset = { x: s.offset.x + volger.offset.x - voor.x, y: s.offset.y + volger.offset.y - voor.y };
     if (nieuw.length) opties.opNieuw(nieuw);
 
-    const schaal = b / KLEIN;
+    const schaal = b / DETAIL;
     const kh = Math.round(h / schaal);
-    s.snede.canvas.width = KLEIN;
+    s.snede.canvas.width = DETAIL;
     s.snede.canvas.height = kh;
-    s.snede.drawImage(s.moment.canvas, 0, 0, KLEIN, kh);
-    const grijs = naarGrijs(s.snede.getImageData(0, 0, KLEIN, kh).data, KLEIN, kh);
-    const kaders = zoekDoosjes(grijs, KLEIN * KOLOM_LINKS, KLEIN * KOLOM_RECHTS);
+    s.snede.drawImage(s.moment.canvas, 0, 0, DETAIL, kh);
+    const kleur = s.snede.getImageData(0, 0, DETAIL, kh).data;
+    const delen = ontleedKolom(naarGrijs(kleur, DETAIL, kh), DETAIL * KOLOM_LINKS, DETAIL * KOLOM_RECHTS, kleur);
     volger.rechthoeken(
-      kaders.map((k) => ({ x: k.x * schaal, y: k.y * schaal, b: k.b * schaal, h: k.h * schaal })),
+      delen.doosjes.map((k) => ({ x: k.x * schaal, y: k.y * schaal, b: k.b * schaal, h: k.h * schaal })),
       offset,
       nu,
     );
-
+    volger.schotjes(
+      delen.schotjes.map((s) => ({ y: s.y * schaal, h: s.h * schaal })),
+      offset,
+      nu,
+      h * SCHOT_MARGE,
+    );
     if (s.foto) {
       s.stil.klaar(offset, inKolom.length, nu);
       opties.opFoto?.(inKolom.length);
-    } else if (s.snelheid > SNEL_VOOR_ELASTIEK) return codes;
-
-    // elastiekjes: om de beurt een paar doosjes die nu in beeld zijn; op een foto allemaal
-    const inBeeld = volger.dozen.filter((d) => d.soort === 'code' && d.laatst === nu && d.beeld && !d.handmatig && d.maat > 8);
-    for (let i = 0; i < Math.min(s.foto ? Infinity : ELASTIEK_PER_BEELD, inBeeld.length); i++) {
-      const d = inBeeld[(s.beurt + i) % inBeeld.length];
-      // ook buren die net uit beeld zijn: hun elastiekje kan nog wel te zien zijn
-      const midden = d.beeld!;
-      const u = uitsnede(midden, d.maat, volger.buren(d.id), b, h);
-      if (!u) continue;
-      const k = CODE_PX / d.maat;
-      const ub = Math.round((u.x1 - u.x0) * k) * FIJNER,
-        uh = Math.round((u.y1 - u.y0) * k) * FIJNER;
-      s.snede.canvas.width = ub;
-      s.snede.canvas.height = uh;
-      s.snede.imageSmoothingQuality = 'medium';
-      s.snede.drawImage(s.moment.canvas, u.x0 / f, u.y0 / f, (u.x1 - u.x0) / f, (u.y1 - u.y0) / f, 0, 0, ub, uh);
-      const code = { x: (midden.x - u.x0) * k, y: (midden.y - u.y0) * k };
-      const score = zoekElastiek(gemiddeld({ b: ub, h: uh, rgba: s.snede.getImageData(0, 0, ub, uh).data }, FIJNER), code, u.grens);
-      for (let n = 0; n < (s.foto ? FOTO_GEWICHT : 1); n++) volger.elastiek(d.id, score, u.compleet);
     }
-    s.beurt += ELASTIEK_PER_BEELD;
     return codes;
   }
 

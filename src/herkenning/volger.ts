@@ -4,7 +4,7 @@
  * Een DataMatrix met serienummer is altijd de sleutel; plek is alleen nodig voor doosjes zonder zo'n code.
  */
 import { boxKey, type Gs1Data } from '../lib/gs1';
-import type { Kader } from './doosjes';
+import type { Kader, Schot } from './doosjes';
 
 export interface Plek {
   x: number;
@@ -30,7 +30,7 @@ export interface LiveDoos {
   status: LiveStatus;
   /** status is met een tik gekozen */
   handmatig?: boolean;
-  /** telt mee; een doosje zonder unieke code pas na een tik */
+  /** telt mee; een doosje zonder code pas na een tik */
   telt: boolean;
   gezien: number;
   laatst: number;
@@ -38,12 +38,21 @@ export interface LiveDoos {
   sinds: number;
 }
 
-/** vanaf zoveel oordelen over het elastiekje geldt de uitslag */
-const OORDELEN = 3;
-export const SCORE_AANGEBROKEN = 0.7;
-export const SCORE_VOL = 0.35;
 /** zo vaak moet een rechthoek op dezelfde plek staan voordat hij in beeld komt */
 const RECHTHOEK_KEER = 5;
+/** een streepjescode zonder serienummer: zo vaak gelezen en het is een doosje */
+const EAN_KEER = 2;
+/** zo vaak moet een schotje op dezelfde plek staan voordat het een vakgrens is */
+const SCHOT_KEER = 3;
+/** een rechthoek die zoveel overlapt met een doosje met code, is dat doosje */
+const ZELFDE_KADER = 0.4;
+
+export interface SchotLijn {
+  /** midden van het schotje, in kolomcoördinaten */
+  y: number;
+  gezien: number;
+  laatst: number;
+}
 
 let teller = 0;
 
@@ -51,9 +60,7 @@ export class KolomVolger {
   /** kolomplek = beeldplek + offset */
   offset: Plek = { x: 0, y: 0 };
   dozen: LiveDoos[] = [];
-  /** per doosje: hoe ver andere doosjes ervan af liggen, gemeten toen ze samen in één beeld stonden */
-  private samen = new Map<string, Map<string, Plek>>();
-  private oordelen = new Map<string, { som: number; n: number }>();
+  schotLijnen: SchotLijn[] = [];
 
   /** De inhoud van het beeld is dx, dy opgeschoven. */
   beweeg(dx: number, dy: number): void {
@@ -112,41 +119,24 @@ export class KolomVolger {
         ean.plek = plek;
         ean.gezien++;
         ean.laatst = nu;
+        if (!ean.telt && !ean.handmatig && ean.gezien >= EAN_KEER) Object.assign(ean, { telt: true, sinds: nu });
       } else this.maak('ean', plek, nu, { data: c.data, gtin: c.data.gtin, maat: c.maat, telt: false });
     }
-    this.onthoudBuren(gelezen);
     return nieuw;
-  }
-
-  /**
-   * Afstanden tot doosjes die ooit samen met dit doosje in beeld waren. Die kloppen altijd; het verschil tussen twee plekken
-   * in de kolom niet, want bij een snelle beweging raakt de app de tussenliggende afstand kwijt.
-   */
-  buren(id: string): Plek[] {
-    return [...(this.samen.get(id)?.values() ?? [])];
-  }
-
-  private onthoudBuren(gelezen: { data: Gs1Data; midden: Plek }[]): void {
-    const l = gelezen
-      .map((c) => ({ p: c.midden, d: this.dozen.find((x) => x.sleutel && x.sleutel === boxKey(c.data)) }))
-      .filter((x): x is { p: Plek; d: LiveDoos } => !!x.d);
-    for (const a of l) {
-      const m = this.samen.get(a.d.id) ?? new Map<string, Plek>();
-      for (const b of l) if (a.d !== b.d) m.set(b.d.id, { x: b.p.x - a.p.x, y: b.p.y - a.p.y });
-      this.samen.set(a.d.id, m);
-    }
   }
 
   /** Gevonden rechthoeken (beeldcoördinaten) van één beeld. */
   rechthoeken(kaders: Kader[], offset: Plek, nu: number): void {
     for (const k of kaders) {
       const kader = { ...k, x: k.x + offset.x, y: k.y + offset.y };
-      const code = this.dozen.find((d) => d.soort !== 'los' && binnen(kader, d.plek));
+      const code = this.dozen.find(
+        (d) => d.soort !== 'los' && (binnen(kader, d.plek) || (d.kader && overlap(d.kader, kader) > ZELFDE_KADER)),
+      );
       if (code) {
         code.kader = kader;
         continue;
       }
-      const zelfde = this.dozen.find((d) => d.soort === 'los' && d.kader && overlap(d.kader, kader) > 0.4);
+      const zelfde = this.dozen.find((d) => d.soort === 'los' && d.kader && overlap(d.kader, kader) > ZELFDE_KADER);
       if (zelfde) {
         zelfde.kader = kader;
         zelfde.plek = middenVan(kader);
@@ -158,25 +148,66 @@ export class KolomVolger {
     this.dozen = this.dozen.filter((d) => d.soort !== 'los' || d.telt || d.gezien >= RECHTHOEK_KEER || nu - d.laatst < 600);
   }
 
-  /**
-   * Oordeel over het elastiekje in één beeld; pas na een paar beelden verandert de status. `compleet`: het doosje was ver genoeg
-   * in beeld. Zo niet, dan kan een elastiekje nog buiten beeld vallen of te kort lijken: dat maakt het doosje niet vol.
-   */
-  elastiek(id: string, score: number, compleet = true): void {
-    if (!compleet && score < SCORE_AANGEBROKEN) return;
-    const o = this.oordelen.get(id) ?? { som: 0, n: 0 };
-    // voortschrijdend gemiddelde: één slecht beeld beslist niet, een beter zicht later wel
-    if (o.n >= 8) o.som *= 7 / 8;
-    else o.n++;
-    o.som += score;
-    this.oordelen.set(id, o);
-    const d = this.dozen.find((x) => x.id === id);
-    if (!d || d.handmatig || o.n < OORDELEN) return;
-    const g = o.som / o.n;
-    d.status = g >= SCORE_AANGEBROKEN ? 'aangebroken' : g <= SCORE_VOL ? 'vol' : 'twijfel';
+  /** Gevonden schotjes (beeldcoördinaten) van één beeld. `marge`: zover mag hetzelfde schotje verschoven lijken. */
+  schotjes(lijst: Schot[], offset: Plek, nu: number, marge: number): void {
+    for (const s of lijst) {
+      const y = s.y + s.h / 2 + offset.y;
+      const zelfde = this.schotLijnen.find((l) => Math.abs(l.y - y) < marge);
+      if (zelfde) Object.assign(zelfde, { y: meng(zelfde.y, y), gezien: zelfde.gezien + 1, laatst: nu });
+      else this.schotLijnen.push({ y, gezien: 1, laatst: nu });
+    }
+    this.schotLijnen = this.schotLijnen.filter((l) => l.gezien >= SCHOT_KEER || nu - l.laatst < 600);
   }
 
-  /** Tik op een doosje: vol ↔ aangebroken. Zonder unieke code eerst meetellen, daarna aangebroken, daarna weer niet. */
+  /** De schotjes die vaak genoeg gezien zijn, van boven naar beneden (kolomcoördinaten). */
+  vakgrenzen(): number[] {
+    return this.schotLijnen
+      .filter((l) => l.gezien >= SCHOT_KEER)
+      .map((l) => l.y)
+      .sort((a, b) => a - b);
+  }
+
+  /**
+   * Een opgepakt doosje is aangebroken: de code die voor de camera wordt gehouden. Met een serienummer is het precies dat doosje;
+   * met alleen een streepjescode een doosje van dat product dat nog vol was. Is het doosje bij het filmen niet gezien (code omlaag),
+   * dan komt het erbij, in plaats van een aangetikt doosje zonder code van hetzelfde product als dat er is.
+   */
+  markeerAangebroken(data: Gs1Data, nu: number): { soort: 'al' | 'gemarkeerd' | 'nieuw'; doos: LiveDoos } {
+    const sleutel = boxKey(data);
+    const telt = this.dozen.filter((d) => d.telt);
+    const zelfde = sleutel
+      ? telt.find((d) => d.sleutel === sleutel)
+      : (telt.find((d) => d.gtin === data.gtin && d.status !== 'aangebroken' && d.soort !== 'code') ??
+        telt.find((d) => d.gtin === data.gtin && d.soort !== 'code'));
+    if (zelfde) {
+      if (zelfde.status === 'aangebroken') return { soort: 'al', doos: zelfde };
+      Object.assign(zelfde, { status: 'aangebroken', handmatig: true });
+      return { soort: 'gemarkeerd', doos: zelfde };
+    }
+    const los = telt.find((d) => d.soort === 'los' && d.gtin === data.gtin && d.status !== 'aangebroken');
+    if (los) this.dozen = this.dozen.filter((d) => d !== los);
+    const doos = this.maak(sleutel ? 'code' : 'ean', los?.plek ?? { x: 0, y: 0 }, nu, {
+      sleutel,
+      data,
+      gtin: data.gtin,
+      kader: los?.kader,
+      status: 'aangebroken',
+      handmatig: true,
+      telt: true,
+    });
+    return { soort: 'nieuw', doos };
+  }
+
+  /** Terug naar vol, of weg als het doosje pas bij het aanwijzen erbij kwam. */
+  ongedaan(id: string, nieuw: boolean): void {
+    if (nieuw) this.dozen = this.dozen.filter((d) => d.id !== id);
+    else {
+      const d = this.dozen.find((x) => x.id === id);
+      if (d) d.status = 'vol';
+    }
+  }
+
+  /** Tik op een doosje: vol ↔ aangebroken. Zonder unieke code: meetellen, aangebroken, en daarna weer niet. */
   tik(id: string, nu: number): void {
     const d = this.dozen.find((x) => x.id === id);
     if (!d) return;
@@ -198,8 +229,8 @@ export class KolomVolger {
       soort,
       plek,
       maat: 0,
-      // nog niet beoordeeld is niet hetzelfde als vol
-      status: soort === 'code' ? 'twijfel' : 'vol',
+      // aangebroken wijs je daarna zelf aan door de code te laten zien
+      status: 'vol',
       telt: soort === 'code',
       gezien: 1,
       laatst: nu,

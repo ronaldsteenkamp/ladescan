@@ -44,16 +44,20 @@ export function inAndereKolom(lade: Lade, kolom: 0 | 1, gtin: string | undefined
 
 /**
  * Een doosje zonder leesbare code krijgt het product van het dichtstbijzijnde doosje met code: in een vak ligt één product.
- * Ligt dat te ver weg (meer dan ± 10 cm), dan blijft het product onbekend.
+ * Ligt dat te ver weg (meer dan ± 10 cm) of staat er een schotje tussen (`grenzen`: kolomhoogtes), dan blijft het onbekend.
  */
-export function vulProductAan(d: LiveDoos, dozen: LiveDoos[]): void {
+export function vulProductAan(d: LiveDoos, dozen: LiveDoos[], grenzen: number[] = []): void {
   if (d.gtin) return;
+  const vak = vakNr(d.plek.y, grenzen);
   const buur = dozen
-    .filter((x) => x.soort === 'code' && x.gtin && x.maat)
+    .filter((x) => x.soort === 'code' && x.gtin && x.maat && vakNr(x.plek.y, grenzen) === vak)
     .map((x) => ({ x, a: afstand(x.plek, d.plek) / x.maat }))
     .sort((p, q) => p.a - q.a)[0];
   if (buur && buur.a <= 8) d.gtin = buur.x.gtin;
 }
+
+/** Tussen welke schotjes deze hoogte ligt: 0 boven het eerste schotje. */
+export const vakNr = (y: number, grenzen: number[]): number => grenzen.filter((g) => g < y).length;
 
 /** De tellende doosjes per vak: eerst de vakken van de kolom in volgorde, daarna producten zonder vak op hun plek in de kolom. */
 export function groepeer(dozen: LiveDoos[], lade: Lade, kolom: 0 | 1, productVan: ProductVan): LiveGroep[] {
@@ -190,6 +194,8 @@ export async function bewaarKolom(
   tellingId: string,
   live: LiveDoos[],
   nu: number = Date.now(),
+  /** gefilmde schotjes (kolomhoogtes): het vak tussen de schotjes wordt de plek van het doosje */
+  grenzen: number[] = [],
 ): Promise<BewaarUitkomst> {
   const uit: BewaarUitkomst = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
   const merk = `${lade.id}:${kolom}`;
@@ -213,12 +219,13 @@ export async function bewaarKolom(
   const vakId = scanVakken[0].id;
   const inLade = new Set(scanVakken.map((v) => v.id));
 
-  // plek in de kolom: daarmee volgt "Vakindeling voorstellen" de echte volgorde in de lade
+  // plek in de kolom: daarmee volgt "Vakindeling voorstellen" de echte volgorde in de lade. Zonder schotjes is elk product een vak.
   const volgorde: string[] = [];
   const plekVan = (d: LiveDoos, i: number): DoosPlek => {
     const k = d.gtin ?? '';
     if (!volgorde.includes(k)) volgorde.push(k);
-    return { foto: 1, schotvak: kolom * 100 + volgorde.indexOf(k) + 1, kolom, x: kolom ? 75 : 25, y: ((i + 1) / (dozen.length + 1)) * 100 };
+    const vak = grenzen.length ? vakNr(d.plek.y, grenzen) : volgorde.indexOf(k);
+    return { foto: 1, schotvak: kolom * 100 + vak + 1, kolom, x: kolom ? 75 : 25, y: ((i + 1) / (dozen.length + 1)) * 100 };
   };
 
   const gezien = new Set<string>();

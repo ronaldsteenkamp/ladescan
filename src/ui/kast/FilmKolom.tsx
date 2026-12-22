@@ -1,8 +1,9 @@
 /**
- * Eén kolom (halve lade) live filmen, in drie fasen:
- *   filmen      langzaam langs de kolom; elk herkend doosje krijgt een vinkje
- *   optillen    alleen voor vakken waarvan nog geen code is gelezen: het voorste doosje voor de camera houden
- *   nakijken    aantallen per vak controleren en opslaan
+ * Eén kolom (halve lade) live filmen, in vier fasen:
+ *   filmen       langzaam langs de kolom, met de codes naar boven; elk herkend doosje telt als vol
+ *   optillen     alleen voor vakken waarvan nog geen code is gelezen: het voorste doosje voor de camera houden
+ *   aangebroken  elk doosje met een elastiekje oppakken en de code laten zien; het serienummer zegt welk doosje het is
+ *   nakijken     aantallen per vak controleren en opslaan
  * De beelden blijven op het toestel.
  */
 import type { CSSProperties } from 'preact';
@@ -28,7 +29,14 @@ import { KopKaart, Pil, RolGetal, StatusChip } from './onderdelen';
 import { KOLOM_LINKS, KOLOM_RECHTS, leesCodes, useFilm, type GelezenCode } from './useFilm';
 import type { KastGegevens } from './useKast';
 
-type Fase = 'filmen' | 'optillen' | 'nakijken';
+type Fase = 'filmen' | 'optillen' | 'aangebroken' | 'nakijken';
+/** zolang niet gezien, en dezelfde code is een volgend doosje (bij een streepjescode zonder serienummer) */
+const WEG_MS = 2000;
+/**
+ * Een opgepakt doosje houd je dichter bij de camera dan bij het filmen: zoveel keer groter moet de code zijn. Zo telt een doosje
+ * dat nog in de lade ligt niet als aangebroken, ook al is het in beeld.
+ */
+const OPGEPAKT = 1.3;
 
 export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
   const { lade, kolom } = props;
@@ -45,7 +53,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
 
   function filmKlaar() {
     haptiek('medium');
-    setFase(open.length ? 'optillen' : 'nakijken');
+    setFase(open.length ? 'optillen' : 'aangebroken');
   }
 
   function sluit() {
@@ -80,7 +88,11 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
       onKlaar={filmKlaar}
       onVakKlaar={(sleutel) => {
         setKlaar((s) => new Set(s).add(sleutel));
-        if (open.length <= 1) setFase('nakijken');
+        if (open.length <= 1) setFase('aangebroken');
+      }}
+      onAangebrokenKlaar={() => {
+        haptiek('medium');
+        setFase('nakijken');
       }}
       onSluit={sluit}
     />
@@ -90,7 +102,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
 function FilmCamera(props: {
   lade: Lade;
   kolom: 0 | 1;
-  fase: 'filmen' | 'optillen';
+  fase: Exclude<Fase, 'nakijken'>;
   volger: KolomVolger;
   groepen: LiveGroep[];
   doel?: LiveGroep;
@@ -99,6 +111,7 @@ function FilmCamera(props: {
   onWijzig: () => void;
   onKlaar: () => void;
   onVakKlaar: (sleutel: string) => void;
+  onAangebrokenKlaar: () => void;
   onSluit: () => void;
 }) {
   const { lade, kolom, volger, fase, groepen } = props;
@@ -115,6 +128,12 @@ function FilmCamera(props: {
   const doel = gelukt ?? props.doel;
   const [vreemd, setVreemd] = useState<{ code: GelezenCode; naam: string }>();
   const rustig = useMemo(() => minderBeweging(), []);
+  /** aangebroken: het laatst aangewezen doosje, om het terug te kunnen draaien */
+  const [laatste, setLaatste] = useState<{ id: string; naam: string; soort: 'al' | 'gemarkeerd' | 'nieuw' }>();
+  /** aangebroken: een doosje dat volgens de indeling in de andere kolom hoort */
+  const [andere, setAndere] = useState<string>();
+  /** wanneer elke code voor het laatst voor de camera was */
+  const gezien = useRef(new Map<string, number>());
   useEffect(() => setVreemd(undefined), [props.doel?.sleutel]);
 
   const film = useFilm(videoRef, volger, {
@@ -129,6 +148,8 @@ function FilmCamera(props: {
 
   function optillen(codes: GelezenCode[]) {
     if (!doel || gelukt) return;
+    // wat nu voor de camera is, is bij het aanwijzen van aangebroken doosjes niet opnieuw opgepakt
+    for (const c of codes) gezien.current.set(boxKey(c.data) ?? c.data.gtin, performance.now());
     // een code die al meetelde ligt nog in de kolom: dat is niet het opgetilde doosje
     const nieuw = codes.filter((c) => {
       const k = boxKey(c.data);
@@ -172,6 +193,43 @@ function FilmCamera(props: {
     }, 900);
   }
 
+  function wijsAan(codes: GelezenCode[]) {
+    const nu = performance.now();
+    const gefilmd = volger.dozen.filter((d) => d.telt && d.maat > 0);
+    const gewoon = mediaan(gefilmd.map((d) => d.maat));
+    for (const c of codes) {
+      const id = boxKey(c.data) ?? c.data.gtin;
+      const zelfde = gefilmd.find((d) => (d.sleutel ?? d.gtin) === id);
+      // even groot als bij het filmen: dit doosje ligt nog in de lade
+      if (c.maat < OPGEPAKT * (zelfde?.maat ?? gewoon ?? 0)) continue;
+      const vorig = gezien.current.get(id);
+      gezien.current.set(id, nu);
+      // hetzelfde doosje ligt nog voor de camera
+      if (vorig !== undefined && nu - vorig < WEG_MS) continue;
+      const naam = props.productVan({ gtin: c.data.gtin })?.naam ?? `GTIN ${c.data.gtin}`;
+      if (inAndereKolom(lade, kolom, c.data.gtin, props.productVan)) {
+        setAndere(naam);
+        signaal('vraag');
+        continue;
+      }
+      const uit = volger.markeerAangebroken(c.data, nu);
+      setAndere(undefined);
+      setLaatste({ id: uit.doos.id, naam, soort: uit.soort });
+      if (uit.soort !== 'al') {
+        signaal('nieuw');
+        haptiek('licht');
+      }
+    }
+  }
+
+  function ongedaan() {
+    if (!laatste) return;
+    volger.ongedaan(laatste.id, laatste.soort === 'nieuw');
+    setLaatste(undefined);
+    haptiek('tik');
+    props.onWijzig();
+  }
+
   const cam = useCamera({
     videoRef,
     cameraId: inst.camera,
@@ -179,7 +237,7 @@ function FilmCamera(props: {
     opDetecties: (dets) => {
       if (fase === 'filmen') film.verwerk(dets);
       // een foto die nog onderweg was toen het optillen begon, is van de hele kolom
-      else if (!film.isFoto()) optillen(leesCodes(dets));
+      else if (!film.isFoto()) (fase === 'optillen' ? optillen : wijsAan)(leesCodes(dets));
       props.onWijzig();
     },
     opFrame: () => {
@@ -189,6 +247,7 @@ function FilmCamera(props: {
       setStand(film.stand());
       plekken.current = tekenFilm(canvasRef.current, videoRef.current, {
         dozen: fase === 'filmen' ? volger.zichtbaar() : [],
+        schotjes: fase === 'filmen' ? volger.vakgrenzen() : [],
         offset: volger.offset,
         verval,
         nu,
@@ -206,7 +265,7 @@ function FilmCamera(props: {
     if (!dichtst || dichtst.a > 44) return;
     volger.tik(dichtst.p.id, performance.now());
     const d = volger.dozen.find((q) => q.id === dichtst.p.id);
-    if (d) vulProductAan(d, volger.dozen);
+    if (d) vulProductAan(d, volger.dozen, volger.vakgrenzen());
     haptiek('tik');
     props.onWijzig();
   }
@@ -214,6 +273,12 @@ function FilmCamera(props: {
   const telt = volger.dozen.filter((d) => d.telt);
   const aangebroken = telt.filter((d) => d.status === 'aangebroken').length;
   const twijfel = telt.filter((d) => d.status === 'twijfel').length;
+  const tellers = (
+    <div class="film-tellers">
+      <Teller n={telt.length - aangebroken - twijfel} tekst="vol" soort="vol" />
+      <Teller n={aangebroken} tekst="aangebroken" soort="aangebroken" />
+    </div>
+  );
   return (
     <div class={`film film-${fase}`} data-stand={stand}>
       <div class="film-beeld" onClick={tik}>
@@ -253,13 +318,10 @@ function FilmCamera(props: {
       {fase === 'filmen' ? (
         <section class="film-onder">
           <p class={`film-tip ${stand === 'snel' ? 'film-tip-snel' : ''}`} role="status">
-            {filmTip(stand, twijfel)}
+            {filmTip(stand)}
           </p>
-          <div class="film-tellers">
-            <Teller n={telt.length - aangebroken - twijfel} tekst="vol" soort="vol" />
-            <Teller n={aangebroken} tekst="aangebroken" soort="aangebroken" />
-            <Teller n={twijfel} tekst="twijfel" soort="twijfel" />
-          </div>
+          {volger.zichtbaar().some((d) => !d.telt) && <p class="film-tip film-tip-extra">Draai doosjes zonder code om, of tik ze aan.</p>}
+          {tellers}
           {lade.kolommen[kolom].vakken.length > 0 && (
             <ul class="film-vakken" aria-label="Vakken in deze kolom">
               {groepen
@@ -275,6 +337,44 @@ function FilmCamera(props: {
           )}
           <Pil breed icoon={Check} onClick={props.onKlaar} disabled={!cam.camera && !telt.length}>
             Kolom klaar
+          </Pil>
+        </section>
+      ) : fase === 'aangebroken' ? (
+        <section class="film-onder">
+          <div class="film-til" role="status">
+            <span class="film-til-ic" aria-hidden="true">
+              {aangebroken}
+            </span>
+            <div>
+              <h2>Aangebroken doosjes</h2>
+              <p>Pak elk doosje met een elastiekje op en houd de code dicht bij de camera.</p>
+            </div>
+          </div>
+          {laatste && (
+            <div class="film-vreemd film-aangewezen" role="status">
+              <p>
+                <strong>{laatste.naam}</strong>{' '}
+                {laatste.soort === 'al'
+                  ? 'was al aangebroken.'
+                  : laatste.soort === 'nieuw'
+                    ? 'is aangebroken. Dit doosje was bij het filmen niet gezien en telt nu mee.'
+                    : 'is aangebroken.'}
+              </p>
+              {laatste.soort !== 'al' && (
+                <Pil soort="zacht" class="pil-klein" onClick={ongedaan}>
+                  {laatste.soort === 'nieuw' ? 'Niet meetellen' : 'Toch vol'}
+                </Pil>
+              )}
+            </div>
+          )}
+          {andere && (
+            <p class="film-vreemd" role="alert">
+              <strong>{andere}</strong> hoort volgens de indeling in de andere kolom.
+            </p>
+          )}
+          {tellers}
+          <Pil breed icoon={Check} onClick={props.onAangebrokenKlaar}>
+            {aangebroken ? 'Klaar met aangebroken' : 'Geen aangebroken doosjes'}
           </Pil>
         </section>
       ) : (
@@ -314,13 +414,17 @@ function FilmCamera(props: {
   );
 }
 
-function filmTip(stand: FilmStand, twijfel: number): string {
+function mediaan(l: number[]): number | undefined {
+  const s = [...l].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
+
+function filmTip(stand: FilmStand): string {
   if (stand === 'foto') return 'Blijf stil: de app maakt een scherpe foto.';
   if (stand === 'snel') return 'Iets langzamer, en houd daarna even stil.';
   if (stand === 'niets') return 'Geen code gelezen. Ga iets dichterbij en houd weer stil.';
-  if (stand === 'klaar')
-    return twijfel ? 'Kantel de doosjes met een vraagteken, of tik erop.' : 'Gelukt. Schuif door naar het volgende stuk.';
-  return 'Houd de telefoon stil boven een stuk van de kolom, met codes en elastiekjes in beeld.';
+  if (stand === 'klaar') return 'Gelukt. Schuif door naar het volgende stuk.';
+  return 'Houd de telefoon stil boven een stuk van de kolom, met de codes naar boven.';
 }
 
 function Teller(props: { n: number; tekst: string; soort: string }) {
@@ -377,7 +481,7 @@ function Nakijken(props: {
       let tid = getInstellingen().actieveTellingId;
       const t = (await tellingen()).find((x) => x.id === tid);
       if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
-      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen);
+      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, Date.now(), volger.vakgrenzen());
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
       haptiek('succes');
       if (uit.verplaatst)

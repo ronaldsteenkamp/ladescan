@@ -1618,6 +1618,11 @@
 .film-tip-snel {
   color: var(--benu-aangebroken-tekst);
 }
+.film-tip-extra {
+  min-height: 0;
+  font-size: var(--t-14);
+  color: var(--benu-aangebroken-tekst);
+}
 .film-tellers {
   display: flex;
   gap: 8px;

@@ -58,7 +58,8 @@ writeFileSync(
     Array.from({ length: 10 }, (_, i) => `<circle cx="${200 + i * 90}" cy="480" r="30" fill="${i < 7 ? '#fff' : '#888'}"/>`).join('') +
     `</svg>\n`,
 );
-// kolom van een lade om langs te filmen (hoger dan het camerabeeld): een elastiekje is een gekleurde band over de doos
+// kolom van een lade om langs te filmen (hoger dan het camerabeeld): een elastiekje is een gekleurde band over de doos;
+// het doosje op 1220 heeft geen code (die zit aan de onderkant), tussen Testamol en Fictivastatine staat een schotje
 async function kolomDoos(tekst, y, label, band) {
   const r = tekst && (await writeBarcode(tekst, { format: 'DataMatrix', scale: 8, options: 'gs1,forceSquare' }));
   if (r?.error) throw new Error(r.error);
@@ -79,6 +80,8 @@ writeFileSync(
     await kolomDoos(`(01)${TESTAMOL}(21)KOL0002(10)LOT1(17)310600`, 540, 'Testamol 500 mg', 'liggend'),
     await kolomDoos(`(01)${TESTAMOL}(21)KOL0003(10)LOT1(17)300300`, 880, 'Testamol 500 mg'),
     await kolomDoos('', 1220, 'Testamol 500 mg'),
+    // schotje tussen de vakken: over de hele breedte van de kolom, licht grijs
+    '<rect x="100" y="1596" width="1080" height="24" fill="#cfcac0"/>',
     await kolomDoos(`(01)${FICTIVASTATINE}(21)KOL0004(10)LOT2(17)250100`, 1700, 'Fictivastatine 20 mg'),
     await kolomDoos(`(01)${FICTIVASTATINE}(21)KOL0005(10)LOT2(17)310100`, 2040, 'Fictivastatine 20 mg', 'staand'),
   ].join('')}</svg>\n`,

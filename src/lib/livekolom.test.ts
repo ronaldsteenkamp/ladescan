@@ -142,6 +142,13 @@ describe('groeperen per vak', () => {
     vulProductAan(ver, alle);
     expect([naast.gtin, ver.gtin]).toEqual([T.gtin, undefined]);
   });
+  it('doosje zonder code krijgt geen product van over een schotje heen', () => {
+    const over = extraDoos({ plek: { x: 0, y: 100 } }),
+      binnen = extraDoos({ plek: { x: 0, y: 100 } });
+    vulProductAan(over, [metCode('1', 'vol', 0), over], [50]);
+    vulProductAan(binnen, [metCode('1', 'vol', 0), metCode('2', 'vol', 300, F.gtin), binnen], [50]);
+    expect([over.gtin, binnen.gtin]).toEqual([undefined, F.gtin]);
+  });
 });
 
 describe('kolom opslaan', () => {
@@ -182,6 +189,15 @@ describe('kolom opslaan', () => {
     await bewaarKolom(leeg, 1, tid, [metCode('3', 'vol', 10, TESTPRODUCTEN[2].gtin)]);
     const k = voorstelIndeling(await dozenInTelling(tid), productVan);
     expect(k.map((x) => x.vakken.map((v) => v.gtins[0]))).toEqual([[T.gtin, F.gtin], [TESTPRODUCTEN[2].gtin]]);
+  });
+  it('gefilmde schotjes bepalen het vak; zonder schotjes is elk product een vak', async () => {
+    const zonder = { ...lade(), kolommen: [{ vakken: [] }, { vakken: [] }] } as Lade;
+    // twee producten in één vak, een schotje, en dan nog een vak
+    await bewaarKolom(zonder, 0, tid, [metCode('1', 'vol', 10), metCode('2', 'vol', 100, F.gtin), metCode('3', 'vol', 300)], 0, [200]);
+    const vak = async (s: string) => (await dozenInTelling(tid)).find((d) => d.serial === s)?.plek?.schotvak;
+    expect([await vak('1'), await vak('2'), await vak('3')]).toEqual([1, 1, 2]);
+    await bewaarKolom(zonder, 0, tid, [metCode('1', 'vol', 10), metCode('2', 'vol', 100, F.gtin)]);
+    expect([await vak('1'), await vak('2')]).toEqual([1, 2]);
   });
   it('weigert een afgeronde telling', async () => {
     await rondTellingAf(tid);

@@ -61,6 +61,15 @@ describe('nummering', () => {
     expect(ladePlekken(1, 1, 'rij', 'B')).toEqual([{ nummer: 'B-01', rij: 0, kolom: 0 }]);
     expect(ladePlekken(12, 8, 'rij', 'A').at(-1)?.nummer).toBe('A-96');
   });
+  it('14 hoog en 14 wijd', async () => {
+    const kast = await maakKast({ rijen: 14, kolommen: 14, nummering: 'letter' });
+    expect([kast.rijen, kast.kolommen]).toEqual([14, 14]);
+    const p = ladePlekken(14, 14, 'letter', 'A');
+    expect(p).toHaveLength(196);
+    expect(p.at(-1)?.nummer).toBe('N-14');
+    // meer dan 14 rijen kan niet
+    expect((await maakKast({ rijen: 20, kolommen: 1, nummering: 'letter' })).rijen).toBe(14);
+  });
   it('vrije letter', () => {
     expect(vrijeLetter([])).toBe('A');
     expect(vrijeLetter([{ letter: 'A', nummering: 'rij', kolommen: 4 }])).toBe('B');

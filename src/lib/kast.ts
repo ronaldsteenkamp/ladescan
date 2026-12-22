@@ -10,7 +10,7 @@ import { middelSleutel, splitsProductnaam, sterkteBotst, sterkteWaarde, type Mid
 import type { TermijnEenheid } from './settings';
 import type { Doos, DoosPlek, Kast, Kolom, Lade, LadeVak, Vak } from './types';
 
-export const MAX_RIJEN = 12;
+export const MAX_RIJEN = 14;
 /** A t/m Z; boven de 8 kolommen schuift de kast opzij */
 export const MAX_KOLOMMEN = 26;
 
