@@ -2,16 +2,20 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   alleArtikelen,
+  artikelBijGtin,
   assortimentAantal,
   bewaarAssortiment,
   brocacefNaam,
   importeerRapportBestand,
   isBrocacefAssortiment,
   isGeldigZi,
+  isGtinlijst,
   isPharmacomRapport,
   laatsteAssortiment,
   laatsteBrocacef,
+  laatsteGtinlijst,
   leesBrocacefAssortiment,
+  leesGtinlijst,
   leesInkoophoeveelheid,
   leesTekst,
   leesPharmacomRapport,
@@ -20,8 +24,9 @@ import {
   zoekAssortiment,
 } from './assortiment';
 import { resetDbForTests } from './db';
+import { lijstenOmTeDelen } from './teamassortiment';
 import { leesXlsx } from './xlsx';
-import { BROCACEF_RIJEN, maakXlsx, pharmacomRapport, RAPPORTARTIKELEN, testCsv } from '../test/fixtures';
+import { BROCACEF_RIJEN, GTINLIJST_RIJEN, maakXlsx, pharmacomRapport, RAPPORTARTIKELEN, testCsv } from '../test/fixtures';
 
 describe('Pharmacom-rapport lezen', () => {
   it('herkent het rapport aan de kopregel', () => {
@@ -259,5 +264,96 @@ describe('Brocacef "Lokaal assortiment" (Excel)', () => {
       expect(await assortimentAantal()).toBe(0);
       expect(await laatsteBrocacef()).toBeUndefined();
     });
+  });
+});
+
+describe('Pharmacom-lijst met GTIN (Excel)', () => {
+  const PHARMACOM = [
+    { ...RAPPORTARTIKELEN[0], zi: '90000013', naam: 'TESTAMOL TABLET 500MG' },
+    { ...RAPPORTARTIKELEN[1], zi: '90000099', naam: 'ALLEEN IN PHARMACOM 10MG' },
+  ];
+  const lijstBestand = async (rijen = GTINLIJST_RIJEN, naam = 'lijst_met_GTIN.xlsx') => new File([await maakXlsx(rijen)], naam);
+
+  beforeEach(async () => {
+    await resetDbForTests();
+    resetAssortimentCache();
+  });
+
+  it('herkent de lijst en leest ZI, GTIN, naam, intern nummer en verpakking', async () => {
+    const rijen = await leesXlsx(new Blob([await maakXlsx(GTINLIJST_RIJEN)]));
+    expect(isGtinlijst(rijen)).toBe(true);
+    expect(isBrocacefAssortiment(rijen)).toBe(false);
+    const u = leesGtinlijst(rijen);
+    expect(u.soort).toBe('gtinlijst');
+    expect(u.artikelen.map((a) => a.zi)).toEqual(['90000013', '90000021', '90000048', '90000056']);
+    expect(u.artikelen[0]).toEqual({
+      zi: '90000013',
+      naam: 'TESTAMOL TABLET 500MG',
+      gtin: '08712345000011',
+      intnr: 'T0001',
+      verpakking: 50,
+      eenheid: 'stuks',
+    });
+    // GTIN-8 aangevuld tot GTIN-14; dubbele spaties uit de naam
+    expect(u.artikelen[1]).toMatchObject({ naam: 'KOELTEST INJVLST 100E/ML PEN 3ML', gtin: '00000012345670', verpakking: 5 });
+    // fout controlecijfer en een GTIN die al bij een ander ZI-nummer hoort: artikel wel, GTIN niet
+    expect(u.artikelen[2]).toMatchObject({ zi: '90000048', verpakking: 30, eenheid: 'g' });
+    expect(u.artikelen[2].gtin).toBeUndefined();
+    expect(u.artikelen[3].gtin).toBeUndefined();
+    expect(u.zonderZi).toBe(1);
+    expect(u.zonderGtin).toBe(2);
+    expect(isGtinlijst(await leesXlsx(new Blob([await maakXlsx(BROCACEF_RIJEN)])))).toBe(false);
+  });
+
+  it('vult het Pharmacom-assortiment aan en houdt RVG en HPK', async () => {
+    await bewaarAssortiment(leesPharmacomRapport(pharmacomRapport(PHARMACOM)), 'pharmacom.txt');
+    const u = await importeerRapportBestand(await lijstBestand());
+    expect(u).toMatchObject({ soort: 'gtinlijst', opgeslagen: 4, alBekend: 1, nieuw: 3, zonderZi: 1, zonderGtin: 2 });
+    expect(await assortimentAantal()).toBe(5);
+    const [testamol] = await zoekAssortiment('90000013');
+    expect(testamol).toMatchObject({
+      naam: 'TESTAMOL TABLET 500MG',
+      intnr: 'T0001',
+      hpk: '91000011',
+      rvg: '99001',
+      gtin: '08712345000011',
+    });
+    expect(await artikelBijGtin('00000012345670')).toMatchObject({ zi: '90000021' });
+    expect(await laatsteAssortiment()).toMatchObject({ bestand: 'pharmacom.txt', aantal: 5 });
+    expect(await laatsteGtinlijst()).toMatchObject({ bestand: 'lijst_met_GTIN.xlsx', aantal: 2 });
+
+    // een nieuw Pharmacom-rapport houdt de GTIN bij hetzelfde ZI-nummer
+    await bewaarAssortiment(leesPharmacomRapport(pharmacomRapport(PHARMACOM)), 'pharmacom2.txt');
+    expect(await artikelBijGtin('08712345000011')).toMatchObject({ zi: '90000013', hpk: '91000011' });
+  });
+
+  it("een nieuwe lijst vervangt de GTIN's van de vorige", async () => {
+    await importeerRapportBestand(await lijstBestand());
+    const alleenKoeltest = [GTINLIJST_RIJEN[0], GTINLIJST_RIJEN[2]];
+    await importeerRapportBestand(await lijstBestand(alleenKoeltest, 'nieuw.xlsx'));
+    expect(await artikelBijGtin('08712345000011')).toBeUndefined();
+    expect(await artikelBijGtin('00000012345670')).toMatchObject({ zi: '90000021' });
+    // het artikel zelf blijft staan
+    expect((await zoekAssortiment('90000013'))[0].gtin).toBeUndefined();
+    expect(await laatsteGtinlijst()).toMatchObject({ bestand: 'nieuw.xlsx', aantal: 1 });
+  });
+
+  it('zonder Pharmacom-rapport is de lijst het Pharmacom-assortiment en gaat hij mee met delen', async () => {
+    await importeerRapportBestand(new File([await maakXlsx(BROCACEF_RIJEN)], 'Lokaal_assortiment.xlsx'));
+    expect(await laatsteBrocacef()).toMatchObject({ aantal: 6 });
+    await importeerRapportBestand(await lijstBestand());
+    expect(await laatsteAssortiment()).toMatchObject({ bestand: 'lijst_met_GTIN.xlsx', soort: 'assortiment', aantal: 4 });
+    // 90000013, 90000021, 90000048 en 90000056 stonden in Brocacef: nu Pharmacom-artikelen
+    expect((await zoekAssortiment('90000021'))[0].bron).toBeUndefined();
+    expect(await laatsteBrocacef()).toMatchObject({ aantal: 2, alBekend: 4 });
+    const lijsten = await lijstenOmTeDelen();
+    expect(lijsten.map((l) => [l.uitslag.soort, l.bestand])).toEqual([
+      ['assortiment', 'lijst_met_GTIN.xlsx'],
+      ['brocacef', 'Lokaal_assortiment.xlsx'],
+    ]);
+    expect(lijsten[0].uitslag.artikelen.find((a) => a.zi === '90000013')?.gtin).toBe('08712345000011');
+    await wisAssortiment();
+    expect(await laatsteGtinlijst()).toBeUndefined();
+    expect(await artikelBijGtin('08712345000011')).toBeUndefined();
   });
 });

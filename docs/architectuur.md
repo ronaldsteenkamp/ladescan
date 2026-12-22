@@ -44,7 +44,7 @@ src/
     aiwachtrij.ts       offline wachtrij (max. 50, oplopende wachttijd)
     ai.ts / aiSchema.ts verbinding met de Worker; JSON-schema's (gedeeld met de Worker)
     overzicht.ts        overzicht per ZI-nummer, Pharmacom-invoer, CSV-export
-    assortiment.ts      Pharmacom-rapport "Apotheek assortiment"/"Overzicht taxebestand" lezen en zoeken
+    assortiment.ts      Pharmacom-rapport "Apotheek assortiment"/"Overzicht taxebestand", Brocacef-Excel en lijst met GTIN lezen en zoeken
     teamassortiment.ts  gedeeld assortiment via de Worker: ophalen en delen met het wachtwoord van de beheerder
     inventarisatie.ts   Pharmacom-rapport "Inventarisatie-overzicht" (voorraad per lokatie) lezen en bewaren
     gtinkoppeling.ts    onbekende GTIN koppelen aan een artikel uit het assortiment, aan de hand van de opdruk (AI)

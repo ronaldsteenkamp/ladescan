@@ -28,6 +28,8 @@ export interface MetaWaarden {
   laatsteAssortiment: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number };
   /** laatste "Lokaal assortiment" van Brocacef (Excel); naast het Pharmacom-rapport, niet in plaats ervan */
   laatsteBrocacef: { bestand: string; datum: number; rapportDatum?: string; soort: string; aantal: number; alBekend: number };
+  /** laatste lijst met GTIN (Excel); vult het Pharmacom-assortiment aan */
+  laatsteGtinlijst: { bestand: string; datum: number; aantal: number };
   /** versie van het gedeelde assortiment (via de Worker) dat dit toestel heeft */
   teamAssortiment: { versie: string; opgehaald: number; aantal: number };
   /** v4: laatste Pharmacom-inventarisatie-overzicht */

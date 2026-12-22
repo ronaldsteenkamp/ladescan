@@ -285,6 +285,8 @@ export interface AssortimentArtikel {
   intnr?: string;
   /** "Datum uit": vervallen in de taxe */
   vervallen?: string;
+  /** GTIN-14 uit een lijst met GTIN: een gescand doosje met deze GTIN is direct dit artikel */
+  gtin?: string;
   /** 'brocacef': uit het "Lokaal assortiment" van Brocacef; leeg: uit een Pharmacom-rapport */
   bron?: 'brocacef';
 }

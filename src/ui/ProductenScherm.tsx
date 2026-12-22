@@ -18,12 +18,14 @@ import { GtinKoppelen } from './GtinKoppelen';
 import { wisProducten } from '../lib/products';
 import { ImportRapportWeergave } from './ImportRapportWeergave';
 import {
+  gtinKaart,
   importeerRapportBestand,
   isExcelBestand,
   isPharmacomRapport,
   leesTekst,
   laatsteAssortiment,
   laatsteBrocacef,
+  laatsteGtinlijst,
   wisAssortiment,
 } from '../lib/assortiment';
 import { deelAssortiment, haalTeamAssortiment, laatsteTeamAssortiment, lijstenOmTeDelen } from '../lib/teamassortiment';
@@ -64,6 +66,9 @@ export function ProductenScherm() {
   const [edit, setEdit] = useState<ProductInfo>();
   const assortiment = useQuery(laatsteAssortiment, [], undefined);
   const brocacef = useQuery(laatsteBrocacef, [], undefined);
+  const gtinlijst = useQuery(laatsteGtinlijst, [], undefined);
+  /** artikelen met GTIN, ook als de lijst via het team is opgehaald */
+  const metGtin = useQuery(async () => (await gtinKaart()).size, [], 0);
   const [assortimentMelding, setAssortimentMelding] = useState<string>();
   const team = useQuery(laatsteTeamAssortiment, [], undefined);
   /** lijsten op dit toestel die je met het team kunt delen, ook lang na het inlezen */
@@ -183,7 +188,7 @@ export function ProductenScherm() {
   async function kiesRapport(f: File) {
     setAssortimentMelding(undefined);
     const excel = await isExcelBestand(f);
-    setVoortgang({ klaar: 0, totaal: 0, fase: excel ? 'Brocacef-assortiment lezen…' : 'Pharmacom-rapport lezen…' });
+    setVoortgang({ klaar: 0, totaal: 0, fase: excel ? 'Excel-bestand lezen…' : 'Pharmacom-rapport lezen…' });
     try {
       if (!excel && isInventarisatie(await leesTekst(f))) {
         const inv = await importeerInventarisatieBestand(f);
@@ -193,6 +198,18 @@ export function ProductenScherm() {
         return;
       }
       const u = await importeerRapportBestand(f);
+      if (u.soort === 'gtinlijst') {
+        const metG = u.artikelen.length - (u.zonderGtin ?? 0);
+        setAssortimentMelding(
+          `${metG} artikelen met GTIN ingelezen uit “${f.name}”` +
+            (u.alBekend ? ` · ${u.alBekend} stonden al in het assortiment` : '') +
+            (u.nieuw ? ` · ${u.nieuw} nieuw` : '') +
+            (u.zonderGtin ? ` · ${u.zonderGtin} zonder geldige GTIN` : '') +
+            (u.zonderZi ? ` · ${u.zonderZi} zonder ZI-nummer overgeslagen` : '') +
+            '. Een gescand doosje met deze GTIN herkent de app nu direct. Deel het assortiment om het op andere telefoons te gebruiken.',
+        );
+        return;
+      }
       const tekst =
         `${u.opgeslagen} artikelen ingelezen uit “${f.name}”` +
         (u.alBekend ? ` · ${u.alBekend} stonden al in het Pharmacom-assortiment` : '') +
@@ -200,7 +217,7 @@ export function ProductenScherm() {
         '. Zoek ze op naam bij een onbekend doosje.';
       setAssortimentMelding(tekst);
     } catch (err) {
-      meldFout(excel ? 'het lezen van het Brocacef-assortiment' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
+      meldFout(excel ? 'het lezen van het Excel-bestand' : 'het lezen van het Pharmacom-rapport', err, { bewaard: false });
     } finally {
       setVoortgang(undefined);
     }
@@ -382,7 +399,7 @@ export function ProductenScherm() {
 
       <Sectie
         titel="Assortiment"
-        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand), of het “Lokaal assortiment” uit Brokis van Brocacef (Excel). Daar staat geen GTIN in, maar je kunt er een onbekend doosje op naam mee koppelen aan het juiste ZI-nummer. Heeft de beheerder het assortiment gedeeld, dan haalt de app het met het toegangstoken vanzelf op."
+        voet="Een rapport “Apotheek assortiment” of “Overzicht taxebestand” uit Pharmacom (tekstbestand), het “Lokaal assortiment” uit Brokis van Brocacef (Excel), of een Excel-lijst met de kolommen GTIN, ZI-nummer en naam. Met de rapporten koppel je een onbekend doosje op naam aan het juiste ZI-nummer; met de lijst met GTIN herkent de app een gescand doosje direct. Heeft de beheerder het assortiment gedeeld, dan haalt de app het met het toegangstoken vanzelf op."
       >
         {assortimentMelding && (
           <Melding soort="info" role="status">
@@ -410,13 +427,27 @@ export function ProductenScherm() {
             <input
               type="file"
               accept=".txt,.lst,.prn,text/plain,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              aria-label="Assortiment kiezen (Pharmacom-rapport of Brocacef-Excel)"
+              aria-label="Assortiment kiezen (Pharmacom-rapport, Brocacef-Excel of lijst met GTIN)"
               onChange={kiesRapportBestand}
               disabled={!!voortgang}
               hidden
             />
           </label>
         </Rij>
+        {metGtin > 0 && (
+          <Rij
+            label={`${metGtin} artikelen met GTIN`}
+            sub={
+              gtinlijst ? (
+                <span class="mono">
+                  {gtinlijst.bestand} · {new Date(gtinlijst.datum).toLocaleDateString('nl-NL')}
+                </span>
+              ) : (
+                'Uit het gedeelde assortiment'
+              )
+            }
+          />
+        )}
         {brocacef && (
           <Rij
             label={`${brocacef.aantal} artikelen uit Brocacef`}
