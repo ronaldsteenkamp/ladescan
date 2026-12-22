@@ -13,11 +13,13 @@ export interface VeerWaarden {
 export const LADE = {
   /** uitschuiven */
   veerOpen: { stijfheid: 260, demping: 30, massa: 1 } as VeerWaarden,
-  /** terugschuiven: iets sneller */
-  veerDicht: { stijfheid: 320, demping: 34, massa: 1 } as VeerWaarden,
+  /** terugschuiven: iets rustiger dan uitschuiven (zonder uitloop: 2 × √170 ≈ 26) */
+  veerDicht: { stijfheid: 170, demping: 26, massa: 1 } as VeerWaarden,
 
   /** hoek (graden) waaronder je de lade in de kast ziet, en aan het eind van het uittrekken; 0 = bovenaanzicht */
   hoekInKast: 84,
+  /** terugschuiven: de platte lade staat op deze hoek, zodat het front recht (niet achterover) de kast in gaat */
+  hoekDicht: 90,
   hoekUitgetrokken: 80,
   /** uittrekken: zoveel groter wordt de lade, en zoveel px zakt hij */
   schaalUittrekken: 1.41,
