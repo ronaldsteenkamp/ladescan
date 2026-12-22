@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb, resetDbForTests } from './db';
-import { bewaarProductEdit, getProduct, laatsteImport, losConflictOp, productConflicten, schrijfImport } from './products';
+import { bewaarAssortiment, resetAssortimentCache } from './assortiment';
+import { alleProducten, bewaarProductEdit, getProduct, laatsteImport, losConflictOp, productConflicten, schrijfImport } from './products';
 import { maakRapport, vergelijkImport } from './productimport';
 import { TESTPRODUCTEN } from '../test/fixtures';
 import type { Product } from './types';
@@ -87,5 +88,43 @@ describe('conflicten', () => {
     await losConflictOp(a.gtin, 'import');
     expect((await getProduct(a.gtin)).naam).toBe('Nieuwe taxenaam');
     expect(await productConflicten()).toEqual([]);
+  });
+});
+
+describe('producten uit het assortiment met GTIN', () => {
+  const GTIN = '08712345000011';
+  beforeEach(async () => {
+    resetAssortimentCache();
+    await bewaarAssortiment(
+      {
+        soort: 'gtinlijst',
+        artikelen: [{ zi: '90000013', naam: 'TESTAMOL TABLET 500MG', gtin: GTIN, verpakking: 50, eenheid: 'stuks', intnr: 'T0001' }],
+        zonderZi: 0,
+      },
+      'lijst.xlsx',
+    );
+  });
+
+  it('een GTIN uit de lijst is een bekend product, zonder koppelen', async () => {
+    const p = await getProduct(GTIN);
+    expect(p).toMatchObject({
+      gtin: GTIN,
+      naam: 'TESTAMOL TABLET 500MG',
+      zi: '90000013',
+      verpakking: 50,
+      eenheid: 'stuks',
+      onbekend: false,
+      handmatig: false,
+    });
+    expect((await alleProducten()).get(GTIN)).toMatchObject({ zi: '90000013', onbekend: false });
+    expect((await getProduct('08712345000028')).onbekend).toBe(true);
+  });
+
+  it('de productimport en handmatige aanvullingen gaan voor', async () => {
+    await bewaarProductEdit(GTIN, { verpakking: 100 });
+    expect(await getProduct(GTIN)).toMatchObject({ naam: 'TESTAMOL TABLET 500MG', verpakking: 100, handmatig: true });
+    await importeer([{ gtin: GTIN, naam: 'Testamol 500 mg 50 tabletten', zi: '90000013' }]);
+    expect((await getProduct(GTIN)).naam).toBe('Testamol 500 mg 50 tabletten');
+    expect((await alleProducten()).get(GTIN)?.naam).toBe('Testamol 500 mg 50 tabletten');
   });
 });

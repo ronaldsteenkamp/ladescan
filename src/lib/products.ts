@@ -1,7 +1,8 @@
+import { artikelBijGtin, gtinKaart } from './assortiment';
 import { verpakkingUitNaam } from './csv';
 import { dataChanged, getDb, getMeta, zetMeta } from './db';
 import { kiesHandmatig, kiesImport, vindConflict, type ImportVergelijking, type ProductConflict } from './productimport';
-import type { ImportRapport, Product, ProductEdit } from './types';
+import type { AssortimentArtikel, ImportRapport, Product, ProductEdit } from './types';
 
 export interface ProductInfo extends Product {
   /** true als het product niet in de import staat en niet handmatig is aangevuld */
@@ -10,11 +11,26 @@ export interface ProductInfo extends Product {
   handmatig: boolean;
 }
 
-/** Product bij een GTIN, met handmatige aanvullingen erover en verpakkingsgrootte uit de naam als die ontbreekt. */
+/** Product uit een assortimentsartikel met GTIN (lijst met GTIN). */
+export function productUitArtikel(gtin: string, a: AssortimentArtikel): Product {
+  const p: Product = { gtin, naam: a.naam, zi: a.zi };
+  if (a.rvg) p.rvg = a.rvg;
+  if (a.hpk) p.hpk = a.hpk;
+  if (a.verpakking) p.verpakking = a.verpakking;
+  if (a.eenheid) p.eenheid = a.eenheid;
+  return p;
+}
+
+/**
+ * Product bij een GTIN, met handmatige aanvullingen erover en verpakkingsgrootte uit de naam als die ontbreekt.
+ * Staat de GTIN niet in de productimport, dan telt het assortiment (lijst met GTIN) als import.
+ */
 export async function getProduct(gtin: string): Promise<ProductInfo> {
   const db = await getDb();
   const [imp, edit] = await Promise.all([db.get('producten', gtin), db.get('productEdits', gtin)]);
-  return samenvoegen(gtin, imp, edit);
+  if (imp) return samenvoegen(gtin, imp, edit);
+  const a = await artikelBijGtin(gtin);
+  return samenvoegen(gtin, a && productUitArtikel(gtin, a), edit);
 }
 
 export function samenvoegen(gtin: string, imp?: Product, edit?: ProductEdit): ProductInfo {
@@ -37,13 +53,14 @@ export function samenvoegen(gtin: string, imp?: Product, edit?: ProductEdit): Pr
   return p;
 }
 
-/** Alle producten (import + handmatig) als map op GTIN. */
+/** Alle producten (import, assortiment met GTIN en handmatig) als map op GTIN. */
 export async function alleProducten(): Promise<Map<string, ProductInfo>> {
   const db = await getDb();
-  const [imp, edits] = await Promise.all([db.getAll('producten'), db.getAll('productEdits')]);
+  const [imp, edits, uitAssortiment] = await Promise.all([db.getAll('producten'), db.getAll('productEdits'), gtinKaart()]);
   const em = new Map(edits.map((e) => [e.gtin, e]));
   const out = new Map<string, ProductInfo>();
   for (const p of imp) out.set(p.gtin, samenvoegen(p.gtin, p, em.get(p.gtin)));
+  for (const [gtin, a] of uitAssortiment) if (!out.has(gtin)) out.set(gtin, samenvoegen(gtin, productUitArtikel(gtin, a), em.get(gtin)));
   for (const e of edits) if (!out.has(e.gtin)) out.set(e.gtin, samenvoegen(e.gtin, undefined, e));
   return out;
 }

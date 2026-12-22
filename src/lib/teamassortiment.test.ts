@@ -162,3 +162,15 @@ describe('assortiment delen (beheerder)', () => {
     expect(await deelAssortiment(uitslag, 'x.xlsx', 'fout')).toEqual({ ok: false, fout: 'Wachtwoord klopt niet' });
   });
 });
+
+describe('lijst met GTIN via het team', () => {
+  it('de GTIN gaat mee bij ophalen en blijft bij een nieuw opgehaald rapport', async () => {
+    const metGtin = { ...PHARMACOM, artikelen: [{ ...PHARMACOM.artikelen[0], gtin: '08712345000011' }] };
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v1', pharmacom: metGtin } });
+    await haalTeamAssortiment();
+    expect((await alleArtikelen())[0]).toMatchObject({ zi: '90000013', gtin: '08712345000011' });
+    antwoorden.push({ status: 200, body: { ok: true, versie: 'v2', pharmacom: PHARMACOM } });
+    await haalTeamAssortiment();
+    expect((await alleArtikelen())[0].gtin).toBe('08712345000011');
+  });
+});
