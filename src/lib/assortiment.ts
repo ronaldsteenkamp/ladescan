@@ -1,8 +1,8 @@
 /**
  * Pharmacom-rapporten "Apotheek assortiment" en "Overzicht taxebestand" (afdruk als tekst, vaste kolommen),
- * en de Excel-export "Lokaal assortiment" van Brocacef (zie verderop).
+ * de Excel-export "Lokaal assortiment" van Brocacef en een Pharmacom-lijst met GTIN (Excel; zie verderop).
  *
- * Deze rapporten hebben geen GTIN. Ze dienen om een onbekend doosje (GTIN niet in de productlijst) op naam
+ * De rapporten hebben geen GTIN; de lijst met GTIN vult het Pharmacom-assortiment daarmee aan. Ze dienen om een onbekend doosje (GTIN niet in de productlijst) op naam
  * te zoeken en te koppelen aan een ZI-nummer. De koppeling GTIN → ZI wordt daarna als productaanvulling
  * onthouden. De inhoud valt onder de licentie van Z-Index: alleen op het toestel en (gedeeld, achter het
  * toegangstoken) in de Worker; nooit in back-ups of de repo. Zie teamassortiment.ts.
@@ -15,10 +15,11 @@
  */
 import { normEenheid } from './csv';
 import { dataChanged, getDb, getMeta, zetMeta } from './db';
+import { isValidGtin, toGtin14 } from './gs1';
 import type { AssortimentArtikel, Eenheid } from './types';
 import { excelDatum, isZip, leesXlsx } from './xlsx';
 
-export type RapportSoort = 'assortiment' | 'taxe' | 'brocacef';
+export type RapportSoort = 'assortiment' | 'taxe' | 'brocacef' | 'gtinlijst';
 
 export interface RapportUitslag {
   soort: RapportSoort;
@@ -27,6 +28,8 @@ export interface RapportUitslag {
   artikelen: AssortimentArtikel[];
   /** artikelen zonder ZI-nummer (dienstverlening, hulpmiddelen zonder taxe-code): niet bruikbaar voor koppelen */
   zonderZi: number;
+  /** lijst met GTIN: artikelen met een ZI-nummer maar zonder geldige GTIN */
+  zonderGtin?: number;
 }
 
 const SCHEIDING = /^-{40,}\s*$/;
@@ -209,6 +212,71 @@ export function leesBrocacefAssortiment(rijen: string[][]): RapportUitslag {
   return { soort: 'brocacef', rapportDatum, artikelen: [...perZi.values()], zonderZi };
 }
 
+// ---- Pharmacom-lijst met GTIN (Excel) -----------------------------------------------------
+//
+// Een export van Pharmacom (lokatie, intern nummer, naam, verpakking, voorraad) met daarachter de kolommen
+// "GTIN" en "ZI-nummer". Daarmee herkent de app een gescand doosje direct, zonder het eerst te koppelen.
+
+function gtinlijstKop(
+  rijen: string[][],
+): { rij: number; intnr: number; naam: number; verpakking: number; gtin: number; zi: number } | undefined {
+  for (let i = 0; i < Math.min(rijen.length, 40); i++) {
+    const k = rijen[i].map(kopCel);
+    const gtin = k.indexOf('gtin');
+    const zi = k.findIndex((c) => c === 'zinummer' || c === 'zinr' || c === 'zi');
+    const naam = k.indexOf('naam');
+    if (gtin >= 0 && zi >= 0 && naam >= 0) {
+      return { rij: i, intnr: k.indexOf('internnummer'), naam, verpakking: k.findIndex((c) => c.startsWith('verpak')), gtin, zi };
+    }
+  }
+  return undefined;
+}
+
+/** Herkent een Excel-lijst met de kolommen GTIN, ZI-nummer en naam (zoals een Pharmacom-export met GTIN). */
+export function isGtinlijst(rijen: string[][]): boolean {
+  return !!gtinlijstKop(rijen);
+}
+
+/** Leest een lijst met GTIN. Elk ZI-nummer één keer; een ongeldige GTIN wordt weggelaten, het artikel niet. */
+export function leesGtinlijst(rijen: string[][]): RapportUitslag {
+  const kop = gtinlijstKop(rijen);
+  if (!kop) throw new Error('In dit Excel-bestand staan geen kolommen GTIN, ZI-nummer en naam.');
+  const perZi = new Map<string, AssortimentArtikel>();
+  const gtins = new Set<string>();
+  let zonderZi = 0;
+  let zonderGtin = 0;
+  for (const r of rijen.slice(kop.rij + 1)) {
+    const naam = (r[kop.naam] ?? '').trim().replace(/\s+/g, ' ');
+    const zi = (r[kop.zi] ?? '').trim();
+    if (!naam && !zi) continue;
+    if (!isGeldigZi(zi)) {
+      zonderZi++;
+      continue;
+    }
+    if (perZi.has(zi)) continue;
+    const artikel: AssortimentArtikel = { zi, naam };
+    const ruweGtin = (r[kop.gtin] ?? '').replace(/\D/g, '');
+    const gtin = isValidGtin(ruweGtin) ? toGtin14(ruweGtin) : undefined;
+    // dezelfde GTIN bij een tweede ZI-nummer: niet eenduidig, alleen de eerste houden
+    if (gtin && !gtins.has(gtin)) {
+      artikel.gtin = gtin;
+      gtins.add(gtin);
+    } else zonderGtin++;
+    const intnr = kop.intnr >= 0 ? (r[kop.intnr] ?? '').trim() : '';
+    if (intnr) artikel.intnr = intnr;
+    const { verpakking, eenheid } = leesInkoophoeveelheid(kop.verpakking >= 0 ? (r[kop.verpakking] ?? '') : '');
+    if (verpakking !== undefined) artikel.verpakking = verpakking;
+    if (eenheid) artikel.eenheid = eenheid;
+    perZi.set(zi, artikel);
+  }
+  return { soort: 'gtinlijst', artikelen: [...perZi.values()], zonderZi, zonderGtin };
+}
+
+/** Leest een Excel-bestand: een lijst met GTIN of het "Lokaal assortiment" van Brocacef. */
+export function leesExcelAssortiment(rijen: string[][]): RapportUitslag {
+  return isGtinlijst(rijen) ? leesGtinlijst(rijen) : leesBrocacefAssortiment(rijen);
+}
+
 /** Leest een bestand als tekst: UTF-8 als dat klopt, anders Windows-1252 (zoals Pharmacom het schrijft). */
 export async function leesTekst(f: Blob): Promise<string> {
   const buf = await f.arrayBuffer();
@@ -224,9 +292,9 @@ export async function isExcelBestand(f: Blob): Promise<boolean> {
   return isZip(new Uint8Array(await f.slice(0, 4).arrayBuffer()));
 }
 
-/** Leest een Pharmacom-rapport of het Brocacef-assortiment (.xlsx) uit een bestand en bewaart het assortiment. */
+/** Leest een Pharmacom-rapport, het Brocacef-assortiment of een lijst met GTIN (.xlsx) en bewaart het assortiment. */
 export async function importeerRapportBestand(f: File): Promise<RapportUitslag & Bewaard> {
-  const uitslag = (await isExcelBestand(f)) ? leesBrocacefAssortiment(await leesXlsx(f)) : leesPharmacomRapport(await leesTekst(f));
+  const uitslag = (await isExcelBestand(f)) ? leesExcelAssortiment(await leesXlsx(f)) : leesPharmacomRapport(await leesTekst(f));
   if (!uitslag.artikelen.length) throw new Error('Geen artikelen met ZI-nummer gevonden in dit rapport.');
   return { ...uitslag, ...(await bewaarAssortiment(uitslag, f.name)) };
 }
@@ -234,28 +302,36 @@ export async function importeerRapportBestand(f: File): Promise<RapportUitslag &
 // ---- opslag ----------------------------------------------------------------------------
 
 let cache: AssortimentArtikel[] | undefined;
+let gtinIndex: { van: AssortimentArtikel[]; map: Map<string, AssortimentArtikel> } | undefined;
 
 export interface Bewaard {
   /** aantal artikelen dat uit dit bestand is opgeslagen */
   opgeslagen: number;
   /** Brocacef: artikelen die al in het Pharmacom-assortiment stonden (Pharmacom heeft RVG, HPK en intern nummer) */
   alBekend: number;
+  /** lijst met GTIN: artikelen die nog niet in het assortiment stonden */
+  nieuw?: number;
 }
 
 /**
  * Bewaart een ingelezen assortiment in één transactie. Pharmacom en Brocacef staan naast elkaar:
  * - een Pharmacom-rapport vervangt alle Pharmacom-artikelen (en gaat voor bij hetzelfde ZI-nummer);
  * - een Brocacef-assortiment vervangt alleen de vorige Brocacef-import en vult aan met ZI-nummers
- *   die niet in het Pharmacom-assortiment staan.
+ *   die niet in het Pharmacom-assortiment staan;
+ * - een lijst met GTIN vult het Pharmacom-assortiment aan (zie bewaarGtinlijst).
+ * Een nieuw Pharmacom-rapport houdt de GTIN's die al bij een ZI-nummer stonden.
  */
 export async function bewaarAssortiment(uitslag: RapportUitslag, bestand: string): Promise<Bewaard> {
+  if (uitslag.soort === 'gtinlijst') return bewaarGtinlijst(uitslag, bestand);
   const brocacef = uitslag.soort === 'brocacef';
   const db = await getDb();
   const tx = db.transaction('assortiment', 'readwrite');
   const pharmacomZi = new Set<string>();
+  const oudeGtin = new Map<string, string>();
   let cursor = await tx.store.openCursor();
   while (cursor) {
     const vanBrocacef = cursor.value.bron === 'brocacef';
+    if (!vanBrocacef && cursor.value.gtin) oudeGtin.set(cursor.value.zi, cursor.value.gtin);
     if (vanBrocacef === brocacef) await cursor.delete();
     else if (!vanBrocacef) pharmacomZi.add(cursor.value.zi);
     cursor = await cursor.continue();
@@ -267,7 +343,8 @@ export async function bewaarAssortiment(uitslag: RapportUitslag, bestand: string
       alBekend++;
       continue;
     }
-    void tx.store.put(brocacef ? { ...a, bron: 'brocacef' } : a);
+    const gtin = !brocacef && !a.gtin ? oudeGtin.get(a.zi) : undefined;
+    void tx.store.put(brocacef ? { ...a, bron: 'brocacef' } : gtin ? { ...a, gtin } : a);
     opgeslagen++;
   }
   await tx.done;
@@ -276,15 +353,72 @@ export async function bewaarAssortiment(uitslag: RapportUitslag, bestand: string
   if (brocacef) await zetMeta('laatsteBrocacef', { ...meta, aantal: opgeslagen, alBekend });
   else {
     await zetMeta('laatsteAssortiment', { ...meta, aantal: opgeslagen });
-    // een nieuw Pharmacom-rapport kan Brocacef-artikelen met hetzelfde ZI-nummer hebben overschreven
-    const b = await getMeta('laatsteBrocacef');
-    if (b) {
-      const over = (await db.getAll('assortiment')).filter((a) => a.bron === 'brocacef').length;
-      await zetMeta('laatsteBrocacef', { ...b, alBekend: b.alBekend + (b.aantal - over), aantal: over });
-    }
+    await werkBrocacefBij();
   }
   dataChanged();
   return { opgeslagen, alBekend };
+}
+
+/** Pharmacom-artikelen kunnen Brocacef-artikelen met hetzelfde ZI-nummer hebben overschreven: de telling bijwerken. */
+async function werkBrocacefBij(): Promise<void> {
+  const b = await getMeta('laatsteBrocacef');
+  if (!b) return;
+  const over = (await (await getDb()).getAll('assortiment')).filter((a) => a.bron === 'brocacef').length;
+  await zetMeta('laatsteBrocacef', { ...b, alBekend: b.alBekend + (b.aantal - over), aantal: over });
+}
+
+/**
+ * Een lijst met GTIN vult het Pharmacom-assortiment aan:
+ * - staat het ZI-nummer al in Pharmacom, dan krijgt dat artikel de GTIN (en intern nummer en verpakking als die ontbraken);
+ * - anders komt het artikel erbij als Pharmacom-artikel (ook als Brocacef het had: de lijst komt uit Pharmacom);
+ * - de GTIN's van een vorige lijst worden vervangen.
+ * Zo gaat de lijst mee met "Delen met het team", als deel van het Pharmacom-assortiment.
+ */
+async function bewaarGtinlijst(uitslag: RapportUitslag, bestand: string): Promise<Bewaard> {
+  const db = await getDb();
+  const tx = db.transaction('assortiment', 'readwrite');
+  const bestaand = new Map((await tx.store.getAll()).map((a) => [a.zi, a]));
+  const inLijst = new Set(uitslag.artikelen.map((a) => a.zi));
+  // GTIN's van een vorige lijst weghalen bij artikelen die niet in deze lijst staan
+  for (const a of bestaand.values()) {
+    if (a.gtin && !inLijst.has(a.zi)) {
+      const { gtin: _gtin, ...rest } = a;
+      void tx.store.put(rest);
+    }
+  }
+  let nieuw = 0;
+  for (const a of uitslag.artikelen) {
+    const oud = bestaand.get(a.zi);
+    if (oud && oud.bron !== 'brocacef') {
+      const { gtin: _gtin, ...rest } = oud;
+      const samen: AssortimentArtikel = {
+        ...rest,
+        intnr: oud.intnr ?? a.intnr,
+        verpakking: oud.verpakking ?? a.verpakking,
+        eenheid: oud.eenheid ?? a.eenheid,
+      };
+      if (a.gtin) samen.gtin = a.gtin;
+      for (const k of ['intnr', 'verpakking', 'eenheid'] as const) if (samen[k] === undefined) delete samen[k];
+      void tx.store.put(samen);
+    } else {
+      void tx.store.put(a);
+      if (!oud) nieuw++;
+    }
+  }
+  await tx.done;
+  cache = undefined;
+  const pharmacom = (await db.getAll('assortiment')).filter((a) => a.bron !== 'brocacef').length;
+  const metGtin = uitslag.artikelen.filter((a) => a.gtin).length;
+  await zetMeta('laatsteGtinlijst', { bestand, datum: Date.now(), aantal: metGtin });
+  // zonder Pharmacom-rapport is de lijst zelf het Pharmacom-assortiment (nodig om te kunnen delen)
+  const p = await getMeta('laatsteAssortiment');
+  await zetMeta(
+    'laatsteAssortiment',
+    p ? { ...p, aantal: pharmacom } : { bestand, datum: Date.now(), soort: 'assortiment', aantal: pharmacom },
+  );
+  await werkBrocacefBij();
+  dataChanged();
+  return { opgeslagen: uitslag.artikelen.length, alBekend: uitslag.artikelen.length - nieuw, nieuw };
 }
 
 export async function wisAssortiment(): Promise<void> {
@@ -292,6 +426,7 @@ export async function wisAssortiment(): Promise<void> {
   await db.clear('assortiment');
   await db.delete('meta', 'laatsteAssortiment');
   await db.delete('meta', 'laatsteBrocacef');
+  await db.delete('meta', 'laatsteGtinlijst');
   // het gedeelde assortiment (als dat er is) wordt bij de volgende start weer opgehaald
   await db.delete('meta', 'teamAssortiment');
   cache = undefined;
@@ -312,6 +447,27 @@ export async function laatsteBrocacef() {
 export async function alleArtikelen(): Promise<AssortimentArtikel[]> {
   cache ??= await (await getDb()).getAll('assortiment');
   return cache;
+}
+
+/** Laatst ingelezen lijst met GTIN (alleen op het toestel waar die is ingelezen). */
+export async function laatsteGtinlijst() {
+  return getMeta('laatsteGtinlijst');
+}
+
+/** Het artikel met deze GTIN (GTIN-14), uit een lijst met GTIN; ook als die via het team is opgehaald. */
+export async function artikelBijGtin(gtin: string): Promise<AssortimentArtikel | undefined> {
+  return (await gtinKaart()).get(gtin);
+}
+
+/** Alle artikelen met een GTIN, op GTIN. */
+export async function gtinKaart(): Promise<Map<string, AssortimentArtikel>> {
+  const lijst = await alleArtikelen();
+  if (gtinIndex?.van !== lijst) {
+    const map = new Map<string, AssortimentArtikel>();
+    for (const a of lijst) if (a.gtin && !map.has(a.gtin)) map.set(a.gtin, a);
+    gtinIndex = { van: lijst, map };
+  }
+  return gtinIndex.map;
 }
 
 /** Alleen voor tests: de geheugencache leegmaken (na het wissen van de database). */

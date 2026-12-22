@@ -16,7 +16,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 | --- | --- | --- | --- |
 | Productlijst (GTIN, naam, ZI-nummer, eenheid) uit de taxe-export | Op het toestel (IndexedDB van de browser) | Wie het toestel gebruikt | Tot de volgende import of tot je hem wist |
 | Pharmacom-rapporten: assortiment en inventarisatie-overzicht (artikelen, interne nummers, voorraad per lokatie) | Op het toestel | Wie het toestel gebruikt | Tot je een nieuw rapport inleest of het wist; niet in de back-up |
-| Gedeeld assortiment (Pharmacom- en Brocacef-assortiment, zonder voorraad) | In de Worker (Cloudflare KV) en op elk toestel waarop het is opgehaald | Ophalen, plaatsen en wissen: alleen met het wachtwoord van de beheerder (ophalen ook met het toegangstoken); het wachtwoord wordt op geen enkel toestel bewaard | Tot de beheerder een nieuwe versie plaatst of het wist |
+| Gedeeld assortiment (Pharmacom- en Brocacef-assortiment, met GTIN's uit een lijst met GTIN, zonder voorraad) | In de Worker (Cloudflare KV) en op elk toestel waarop het is opgehaald | Ophalen, plaatsen en wissen: alleen met het wachtwoord van de beheerder (ophalen ook met het toegangstoken); het wachtwoord wordt op geen enkel toestel bewaard | Tot de beheerder een nieuwe versie plaatst of het wist |
 | Tellingen: welke doosjes in welk vak, aantallen, houdbaarheid, partijnummer | Op het toestel | Wie het toestel gebruikt | Tot je de telling verwijdert |
 | Foto's van vakken en strips | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
 | Instellingen, waaronder het toegangstoken voor de Worker | Op het toestel (localStorage) | Wie het toestel gebruikt | Tot je ze wijzigt |
