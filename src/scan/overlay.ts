@@ -33,8 +33,10 @@ const STATUSTOKEN: Record<OverlayStatus, [string, string]> = {
 };
 const statusKleur = (s: OverlayStatus) => token(...STATUSTOKEN[s]);
 
-/** Labelachtergrond bij een vervaldatumwaarschuwing (zelfde rood en amber als in de rest van de app). */
-const vervalKleur = (v: VervalStatus) => (v === 'verlopen' ? token('overlay-verlopen', '#b42318') : token('overlay-binnenkort', '#b54708'));
+/** Labelachtergrond bij een vervaldatumwaarschuwing: rood als het verlopen is, geel binnen de termijn (zoals in de rest van de app). */
+const vervalKleur = (v: VervalStatus) => (v === 'verlopen' ? token('overlay-verlopen', '#b42318') : token('overlay-binnenkort', '#f2c200'));
+/** Tekst op dat label: wit op rood, donker op geel. */
+const vervalTekst = (v: VervalStatus) => (v === 'verlopen' ? opKleur() : '#1d2b14');
 
 const labelBg = () => token('overlay-label-bg', 'rgba(21, 21, 20, 0.86)');
 const labelTekst = () => token('overlay-label-tekst', '#ecebe6');
@@ -194,14 +196,14 @@ export function tekenOverlay(canvas: HTMLCanvasElement, video: HTMLVideoElement,
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 3);
     ctx.fill();
-    const tk = waarsch ? opKleur() : labelTekst();
+    const tk = waarsch ? vervalTekst(waarsch) : labelTekst();
     if (soortIcoon)
       icoon(
         ctx,
         soortIcoon,
         x + 6 + 5,
         y + h / 2,
-        waarsch ? opKleur() : soortIcoon in STATUSTOKEN ? statusKleur(soortIcoon as OverlayStatus) : tk,
+        waarsch ? tk : soortIcoon in STATUSTOKEN ? statusKleur(soortIcoon as OverlayStatus) : tk,
       );
     if (tekst) {
       ctx.fillStyle = tk;

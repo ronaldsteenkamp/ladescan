@@ -63,8 +63,8 @@
   --ok-zacht: #eef4e8;
   --verlopen: #a3122b;
   --verlopen-zacht: #fde7ea;
-  --binnenkort: #8a4b00;
-  --binnenkort-zacht: #fdf0dd;
+  --binnenkort: #6b5200;
+  --binnenkort-zacht: #fff4c2;
   --aangebroken: #3e5c76;
   --aangebroken-zacht: #e6ecf1;
   /* twijfel is neutraal: herkenbaar aan stippellijn + vraagteken, zodat amber alleen THT betekent */
@@ -101,8 +101,8 @@
     --ok-zacht: #16291f;
     --verlopen: #f0857a;
     --verlopen-zacht: #3a1c19;
-    --binnenkort: #f0a45c;
-    --binnenkort-zacht: #36250f;
+    --binnenkort: #f2cc4a;
+    --binnenkort-zacht: #332a0a;
     --aangebroken: #93b2cc;
     --aangebroken-zacht: #1f2a34;
     --twijfel: #33322e;
@@ -132,8 +132,8 @@
   --ok-zacht: #16291f;
   --verlopen: #f0857a;
   --verlopen-zacht: #3a1c19;
-  --binnenkort: #f0a45c;
-  --binnenkort-zacht: #36250f;
+  --binnenkort: #f2cc4a;
+  --binnenkort-zacht: #332a0a;
   --aangebroken: #93b2cc;
   --aangebroken-zacht: #1f2a34;
   --twijfel: #33322e;
@@ -152,7 +152,7 @@
   --op-grafiet-2: #b4b2aa;
   /* scanrand op het camerabeeld: altijd de donkere varianten, goed zichtbaar op elk beeld */
   --rand-ok: #6cc596;
-  --rand-binnenkort: #f0a45c;
+  --rand-binnenkort: #f2cc4a;
   --rand-verlopen: #f0857a;
   --grafiet-lijn: #2c2b28;
   --grafiet-rand: rgba(236, 235, 230, 0.2);
@@ -171,7 +171,7 @@
   --overlay-genegeerd: rgba(236, 235, 230, 0.45);
   --overlay-zonder-code: #c9c6bd;
   --overlay-verlopen: #b42318;
-  --overlay-binnenkort: #b54708;
+  --overlay-binnenkort: #f2c200;
   --overlay-label-bg: rgba(21, 21, 20, 0.86);
   --overlay-label-tekst: #ecebe6;
 }

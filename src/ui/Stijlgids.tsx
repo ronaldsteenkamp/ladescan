@@ -249,7 +249,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         onKies={setTab}
         opties={[
           { id: 'a', tekst: 'Te verwerken', n: 12 },
-          { id: 'b', tekst: 'THT', n: 3, icoon: Clock, soort: 'binnenkort' },
+          { id: 'b', tekst: 'Vervaldatum', n: 3, icoon: Clock, soort: 'binnenkort' },
           { id: 'c', tekst: 'Alles', n: 31 },
         ]}
       />
@@ -275,12 +275,12 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         <div class="scan-kaart kaart-binnenkort">
           <p class="kaart-kop">
             <I als={Clock} />
-            THT binnen 3 maanden
+            Vervalt binnen 3 maanden
           </p>
           <p class="kaart-naam">Fexofenadine Teva 180 mg</p>
           <div class="kaart-feiten">
             <span>
-              <span class="kaart-lbl">THT</span>
+              <span class="kaart-lbl">Vervaldatum</span>
               <span class="kaart-groot mono">02-2027</span>
             </span>
             <span>

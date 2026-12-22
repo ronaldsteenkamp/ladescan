@@ -101,9 +101,9 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page.getByText('2 merken gevonden · nog geen vakindeling')).toBeVisible();
   // ook zonder vakindeling: het verlopen doosje wordt gemeld, Testamol (06-2031) niet
   const tht = page.locator('.klaar-tht');
-  await expect(tht).toContainText('1 THT-waarschuwing');
+  await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
   await expect(tht.getByRole('listitem')).toHaveCount(1);
-  await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*THT 01-25/);
+  await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*Verlopen 01-25/);
   await expect(tht.getByRole('link', { name: 'Bekijk' })).toHaveAttribute('href', '#/kast/lade/A-02');
   await expect(page.getByRole('button', { name: 'Volgende lade: A-03' })).toBeVisible();
   await verwachtToegankelijk(page, 'lade klaar');
@@ -112,7 +112,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await page.getByRole('button', { name: 'Terug naar de kast' }).click();
   await expect(page).toHaveURL(/#\/kast\?gloei=/);
   await expect(lade(page, 'A-02')).toHaveCount(0);
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, geteld, THT let op');
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, geteld, verlopen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
 
   // 6. Vakindeling voorstellen uit de scan: één vak per middel, alfabetisch over twee kolommen
@@ -123,7 +123,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   const kolommen = page.locator('.lade-kolom');
   const fictiva = kolommen.nth(0).getByRole('button', { name: /^Fictivastatine 20 mg/ });
   const testamol = kolommen.nth(1).getByRole('button', { name: /^Testamol 500 mg/ });
-  await expect(fictiva).toHaveAccessibleName(/THT let op: 01-25/);
+  await expect(fictiva).toHaveAccessibleName(/verlopen: 01-25/);
   await expect(testamol).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 7 tabletten/);
   await verwachtToegankelijk(page, 'open lade', VAK_LABEL);
 
@@ -145,7 +145,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(strook).toContainText('Lade A-02 · 3 dozen · 2 van 2 vakken');
   await strook.getByRole('button', { name: 'Lade afronden' }).click();
   await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
-  await expect(tht).toContainText('1 THT-waarschuwing');
+  await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
   await expect(tht).toContainText('Fictivastatine');
 
   // 9. Door naar de volgende lade; alles staat er na herladen nog
@@ -153,7 +153,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(vakNaam).toHaveText('Lade A-03 – vak 1');
   await page.goto('#/kast');
   await page.reload();
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, THT let op');
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, verlopen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
   expect(fouten).toEqual([]);
 });

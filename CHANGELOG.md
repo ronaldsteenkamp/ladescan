@@ -18,6 +18,8 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **Vervaldatum: geel binnen de termijn, rood alleen als het verlopen is.** In de ladekast, het nakijken, *Lade klaar*, het vak-detail en het scanscherm. Bij het filmen meldt de app een verlopen of bijna verlopen doosje meteen: een geluid, een label bij het doosje (*Verlopen* of *Binnen termijn*) en onderin de naam en de vervaldatum.
+- De app zegt overal **vervaldatum** in plaats van *THT*. Op het front van een lade staat een klokje (vervalt binnen de termijn) of een verbodsteken (verlopen).
 - De keuze tussen **snelle en volledige telling** is weg. De tabletten in een aangebroken doosje tel je nu meteen nadat je het hebt aangewezen.
 - **Strips tellen alleen met een foto.** *Live tellen* (de AI telde vanzelf zodra het beeld stilstond) is weg: je tikt op *Foto maken*. Zo gaat er alleen een beeld naar buiten als jij dat wilt, en telt de AI één scherpe foto.
 - Kolom filmen: de app merkt nu ook op een trage telefoon of bij wazig beeld dat je bent doorgeschoven; *Gelukt* bleef soms staan.

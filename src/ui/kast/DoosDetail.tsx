@@ -146,10 +146,10 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
               </div>
             )}
             {s.tht && (
-              <div class={`detail-tht ${s.thtWaarschuwing ? 'detail-tht-let-op' : ''}`}>
+              <div class={`detail-tht ${s.thtNiveau ? `detail-tht-${s.thtNiveau}` : ''}`}>
                 <span>Vroegste gescande datum:</span>
                 <strong>{maandJaar(s.tht)}</strong>
-                {s.thtWaarschuwing && <StatusChip soort="tht">Binnen termijn</StatusChip>}
+                {s.thtNiveau && <StatusChip soort={s.thtNiveau}>{s.thtNiveau === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</StatusChip>}
               </div>
             )}
             <div class="benu-actie benu-actie-twee">

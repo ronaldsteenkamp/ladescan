@@ -43,7 +43,7 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
       {tht.length > 0 && (
         <div class="benu-kaart klaar-tht">
           <h2>
-            {tht.length} THT-{tht.length === 1 ? 'waarschuwing' : 'waarschuwingen'}
+            {tht.length} {tht.length === 1 ? 'waarschuwing' : 'waarschuwingen'} voor de vervaldatum
           </h2>
           <ul>
             {tht.map((v) => (
@@ -54,7 +54,9 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
                   </strong>{' '}
                   {v.delen.merk}
                 </span>
-                <StatusChip soort="tht">{`THT ${v.tht ? formatTht(v.tht) : ''}`}</StatusChip>
+                <StatusChip
+                  soort={v.thtNiveau ?? 'binnenkort'}
+                >{`${v.thtNiveau === 'verlopen' ? 'Verlopen' : 'Vervalt'} ${v.tht ? formatTht(v.tht) : ''}`}</StatusChip>
                 <a class="benu-link" href={v.url}>
                   Bekijk
                 </a>

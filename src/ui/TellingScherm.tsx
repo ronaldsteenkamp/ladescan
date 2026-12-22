@@ -97,7 +97,7 @@ export function TellingScherm() {
       {nVerlopen > 0 && nBinnenkort > 0 && <> · </>}
       {nBinnenkort > 0 && (
         <button type="button" class="kop-link tekst-binnenkort" onClick={toonTht}>
-          {nBinnenkort} THT binnen termijn
+          {nBinnenkort} vervalt binnen termijn
         </button>
       )}
     </span>
@@ -234,7 +234,7 @@ export function TellingScherm() {
                     </span>
                     {w > 0 && (
                       <StatusLabel s={wVerlopen ? 'verlopen' : 'binnenkort'}>
-                        <span class="mono">{w}</span> THT
+                        <span class="mono">{w}</span> vervalt
                       </StatusLabel>
                     )}
                     <span class="aantal-n">{inVak.length}</span>

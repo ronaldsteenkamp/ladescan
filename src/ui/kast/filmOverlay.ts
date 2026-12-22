@@ -31,7 +31,8 @@ export function tekenFilm(canvas: HTMLCanvasElement, video: HTMLVideoElement, f:
   const uit: TikPlek[] = [];
   const groen = token('benu-groen', '#58a618'),
     oranje = token('benu-aangebroken', '#f39200'),
-    rood = token('benu-tht-tekst', '#a3122b');
+    rood = token('benu-tht-tekst', '#a3122b'),
+    geel = token('overlay-binnenkort', '#f2c200');
 
   // schotjes: een streep over het beeld, zodat je ziet waar de app een nieuw vak laat beginnen
   for (const sy of f.schotjes ?? []) {
@@ -113,19 +114,22 @@ export function tekenFilm(canvas: HTMLCanvasElement, video: HTMLVideoElement, f:
         ? 'Kantel dit doosje'
         : verval === 'verlopen'
           ? 'Verlopen'
-          : d.status === 'aangebroken'
-            ? 'Aangebroken'
-            : '';
+          : verval === 'binnenkort'
+            ? 'Binnen termijn'
+            : d.status === 'aangebroken'
+              ? 'Aangebroken'
+              : '';
     if (!tekst) continue;
     ctx.font = '800 13px "Nunito Sans", system-ui, sans-serif';
     const w = ctx.measureText(tekst).width + 18;
     const x = Math.max(4, Math.min(cw - w - 4, p.x - w / 2)),
       y = p.y + 26;
-    ctx.fillStyle = verval === 'verlopen' && !vraag ? rood : 'rgba(18, 24, 14, 0.86)';
+    const tht = !vraag && (verval === 'verlopen' || verval === 'binnenkort') ? verval : undefined;
+    ctx.fillStyle = tht === 'verlopen' ? rood : tht === 'binnenkort' ? geel : 'rgba(18, 24, 14, 0.86)';
     ctx.beginPath();
     ctx.roundRect(x, y, w, 24, 12);
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = tht === 'binnenkort' ? '#1d2b14' : '#fff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(tekst, x + 9, y + 12.5);

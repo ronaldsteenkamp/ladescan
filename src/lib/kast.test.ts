@@ -131,7 +131,7 @@ describe('ladestand', () => {
     expect(s.kolommen[1][0].vol).toBe(1);
     expect(s.voorstellen).toHaveLength(1);
     expect(s.voorstellen[0].delen.middel).toBe('Meloxicam');
-    expect(s.status).toBe('thtLetOp');
+    expect(s.status).toBe('thtBinnenkort');
   });
   it('THT binnen de termijn in een vak', () => {
     const s = ladeStand(
@@ -144,7 +144,8 @@ describe('ladestand', () => {
     );
     expect(s.kolommen[0][0].tht).toBe('2027-02-28');
     expect(s.kolommen[0][0].thtWaarschuwing).toBe(true);
-    expect(s.status).toBe('thtLetOp');
+    expect(s.kolommen[0][0].thtNiveau).toBe('binnenkort');
+    expect(s.status).toBe('thtBinnenkort');
   });
   it('THT binnen de termijn zonder vakindeling (eerste scan): waarschuwing bij het voorstel', () => {
     const leeg: Lade = { ...lade(), kolommen: [{ vakken: [] }, { vakken: [] }] };
@@ -156,11 +157,24 @@ describe('ladestand', () => {
       true,
       nu,
     );
-    expect(s.voorstellen.map((v) => [v.tht, v.thtWaarschuwing])).toEqual([
-      ['2025-01-31', true],
-      ['2029-01-01', false],
+    expect(s.voorstellen.map((v) => [v.tht, v.thtNiveau])).toEqual([
+      ['2025-01-31', 'verlopen'],
+      ['2029-01-01', undefined],
     ]);
-    expect(s.status).toBe('thtLetOp');
+    expect(s.status).toBe('thtVerlopen');
+  });
+  it('een verlopen doosje weegt zwaarder dan een dat binnen de termijn valt', () => {
+    const s = ladeStand(
+      lade(),
+      [doos('g1', { expiry: '2027-02-28' }), doos('g3', { expiry: '2025-01-31' }), doos('g1', { expiry: '2029-01-01' })],
+      productVan,
+      termijn,
+      true,
+      nu,
+    );
+    expect(s.kolommen[0][0].thtNiveau).toBe('binnenkort');
+    expect(s.voorstellen[0].thtNiveau).toBe('verlopen');
+    expect(s.status).toBe('thtVerlopen');
   });
   it('geteld zonder waarschuwing', () => {
     expect(ladeStand(lade(), [doos('g1', { expiry: '2029-01-01' })], productVan, termijn, true, nu).status).toBe('geteld');

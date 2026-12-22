@@ -20,9 +20,13 @@
   --benu-aangebroken: #f39200;
   --benu-aangebroken-rand: #f3b566;
   --benu-aangebroken-tekst: #8a4b00;
+  /* THT: rood alleen als het echt verlopen is, geel binnen de ingestelde termijn */
   --benu-tht-rand: #e0566e;
   --benu-tht-chip: #fde7ea;
   --benu-tht-tekst: #a3122b;
+  --benu-binnen-rand: #e2b900;
+  --benu-binnen-chip: #fff4c2;
+  --benu-binnen-tekst: #6b5200;
   --benu-gat: #2b3127;
   --benu-scrim: rgba(236, 241, 231, 0.96);
   --benu-camera-scrim: rgba(18, 24, 14, 0.55);

@@ -73,7 +73,7 @@ export function Overzicht(props: {
         onKies={setFilter}
         opties={[
           { id: 'te_doen', tekst: 'Te verwerken', n: teDoen.length },
-          { id: 'tht', tekst: 'THT', n: thtDozen.length, icoon: Clock, soort: 'binnenkort' },
+          { id: 'tht', tekst: 'Vervaldatum', n: thtDozen.length, icoon: Clock, soort: 'binnenkort' },
           { id: 'aangebroken', tekst: 'Aangebroken', n: metAangebroken.length, icoon: Elastiek },
           { id: 'open', tekst: 'Open punten', n: metOpen.length },
           ...(ph.vergelijking ? [{ id: 'verschil' as const, tekst: 'Verschil Pharmacom', n: metVerschil.length }] : []),
@@ -150,10 +150,10 @@ function ThtLijst(props: {
   verval: (e?: string) => VervalStatus;
   onDoos: (d: Doos) => void;
 }) {
-  if (!props.dozen.length) return <Leeg>Geen doosjes met THT binnen de termijn.</Leeg>;
+  if (!props.dozen.length) return <Leeg>Geen doosjes die binnen de termijn vervallen.</Leeg>;
   const groepen: [VervalStatus, string][] = [
     ['verlopen', 'Verlopen'],
-    ['binnenkort', 'THT binnen termijn'],
+    ['binnenkort', 'Vervalt binnen termijn'],
   ];
   return (
     <>
@@ -237,7 +237,7 @@ export function ProductRij(props: {
               )}
               {vs === 'binnenkort' && (
                 <StatusLabel s="binnenkort">
-                  THT <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                  Vervalt <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
                 </StatusLabel>
               )}
               {r.aangebroken > 0 && (
