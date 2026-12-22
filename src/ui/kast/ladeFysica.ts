@@ -92,14 +92,16 @@ export function ladeTransform(p: number, y: number, m: Meting, s = 0): string {
   // begint vlak en eindigt met een helling, zodat de uitloop van de veer (p > 1) zichtbaar blijft
   const k = q * q * (2 - q);
   const schaal = m.schaal * (1 + (LADE.schaalUittrekken - 1) * trek);
-  const hoek = LADE.hoekInKast + (LADE.hoekUitgetrokken - LADE.hoekInKast) * trek * (1 - s);
+  const hoek = meng(meng(LADE.hoekInKast, LADE.hoekUitgetrokken, trek), LADE.hoekDicht, s);
+  // het front is gemaakt om onder `hoekInKast` het front in de kast te bedekken; rechtop is het daarvoor net te hoog
+  const frontHoogte = meng(1, Math.sin((LADE.hoekInKast * Math.PI) / 180) / Math.sin((LADE.hoekDicht * Math.PI) / 180), s * (1 - k));
   // plat = de bak verdwijnt achter het front; door het perspectief hangt hij er anders onder of boven.
   // Nooit precies 0: dan tekent de browser ook het front niet meer.
   const diepte = meng(1, Math.max(0.01, vloeiend(p, LADE.platBij, 0.95)), s);
   const n = (x: number) => +x.toFixed(4);
   return (
     `translate(${n(m.dx * (1 - k))}px, ${n((m.dy + LADE.zakken * trek) * (1 - k) + y)}px) ` +
-    `scale(${n(schaal + (1 - schaal) * k)}) rotateX(${n(hoek * (1 - k))}deg) scaleY(${n(diepte)})`
+    `scale(${n(schaal + (1 - schaal) * k)}) rotateX(${n(hoek * (1 - k))}deg) scaleY(${n(diepte)}) scaleZ(${n(frontHoogte)})`
   );
 }
 
