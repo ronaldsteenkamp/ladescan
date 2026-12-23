@@ -7,7 +7,7 @@ import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import type { InventarisRegel } from '../lib/types';
 import { afboekTekst, receptTekst, verschilTekst, type NietGeteld } from '../lib/voorraadvergelijking';
 import { Sheet, TweeTikKnop } from '../ui/common';
-import { bevestig, Leeg, Melding, Sectie, Tabs } from '../ui/ds';
+import { bevestig, Leeg, Melding, Tabs } from '../ui/ds';
 import { VerwerktTabel, verwerkteRegels } from './Autorunner';
 import { boekingTekst } from './Opdrachten';
 import type { LogRegel } from './runner/logboek';
@@ -26,6 +26,7 @@ import {
   type Tab,
 } from './controle';
 import type { PcInstellingen } from './instellingen';
+import { Stap } from './Stap';
 import { bewaarOpdracht, keurGoed, markeerVervallen, trekGoedkeuringIn, verwijderTelling, zetLokaties, type TellingRecord } from './opslag';
 
 interface Props {
@@ -46,9 +47,9 @@ export function Controle(p: Props) {
   const t = p.tellingen.find((x) => x.id === gekozen) ?? p.tellingen[0];
   if (!t)
     return (
-      <Sectie titel="Controleren">
+      <Stap nr={3} titel="Controleren">
         <Leeg>Er is nog geen telling. Koppel de telefoon of open een telbestand.</Leeg>
-      </Sectie>
+      </Stap>
     );
   return (
     <>
@@ -126,23 +127,26 @@ function Telling(p: Props & { t: TellingRecord }) {
       return n;
     });
 
-  const kop = <h2 class="sectie-kop">{`${stand.telling.naam} · ${stand.dozen.length} doosjes`}</h2>;
+  const titel = `${stand.telling.naam} · ${stand.dozen.length} doosjes`;
   if (!inventaris.length)
     return (
-      <section class="sectie">
-        {kop}
+      <Stap nr={3} titel={titel}>
         <Leeg>Kies het Inventarisatie-overzicht om de telling te vergelijken.</Leeg>
-      </section>
+      </Stap>
     );
   const rijen = tab === 'niet_geteld' || tab === 'verwerkt' ? [] : per(tab);
   return (
-    <section class="sectie">
-      {kop}
-      <p class="hint">
-        Overzicht van {p.meta?.rapportDatum ?? 'onbekende tijd'} · telling begonnen{' '}
-        {new Date(beginTelling(stand)).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}
-        {stand.telling.afgerond ? ' · afgerond' : ' · nog niet afgerond op de telefoon'}
-      </p>
+    <Stap
+      nr={3}
+      titel={titel}
+      sub={
+        <>
+          Overzicht van {p.meta?.rapportDatum ?? 'onbekende tijd'} · telling begonnen{' '}
+          {new Date(beginTelling(stand)).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}
+          {stand.telling.afgerond ? ' · afgerond' : ' · nog niet afgerond op de telefoon'}
+        </>
+      }
+    >
       {waarschuwingen.map((w) => (
         <Melding key={w} soort="binnenkort" role="status">
           {w} Maak liefst een nieuw overzicht.
@@ -215,7 +219,7 @@ function Telling(p: Props & { t: TellingRecord }) {
           }}
         />
       )}
-    </section>
+    </Stap>
   );
 }
 
@@ -292,7 +296,7 @@ function Tabel(props: {
                   </td>
                 )}
                 <td>
-                  {regel.naam}
+                  <b class="pc-naam">{regel.naam}</b>
                   <span class="hint">
                     {[s?.artikelen.map((a) => a.intnr).join(', '), s?.lokaties.join(', '), regel.vakken.join(', ')]
                       .filter(Boolean)
@@ -308,7 +312,7 @@ function Tabel(props: {
                   {s && s.opRecept > 0 && <span class="hint">{getalTekst(s.opRecept)} op recept</span>}
                 </td>
                 <td>
-                  {s ? verschilTekst(s) : '—'}
+                  {s ? <b class="pc-verschil">{verschilTekst(s)}</b> : '—'}
                   {s && <span class="hint">{[...afboekTekst(s), ...receptTekst(s)].join(' · ')}</span>}
                   {r.tab === 'verschillen' && b && <span class="hint">{boekingTekst(boekingen(b))}</span>}
                   {r.tab === 'handmatig' && <span class="hint">{s ? s.redenen.join(', ') : 'niet gevonden in het overzicht'}</span>}
@@ -317,13 +321,14 @@ function Tabel(props: {
                 {kies && (
                   <td>
                     {r.inOpdracht ? (
-                      <span class="hint">in opdracht {r.inOpdracht}</span>
+                      <span class="pc-label">in opdracht {r.inOpdracht}</span>
                     ) : r.opiaat ? (
-                      <span class="hint">Opiaat: zelf verwerken</span>
+                      <span class="pc-label">Opiaat: zelf verwerken</span>
                     ) : r.goedgekeurd ? (
                       <button
                         type="button"
-                        class="knop-tekst"
+                        class="pc-klein goed"
+                        title="Klik om de goedkeuring in te trekken"
                         aria-label={`Goedkeuring van ${regel.naam} intrekken`}
                         onClick={() => props.trekIn(r)}
                       >
@@ -331,7 +336,7 @@ function Tabel(props: {
                       </button>
                     ) : (
                       <>
-                        <button type="button" class="knop-tekst" aria-label={`${regel.naam} goedkeuren`} onClick={() => props.keur(r)}>
+                        <button type="button" class="pc-klein" aria-label={`${regel.naam} goedkeuren`} onClick={() => props.keur(r)}>
                           Goedkeuren
                         </button>
                         {r.goedkeuringVervallen && <span class="hint pc-let-op">Goedkeuring vervallen: er is iets veranderd</span>}
@@ -370,7 +375,7 @@ function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept:
               {regels.map((n) => (
                 <tr key={n.intnr}>
                   <td>
-                    {n.naam}
+                    <b class="pc-naam">{n.naam}</b>
                     <span class="hint">{n.intnr}</span>
                   </td>
                   <td>{n.verpakkingTekst ?? '—'}</td>

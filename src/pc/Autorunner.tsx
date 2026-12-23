@@ -1,7 +1,8 @@
 /** Knoppen en stand van de autorunner bij één opdracht, en de tabel van het tabblad Verwerkt. */
 import { useEffect, useState } from 'preact/hooks';
 import { getalTekst } from '../lib/rekenregel';
-import { Melding } from '../ui/ds';
+import { Check, CircleAlert, Info } from 'lucide-preact';
+import { I, Melding } from '../ui/ds';
 import type { Opdracht, Opiaten } from './controle';
 import { heeftHost } from './host';
 import { bezwaren, geslaagdeProef, regelStand, type LogRegel, type RegelStaat, type RegelStand } from './runner/logboek';
@@ -42,6 +43,7 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
 
   return (
     <div class="pc-runner" role="group" aria-label={`Verwerken van opdracht ${o.nummer}`}>
+      <h3>Verwerken in Pharmacom</h3>
       {eigen?.bezig ? (
         <Melding soort="binnenkort" role="status">
           <b>{eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} bezig</b>
@@ -66,6 +68,7 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
         <button type="button" class="knop" disabled={ronde?.bezig || proefMis.length + echtMis.length > 0} onClick={() => start('echt')}>
           Start
         </button>
+        <span class="pc-ruimte" />
         <button type="button" class="knop-tweede" disabled={!eigen?.bezig} onClick={vraagPauze}>
           Pauze
         </button>
@@ -74,22 +77,29 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
         </button>
       </div>
       {!ronde?.bezig && (
-        <ul class="hint">
+        <ul class="pc-punten">
           {proefMis.length === 0 && (
-            <li>Zet Pharmacom Classic open op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).</li>
+            <li>
+              <I als={Info} maat={16} />
+              Zet Pharmacom Classic open op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).
+            </li>
           )}
           {[...proefMis, ...echtMis].map((m) => (
-            <li key={m}>{m}</li>
+            <li key={m} class="mis">
+              <I als={CircleAlert} maat={16} />
+              {m}
+            </li>
           ))}
           {proef && (
-            <li>
+            <li class="goed">
+              <I als={Check} maat={16} />
               Proefronde geslaagd: {proef.size} van {o.regels.length} regels klopten.
             </li>
           )}
         </ul>
       )}
       {log.length > 0 && (
-        <details>
+        <details class="pc-uitslag">
           <summary>Uitslag per regel</summary>
           <ul>
             {o.regels.map((r) => {
@@ -140,7 +150,7 @@ export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
           {regels.map((r) => (
             <tr key={r.regelnummer}>
               <td>
-                {r.naam}
+                <b class="pc-naam">{r.naam}</b>
                 <span class="hint">
                   {r.internNummer} · regel {r.regelnummer}
                 </span>

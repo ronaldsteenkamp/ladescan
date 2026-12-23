@@ -2,12 +2,12 @@
 import { meldFout } from '../lib/fouten';
 import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import { TweeTikKnop } from '../ui/common';
-import { Sectie } from '../ui/ds';
 import { Autorunner } from './Autorunner';
 import type { Boeking, Opdracht, Opiaten } from './controle';
 import type { LogRegel } from './runner/logboek';
 import { useRonde } from './runner/ronde';
 import { trekOpdrachtIn } from './opslag';
+import { Stap } from './Stap';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
 const stand = (s: { verp: number; los: number }) =>
@@ -21,7 +21,8 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
   const bezig = useRonde()?.bezig;
   if (!opdrachten.length) return null;
   return (
-    <Sectie
+    <Stap
+      nr={4}
       titel="Opdrachten"
       voet="Opdrachten en het logboek staan alleen op deze pc. In Pharmacom verandert pas iets als je op Start klikt."
     >
@@ -29,9 +30,9 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
         <details key={o.nummer} class="pc-opdracht">
           <summary>
             Opdracht {o.nummer} · {o.regels.length} {o.regels.length === 1 ? 'regel' : 'regels'}
-            {o.ingetrokken ? ' · ingetrokken' : ''}
+            {o.ingetrokken && <span class="pc-label">ingetrokken</span>}
           </summary>
-          <p class="hint">
+          <p class="hint pc-herkomst">
             {o.tellingNaam} · gemaakt {tijd(o.gemaakt)} · overzicht van {tijd(o.rapportTijd)}
           </p>
           <div class="pc-schuif">
@@ -52,7 +53,7 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
                 {o.regels.map((r) => (
                   <tr key={r.regelnummer}>
                     <td>
-                      {r.naam}
+                      <b class="pc-naam">{r.naam}</b>
                       <span class="hint">
                         {r.internNummer} · {r.verpakkingTekst ?? r.verpakking} · regel {r.regelnummer.slice(-3)}
                       </span>
@@ -70,7 +71,9 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
                       {hoeveelheidTekst(r.geteld, r.verpakking)}
                       {r.vervallen > 0 && <span class="hint">waarvan {hoeveelheidTekst(r.vervallen, r.verpakking)} vervallen</span>}
                     </td>
-                    <td>{hoeveelheidTekst(r.verschil, r.verpakking, true)}</td>
+                    <td>
+                      <b class="pc-verschil">{hoeveelheidTekst(r.verschil, r.verpakking, true)}</b>
+                    </td>
                     <td>{stand(r.doelstand)}</td>
                     <td>{r.boekingen ? boekingTekst(r.boekingen) : 'oude opdracht: trek in en maak opnieuw'}</td>
                   </tr>
@@ -91,6 +94,6 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
           )}
         </details>
       ))}
-    </Sectie>
+    </Stap>
   );
 }

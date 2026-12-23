@@ -27,6 +27,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **Ladescan voor pc is overzichtelijker.** Vier genummerde stappen in eigen kaarten, een vaste balk met de stand van de telefoon, rustiger tabellen en vragen midden in het venster. Aan het rekenen en de autorunner is niets veranderd.
 - **Van opzij filmen geeft nu de goede volgorde.** Wie naast de lade staat, filmt de kolom van links naar rechts; de app sorteerde dan op hoogte in het vak. Hij herkent nu zelf de richting. Bij het nakijken staat wat achterin en voorin ligt, met **Omdraaien** als dat andersom is. Heen of terug filmen maakt niet uit.
 - **Onbekend vak in de lade koppelen.** Tik op een vak "Onbekend (GTIN …)" en kies het product. Zo'n vak krijgt nu ook echt de naam van het product; eerder bleef het "Onbekend" heten.
 - **De volgorde in de lade klopt met de echte lade.** Na het filmen berekent de app een ruimtelijke kaart uit welke codes samen in beeld waren; ook na een snelle beweging komt de volgorde goed. Bestaande vakken gaan mee naar hun echte plek en kolom. Een opgepakt doosje dat niet gefilmd is, komt niet meer vanzelf bovenaan.
