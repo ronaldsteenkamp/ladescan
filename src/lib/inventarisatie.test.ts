@@ -70,6 +70,13 @@ describe('Pharmacom-inventarisatie-overzicht lezen', () => {
     expect(r?.minVoorraad).toBe(0.5);
   });
 
+  it('negatieve voorraad: minteken ervoor of erachter', () => {
+    const regel = (vol: string, los: string) =>
+      'LK          T0001  99001    TESTAMOL TABLET 500MG'.padEnd(82) + '50ST' + vol.padStart(4) + los.padStart(7);
+    expect(leesArtikelregel(regel('-2', '-12'))).toMatchObject({ vol: -2, los: -12 });
+    expect(leesArtikelregel(regel('2-', '12-'))).toMatchObject({ vol: -2, los: -12 });
+  });
+
   it('geen artikelregel: lokatiekop, chargeregel, kolomkop', () => {
     expect(leesArtikelregel('LK                          LADEKAST')).toBeUndefined();
     expect(leesArtikelregel('                    Charge X1234      Vervaldatum 31-12-2029 Ontvangst dd. 01-12-2026    1')).toBeUndefined();

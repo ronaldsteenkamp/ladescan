@@ -190,7 +190,7 @@ Kwam je hier via **Nu tellen** na een lade? Dan zie je alleen de doosjes van die
 ## 5. Verwerken in Pharmacom
 
 1. Open **Telling → Per product**. Je ziet één regel per ZI-nummer, met het aantal **volle verpakkingen** en **losse stuks**. Staan er genoeg losse stuks voor een volle verpakking, dan rekent de app die om.
-2. Tik op het **ZI-nummer**, het aantal **verp.** of **los** om het te kopiëren, en plak het in Pharmacom.
+2. Tik op het **ZI-nummer**, het aantal **verp.** of **los** om het te kopiëren, en plak het in Pharmacom. Heb je een inventarisatie-overzicht ingelezen, dan staat er **Doelstand** boven het aantal: de stand die in Pharmacom hoort te staan. Die kan lager zijn dan wat je hebt geteld (zie hieronder).
 3. Vink de regel af. Wijzigt de telling daarna nog, dan komt de regel terug met "gewijzigd na verwerken".
 4. **Open punten** laat zien wat nog moet: te tellen, twijfel, zonder code of geen ZI-nummer.
 5. Wil je alles in Excel? Tik op **Exporteren** (CSV, of kopiëren voor Excel).
@@ -205,13 +205,27 @@ Zo zie je meteen waar de telling afwijkt van wat Pharmacom denkt dat er ligt.
 1. Druk in Pharmacom het rapport **Inventarisatie-overzicht** af naar een tekstbestand (`.txt`).
 2. Open **Telling → Per product** en klap **Vergelijken met Pharmacom** open. Tik op **Inventarisatie kiezen**. Kies je het rapport per ongeluk bij Producten, dan herkent de app het ook.
 3. Kies bij **Lokaties in deze telling** welke plekken je hebt geteld, bijvoorbeeld alleen **LK ladekast**. De app stelt zelf een keuze voor: de lokaties waar de getelde producten in Pharmacom staan. Wat op een andere lokatie staat, telt niet mee.
-4. Onder elk product staat nu bijvoorbeeld *Pharmacom 3 verp. + 12 · −1 verp. · −12 los*. Het verschil is **telling min Pharmacom**: −1 betekent dat je er één minder hebt geteld dan Pharmacom denkt. **Op recept** staat er ter info bij en telt niet mee.
-5. Met het filter **Verschil Pharmacom** zie je alleen de afwijkingen. Onderaan staat **In Pharmacom, niet geteld**: artikelen met voorraad op de gekozen lokaties die je niet hebt gescand.
+4. Onder elk product staat nu bijvoorbeeld *Pharmacom 3 verp. + 12 · −1 verp. · −12 los*. Het verschil is **telling min Pharmacom**: −1 betekent dat je er één minder hebt geteld dan Pharmacom denkt.
+5. Met het filter **Verschil Pharmacom** zie je alleen de afwijkingen. Onderaan staat **In Pharmacom, niet geteld**: artikelen met voorraad op de gekozen lokaties die je niet hebt gescand. Niet gescand betekent niet nul: zoek ze eerst op. **Alleen op recept, niet geteld** is geen verschil.
+6. Onder **Verrekend met recept** staan de producten waarbij een overschot is weggestreept tegen een recept. Loop die lijst na: er kan een echt overschot achter schuilgaan.
+7. Onder **Handmatig bekijken** staan de producten waarbij de app twijfelt, met de reden erbij.
+
+**Vervallen.** Een doosje dat over de datum is, telt niet mee in de doelstand: je ziet het meteen als verschil, bijvoorbeeld *−1 verp. · 1 verp. vervallen*. Heb je het al afgeboekt in Pharmacom, dan staat er *gelijk*. Ligt er ook iets klaar voor een recept, dan kan de app niet zien welk doosje dat is en vraagt hij je zelf te kijken.
+
+**Op recept.** Bij het aanslaan van een recept gaat de voorraad in Pharmacom meteen omlaag. Ligt het doosje dan nog in de lade, dan tel je er één te veel. De app streept dat overschot weg tegen *op recept*: *gelijk · 1 verp. ligt klaar voor recept*. Wat op recept staat en niet in de lade ligt, is **in bestelling** en geen tekort. Een tekort verandert nooit door *op recept*.
+
+| Geteld | Pharmacom | Op recept | Uitkomst | Doelstand |
+| --- | --- | --- | --- | --- |
+| 1 verp. | 0 | 1 verp. | gelijk, 1 verp. ligt klaar | 0 |
+| 3 verp. | 1 verp. | 1 verp. | +1 verp., 1 verp. ligt klaar | 2 verp. |
+| 1 verp. | 2 verp. | 1 verp. | −1 verp., 1 verp. in bestelling | 1 verp. |
+
+**Handmatig bekijken.** Hier komt een product als de verpakking of eenheid niet overeenkomt, als er meerdere interne nummers of lokaties bij horen, als het niet via het interne nummer is gekoppeld, als het niet in Pharmacom is gevonden, of als er nog open punten zijn. Zonder AI-hulp zijn gescande doosjes *niet beoordeeld* tot je bij **Let op** kiest voor vol of aangebroken. Kan de app geen betrouwbare doelstand uitrekenen, dan is het aantal niet te kopiëren.
 
 Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-nummer en het ingelezen **Pharmacom-assortiment** (zie hoofdstuk 2). Lukt dat niet, dan via het RVG-nummer met dezelfde verpakkingsgrootte, en anders via precies dezelfde naam. Bij twijfel koppelt de app niet. In de details van een product zie je hoe het gekoppeld is. Lees daarom liefst ook een volledig **Apotheek assortiment** in.
 
 - Het inventarisatie-overzicht blijft alleen op deze telefoon en zit niet in de back-up. Met een nieuw rapport vervang je het oude.
-- Zet je ze aan bij **Exporteren → Kolommen kiezen**, dan gaan de Pharmacom-stand en het verschil ook mee in de CSV.
+- Zet je ze aan bij **Exporteren → Kolommen kiezen**, dan gaan de Pharmacom-stand, het verschil en de **doelstand** ook mee in de CSV. De kolommen *Geteld* bevatten wat je hebt geteld; neem die niet over in Pharmacom als er een doelstand is.
 
 ## 6. Back-up
 

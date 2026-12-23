@@ -38,3 +38,16 @@ id = "87575db736b74cc4b235516f031ded5f"
 name = "LIMIET"
 namespace_id = "4711"
 simple = { limit = 20, period = 60 }
+
+# Kamers voor het koppelen van telefoon en pc: alleen in het geheugen, vijf minuten geldig (zie src/koppel.ts).
+[[durable_objects.bindings]]
+name = "KOPPELKAMER"
+class_name = "Koppelkamer"
+
+[[migrations]]
+tag = "koppelkamer-1"
+new_sqlite_classes = ["Koppelkamer"]
+
+# Kamernummers staan in het adres: geen verzoeklogboek bijhouden.
+[observability]
+enabled = false

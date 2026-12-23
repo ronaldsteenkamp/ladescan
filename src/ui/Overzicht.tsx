@@ -5,17 +5,37 @@ import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
 import { formatExpiry } from '../lib/gs1';
-import { doosjesCsv, KOLOMMEN, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
+import {
+  doosjesCsv,
+  KOLOMMEN,
+  maakOverzicht,
+  openTekst,
+  overzichtCsv,
+  peildatum,
+  vervallenTekst,
+  verwerktStand,
+  type ProductRegel,
+} from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { EXPORT_SCHEIDING, getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { Sheet, useVerval } from './common';
 import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Schakelaar, Sectie, StatusLabel, Verval } from './ds';
 import { DoosRegel } from './product';
-import { heeftVerschil, metStand, verschilTekst, type PharmacomStand } from '../lib/voorraadvergelijking';
+import { getalTekst, hoeveelheidTekst, splits, type Berekening } from '../lib/rekenregel';
+import {
+  afboekTekst,
+  heeftVerschil,
+  isHandmatig,
+  isVerrekend,
+  metStand,
+  receptTekst,
+  verschilTekst,
+  type PharmacomStand,
+} from '../lib/voorraadvergelijking';
 import { NietGeteldLijst, usePharmacomVergelijking, VoorraadPaneel } from './PharmacomVergelijking';
 
-export type Filter = 'te_doen' | 'tht' | 'aangebroken' | 'open' | 'verschil' | 'alles';
+export type Filter = 'te_doen' | 'tht' | 'aangebroken' | 'open' | 'verschil' | 'verrekend' | 'handmatig' | 'alles';
 
 const RANG: Record<VervalStatus, number> = { verlopen: 0, binnenkort: 1, ok: 2, onbekend: 2 };
 
@@ -33,7 +53,7 @@ export function Overzicht(props: {
   const { filter, onFilter: setFilter } = props;
   const [zoek, setZoek] = useState('');
   const [open, setOpen] = useState<string>();
-  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
+  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt, peildatum(props.telling));
   const ph = usePharmacomVergelijking(props.telling, basis);
   const regels = metStand(basis, ph.vergelijking);
 
@@ -48,11 +68,22 @@ export function Overzicht(props: {
   const thtDozen = props.dozen
     .filter((d) => RANG[verval(d.expiry)] < 2)
     .sort((a, b) => (a.expiry ?? '').localeCompare(b.expiry ?? '') || naamVan(a).localeCompare(naamVan(b), 'nl'));
-  // verschil: afwijkend, of geteld maar in Pharmacom niet gevonden
-  const metVerschil = ph.vergelijking ? regels.filter((r) => !r.pharmacom || heeftVerschil(r.pharmacom)) : [];
-  const lijst = { te_doen: teDoen, tht: metTht, aangebroken: metAangebroken, open: metOpen, verschil: metVerschil, alles: regels }[
-    filter === 'verschil' && !ph.vergelijking ? 'alles' : filter
-  ];
+  // bij twijfel alleen onder "Handmatig bekijken"; daar staat ook wat in Pharmacom niet is gevonden
+  const handmatig = ph.vergelijking ? regels.filter((r) => isHandmatig(r.pharmacom)) : [];
+  const zeker = ph.vergelijking ? regels.filter((r) => !isHandmatig(r.pharmacom)) : [];
+  const metVerschil = zeker.filter((r) => heeftVerschil(r.pharmacom));
+  const verrekend = zeker.filter((r) => isVerrekend(r.pharmacom));
+  const vergelijkFilter = filter === 'verschil' || filter === 'verrekend' || filter === 'handmatig';
+  const lijst = {
+    te_doen: teDoen,
+    tht: metTht,
+    aangebroken: metAangebroken,
+    open: metOpen,
+    verschil: metVerschil,
+    verrekend,
+    handmatig,
+    alles: regels,
+  }[vergelijkFilter && !ph.vergelijking ? 'alles' : filter];
   const z = zoek.trim().toLowerCase();
   // eerst verlopen, dan THT binnen termijn, dan alfabetisch (THT-filter: op datum, vroegste eerst)
   const zichtbaar = lijst
@@ -66,7 +97,7 @@ export function Overzicht(props: {
 
   return (
     <div class="overzicht">
-      <VoorraadPaneel telling={props.telling} g={ph} aantalVerschil={metVerschil.length} />
+      <VoorraadPaneel telling={props.telling} g={ph} aantalVerschil={metVerschil.length} aantalHandmatig={handmatig.length} />
       <Chips
         label="Filter"
         waarde={filter}
@@ -76,7 +107,13 @@ export function Overzicht(props: {
           { id: 'tht', tekst: 'Vervaldatum', n: thtDozen.length, icoon: Clock, soort: 'binnenkort' },
           { id: 'aangebroken', tekst: 'Aangebroken', n: metAangebroken.length, icoon: Elastiek },
           { id: 'open', tekst: 'Open punten', n: metOpen.length },
-          ...(ph.vergelijking ? [{ id: 'verschil' as const, tekst: 'Verschil Pharmacom', n: metVerschil.length }] : []),
+          ...(ph.vergelijking
+            ? [
+                { id: 'verschil' as const, tekst: 'Verschil Pharmacom', n: metVerschil.length },
+                { id: 'verrekend' as const, tekst: 'Verrekend met recept', n: verrekend.length },
+                { id: 'handmatig' as const, tekst: 'Handmatig bekijken', n: handmatig.length },
+              ]
+            : []),
           { id: 'alles', tekst: 'Alles', n: regels.length },
         ]}
       />
@@ -132,12 +169,31 @@ export function Overzicht(props: {
                 ? 'Geen open punten.'
                 : filter === 'verschil'
                   ? 'Geen verschillen met Pharmacom.'
-                  : filter === 'aangebroken'
-                    ? 'Geen aangebroken doosjes.'
-                    : 'Nog geen doosjes gescand.'}
+                  : filter === 'verrekend'
+                    ? 'Niets verrekend met recepten.'
+                    : filter === 'handmatig'
+                      ? 'Niets om handmatig te bekijken.'
+                      : filter === 'aangebroken'
+                        ? 'Geen aangebroken doosjes.'
+                        : 'Nog geen doosjes gescand.'}
         </Leeg>
       )}
-      {filter === 'verschil' && ph.vergelijking && <NietGeteldLijst lijst={ph.vergelijking.nietGeteld} zoek={zoek} />}
+      {filter === 'verschil' && ph.vergelijking && (
+        <>
+          <NietGeteldLijst
+            titel="In Pharmacom, niet geteld"
+            voet="Voorraad volgens Pharmacom op de gekozen lokaties, maar niet gescand. Nog niet geteld, ergens anders, of weg? Niet gescand betekent niet nul."
+            lijst={ph.vergelijking.nietGeteld}
+            zoek={zoek}
+          />
+          <NietGeteldLijst
+            titel="Alleen op recept, niet geteld"
+            voet="Geen voorraad in Pharmacom, wel op recept: in bestelling, of klaargelegd en niet gescand. Dit is geen verschil."
+            lijst={ph.vergelijking.alleenOpRecept}
+            zoek={zoek}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -210,8 +266,19 @@ export function ProductRij(props: {
 }) {
   const { r, vervalStatus: vs } = props;
   const klaar = !!r.verwerkt && !r.gewijzigd;
-  const opmerkingen = openTekst(r.open);
-  const toonLos = r.invoerLos > 0 || r.open.teTellen > 0;
+  // met een Pharmacom-stand staan de open punten al bij "Handmatig bekijken"
+  const opmerkingen = r.pharmacom ? [] : openTekst(r.open);
+  const vervallen = vervallenTekst(r.vervallen);
+  // met een Pharmacom-stand gaat de doelstand naar Pharmacom, niet het getelde aantal
+  const b = r.pharmacom?.berekening;
+  const naar = b ? splits(b.doelstand, b.verpakking) : { verp: r.invoerVerp, los: r.invoerLos };
+  const soort = b ? 'Doelstand' : 'Geteld';
+  // stand gevonden, maar niet te berekenen: niets om te kopiëren, anders belandt het getelde aantal in Pharmacom
+  const kopieerbaar = !r.pharmacom || !!b;
+  const toonLos = naar.los > 0 || r.open.teTellen > 0;
+  const vraag = r.open.teTellen ? '?' : '';
+  const aantalVerp = <Aantal n={getalTekst(naar.verp)} eenheid="verp." groot />;
+  const aantalLos = <Aantal n={`+${getalTekst(naar.los)}${vraag}`} eenheid="los" />;
   return (
     <li class={`prod ${klaar ? 'klaar' : ''} ${props.open ? 'open' : ''}`}>
       <div class="prod-rij">
@@ -257,7 +324,11 @@ export function ProductRij(props: {
             )}
             {r.rvg && <span class="mono prod-rvg">RVG {r.rvg}</span>}
           </div>
-          {r.pharmacom ? <PharmacomRegel s={r.pharmacom} /> : props.vergelijken && <p class="prod-pharmacom">Niet gevonden in Pharmacom</p>}
+          {r.pharmacom ? (
+            <PharmacomRegel s={r.pharmacom} />
+          ) : (
+            props.vergelijken && <p class="prod-pharmacom">Handmatig bekijken: niet gevonden in Pharmacom</p>
+          )}
           {(opmerkingen.length > 0 || r.gewijzigd) && (
             <p class="prod-let">
               {r.gewijzigd && <span class="prod-gewijzigd">gewijzigd na verwerken</span>}
@@ -266,16 +337,30 @@ export function ProductRij(props: {
           )}
         </div>
         <div class="prod-rechts">
-          <Kopieer waarde={String(r.invoerVerp)} label={`${r.invoerVerp} volle verpakkingen`} class="kopieer-groot">
-            <Aantal n={r.invoerVerp} eenheid="verp." groot />
-          </Kopieer>
-          {toonLos && (
-            <Kopieer waarde={String(r.invoerLos)} label={`${r.invoerLos} losse stuks`} class={r.open.teTellen ? 'onvolledig' : ''}>
-              <Aantal n={`+${r.invoerLos}${r.open.teTellen ? '?' : ''}`} eenheid="los" />
+          {props.vergelijken && <span class="prod-soort">{soort}</span>}
+          {kopieerbaar ? (
+            <Kopieer waarde={getalTekst(naar.verp)} label={`${soort}: ${getalTekst(naar.verp)} volle verpakkingen`} class="kopieer-groot">
+              {aantalVerp}
             </Kopieer>
+          ) : (
+            aantalVerp
           )}
+          {toonLos &&
+            (kopieerbaar ? (
+              <Kopieer
+                waarde={getalTekst(naar.los)}
+                label={`${soort}: ${getalTekst(naar.los)} losse stuks`}
+                class={r.open.teTellen ? 'onvolledig' : ''}
+              >
+                {aantalLos}
+              </Kopieer>
+            ) : (
+              aantalLos
+            ))}
           <span class="prod-uitleg">
+            {r.pharmacom && 'geteld '}
             {r.vol} vol{r.aangebroken ? ` · ${r.aangebroken} aangebr.` : ''}
+            {vervallen && ` · ${vervallen}`}
           </span>
         </div>
       </div>
@@ -284,20 +369,48 @@ export function ProductRij(props: {
   );
 }
 
-/** "Pharmacom 2 verp. + 12 · −1 verp. · 30 op recept · ook op MG" */
+/** "Pharmacom 2 verp. + 12 · gelijk · 1 verp. ligt klaar voor recept · ook op MG", met de redenen om zelf te kijken */
 function PharmacomRegel({ s }: { s: PharmacomStand }) {
   const verschil = heeftVerschil(s);
   return (
-    <p class="prod-pharmacom">
-      Pharmacom{' '}
-      <span class="mono">
-        {s.vol} verp.{s.los ? ` + ${s.los}` : ''}
-      </span>
-      {' · '}
-      <strong class={verschil ? 'pharmacom-verschil' : 'pharmacom-gelijk'}>{verschilTekst(s)}</strong>
-      {s.opRecept > 0 && <> · {s.opRecept} op recept</>}
-      {s.elders.length > 0 && <> · ook op {[...new Set(s.elders.map((e) => e.lokatie))].join(', ')}</>}
-    </p>
+    <>
+      <p class="prod-pharmacom">
+        Pharmacom{' '}
+        <span class="mono">
+          {getalTekst(s.vol)} verp.{s.los ? ` + ${getalTekst(s.los)}` : ''}
+        </span>
+        {' · '}
+        <strong class={verschil ? 'pharmacom-verschil' : 'pharmacom-gelijk'}>{verschilTekst(s)}</strong>
+        {[...afboekTekst(s), ...receptTekst(s)].map((t) => ` · ${t}`)}
+        {s.elders.length > 0 && <> · ook op {[...new Set(s.elders.map((e) => e.lokatie))].join(', ')}</>}
+      </p>
+      {s.redenen.length > 0 && <p class="prod-pharmacom prod-handmatig">Handmatig bekijken: {s.redenen.join(' · ')}</p>}
+    </>
+  );
+}
+
+/** De som achter het verschil, regel voor regel. */
+function BerekeningFeiten({ b }: { b: Berekening }) {
+  const t = (n: number) => hoeveelheidTekst(n, b.verpakking);
+  const rijen: [string, string][] = [
+    ['Geteld', t(b.geteld)],
+    ['In Pharmacom', t(b.pharmacom)],
+    ['Op recept', t(b.opRecept)],
+    ['Verrekend', t(b.verrekend)],
+    ['In bestelling', t(b.inBestelling)],
+    ...(b.vervallen ? [['Vervallen, afboeken', t(b.vervallen)] as [string, string]] : []),
+    ['Verschil', b.verschil ? hoeveelheidTekst(b.verschil, b.verpakking, true) : 'gelijk'],
+    ['Doelstand', t(b.doelstand)],
+  ];
+  return (
+    <>
+      {rijen.map(([naam, waarde]) => [
+        <dt key={naam}>{naam}</dt>,
+        <dd key={`${naam}-w`} class="mono">
+          {waarde}
+        </dd>,
+      ])}
+    </>
   );
 }
 
@@ -337,9 +450,10 @@ function ProductDetail(props: {
         </dd>
         <dt>Vakken</dt>
         <dd>{r.vakken.join(', ')}</dd>
+        {r.pharmacom?.berekening && <BerekeningFeiten b={r.pharmacom.berekening} />}
         {r.pharmacom && (
           <>
-            <dt>Pharmacom</dt>
+            <dt>Artikel</dt>
             <dd>
               {r.pharmacom.artikelen.map((a) => (
                 <span key={a.intnr} class="blok">
@@ -389,7 +503,17 @@ function ProductDetail(props: {
   );
 }
 
-const MET_INVENTARISATIE = ['pharmacom', 'pharmacom_los', 'op_recept', 'verschil'];
+const MET_INVENTARISATIE = [
+  'pharmacom',
+  'pharmacom_los',
+  'op_recept',
+  'verrekend',
+  'in_bestelling',
+  'verschil',
+  'doel_verp',
+  'doel_los',
+  'handmatig',
+];
 
 /** Kolom in het overzicht aan- of uitzetten; de vaste volgorde blijft. */
 function zetKolom(id: string, aan: boolean) {
@@ -409,8 +533,9 @@ export function ExportSheet(props: {
 }) {
   const inst = useInstellingen();
   const [melding, setMelding] = useState<string>();
-  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
-  const regels = metStand(basis, usePharmacomVergelijking(props.telling, basis).vergelijking);
+  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt, peildatum(props.telling));
+  const { vergelijking } = usePharmacomVergelijking(props.telling, basis);
+  const regels = metStand(basis, vergelijking);
 
   async function exporteer(soort: 'overzicht' | 'doosjes', hoe: 'download' | 'delen') {
     const s = EXPORT_SCHEIDING;
@@ -425,7 +550,12 @@ export function ExportSheet(props: {
     setMelding(ok ? 'Gekopieerd. Plak het overzicht in Excel.' : 'Kopiëren lukt niet in deze browser. Gebruik de CSV.');
   }
   const metOpen = regels.filter((r) => r.aantalOpen > 0);
-  const voorbeeld = regels.slice(0, 5);
+  const voorbeeld = regels.slice(0, 5).map((r) => {
+    const b = r.pharmacom?.berekening;
+    const { verp, los } = b ? splits(b.doelstand, b.verpakking) : { verp: r.invoerVerp, los: r.invoerLos };
+    // zonder betrouwbare doelstand niets tonen of kopiëren
+    return { r, verp: getalTekst(verp), los: getalTekst(los), bruikbaar: !vergelijking || !!b };
+  });
   const delen = kanDelen(csvBestand('', 'x.csv'));
 
   return (
@@ -455,6 +585,12 @@ export function ExportSheet(props: {
           <h3 class="export-kop">
             <span class="export-nr">2</span> Voorbeeld
           </h3>
+          {vergelijking && (
+            <p class="hint">
+              Hier staat de <strong>doelstand</strong> voor Pharmacom; een streepje betekent handmatig bekijken. Het CSV-bestand bevat het
+              getelde aantal. De doelstand zet je aan bij <strong>Kolommen kiezen</strong>.
+            </p>
+          )}
           <table class="export-voorbeeld">
             <thead>
               <tr>
@@ -468,16 +604,18 @@ export function ExportSheet(props: {
               </tr>
             </thead>
             <tbody>
-              {voorbeeld.map((r) => (
+              {voorbeeld.map(({ r, verp, los, bruikbaar }) => (
                 <tr key={r.sleutel}>
                   <td class="mono">{r.zi ?? '—'}</td>
                   <td class="export-naam">{r.naam}</td>
-                  <td class="mono getal">{r.invoerVerp}</td>
-                  <td class="mono getal">{r.invoerLos}</td>
+                  <td class="mono getal">{bruikbaar ? verp : '—'}</td>
+                  <td class="mono getal">{bruikbaar ? los : '—'}</td>
                   <td>
-                    <Kopieer waarde={[r.zi ?? '', r.invoerVerp, r.invoerLos].join('\t')} label={`regel ${r.naam}`} class="export-kopieer">
-                      {''}
-                    </Kopieer>
+                    {bruikbaar && (
+                      <Kopieer waarde={[r.zi ?? '', verp, los].join('\t')} label={`regel ${r.naam}`} class="export-kopieer">
+                        {''}
+                      </Kopieer>
+                    )}
                   </td>
                 </tr>
               ))}

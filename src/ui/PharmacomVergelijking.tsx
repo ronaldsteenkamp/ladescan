@@ -9,6 +9,7 @@ import { zetVergelijkLokaties } from '../lib/counting';
 import { meldFout } from '../lib/fouten';
 import { alleInventarisRegels, importeerInventarisatieBestand, laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
 import type { ProductRegel } from '../lib/overzicht';
+import { getalTekst } from '../lib/rekenregel';
 import type { Telling } from '../lib/types';
 import { koppel, vergelijk, voorgesteldeLokaties, type NietGeteld, type Vergelijking } from '../lib/voorraadvergelijking';
 import { TweeTikKnop, useQuery } from './common';
@@ -41,7 +42,7 @@ export function usePharmacomVergelijking(telling: Telling, regels: ProductRegel[
 }
 
 /** Inlezen, stand en lokatiekeuze. */
-export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; aantalVerschil: number }) {
+export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; aantalVerschil: number; aantalHandmatig: number }) {
   const { meta, vergelijking } = props.g;
   // De keuze staat in de database en komt pas na het opslaan terug; tot dan geldt wat er net is aangevinkt.
   // Anders springt een vinkje bij een tussentijdse render terug (in Safari: het vinkje reageert niet).
@@ -104,8 +105,8 @@ export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; 
   const samenvatting = vergelijking
     ? [
         `${props.aantalVerschil} ${props.aantalVerschil === 1 ? 'verschil' : 'verschillen'}`,
+        props.aantalHandmatig ? `${props.aantalHandmatig} handmatig bekijken` : '',
         `${vergelijking.nietGeteld.length} niet geteld`,
-        vergelijking.nietGevonden.length ? `${vergelijking.nietGevonden.length} niet gevonden` : '',
       ]
         .filter(Boolean)
         .join(' · ')
@@ -127,7 +128,7 @@ export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; 
         </span>
         <I als={ChevronDown} maat={18} class="geavanceerd-pijl" />
       </summary>
-      <Sectie voet="Rapport “Inventarisatie-overzicht” uit Pharmacom (tekstbestand). Het verschil is telling min Pharmacom; “op recept” telt niet mee. Blijft alleen op dit toestel.">
+      <Sectie voet="Rapport “Inventarisatie-overzicht” uit Pharmacom (tekstbestand). Het verschil is telling min Pharmacom. Een overschot wordt eerst weggestreept tegen “op recept”; een tekort niet. Blijft alleen op dit toestel.">
         {melding && (
           <Melding soort="info" role="status">
             {melding}
@@ -181,8 +182,8 @@ export function VoorraadPaneel(props: { telling: Telling; g: PharmacomGegevens; 
   );
 }
 
-/** Artikelen met voorraad in Pharmacom op de gekozen lokaties die niet in de telling voorkomen. */
-export function NietGeteldLijst(props: { lijst: NietGeteld[]; zoek: string }) {
+/** Artikelen in Pharmacom op de gekozen lokaties die niet in de telling voorkomen. */
+export function NietGeteldLijst(props: { titel: string; voet: string; lijst: NietGeteld[]; zoek: string }) {
   const z = props.zoek.trim().toLowerCase();
   const lijst = props.lijst.filter((a) => !z || a.naam.toLowerCase().includes(z) || a.intnr.toLowerCase().includes(z));
   if (!props.lijst.length) return null;
@@ -190,10 +191,10 @@ export function NietGeteldLijst(props: { lijst: NietGeteld[]; zoek: string }) {
     <Sectie
       titel={
         <>
-          In Pharmacom, niet geteld <span class="sectie-n">{lijst.length}</span>
+          {props.titel} <span class="sectie-n">{lijst.length}</span>
         </>
       }
-      voet="Voorraad volgens Pharmacom op de gekozen lokaties, maar niet gescand. Nog niet geteld, ergens anders, of weg?"
+      voet={props.voet}
     >
       {lijst.length === 0 ? (
         <Leeg>Geen artikelen gevonden.</Leeg>
@@ -208,7 +209,7 @@ export function NietGeteldLijst(props: { lijst: NietGeteld[]; zoek: string }) {
                 <span class="lijst-sub">
                   <span class="mono">{a.intnr}</span> · {a.lokaties.join(', ')}
                   {a.verpakkingTekst && <> · {a.verpakkingTekst}</>}
-                  {a.opRecept > 0 && <> · {a.opRecept} op recept</>}
+                  {a.opRecept > 0 && <> · {getalTekst(a.opRecept)} op recept</>}
                 </span>
               </span>
               <span class="lijst-rechts mono">

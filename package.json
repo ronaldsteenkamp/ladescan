@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:telefoon": "vite --host --mode telefoon",
     "build": "tsc -p . && vite build",
+    "build:pc": "vite build -c vite.pc.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -21,7 +22,7 @@
     "handleiding:afbeeldingen": "playwright test -c playwright.handleiding.config.ts",
     "controleer:geheimen": "node scripts/controleer-geheimen.mjs",
     "test:worker": "npm --prefix worker test",
-    "controleer": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:worker && npm run build"
+    "controleer": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run test:worker && npm run build && npm run build:pc"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",
