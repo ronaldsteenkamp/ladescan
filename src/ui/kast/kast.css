@@ -812,6 +812,10 @@
 .lade-wacht {
   transform: translateY(-100%);
 }
+/* zo goed als dicht: tikken en vegen zijn voor de kast */
+.lade-terug-in-kast {
+  pointer-events: none;
+}
 .lade-beweegt .lade-obj {
   will-change: transform;
 }

@@ -8,7 +8,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 - Alles wat je telt, staat **op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
 - **Koppel je de telefoon met Ladescan voor pc**, dan gaat de telling via internet naar die pc, zo versleuteld dat niemand onderweg hem kan lezen. Zie *Koppelen met de pc*.
 - Is de **AI-hulp** ingesteld, dan gaat er een foto naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
-- Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. Bij het tellen van de tabletten in een aangebroken doosje gaat er pas een beeld naar de AI als je op *Foto maken* tikt: één foto van de strips.
+- Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. De gelezen doosjes staan op het toestel tot je de kolom opslaat of de opname weggooit; heb je de strips al laten tellen, dan hoort die stripfoto daarbij. Bij het tellen van de tabletten in een aangebroken doosje gaat er pas een beeld naar de AI als je op *Foto maken* tikt: één foto van de strips.
 - De productlijst (taxe-export) wordt alleen op het toestel ingelezen. Hij gaat nooit naar de Worker en staat nooit in de broncode.
 
 ## Welke gegevens, en waar staan ze?

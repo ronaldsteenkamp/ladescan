@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 
 export type TermijnEenheid = 'dagen' | 'weken' | 'maanden';
 
+export type TelWijze = 'zelf' | 'ai';
+
 export interface Instellingen {
   /** Vervaldatumwaarschuwing */
   termijnWaarde: number;
@@ -27,6 +29,8 @@ export interface Instellingen {
   /** Filmen: hoe je de vorige keer langs de lade ging, en per kolom of voorin toen links (of boven) in beeld was */
   filmAs?: 'x' | 'y';
   filmOm?: [boolean, boolean];
+  /** tabletten in een aangebroken doosje: de laatste keuze */
+  telWijze?: TelWijze;
   /** het welkomstscherm (wachtwoord, assortiment ophalen) is geweest, of was niet nodig */
   welkomKlaar?: boolean;
 }

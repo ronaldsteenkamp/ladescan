@@ -6,7 +6,7 @@
  */
 import type { Plek } from './volger';
 
-interface Beeld {
+export interface Beeld {
   codes: { sleutel: string; x: number; y: number }[];
   /** gemeten beweging sinds het vorige beeld, en hoe onzeker die is (pixels) */
   dx: number;
@@ -24,9 +24,24 @@ export interface Kaart {
 const MAX_BEELDEN = 240;
 const RONDEN = 12;
 
+export interface KaartStand {
+  beelden: Beeld[];
+  weg: { dx: number; dy: number; lengte: number; onzeker: number };
+}
+
 export class RuimteKaart {
   private beelden: Beeld[] = [];
   private weg = { dx: 0, dy: 0, lengte: 0, onzeker: 0 };
+
+  stand(): KaartStand {
+    return { beelden: this.beelden, weg: this.weg };
+  }
+
+  herstel(s: KaartStand): void {
+    this.beelden = s.beelden;
+    this.weg = s.weg;
+    this.onderbroken();
+  }
 
   /** De inhoud van het beeld is dx, dy opgeschoven; `zeker` is lager als de meting niet goed paste. */
   beweeg(dx: number, dy: number, zeker: number, beeldhoogte: number): void {
