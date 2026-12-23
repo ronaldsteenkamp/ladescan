@@ -81,7 +81,7 @@ describe('overzicht per ZI', () => {
   });
   it('CSV met scheidingsteken en aanhalingstekens', () => {
     const csv = overzichtCsv(r, ['zi', 'naam', 'vol', 'stuks_aangebroken'], ';');
-    expect(csv.split('\r\n')[0]).toBe('ZI-nummer;Naam;Volle verpakkingen;Losse stuks');
+    expect(csv.split('\r\n')[0]).toBe('ZI-nummer;Naam;Geteld volle verpakkingen;Geteld losse stuks');
     expect(csv).toContain('22222222;"Paracetamol; 500 mg";1;0');
     expect(csv).toContain('11111111;Omeprazol 20mg 30 caps;2;12');
     const detail = doosjesCsv(dozen, P, V, ',');

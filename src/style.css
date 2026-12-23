@@ -3159,6 +3159,13 @@ label.vink-rij {
 .pharmacom-verschil {
   color: var(--verlopen);
 }
+.prod-handmatig {
+  color: var(--tekst);
+}
+.prod-soort {
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+}
 .pharmacom-gelijk {
   font-weight: normal;
 }

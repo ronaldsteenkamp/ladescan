@@ -48,7 +48,9 @@ src/
     teamassortiment.ts  gedeeld assortiment via de Worker: ophalen en delen met het wachtwoord van de beheerder
     inventarisatie.ts   Pharmacom-rapport "Inventarisatie-overzicht" (voorraad per lokatie) lezen en bewaren
     gtinkoppeling.ts    onbekende GTIN koppelen aan een artikel uit het assortiment, aan de hand van de opdruk (AI)
-    voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam) en verschil
+    rekenregel.ts       zuiver, zonder afhankelijkheden: verschil met "op recept", in bestelling en doelstand (gedeeld met de pc)
+    openpunten.ts       wat er aan een productregel nog moet gebeuren
+    voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam), verschil en redenen voor "Handmatig bekijken"
     backup.ts           back-up maken, controleren (zod) en terugzetten
     opslag.ts           vaste opslag, gebruik, opruimen
     db.ts / migraties.ts   IndexedDB openen en migreren
