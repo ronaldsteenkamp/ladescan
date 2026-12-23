@@ -44,6 +44,19 @@ export function inAndereKolom(lade: Lade, kolom: 0 | 1, gtin: string | undefined
 }
 
 /**
+ * Telt deze code niet mee in deze opname, omdat het doosje bij de andere kolom hoort?
+ * Een product kan in beide kolommen liggen, terwijl de indeling er één vak voor heeft. Is de andere kolom in deze telling al
+ * gescand, dan telt alleen niet mee wat daar al geteld is; een nieuw doosje wel. Zonder serienummer is dat niet te zien.
+ * `inLade`: de doosjes van deze lade in de telling.
+ */
+export function teltInAndereKolom(lade: Lade, kolom: 0 | 1, data: Gs1Data, productVan: ProductVan, inLade: Doos[]): boolean {
+  if (!inAndereKolom(lade, kolom, data.gtin, productVan)) return false;
+  const daar = inLade.filter((d) => d.plek?.kolom === (kolom ? 0 : 1));
+  const sleutel = boxKey(data);
+  return !sleutel || !daar.length || daar.some((d) => d.sleutel === sleutel);
+}
+
+/**
  * Een doosje zonder leesbare code krijgt het product van het dichtstbijzijnde doosje met code: in een vak ligt één product.
  * Ligt dat te ver weg (meer dan ± 10 cm) of staat er een schotje tussen (`grenzen`: kolomhoogtes), dan blijft het onbekend.
  */
@@ -223,7 +236,7 @@ export async function bewaarKolom(
   const vakId = scanVakken[0].id;
   const inLade = new Set(scanVakken.map((v) => v.id));
 
-  // plek in de kolom: daarmee volgt "Vakindeling voorstellen" de echte volgorde in de lade. Zonder schotjes is elk product een vak.
+  // plek in de kolom: daarmee volgt de vakindeling de echte volgorde in de lade. Zonder schotjes is elk product een vak.
   const volgorde: string[] = [];
   const plekVan = (d: LiveDoos, i: number): DoosPlek => {
     const k = d.gtin ?? '';

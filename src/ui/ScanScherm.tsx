@@ -49,6 +49,7 @@ import { I } from './ds';
 import { wachtrijLengte } from '../lib/aiwachtrij';
 import { moetOmdraaien } from '../lib/vakanalyse';
 import { LadeStrook, naarLadeKlaar } from './kast/ScanLade';
+import { startVakScan } from './kast/useKast';
 
 const ZICHTBAAR_MS = 450;
 type RandSoort = 'ok' | 'binnenkort' | 'verlopen';
@@ -968,6 +969,7 @@ export function ScanScherm() {
         <VakKiezer
           tellingId={tellingId}
           onSluit={() => setVakKiezen(false)}
+          onGekozen={(v) => void startVakScan(v).catch((e) => meldFout('het kiezen van het vak', e))}
           onLabelScan={() => {
             setVakKiezen(false);
             setLabelModus(true);

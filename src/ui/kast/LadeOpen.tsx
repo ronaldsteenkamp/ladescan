@@ -1,7 +1,7 @@
-/** Bovenaanzicht van een uitgeschoven lade (G3): de vakken in twee kolommen, legenda en scanknop. */
+/** Bovenaanzicht van een uitgeschoven lade (G3): de vakken in twee kolommen, legenda en de knoppen om te filmen. */
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { ScanLine, Sparkles, Video } from 'lucide-preact';
+import { Sparkles, Video } from 'lucide-preact';
 import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand } from '../../lib/kast';
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
@@ -9,7 +9,7 @@ import type { Lade, LadeVak } from '../../lib/types';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
-import { startLadeScan, type KastGegevens } from './useKast';
+import type { KastGegevens } from './useKast';
 
 export function LadeOpen(props: {
   lade: Lade;
@@ -24,7 +24,6 @@ export function LadeOpen(props: {
   const heeftIndeling = lade.kolommen[0].vakken.length + lade.kolommen[1].vakken.length > 0;
   const nietGeteld = !stand || stand.status === 'nietGeteld';
   const b = bereikVan(lade);
-  const merken = [...lade.kolommen[0].vakken, ...lade.kolommen[1].vakken];
   const sub = [b || 'Bereik nog onbekend', heeftIndeling ? '1 merk per vak' : 'nog geen vakindeling'].join(' · ');
 
   function openVak(v: LadeVak) {
@@ -121,15 +120,7 @@ export function LadeOpen(props: {
               </Pil>
             ))}
           </div>
-          <Pil
-            breed
-            soort="zacht"
-            icoon={ScanLine}
-            onClick={() => void startLadeScan(lade).catch((e) => meldFout('het starten van de scan', e))}
-          >
-            {nietGeteld ? 'Scan deze lade' : 'Lade opnieuw scannen'}
-          </Pil>
-          {merken.length === 0 && nietGeteld && <p class="benu-hint">Bij de eerste scan stelt de app een vakindeling voor.</p>}
+          {!heeftIndeling && nietGeteld && <p class="benu-hint">Na het filmen maakt de app zelf de vakindeling.</p>}
         </>
       }
     >

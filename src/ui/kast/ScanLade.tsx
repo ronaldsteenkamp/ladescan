@@ -1,6 +1,8 @@
 /** Koppeling tussen het scanscherm en de ladekast: de strook "Lade A-14 · 12 dozen" en terug naar "Lade klaar". */
 import { Check } from 'lucide-preact';
 import { dozenInTelling } from '../../lib/counting';
+import { meldFout } from '../../lib/fouten';
+import { werkIndelingBij } from '../../lib/indeling';
 import { getLade, ladeStand, scanVakkenVan } from '../../lib/kast';
 import { alleProducten } from '../../lib/products';
 import { getInstellingen } from '../../lib/settings';
@@ -8,13 +10,16 @@ import type { Vak } from '../../lib/types';
 import { I } from '../ds';
 import { useQuery } from '../common';
 
-/** Gestart vanuit de ladekast? Dan naar "Lade klaar" van die lade. Geeft true als dat gebeurt. */
+/** Hoort de scan bij een lade van de ladekast? Dan de vakindeling bijwerken en naar "Lade klaar". Geeft true als dat gebeurt. */
 export function naarLadeKlaar(): boolean {
-  const id = getInstellingen().actieveLadeId;
+  const { actieveLadeId: id, actieveTellingId: tid } = getInstellingen();
   if (!id) return false;
-  void getLade(id).then((l) => {
+  void (async () => {
+    // lukt de indeling niet, dan is de telling nog steeds goed
+    if (tid) await werkIndelingBij(id, tid).catch((e) => meldFout('het maken van de vakindeling', e));
+    const l = await getLade(id);
     if (l) location.hash = `#/kast/klaar/${encodeURIComponent(l.nummer)}`;
-  });
+  })().catch((e) => meldFout('het afronden van de lade', e));
   return true;
 }
 

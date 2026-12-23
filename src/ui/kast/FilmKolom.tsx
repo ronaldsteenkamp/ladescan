@@ -17,10 +17,11 @@ import { maakFoto } from '../../lib/beeld';
 import { nieuweTelling, tellingen } from '../../lib/counting';
 import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
 import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
-import { bewaarKolom, groepeer, inAndereKolom, KOLOMNAAM, maandJaar, vakVan, vulProductAan, type LiveGroep } from '../../lib/livekolom';
+import { werkIndelingBij } from '../../lib/indeling';
+import { bewaarKolom, groepeer, KOLOMNAAM, maandJaar, teltInAndereKolom, vakVan, vulProductAan, type LiveGroep } from '../../lib/livekolom';
 import { boxKey } from '../../lib/gs1';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
-import type { Lade } from '../../lib/types';
+import type { Doos, Lade } from '../../lib/types';
 import { signaal } from '../../scan/feedback';
 import { useCamera } from '../../scan/useCamera';
 import { useVerval, vandaagNaam } from '../common';
@@ -91,6 +92,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
       nogOpen={open.length}
       productVan={productVan}
       producten={props.gegevens.producten}
+      inLade={props.gegevens.dozenPerLade.get(lade.id) ?? []}
       onWijzig={ververs}
       onKlaar={filmKlaar}
       onVakKlaar={(sleutel) => {
@@ -116,6 +118,8 @@ function FilmCamera(props: {
   nogOpen: number;
   productVan: Parameters<typeof vakVan>[2];
   producten: KastGegevens['producten'];
+  /** de doosjes die in deze telling al in de lade zitten */
+  inLade: Doos[];
   onWijzig: () => void;
   onKlaar: () => void;
   onVakKlaar: (sleutel: string) => void;
@@ -157,7 +161,7 @@ function FilmCamera(props: {
   const film = useFilm(videoRef, volger, {
     fotos: fase === 'filmen',
     opFoto: (gelezen) => haptiek(gelezen ? 'licht' : 'waarschuwing'),
-    magMee: (c) => !inAndereKolom(lade, kolom, c.data.gtin, props.productVan),
+    magMee: (c) => !teltInAndereKolom(lade, kolom, c.data, props.productVan, props.inLade),
     opNieuw: (nieuw) => {
       const s = nieuw.map((d) => verval(d.data?.expiry));
       const soort = s.includes('verlopen') ? 'verlopen' : s.includes('binnenkort') ? 'binnenkort' : undefined;
@@ -237,7 +241,7 @@ function FilmCamera(props: {
       // hetzelfde doosje ligt nog voor de camera
       if (vorig !== undefined && nu - vorig < WEG_MS) continue;
       const naam = props.productVan({ gtin: c.data.gtin })?.naam ?? `GTIN ${c.data.gtin}`;
-      if (inAndereKolom(lade, kolom, c.data.gtin, props.productVan)) {
+      if (teltInAndereKolom(lade, kolom, c.data, props.productVan, props.inLade)) {
         setAndere(naam);
         signaal('vraag');
         continue;
@@ -672,6 +676,8 @@ function Nakijken(props: {
       if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
       const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, Date.now(), volger.vakgrenzen());
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
+      // lukt de indeling niet, dan zijn de doosjes wel opgeslagen
+      await werkIndelingBij(lade.id, tid!).catch((e) => meldFout('het maken van de vakindeling', e));
       haptiek('succes');
       if (uit.verplaatst)
         toon(
