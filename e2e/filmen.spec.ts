@@ -151,6 +151,12 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await page.getByRole('button', { name: 'Testamol 500 mg: doosje erbij' }).click();
   await expect(testamol).toContainText('3 vol · 1 aangebroken');
   await toegankelijk(page, 'nakijken');
+  // wat achterin en voorin ligt, en omdraaien voor wie aan de andere kant staat
+  const richting = page.getByRole('region', { name: 'Volgorde in de lade' });
+  await expect(richting).toContainText(/Achterin\s*Testamol 500 mg\s*Voorin\s*Fictivastatine 20 mg/);
+  await richting.getByRole('button', { name: 'Omdraaien' }).click();
+  await expect(richting).toContainText(/Achterin\s*Fictivastatine 20 mg\s*Voorin\s*Testamol 500 mg/);
+  await richting.getByRole('button', { name: 'Omdraaien' }).click();
   await page.screenshot({ path: info.outputPath('nakijken.png'), fullPage: true });
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);

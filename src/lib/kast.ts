@@ -274,6 +274,25 @@ export function delenVan(d: Doos, p?: DoosProduct): MiddelDelen {
  * Het vak in de indeling waar dit doosje hoort: GTIN, dan ZI, dan HPK, dan middel + sterkte + merk.
  * Een vak heeft één sterkte. Een vak dat eerder meerdere sterktes heeft geleerd, trekt die niet meer aan.
  */
+/**
+ * Een vak dat gemaakt is toen de GTIN nog onbekend was, heet "Onbekend (GTIN …)". Is het product intussen gekoppeld of met een nieuw
+ * assortiment bekend geworden, dan krijgt het vak alsnog die naam. Zonder zulke vakken komt dezelfde lade terug.
+ */
+export function noemVakken(lade: Lade, productVan: (d: Doos) => (DoosProduct & { onbekend?: boolean }) | undefined): Lade {
+  let anders = false;
+  const kolommen = lade.kolommen.map((k) => ({
+    ...k,
+    vakken: k.vakken.map((v) => {
+      if (!v.middel.startsWith('Onbekend')) return v;
+      const p = v.gtins.map((gtin) => productVan({ gtin } as Doos)).find((x) => x && !x.onbekend && !x.naam.startsWith('Onbekend'));
+      if (!p) return v;
+      anders = true;
+      return { ...v, ...splitsProductnaam(p.naam), ...(p.zi && { zi: p.zi }), ...(p.hpk && { hpk: p.hpk }) };
+    }),
+  })) as Lade['kolommen'];
+  return anders ? { ...lade, kolommen } : lade;
+}
+
 export function vindVak(alle: LadeVak[], d: Doos, p?: DoosProduct): LadeVak | undefined {
   const gezet = d.ladeVak && alle.find((v) => v.id === d.ladeVak);
   if (gezet) return gezet;

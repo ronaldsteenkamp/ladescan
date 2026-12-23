@@ -24,6 +24,9 @@ export interface Instellingen {
   /** Ladekast: gekozen kast en de lade die nu gescand wordt (na Lade klaar terug naar de kast) */
   actieveKastId?: string;
   actieveLadeId?: string;
+  /** Filmen: hoe je de vorige keer langs de lade ging, en per kolom of voorin toen links (of boven) in beeld was */
+  filmAs?: 'x' | 'y';
+  filmOm?: [boolean, boolean];
   /** het welkomstscherm (wachtwoord, assortiment ophalen) is geweest, of was niet nodig */
   welkomKlaar?: boolean;
 }

@@ -1,7 +1,7 @@
 /** Gegevens voor de ladekast-schermen: kast, laden en per lade de stand in de actieve telling. */
 import { useMemo } from 'preact/hooks';
 import { dozenInTelling, nieuweTelling, nieuwVak, tellingen, vakken } from '../../lib/counting';
-import { alleKasten, ladenVan, ladeStand, scanVakkenVan, type DoosProduct, type LadeStand } from '../../lib/kast';
+import { alleKasten, ladenVan, ladeStand, noemVakken, scanVakkenVan, type DoosProduct, type LadeStand } from '../../lib/kast';
 import { alleProducten, type ProductInfo } from '../../lib/products';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
 import { leesVakNaam } from '../../lib/lade';
@@ -54,14 +54,15 @@ export function useKast(): KastGegevens {
       d.gtin ? (producten.get(d.gtin) ?? { gtin: d.gtin, naam: `Onbekend (GTIN ${d.gtin})` }) : undefined;
     const standen = new Map<string, LadeStand>();
     const dozenPerLade = new Map<string, Doos[]>();
-    for (const l of ruw.laden) {
+    const laden = ruw.laden.map((l) => noemVakken(l, productVan));
+    for (const l of laden) {
       const sv = scanVakkenVan(ruw.vakken, l.nummer);
       const ids = new Set(sv.map((v) => v.id));
       const dz = ruw.dozen.filter((d) => ids.has(d.vakId));
       dozenPerLade.set(l.id, dz);
       standen.set(l.id, ladeStand(l, dz, productVan, termijn, sv.length > 0 && dz.length > 0, new Date(), tid));
     }
-    return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden: ruw.laden, standen, dozenPerLade, productVan, producten };
+    return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden, standen, dozenPerLade, productVan, producten };
   }, [ruw, producten, termijn, inst.actieveKastId, tid]);
 }
 

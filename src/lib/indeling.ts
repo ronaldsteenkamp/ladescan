@@ -1,7 +1,7 @@
 /** De vaste vakindeling van een lade vanzelf maken en aanvullen uit de gescande doosjes. */
 import { dozenInTelling, vakken as vakkenVan } from './counting';
 import { dataChanged, getDb } from './db';
-import { getLade, scanVakkenVan, vindVak, voorstelIndeling, type DoosProduct } from './kast';
+import { getLade, noemVakken, scanVakkenVan, vindVak, voorstelIndeling, type DoosProduct } from './kast';
 import { alleProducten } from './products';
 import type { Doos, DoosPlek, Lade, LadeVak } from './types';
 
@@ -108,9 +108,10 @@ export async function werkIndelingBij(ladeId: string, tellingId: string, film?: 
   const ids = new Set(scanVakkenVan(vk, lade.nummer).map((v) => v.id));
   const inLade = dozen.filter((d) => ids.has(d.vakId));
   const tx = (await getDb()).transaction('laden', 'readwrite');
-  const nu = await tx.store.get(ladeId);
+  const oud = await tx.store.get(ladeId);
   const productVan: ProductVan = (d) => (d.gtin ? producten.get(d.gtin) : undefined);
-  let kolommen = nu && vulIndelingAan(nu, inLade, productVan);
+  const nu = oud && noemVakken(oud, productVan);
+  let kolommen = nu && (vulIndelingAan(nu, inLade, productVan) ?? (nu !== oud ? nu.kolommen : undefined));
   if (nu && film) kolommen = ordenKolom(kolommen ?? nu.kolommen, film, inLade, productVan);
   if (nu && kolommen) await tx.store.put({ ...nu, kolommen });
   await tx.done;

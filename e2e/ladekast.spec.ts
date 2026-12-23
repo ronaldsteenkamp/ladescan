@@ -397,3 +397,31 @@ test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verde
   await page.getByRole('link', { name: 'Terug naar de telling' }).click();
   await expect(page).toHaveURL(/#\/overzicht$/);
 });
+
+test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de naam', async ({ page }, info) => {
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+  await page.goto('#/instellingen');
+  await page.fill('#token', TOKEN);
+  await maakKast(page);
+  await scanLadeMetFoto(page, 'A-02');
+  await page.getByRole('button', { name: 'Foto vak 1' }).click();
+  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
+  await front(page, 'A-02').click();
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
+  await page.locator('.vak').filter({ hasText: 'Onbekend (GTIN' }).first().click();
+  await animatiesKlaar(page);
+  await page.screenshot({ path: info.outputPath('onbekend.png') });
+  await page.getByRole('button', { name: 'Product kiezen' }).click();
+  await page.getByPlaceholder('bijv. Ferrofumaraat Auro 200 mg').fill('Verzinnol 10 mg tabletten');
+  await animatiesKlaar(page);
+  await page.screenshot({ path: info.outputPath('kiezen.png') });
+  await page.getByRole('button', { name: 'Product opslaan' }).click();
+  const detail = page.getByRole('dialog', { name: /^Verzinnol 10 mg/ });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Product kiezen' })).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Klopt' }).click();
+  await expect(page.locator('.vak').filter({ hasText: 'Verzinnol' })).toBeVisible();
+});
