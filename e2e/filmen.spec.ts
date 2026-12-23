@@ -279,6 +279,13 @@ test('tabletten tellen: meteen na het aanwijzen met een foto, of later in Strips
   await page.screenshot({ path: info.outputPath('stripsfoto.png') });
   await deel.getByRole('button', { name: 'Aantal opslaan' }).click();
   await expect(page.getByText(/^Testamol 500 mg.* is aangebroken: 8 tabletten\.$/)).toBeVisible();
+  // per ongeluk terug: de opname met de stripfoto erbij is bewaard, ook in Safari
+  await page.goBack();
+  await expect(page.getByText(/bewaard, maar nog niet opgeslagen in de telling/)).toBeVisible();
+  await expect(page.getByText(/Er ging iets mis/)).toHaveCount(0);
+  await page.goto('#/kast/film/A-01/0');
+  await page.getByRole('button', { name: 'Verder gaan' }).click();
+  await expect(teller(page, 'aangebroken')).toHaveText('1');
   // Fictivastatine later tellen
   deel = await pakOp(page, 2020, 'Fictivastatine 20 mg');
   await deel.getByRole('button', { name: 'Later tellen' }).click();

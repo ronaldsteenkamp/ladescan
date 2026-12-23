@@ -5,6 +5,7 @@ import type { Gs1Data } from './gs1';
 import { nieuweTelling, verwijderTelling } from './counting';
 import { getDb, resetDbForTests } from './db';
 import { bewaarConcept, leesConcept, openOpnames, wisConcept, type FilmConcept } from './filmconcept';
+import type { VoorlopigeTelling } from './stripsfoto';
 import type { Lade } from './types';
 
 const code = (serial: string) => ({ gtin: '08712345000011', serial, lot: 'LOT1', raw: serial }) as Gs1Data;
@@ -52,6 +53,29 @@ describe('een opname die nog niet is opgeslagen', () => {
     expect(new Set(w.dozen.map((d) => d.id)).size).toBe(4);
     w.plaats();
     expect(w.dozen.every((d) => Number.isFinite(d.plek.y))).toBe(true);
+  });
+
+  it('bewaart een stripfoto zonder Blob (Safari weigert die) en geeft hem heel terug', async () => {
+    const v = gefilmd();
+    const telling = { beeld: new Blob(['jpeg'], { type: 'image/jpeg' }) } as VoorlopigeTelling;
+    v.dozen[0].strips = { aantal: 8, telling };
+    v.dozen[1].invoer = { telling };
+    await bewaarConcept(concept(v));
+    const ruw = (await (await getDb()).get('meta', 'film:t1:l1:0'))!.waarde as FilmConcept;
+    expect(ruw.volger.dozen[0].strips!.telling!.beeld).toEqual({ data: expect.any(ArrayBuffer), type: 'image/jpeg' });
+    const [a, b] = (await leesConcept('t1', 'l1', 0))!.volger.dozen;
+    for (const beeld of [a.strips!.telling!.beeld, b.invoer!.telling!.beeld]) {
+      expect(beeld.type).toBe('image/jpeg');
+      expect(await beeld.text()).toBe('jpeg');
+    }
+    expect(a.strips!.aantal).toBe(8);
+  });
+
+  it('komt niet terug als er bij het wissen nog een bewaaractie liep', async () => {
+    const bezig = bewaarConcept(concept(gefilmd()));
+    await wisConcept({ tellingId: 't1', ladeId: 'l1', kolom: 0 });
+    await bezig;
+    expect(await leesConcept('t1', 'l1', 0)).toBeUndefined();
   });
 
   it('verandert niet meer mee nadat hij is bewaard', () => {
