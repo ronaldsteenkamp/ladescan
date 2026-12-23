@@ -1,0 +1,31 @@
+.pc {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.pc h1 {
+  font-size: 24px;
+  margin: 0 0 16px;
+}
+.pc-vakken {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+.pc-qr {
+  display: block;
+  width: 260px;
+  height: 260px;
+  margin: 12px 0;
+}
+.pc-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--papier, #fff);
+}
+.pc-tabel th,
+.pc-tabel td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--lijn);
+}

@@ -5,7 +5,17 @@ import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
 import { formatExpiry } from '../lib/gs1';
-import { doosjesCsv, KOLOMMEN, maakOverzicht, openTekst, overzichtCsv, verwerktStand, type ProductRegel } from '../lib/overzicht';
+import {
+  doosjesCsv,
+  KOLOMMEN,
+  maakOverzicht,
+  openTekst,
+  overzichtCsv,
+  peildatum,
+  vervallenTekst,
+  verwerktStand,
+  type ProductRegel,
+} from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { EXPORT_SCHEIDING, getInstellingen, setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
@@ -14,6 +24,7 @@ import { Aantal, Chips, Elastiek, I, Kopieer, Leeg, Rij, Schakelaar, Sectie, Sta
 import { DoosRegel } from './product';
 import { getalTekst, hoeveelheidTekst, splits, type Berekening } from '../lib/rekenregel';
 import {
+  afboekTekst,
   heeftVerschil,
   isHandmatig,
   isVerrekend,
@@ -42,7 +53,7 @@ export function Overzicht(props: {
   const { filter, onFilter: setFilter } = props;
   const [zoek, setZoek] = useState('');
   const [open, setOpen] = useState<string>();
-  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
+  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt, peildatum(props.telling));
   const ph = usePharmacomVergelijking(props.telling, basis);
   const regels = metStand(basis, ph.vergelijking);
 
@@ -257,6 +268,7 @@ export function ProductRij(props: {
   const klaar = !!r.verwerkt && !r.gewijzigd;
   // met een Pharmacom-stand staan de open punten al bij "Handmatig bekijken"
   const opmerkingen = r.pharmacom ? [] : openTekst(r.open);
+  const vervallen = vervallenTekst(r.vervallen);
   // met een Pharmacom-stand gaat de doelstand naar Pharmacom, niet het getelde aantal
   const b = r.pharmacom?.berekening;
   const naar = b ? splits(b.doelstand, b.verpakking) : { verp: r.invoerVerp, los: r.invoerLos };
@@ -348,6 +360,7 @@ export function ProductRij(props: {
           <span class="prod-uitleg">
             {r.pharmacom && 'geteld '}
             {r.vol} vol{r.aangebroken ? ` · ${r.aangebroken} aangebr.` : ''}
+            {vervallen && ` · ${vervallen}`}
           </span>
         </div>
       </div>
@@ -368,7 +381,7 @@ function PharmacomRegel({ s }: { s: PharmacomStand }) {
         </span>
         {' · '}
         <strong class={verschil ? 'pharmacom-verschil' : 'pharmacom-gelijk'}>{verschilTekst(s)}</strong>
-        {receptTekst(s).map((t) => ` · ${t}`)}
+        {[...afboekTekst(s), ...receptTekst(s)].map((t) => ` · ${t}`)}
         {s.elders.length > 0 && <> · ook op {[...new Set(s.elders.map((e) => e.lokatie))].join(', ')}</>}
       </p>
       {s.redenen.length > 0 && <p class="prod-pharmacom prod-handmatig">Handmatig bekijken: {s.redenen.join(' · ')}</p>}
@@ -385,6 +398,7 @@ function BerekeningFeiten({ b }: { b: Berekening }) {
     ['Op recept', t(b.opRecept)],
     ['Verrekend', t(b.verrekend)],
     ['In bestelling', t(b.inBestelling)],
+    ...(b.vervallen ? [['Vervallen, afboeken', t(b.vervallen)] as [string, string]] : []),
     ['Verschil', b.verschil ? hoeveelheidTekst(b.verschil, b.verpakking, true) : 'gelijk'],
     ['Doelstand', t(b.doelstand)],
   ];
@@ -519,7 +533,7 @@ export function ExportSheet(props: {
 }) {
   const inst = useInstellingen();
   const [melding, setMelding] = useState<string>();
-  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt);
+  const basis = maakOverzicht(props.dozen, props.producten, props.vakken, props.telling.verwerkt, peildatum(props.telling));
   const { vergelijking } = usePharmacomVergelijking(props.telling, basis);
   const regels = metStand(basis, vergelijking);
 

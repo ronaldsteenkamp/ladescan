@@ -207,6 +207,8 @@ Zo zie je meteen waar de telling afwijkt van wat Pharmacom denkt dat er ligt.
 6. Onder **Verrekend met recept** staan de producten waarbij een overschot is weggestreept tegen een recept. Loop die lijst na: er kan een echt overschot achter schuilgaan.
 7. Onder **Handmatig bekijken** staan de producten waarbij de app twijfelt, met de reden erbij.
 
+**Vervallen.** Een doosje dat over de datum is, telt niet mee in de doelstand: je ziet het meteen als verschil, bijvoorbeeld *−1 verp. · 1 verp. vervallen*. Heb je het al afgeboekt in Pharmacom, dan staat er *gelijk*. Ligt er ook iets klaar voor een recept, dan kan de app niet zien welk doosje dat is en vraagt hij je zelf te kijken.
+
 **Op recept.** Bij het aanslaan van een recept gaat de voorraad in Pharmacom meteen omlaag. Ligt het doosje dan nog in de lade, dan tel je er één te veel. De app streept dat overschot weg tegen *op recept*: *gelijk · 1 verp. ligt klaar voor recept*. Wat op recept staat en niet in de lade ligt, is **in bestelling** en geen tekort. Een tekort verandert nooit door *op recept*.
 
 | Geteld | Pharmacom | Op recept | Uitkomst | Doelstand |

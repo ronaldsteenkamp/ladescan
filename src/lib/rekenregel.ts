@@ -6,12 +6,18 @@
  * voorraad meteen omlaag. Ligt zo'n doosje nog in de lade, dan telt het wel mee en lijkt het een overschot.
  * Daarom verkleint "op recept" alleen een overschot; een tekort wordt er nooit groter of kleiner van.
  * Wat er niet ligt, staat in bestelling.
+ *
+ * Vervallen doosjes liggen er wel, maar moeten worden afgeboekt. Ze gaan daarom pas na het verrekenen van "op recept"
+ * van de stand af; anders zou een doosje dat klaarligt voor een recept de afboeking verbergen.
  */
 export interface RekenInvoer {
   /** verpakkingsgrootte in eenheden, groter dan 0 */
   verpakking: number;
+  /** alles wat er ligt, ook wat vervallen is */
   geteldVol: number;
   geteldLos: number;
+  /** deel van het getelde dat vervallen is, in eenheden */
+  vervallen?: number;
   pharmacomVol: number;
   pharmacomLos: number;
   opRecept: number;
@@ -27,6 +33,8 @@ export interface Berekening {
   verrekend: number;
   /** op recept, maar niet in de lade */
   inBestelling: number;
+  /** ligt er, maar is over de datum: afboeken */
+  vervallen: number;
   verschil: number;
   /** de stand die in Pharmacom hoort te staan (niet het getelde aantal) */
   doelstand: number;
@@ -43,7 +51,8 @@ export function berekenVerschil(i: RekenInvoer): Berekening {
   const opRecept = Math.max(i.opRecept, 0);
   const bruto = rond(geteld - pharmacom);
   const verrekend = Math.min(Math.max(bruto, 0), opRecept);
-  const verschil = rond(bruto - verrekend);
+  const vervallen = rond(i.vervallen ?? 0);
+  const verschil = rond(bruto - verrekend - vervallen);
   return {
     verpakking: i.verpakking,
     geteld,
@@ -51,6 +60,7 @@ export function berekenVerschil(i: RekenInvoer): Berekening {
     opRecept,
     verrekend,
     inBestelling: rond(opRecept - verrekend),
+    vervallen,
     verschil,
     doelstand: rond(pharmacom + verschil),
   };

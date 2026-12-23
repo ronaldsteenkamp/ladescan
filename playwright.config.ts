@@ -31,7 +31,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    command: 'npm run build && npm run build:pc && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173/ladescan/',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

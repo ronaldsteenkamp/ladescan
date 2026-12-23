@@ -152,6 +152,7 @@ export function InstellingenScherm() {
       </Sectie>
 
       <Sectie titel="Gegevens">
+        <Rij label="Koppelen met de pc" sub="Tellingen live naar Ladescan voor pc" href="#/koppel" />
         <Rij label="Diagnose" sub="Versie, foutenlogboek, AI-wachtrij en testpagina’s" href="#/diagnose" />
         <Rij
           label="Opslag, back-up en opruimen"

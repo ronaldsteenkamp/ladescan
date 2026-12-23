@@ -225,14 +225,19 @@ function beoordeel(r: ProductRegel, s: PharmacomStand, artikelen: InventarisRege
   if (!s.redenen.length && grootte !== undefined) {
     const b = berekenVerschil({
       verpakking: grootte,
-      geteldVol: r.vol,
-      geteldLos: r.stuksAangebroken,
+      geteldVol: r.vol + r.vervallen.vol,
+      geteldLos: r.stuksAangebroken + r.vervallen.los,
+      vervallen: r.vervallen.vol * grootte + r.vervallen.los,
       pharmacomVol: s.vol,
       pharmacomLos: s.los,
       opRecept: s.opRecept,
     });
-    if (b.doelstand < 0) s.redenen.push('negatieve voorraad in Pharmacom');
-    else s.berekening = b;
+    // niet te zien welk doosje voor het recept klaarligt: het vervallen of een goed doosje
+    const ongeteld = r.dozen.some((d) => r.vervallenIds.has(d.id) && d.status === 'aangebroken' && d.telStatus !== 'geteld');
+    if ((b.vervallen && b.verrekend) || (ongeteld && s.opRecept > 0))
+      s.redenen.push('vervallen doosje, en er ligt iets klaar voor een recept');
+    else if (b.doelstand < 0) s.redenen.push('negatieve voorraad in Pharmacom');
+    if (b.doelstand >= 0) s.berekening = b;
   }
 
   // 2. de som klopt, maar de koppeling of de telling is nog niet zeker
@@ -240,7 +245,9 @@ function beoordeel(r: ProductRegel, s: PharmacomStand, artikelen: InventarisRege
   if (s.artikelen.some((a) => a.koppeling === 'naam')) s.redenen.push('gekoppeld via naam, niet via intern nummer');
   s.redenen.push(...openTekst(r.open));
   // telt als 0 losse stuks, maar er zit wel iets in het doosje
-  const nietTeTellen = r.dozen.filter((d) => d.status === 'aangebroken' && d.telStatus === 'niet_te_tellen').length;
+  const nietTeTellen = r.dozen.filter(
+    (d) => d.status === 'aangebroken' && d.telStatus === 'niet_te_tellen' && !r.vervallenIds.has(d.id),
+  ).length;
   if (nietTeTellen) s.redenen.push(`${nietTeTellen} niet te tellen`);
 }
 
@@ -274,6 +281,12 @@ export function receptTekst(s: PharmacomStand): string[] {
   if (b.verrekend) t.push(`${hoeveelheidTekst(b.verrekend, b.verpakking)} ligt klaar voor recept`);
   if (b.inBestelling) t.push(`${hoeveelheidTekst(b.inBestelling, b.verpakking)} in bestelling`);
   return t;
+}
+
+/** "1 verp. vervallen, afboeken": dit deel van het verschil komt door de vervaldatum */
+export function afboekTekst(s: PharmacomStand): string[] {
+  const b = s.berekening;
+  return b?.vervallen ? [`${hoeveelheidTekst(b.vervallen, b.verpakking)} vervallen`] : [];
 }
 
 /** Productregels met hun Pharmacom-stand erbij. */

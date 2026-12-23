@@ -13,6 +13,7 @@ import {
   vergelijk,
   verschilTekst,
   voorgesteldeLokaties,
+  afboekTekst,
 } from './voorraadvergelijking';
 
 let n = 0;
@@ -307,5 +308,44 @@ describe('voorgestelde lokaties', () => {
     expect(voorgesteldeLokaties([...l('LK', 18), ...l('KK', 1), ...l('HV', 3)])).toEqual(['HV', 'LK']);
     expect(voorgesteldeLokaties([])).toEqual([]);
     expect(voorgesteldeLokaties(l('KK', 1))).toEqual(['KK']);
+  });
+});
+
+describe('vervallen doosjes', () => {
+  const NU = new Date(2026, 11, 23);
+  const Z = new Map([['T0001', '90000011']]);
+  const reken = (dozen: Doos[], art: Partial<InventarisRegel>, nu = NU) => {
+    const r = maakOverzicht(dozen, P, V, {}, nu);
+    const v = vergelijk(r, [inv({ intnr: 'T0001', verpakking: 50, ...art })], Z, ['LK']);
+    return { r: r[0], s: v.stand.get(r[0].sleutel)! };
+  };
+
+  it('staan meteen als verschil om af te boeken, zonder ze eerst te beoordelen of te tellen', () => {
+    const { r, s } = reken(
+      [
+        doos({ gtin: 'A', expiry: '2027-05-31' }),
+        doos({ gtin: 'A', expiry: '2026-12-22', status: 'nieuw' }),
+        doos({ gtin: 'A', expiry: '2026-01-31', status: 'aangebroken', telStatus: 'wachtrij' }),
+      ],
+      { vol: 2 },
+    );
+    expect(r).toMatchObject({ vol: 1, invoerVerp: 1, aangebroken: 0, vervallen: { vol: 1, los: 0 }, aantalOpen: 0 });
+    expect(verschilTekst(s)).toBe('−1 verp.');
+    expect(afboekTekst(s)).toEqual(['1 verp. vervallen']);
+    expect(isHandmatig(s)).toBe(false);
+  });
+  it('op de dag zelf nog niet vervallen, en na afronden verandert er niets meer', () => {
+    const d = [doos({ gtin: 'A', expiry: '2026-12-23' })];
+    expect(reken(d, { vol: 1 }).r.vol).toBe(1);
+    expect(reken(d, { vol: 1 }, new Date(2026, 11, 24)).r.vol).toBe(0);
+  });
+  it('handmatig bekijken als er ook iets klaarligt voor een recept', () => {
+    const d = [doos({ gtin: 'A', expiry: '2027-05-31' }), doos({ gtin: 'A', expiry: '2026-01-31' })];
+    const { s } = reken(d, { vol: 1, opRecept: 50 });
+    expect(s.berekening?.doelstand).toBe(0);
+    expect(isHandmatig(s)).toBe(true);
+    // niet geteld en op recept: niet te zeggen wat klaarligt
+    const open = [doos({ gtin: 'A', expiry: '2026-01-31', status: 'aangebroken', telStatus: 'wachtrij' })];
+    expect(isHandmatig(reken(open, { vol: 1, opRecept: 50 }).s)).toBe(true);
   });
 });
