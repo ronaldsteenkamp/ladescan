@@ -11,6 +11,7 @@ import { TestStrips } from './ui/TestStrips';
 import { ControlerenScherm, aantalTeControleren } from './ui/Controleren';
 import { Stijlgids } from './ui/Stijlgids';
 import { GegevensScherm } from './ui/GegevensScherm';
+import { KoppelScherm } from './ui/KoppelScherm';
 import { useQuery } from './ui/common';
 import { Bevestiging, I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
@@ -30,6 +31,7 @@ type Scherm =
   | 'producten'
   | 'gegevens'
   | 'diagnose'
+  | 'koppel'
   | 'stijlgids'
   | 'gs1'
   | 'test-vak'
@@ -57,6 +59,7 @@ const SCHERMEN: Scherm[] = [
   'producten',
   'gegevens',
   'diagnose',
+  'koppel',
   'stijlgids',
   'gs1',
   'test-vak',
@@ -72,6 +75,7 @@ const SCHERMNAAM: Record<Scherm, string> = {
   producten: 'Productbestand',
   gegevens: 'Gegevens',
   diagnose: 'Diagnose',
+  koppel: 'Koppelen met de pc',
   stijlgids: 'Stijlgids',
   gs1: 'GS1-code',
   'test-vak': 'Testpagina vakfoto',
@@ -137,6 +141,7 @@ export function App() {
           {scherm === 'producten' && <ProductenScherm />}
           {scherm === 'gegevens' && <GegevensScherm />}
           {scherm === 'diagnose' && <DiagnoseScherm />}
+          {scherm === 'koppel' && <KoppelScherm />}
           {scherm === 'stijlgids' && <Stijlgids />}
           {scherm === 'gs1' && <Gs1Proef />}
           {scherm === 'test-vak' && <TestVak />}

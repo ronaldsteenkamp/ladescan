@@ -1,0 +1,87 @@
+# Ladescan voor pc bouwen en kort proefdraaien. De .exe hangt als bijlage aan de run; hier wordt niets uitgebracht.
+name: Ladescan voor pc
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'pc/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.pc.config.ts'
+      - 'vite.config.ts'
+      - '.github/workflows/pc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bouw:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pc
+      - run: node pc/maak-bouw.mjs
+
+      - name: Meegeleverde bibliotheken controleren
+        shell: pwsh
+        run: |
+          $regels = Select-String -Path pc/lib/HERKOMST.md -Pattern '^\| `([^`]+)`.*`([0-9a-f]{64})`'
+          if ($regels.Count -ne 4) { Write-Error "4 bestanden verwacht, $($regels.Count) gevonden"; exit 1 }
+          foreach ($r in $regels) {
+            $b = $r.Matches[0].Groups[1].Value
+            $h = (Get-FileHash "pc/lib/$b" -Algorithm SHA256).Hash.ToLower()
+            if ($h -ne $r.Matches[0].Groups[2].Value) { Write-Error "Controlewaarde van $b klopt niet: $h"; exit 1 }
+          }
+
+      - name: AutoHotkey v2.0.26 en Ahk2Exe 1.1.37.02 ophalen (met controlewaarden)
+        shell: pwsh
+        run: |
+          function Haal($Url, $Uit, $Sha) {
+            Invoke-WebRequest $Url -OutFile $Uit
+            $h = (Get-FileHash $Uit -Algorithm SHA256).Hash.ToLower()
+            if ($h -ne $Sha) { Write-Error "Controlewaarde van $Uit klopt niet: $h"; exit 1 }
+          }
+          Haal "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.26/AutoHotkey_2.0.26.zip" "$env:RUNNER_TEMP\ahk.zip" "43522aa3122a57784ac5db30abf85c2244475c36acd7796e2c993355f9e926ae"
+          Expand-Archive "$env:RUNNER_TEMP\ahk.zip" -DestinationPath "$env:RUNNER_TEMP\ahk"
+          Haal "https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip" "$env:RUNNER_TEMP\ahk2exe.zip" "c29b8c3a5124850d79fc9e66e2ca79677c377d7f31631ad3022ba159c5d9e3be"
+          Expand-Archive "$env:RUNNER_TEMP\ahk2exe.zip" -DestinationPath "$env:RUNNER_TEMP\ahk2exe"
+
+      - name: Compileren
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in pc\Ladescan.ahk /out pc\bouw\Ladescan.exe /base `"$env:RUNNER_TEMP\ahk\AutoHotkey64.exe`" /silent verbose" -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode -ne 0 -or !(Test-Path pc\bouw\Ladescan.exe)) { Write-Error "Compileren mislukt"; exit 1 }
+          $h = (Get-FileHash pc\bouw\Ladescan.exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\pc\bouw\Ladescan.exe.sha256", $h)
+          Write-Host "Ladescan.exe $((Get-Item pc\bouw\Ladescan.exe).VersionInfo.FileVersion), SHA-256 $h"
+
+      - name: Rooktest (venster, opslag, versleutelen en koppelen)
+        shell: pwsh
+        run: |
+          $uit = "$env:RUNNER_TEMP\rooktest.txt"
+          $p = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`"" -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); Write-Error "Rooktest reageert niet"; exit 1 }
+          $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
+          Write-Host "Code $($p.ExitCode): $tekst"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $r = $tekst | ConvertFrom-Json
+          foreach ($n in 'veilig', 'opslag', 'versleutelen', 'eigenAdres', 'koppelen') {
+            if ($r.$n -ne $true) { Write-Error "Rooktest: $n werkt niet"; exit 1 }
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ladescan-voor-pc
+          path: |
+            pc/bouw/Ladescan.exe
+            pc/bouw/Ladescan.exe.sha256
+          retention-days: 14

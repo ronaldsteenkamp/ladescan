@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { controleer, SCHEMAS, type AnalyseAntwoord, type AnalyseVraag, type Context, type Taak } from '../../src/lib/aiSchema';
 import { BRONNEN, controleerUpload, haalOp, MAX_ASSORTIMENT_BYTES, plaats, wis, type KvOpslag } from './assortiment';
+import { leesKoppelPad, MAX_PAKKET, PC_HERKOMST } from './koppel';
 import { maakPrompt, SYSTEEM } from './prompts';
 
 interface RateLimiter {
@@ -27,6 +28,12 @@ interface RateLimiter {
 }
 
 /** Cloudflare Workers AI-binding (zie [ai] in wrangler.toml) */
+/** het deel van een Durable Object-binding dat we gebruiken */
+export interface KamerRuimte {
+  idFromName(naam: string): unknown;
+  get(id: never): { fetch(req: Request): Promise<Response> };
+}
+
 export interface WorkersAi {
   run(model: string, input: unknown): Promise<unknown>;
 }
@@ -60,6 +67,8 @@ export interface Env {
   LIMIET?: RateLimiter;
   /** KV-opslag voor het gedeelde assortiment (zie wrangler.toml) */
   ASSORTIMENT?: KvOpslag;
+  /** kamers voor het koppelen van telefoon en pc (zie koppel.ts) */
+  KOPPELKAMER?: KamerRuimte;
   /** token waarmee alleen de beheerder het gedeelde assortiment mag plaatsen of wissen */
   BEHEERTOKEN?: string;
 }
@@ -115,9 +124,9 @@ const VEILIG = {
 };
 
 /** CORS alleen voor toegestane herkomsten; zonder lijst krijgt geen enkele browser toegang. */
-function corsHeaders(env: Env, origin: string | null): Record<string, string> {
+function corsHeaders(lijst: string[], origin: string | null): Record<string, string> {
   const h: Record<string, string> = { ...VEILIG, Vary: 'Origin' };
-  if (origin && herkomsten(env).includes(origin)) {
+  if (origin && lijst.includes(origin)) {
     h['Access-Control-Allow-Origin'] = origin;
     h['Access-Control-Allow-Methods'] = 'POST, GET, PUT, DELETE, OPTIONS';
     h['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, If-None-Match, X-Aanbieder';
@@ -468,12 +477,16 @@ export async function analyseer(env: Env, vraag: AnalyseVraag, aanroep: ModelAan
 
 export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep): Promise<Response> {
   const origin = req.headers.get('Origin');
-  const cors = corsHeaders(env, origin);
-  const lijst = herkomsten(env);
+  const url = new URL(req.url);
+  const koppelPad = leesKoppelPad(url.pathname);
+  // het scherm van Ladescan voor pc mag alleen bij het doorgeefpunt
+  const lijst = koppelPad ? [...herkomsten(env), PC_HERKOMST] : herkomsten(env);
+  const cors = corsHeaders(lijst, origin);
   if (origin && !lijst.includes(origin)) return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-  const url = new URL(req.url);
+  if (koppelPad) return verwerkKoppel(req, env, koppelPad.kamer, cors);
+
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (url.pathname === '/assortiment' || url.pathname.startsWith('/assortiment/')) return verwerkAssortiment(req, env, url, token, cors);
 
@@ -559,6 +572,20 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   }
 }
 
+/** Geeft versleutelde verbindingsgegevens door. Zonder token, dus met een limiet per IP-adres. */
+async function verwerkKoppel(req: Request, env: Env, kamer: string, cors: Record<string, string>): Promise<Response> {
+  if (req.method !== 'PUT' && req.method !== 'GET')
+    return new Response(null, { status: 405, headers: { ...cors, Allow: 'PUT, GET, OPTIONS' } });
+  if (!env.KOPPELKAMER) return new Response(null, { status: 501, headers: cors });
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
+  if (!(await binnenLimiet(env, `koppel:${ip}`))) return new Response(null, { status: 429, headers: { ...cors, 'Retry-After': '60' } });
+  const body = req.method === 'PUT' ? await leesBegrensd(req, MAX_PAKKET) : undefined;
+  if (body === null) return new Response(null, { status: 413, headers: cors });
+  // alleen het pakket doorgeven, geen herkomst of andere kopregels
+  const r = await env.KOPPELKAMER.get(env.KOPPELKAMER.idFromName(kamer) as never).fetch(new Request(req.url, { method: req.method, body }));
+  return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
 /** GET /assortiment (toegangstoken), PUT en DELETE /assortiment/{pharmacom|brocacef} (beheertoken). */
 async function verwerkAssortiment(req: Request, env: Env, url: URL, token: string, cors: Record<string, string>): Promise<Response> {
   const deel = url.pathname.slice('/assortiment'.length).replace(/^\//, '');
@@ -612,6 +639,8 @@ async function verwerkAssortiment(req: Request, env: Env, url: URL, token: strin
     return json({ ok: false, fout: 'Opslaan in de Worker mislukt', code: 'opslag' }, 502, cors);
   }
 }
+
+export { Koppelkamer } from './koppel';
 
 export default {
   fetch: (req: Request, env: Env) => verwerk(req, env),

@@ -22,6 +22,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      'pc/dist',
+      'pc/bouw',
       'dev-dist',
       'coverage',
       'design-review',
@@ -55,6 +57,6 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
-  { files: ['scripts/**', 'e2e/**', '*.config.*', 'worker/**'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['scripts/**', 'pc/*.mjs', 'e2e/**', '*.config.*', 'worker/**'], languageOptions: { globals: { ...globals.node } } },
   prettier,
 );

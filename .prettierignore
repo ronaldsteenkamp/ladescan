@@ -1,4 +1,6 @@
 dist
+pc/dist
+pc/bouw
 dev-dist
 coverage
 node_modules
