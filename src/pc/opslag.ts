@@ -7,6 +7,7 @@ import type { Stand } from '../koppel/bericht';
 import { dataChanged, DB_NAAM } from '../lib/db';
 import { laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
 import type { ControleRegel, Goedkeuring, Opdracht } from './controle';
+import { bezetteArtikelen, type LogRegel } from './runner/logboek';
 
 export interface TellingRecord {
   id: string;
@@ -23,14 +24,17 @@ interface PcDB extends DBSchema {
   tellingen: { key: string; value: TellingRecord };
   opdrachten: { key: string; value: Opdracht };
   opiaten: { key: string; value: OpiaatRecord };
+  logboek: { key: number; value: LogRegel };
 }
 export const PC_DB = 'ladescan-pc';
 const DAG = 86_400_000;
 
 let open: Promise<IDBPDatabase<PcDB>> | undefined;
 function db(): Promise<IDBPDatabase<PcDB>> {
-  open ??= openDB<PcDB>(PC_DB, 1, {
-    upgrade(d) {
+  open ??= openDB<PcDB>(PC_DB, 2, {
+    upgrade(d, oud) {
+      if (oud < 2) d.createObjectStore('logboek', { keyPath: 'id', autoIncrement: true });
+      if (oud >= 1) return;
       d.createObjectStore('tellingen', { keyPath: 'id' });
       d.createObjectStore('opdrachten', { keyPath: 'nummer' });
       d.createObjectStore('opiaten', { keyPath: 'intnr' });
@@ -51,6 +55,17 @@ export const alleTellingen = async (): Promise<TellingRecord[]> =>
 export const alleOpdrachten = async (): Promise<Opdracht[]> =>
   (await (await db()).getAll('opdrachten')).sort((a, b) => b.gemaakt - a.gemaakt);
 export const alleOpiaten = async (): Promise<OpiaatRecord[]> => (await db()).getAll('opiaten');
+
+/** Op volgorde van schrijven. */
+export const heelLogboek = async (): Promise<LogRegel[]> => (await db()).getAll('logboek');
+export const logVan = async (opdracht: string) => (await heelLogboek()).filter((r) => r.opdracht === opdracht);
+/** Klaar als het op de schijf staat, niet eerder: hierna mag er in Pharmacom worden opgeslagen. */
+export async function bewaarLog(r: LogRegel): Promise<void> {
+  const tx = (await db()).transaction('logboek', 'readwrite', { durability: 'strict' });
+  await tx.store.add(r);
+  await tx.done;
+  dataChanged();
+}
 
 /** Vervangt de vorige stand van deze telling. False als er al een even nieuwe of nieuwere stand is. */
 export async function bewaarStand(stand: Stand, nu = Date.now()): Promise<boolean> {
@@ -94,12 +109,13 @@ export async function verwijderTelling(id: string): Promise<void> {
 
 /** Bewaart een opdracht, tenzij de telling intussen is veranderd of een artikel al in een andere opdracht staat. */
 export async function bewaarOpdracht(o: Opdracht, volgnr: number): Promise<void> {
-  const tx = (await db()).transaction(['tellingen', 'opdrachten'], 'readwrite');
+  const tx = (await db()).transaction(['tellingen', 'opdrachten', 'logboek'], 'readwrite');
   const t = await tx.objectStore('tellingen').get(o.tellingId);
-  const bezet = new Set(
-    (await tx.objectStore('opdrachten').getAll())
-      .filter((x) => !x.ingetrokken)
-      .flatMap((x) => x.regels.map((r) => `${r.internNummer}|${r.lokatie}`)),
+  const bezet = bezetteArtikelen(
+    await tx.objectStore('opdrachten').getAll(),
+    await tx.objectStore('logboek').getAll(),
+    o.tellingId,
+    o.rapportTijd,
   );
   if (t?.stand.volgnr !== volgnr) throw new Error('De telling is net veranderd. Kijk de regels nog een keer na.');
   if (o.regels.some((r) => bezet.has(`${r.internNummer}|${r.lokatie}`)))
@@ -144,7 +160,7 @@ export async function verwijderOpiaat(intnr: string): Promise<void> {
 /** Bewaartermijn: tellingen, opdrachten en het overzicht. Het assortiment en de opiatenlijst blijven. */
 export async function ruimOp(dagen: number, nu = Date.now()): Promise<void> {
   const grens = nu - dagen * DAG;
-  const tx = (await db()).transaction(['tellingen', 'opdrachten'], 'readwrite');
+  const tx = (await db()).transaction(['tellingen', 'opdrachten', 'logboek'], 'readwrite');
   let weg = 0;
   for (const t of await tx.objectStore('tellingen').getAll())
     if (t.ontvangen < grens) {
@@ -155,6 +171,7 @@ export async function ruimOp(dagen: number, nu = Date.now()): Promise<void> {
     if (o.gemaakt < grens) {
       weg++;
       void tx.objectStore('opdrachten').delete(o.nummer);
+      for (const l of await tx.objectStore('logboek').getAll()) if (l.opdracht === o.nummer) void tx.objectStore('logboek').delete(l.id!);
     }
   await tx.done;
   if (weg) dataChanged();

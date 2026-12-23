@@ -253,9 +253,22 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
    - **Handmatig bekijken**: Ladescan twijfelt; de reden staat erbij. Deze regels kun je niet goedkeuren.
    - **Verwerkt**: hier komt later wat in Pharmacom is verwerkt.
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
-6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. In Pharmacom verandert er nog niets.
+6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
 **Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
+
+### De autorunner (proefronde)
+
+De autorunner loopt de regels van een opdracht na in **Pharmacom Classic**. Nu kan alleen de **proefronde**: die kijkt en wijzigt niets. **Start**, het echte boeken, staat dicht tot de laatste schermen van Pharmacom samen zijn bekeken.
+
+1. Log in bij Pharmacom Classic, open *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk.
+2. Open in Ladescan de opdracht en klik op **Proefronde**.
+3. Raak muis en toetsenbord niet aan. Doe je dat wel, dan stopt hij meteen. De toets **Pause** is de noodstop.
+4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad of *op recept* niet meer gelijk is aan je overzicht.
+
+Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een open boeking met Esc, niet met J. De autorunner drukt na het stoppen zelf niets meer in.
+
+Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks en opiaten boek je zelf.
 
 Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.
 

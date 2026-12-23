@@ -239,6 +239,8 @@ function beoordeel(r: ProductRegel, s: PharmacomStand, artikelen: InventarisRege
     const ongeteld = r.dozen.some((d) => r.vervallenIds.has(d.id) && d.status === 'aangebroken' && d.telStatus !== 'geteld');
     if ((b.vervallen && b.verrekend) || (ongeteld && s.opRecept > 0))
       s.redenen.push('vervallen doosje, en er ligt iets klaar voor een recept');
+    // het overschot kan het vervallen doosje zelf zijn: afgeboekt, maar nog niet weggegooid
+    else if (b.vervallen && b.verschil + b.vervallen > 0) s.redenen.push('vervallen doosje is misschien al afgeboekt');
     else if (b.doelstand < 0) s.redenen.push('negatieve voorraad in Pharmacom');
     if (b.doelstand >= 0) s.berekening = b;
   }

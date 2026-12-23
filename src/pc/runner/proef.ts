@@ -1,0 +1,102 @@
+/**
+ * Alleen voor de proef op GitHub (Ladescan.exe /rooktest <bestand> /runner): een proefronde en een echte ronde op het
+ * nagemaakte Pharmacom, met het echte Windows-deel en het echte logboek. Het programma bedient dan nooit AniTa.
+ */
+import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
+import { bewaarLog, logVan } from '../opslag';
+import { regelStand } from './logboek';
+import { Pharmacom } from './machine';
+import { NEP_PROFIEL } from './nepprofiel';
+import { voerUit } from './runner';
+import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
+
+/** Het eerste onleesbare vakje als beeldpunten (0-f), naast het voorbeeld van een punt; om op afstand te zien wat er mis is. */
+function onleesbaar(scherm: string[], [b, r, , , l]: Parameters<typeof leesVak>) {
+  const y = scherm.findIndex((x) => x.includes(ONLEESBAAR));
+  if (y < 0) return undefined;
+  const k = scherm[y].indexOf(ONLEESBAAR);
+  const hex = (n: number) => Math.min(15, Math.round(n * 15)).toString(16);
+  const rijen = (f: (x: number, y: number) => number) =>
+    Array.from({ length: r.ch }, (_, j) => Array.from({ length: r.cb }, (_, i) => hex(f(i, j))).join('')).join('/');
+  const { afwijking, tweede } = leesVak(b, r, k, y, l);
+  return {
+    plaats: [y, k],
+    raster: r,
+    afwijking,
+    tweede,
+    vak: rijen((i, j) => b.px[(r.y + y * r.ch + j) * b.breed + r.x + k * r.cb + i] / 255),
+    punt: rijen((i, j) => l.dekking[TEKENS.indexOf('.')][j * r.cb + i]),
+  };
+}
+
+export async function runnerProef(): Promise<object> {
+  const nu = Date.now();
+  const regel = (nr: string, naam: string, verwacht: [number, number], doel: [number, number], boekingen: Boeking[]): OpdrachtRegel => ({
+    regelnummer: `PROEF-${nu}-${nr}`,
+    internNummer: nr,
+    naam,
+    verpakkingTekst: '30ST',
+    verpakking: 30,
+    lokatie: 'LK',
+    geteldOp: nu,
+    verwacht: { verp: verwacht[0], los: verwacht[1] },
+    opRecept: 0,
+    geteld: 0,
+    vervallen: 0,
+    verschil: 0,
+    doelstand: { verp: doel[0], los: doel[1] },
+    boekingen,
+    plekken: [],
+  });
+  const opdracht: Opdracht = {
+    nummer: `PROEF-${nu}`,
+    gemaakt: nu,
+    rapportTijd: nu,
+    tellingId: 'proef',
+    tellingNaam: 'proef',
+    regels: [
+      regel('T0001', 'TESTAMOL TABLET 500MG', [4, 0], [2, 7], [{ soort: 'HI', stand: { verp: 2, los: 7 } }]),
+      regel('T0002', 'FICTIVA CAPSULE 20MG', [3, 5], [2, 5], [{ soort: 'VV', aantal: { verp: 1, los: 0 } }]),
+      regel(
+        'T0003',
+        'VEELOL DRANK 8/0 B8 O0 1Il',
+        [6, 0],
+        [3, 0],
+        [
+          { soort: 'HI', stand: { verp: 5, los: 0 } },
+          { soort: 'VV', aantal: { verp: 2, los: 0 } },
+        ],
+      ),
+    ],
+  };
+  let scherm: string[] = [];
+  let laatste: Parameters<typeof leesVak> | undefined;
+  const machine = new Pharmacom(NEP_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
+  const lees = machine.scherm.bind(machine);
+  machine.scherm = async () => (scherm = await lees());
+  const ronde = async (modus: 'proef' | 'echt') =>
+    voerUit({
+      opdracht,
+      modus,
+      log: await logVan(opdracht.nummer),
+      profiel: NEP_PROFIEL,
+      machine,
+      schrijf: bewaarLog,
+      verzoek: () => undefined,
+    });
+  try {
+    const proef = await ronde('proef');
+    const echt = proef.einde === 'klaar' ? await ronde('echt') : undefined;
+    const log = await logVan(opdracht.nummer);
+    return {
+      proef,
+      echt,
+      regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
+      ...(echt?.einde === 'klaar'
+        ? {}
+        : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),
+    };
+  } catch (e) {
+    return { fout: String(e) };
+  }
+}

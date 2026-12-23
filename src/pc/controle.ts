@@ -8,6 +8,7 @@ import type { Stand } from '../koppel/bericht';
 import { maakOverzicht, peildatum, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { splits, type Berekening } from '../lib/rekenregel';
+import { bezetteArtikelen, type LogRegel } from './runner/logboek';
 import type { InventarisRegel } from '../lib/types';
 import {
   heeftVerschil,
@@ -29,6 +30,22 @@ export interface Goedkeuring {
   vervallen?: boolean;
 }
 
+/** Eén mutatie in Pharmacom, met de mutatiesoort die je daar intypt. In deze volgorde uitvoeren. */
+export type Boeking =
+  /** herinventarisatie: de nieuwe stand */
+  | { soort: 'HI'; stand: { verp: number; los: number } }
+  /** vervallen: het aantal dat eraf gaat; in Pharmacom volle verpakkingen, losse stuks en dan A van Af */
+  | { soort: 'VV'; aantal: { verp: number; los: number } };
+
+/** Eerst het telverschil, dan het vervallen deel. Samen komen ze altijd uit op de doelstand. */
+export function boekingen(b: Berekening): Boeking[] {
+  const uit: Boeking[] = [];
+  const naTelling = b.doelstand + b.vervallen;
+  if (Math.abs(naTelling - b.pharmacom) > 1e-6) uit.push({ soort: 'HI', stand: splits(naTelling, b.verpakking) });
+  if (b.vervallen) uit.push({ soort: 'VV', aantal: splits(b.vervallen, b.verpakking) });
+  return uit;
+}
+
 export interface OpdrachtRegel {
   regelnummer: string;
   internNummer: string;
@@ -46,6 +63,8 @@ export interface OpdrachtRegel {
   vervallen: number;
   verschil: number;
   doelstand: { verp: number; los: number };
+  /** ontbreekt in opdrachten van voor de aparte boeking van vervallen; die zijn niet uit te voeren */
+  boekingen?: Boeking[];
   /** waar het is geteld; per plek, zodat later te zien is of alle plekken zijn geteld */
   plekken: { lade: string; vak: string; doosjes: number; geteldOp: number }[];
 }
@@ -129,6 +148,16 @@ function vingerafdruk(r: ProductRegel, b: Berekening | undefined): string {
   ]);
 }
 
+/** Het vervallen aantal krijgt een eigen boeking (VV) en moet dus vaststaan; op de telefoon hoeft dat niet. */
+function metVervallenTwijfel(r: ProductRegel): ProductRegel {
+  const onzeker = r.dozen.some(
+    (d) => r.vervallenIds.has(d.id) && d.status !== 'vol' && !(d.status === 'aangebroken' && d.telStatus === 'geteld'),
+  );
+  if (!onzeker || !r.pharmacom) return r;
+  const redenen = [...r.pharmacom.redenen, 'vervallen doosje: nog niet zeker hoeveel erin zit'];
+  return { ...r, pharmacom: { ...r.pharmacom, redenen } };
+}
+
 const artikelSleutel = (intnr: string, lokatie: string) => `${intnr}|${lokatie}`;
 
 export interface Controle {
@@ -146,6 +175,9 @@ export function controleer(i: {
   goedkeuringen: Record<string, Goedkeuring>;
   opiaten: Opiaten;
   opdrachten: Opdracht[];
+  /** van de autorunner */
+  log?: LogRegel[];
+  rapportTijd?: number;
   grootVanaf: number;
 }): Controle {
   const { telling, dozen, vakken, producten } = i.stand;
@@ -162,29 +194,29 @@ export function controleer(i: {
     lokaties = voorgesteldeLokaties(i.inventaris.filter((r) => k.has(r.intnr)));
   }
   const vergelijking = vergelijk(basis, i.inventaris, i.assortiment, lokaties);
-  const inOpdracht = new Map(
-    i.opdrachten.filter((o) => !o.ingetrokken).flatMap((o) => o.regels.map((r) => [artikelSleutel(r.internNummer, r.lokatie), o.nummer])),
-  );
-  const regels = metStand(basis, vergelijking).map((regel): ControleRegel => {
-    const s = regel.pharmacom;
-    const b = s?.berekening;
-    const tab = isHandmatig(s) ? 'handmatig' : heeftVerschil(s) ? 'verschillen' : isVerrekend(s) ? 'verrekend' : 'gelijk';
-    const vinger = vingerafdruk(regel, b);
-    const g = i.goedkeuringen[regel.sleutel];
-    const opiaat = !!s?.artikelen.some((a) => i.opiaten.intnrs.has(a.intnr));
-    const nr = s?.artikelen.flatMap((a) => s.lokaties.map((l) => inOpdracht.get(artikelSleutel(a.intnr, l)))).find(Boolean);
-    const geldig = !!g && !g.vervallen && g.vinger === vinger && tab === 'verschillen' && !opiaat && !nr;
-    return {
-      regel,
-      tab,
-      vinger,
-      groot: !!b && Math.abs(b.verschil) > i.grootVanaf * b.verpakking,
-      opiaat,
-      inOpdracht: nr,
-      goedgekeurd: geldig,
-      goedkeuringVervallen: !!g && !geldig && !nr,
-    };
-  });
+  const inOpdracht = bezetteArtikelen(i.opdrachten, i.log ?? [], telling.id, i.rapportTijd);
+  const regels = metStand(basis, vergelijking)
+    .map(metVervallenTwijfel)
+    .map((regel): ControleRegel => {
+      const s = regel.pharmacom;
+      const b = s?.berekening;
+      const tab = isHandmatig(s) ? 'handmatig' : heeftVerschil(s) ? 'verschillen' : isVerrekend(s) ? 'verrekend' : 'gelijk';
+      const vinger = vingerafdruk(regel, b);
+      const g = i.goedkeuringen[regel.sleutel];
+      const opiaat = !!s?.artikelen.some((a) => i.opiaten.intnrs.has(a.intnr));
+      const nr = s?.artikelen.flatMap((a) => s.lokaties.map((l) => inOpdracht.get(artikelSleutel(a.intnr, l)))).find(Boolean);
+      const geldig = !!g && !g.vervallen && g.vinger === vinger && tab === 'verschillen' && !opiaat && !nr;
+      return {
+        regel,
+        tab,
+        vinger,
+        groot: !!b && Math.max(Math.abs(b.verschil + b.vervallen), Math.abs(b.verschil)) > i.grootVanaf * b.verpakking,
+        opiaat,
+        inOpdracht: nr,
+        goedgekeurd: geldig,
+        goedkeuringVervallen: !!g && !geldig && !nr,
+      };
+    });
   return { regels, vergelijking, lokaties };
 }
 
@@ -254,6 +286,7 @@ export function maakOpdracht(i: {
       vervallen: b.vervallen,
       verschil: b.verschil,
       doelstand: splits(b.doelstand, b.verpakking),
+      boekingen: boekingen(b),
       plekken: [...plekken.values()],
     };
   });

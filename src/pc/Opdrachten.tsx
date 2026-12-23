@@ -2,24 +2,37 @@
 import { meldFout } from '../lib/fouten';
 import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import { TweeTikKnop } from '../ui/common';
-import { Sectie } from '../ui/ds';
-import type { Opdracht } from './controle';
+import { Autorunner } from './Autorunner';
+import type { Boeking, Opdracht, Opiaten } from './controle';
+import type { LogRegel } from './runner/logboek';
+import { useRonde } from './runner/ronde';
 import { trekOpdrachtIn } from './opslag';
+import { Stap } from './Stap';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
-const stand = (s: { verp: number; los: number }) => `${s.verp} verp.${s.los ? ` + ${getalTekst(s.los)} los` : ''}`;
+const stand = (s: { verp: number; los: number }) =>
+  [s.verp || !s.los ? `${s.verp} verp.` : '', s.los ? `${getalTekst(s.los)} los` : ''].filter(Boolean).join(' + ');
 
-export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
+/** "HI 4 verp. + 3 los, dan VV 1 verp." */
+export const boekingTekst = (l: Boeking[]) => l.map((x) => `${x.soort} ${stand(x.soort === 'HI' ? x.stand : x.aantal)}`).join(', dan ');
+
+export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten: Opiaten; uren: number; nu: number }) {
+  const { opdrachten } = p;
+  const bezig = useRonde()?.bezig;
   if (!opdrachten.length) return null;
   return (
-    <Sectie titel="Opdrachten" voet="Een opdracht staat alleen op deze pc. Er is nog niets in Pharmacom veranderd.">
+    <Stap
+      nr={4}
+      titel="Opdrachten"
+      voet="Opdrachten en het logboek staan alleen op deze pc. In Pharmacom verandert pas iets als je op Start klikt."
+    >
       {opdrachten.map((o) => (
         <details key={o.nummer} class="pc-opdracht">
           <summary>
             Opdracht {o.nummer} · {o.regels.length} {o.regels.length === 1 ? 'regel' : 'regels'}
-            {o.ingetrokken ? ' · ingetrokken' : ''}
+            {o.ingetrokken && <span class="pc-label">ingetrokken</span>}
           </summary>
-          <p class="hint">
+          <p class="hint pc-herkomst">
             {o.tellingNaam} · gemaakt {tijd(o.gemaakt)} · overzicht van {tijd(o.rapportTijd)}
           </p>
           <div class="pc-schuif">
@@ -33,13 +46,14 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
                   <th>Geteld</th>
                   <th>Verschil</th>
                   <th>Doelstand</th>
+                  <th>Boeken als</th>
                 </tr>
               </thead>
               <tbody>
                 {o.regels.map((r) => (
                   <tr key={r.regelnummer}>
                     <td>
-                      {r.naam}
+                      <b class="pc-naam">{r.naam}</b>
                       <span class="hint">
                         {r.internNummer} · {r.verpakkingTekst ?? r.verpakking} · regel {r.regelnummer.slice(-3)}
                       </span>
@@ -57,14 +71,20 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
                       {hoeveelheidTekst(r.geteld, r.verpakking)}
                       {r.vervallen > 0 && <span class="hint">waarvan {hoeveelheidTekst(r.vervallen, r.verpakking)} vervallen</span>}
                     </td>
-                    <td>{hoeveelheidTekst(r.verschil, r.verpakking, true)}</td>
+                    <td>
+                      <b class="pc-verschil">{hoeveelheidTekst(r.verschil, r.verpakking, true)}</b>
+                    </td>
                     <td>{stand(r.doelstand)}</td>
+                    <td>{r.boekingen ? boekingTekst(r.boekingen) : 'oude opdracht: trek in en maak opnieuw'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           {!o.ingetrokken && (
+            <Autorunner opdracht={o} log={p.log.filter((l) => l.opdracht === o.nummer)} opiaten={p.opiaten} uren={p.uren} nu={p.nu} />
+          )}
+          {!o.ingetrokken && !bezig && (
             <TweeTikKnop
               class="knop-tekst gevaar"
               label="Opdracht intrekken"
@@ -74,6 +94,6 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
           )}
         </details>
       ))}
-    </Sectie>
+    </Stap>
   );
 }

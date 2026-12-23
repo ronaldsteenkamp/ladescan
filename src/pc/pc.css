@@ -1,37 +1,209 @@
+/* Ladescan voor pc: kaarten met genummerde stappen, compacter dan op de telefoon (muis in plaats van vinger). */
+:root {
+  --knop-h: 40px;
+  --rond: 8px;
+}
+.pc-balk {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px max(24px, calc((100% - 1152px) / 2));
+  background: var(--vlak);
+  border-bottom: 1px solid var(--lijn);
+}
+.pc-balk h1 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--t-20);
+  font-weight: 800;
+}
+.pc-logo {
+  width: 32px;
+  height: 32px;
+  fill: var(--accent);
+}
+.pc-logo-greep {
+  fill: var(--vlak);
+}
+.pc-pil,
+.pc-label {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--vlak-2);
+  color: var(--tekst-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+.pc-pil.goed {
+  background: var(--accent);
+  color: var(--op-accent);
+}
+.pc-label {
+  font-weight: 400;
+}
 .pc {
-  max-width: 1100px;
+  display: grid;
+  gap: 20px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 24px;
 }
-.pc h1 {
-  font-size: 24px;
-  margin: 0 0 16px;
+.pc > * {
+  min-width: 0;
 }
 .pc-vakken {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 20px;
+}
+.pc-stap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 24px;
+  background: var(--vlak);
+  border: 1px solid var(--lijn);
+  border-radius: 14px;
+  box-shadow: var(--schaduw-kaart);
+}
+.pc-stap-kop {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pc-stap-kop h2 {
+  margin: 0;
+  font-size: var(--t-20);
+  font-weight: 800;
+  line-height: 28px;
+}
+.pc-nr {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-zacht);
+  color: var(--accent-tekst);
+  font-size: var(--t-13);
+  font-weight: 800;
+}
+.pc-nr.klaar {
+  background: var(--accent);
+  color: var(--op-accent);
+}
+.pc .knop:disabled {
+  background: var(--lijn);
+  color: var(--tekst-2);
+}
+.pc .leeg {
+  padding: 0;
+}
+.pc-stap-inhoud > .knop-tekst {
+  padding: 0;
+}
+.pc-telefoon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.pc-stap-voet {
+  margin: auto 0 0;
+  padding-top: 16px;
+  font-size: var(--t-13);
+  color: var(--tekst-2);
+}
+.pc .melding {
+  margin: 0 0 12px;
+  border-radius: var(--rond);
+  background: var(--accent-zacht);
+}
+.pc .melding-binnenkort {
+  background: var(--binnenkort-zacht);
+}
+.pc .melding-fout {
+  background: var(--verlopen-zacht);
+}
+.pc .knoppen {
+  margin: 0 0 12px;
+}
+.pc .knop,
+.pc .knop-tweede {
+  flex: none;
+  width: auto;
+  padding: 0 20px;
+  font-weight: 700;
+}
+.pc .knop-tekst {
+  min-height: var(--knop-h);
+}
+.pc .knop:hover:not(:disabled) {
+  background: var(--accent-druk);
+}
+.pc .knop-tweede:hover:not(:disabled) {
+  background: var(--vlak-2);
+}
+.pc .knop-tekst:hover {
+  text-decoration: underline;
+}
+.pc input[type='checkbox']:not([role='switch']) {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.pc .tabs button.aan {
+  font-weight: 800;
+}
+.pc .tabs button:hover {
+  color: var(--tekst);
+}
+.pc .tabs-n {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--vlak-2);
+  color: var(--tekst-2);
+}
+.pc .tabs button.aan .tabs-n {
+  background: var(--accent);
+  color: var(--op-accent);
 }
 .pc-qr {
   display: block;
-  width: 260px;
-  height: 260px;
-  margin: 12px 0;
+  width: 240px;
+  height: 240px;
+  margin: 0 0 12px;
+  border-radius: var(--rond);
 }
 .pc-tabel {
   width: 100%;
   border-collapse: collapse;
-  background: var(--papier, #fff);
+  font-variant-numeric: tabular-nums;
 }
 .pc-tabel th,
 .pc-tabel td {
   text-align: left;
-  padding: 8px 12px;
+  vertical-align: top;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--lijn);
 }
-.pc-tabel td,
 .pc-tabel th {
-  vertical-align: top;
+  background: var(--papier);
+  color: var(--tekst-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+.pc-tabel tbody tr:last-child td {
+  border-bottom: 0;
+}
+.pc-tabel tbody tr:hover {
+  background: var(--papier);
 }
 .pc-tabel .hint {
   display: block;
@@ -40,28 +212,49 @@
 .pc-tabel .hint:empty {
   display: none;
 }
-.pc-tabel .knop-tekst {
-  min-height: 0;
-  padding: 0;
+.pc-naam {
+  font-weight: 700;
+}
+.pc-verschil {
+  white-space: nowrap;
+  font-weight: 800;
+}
+.pc-klein {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--lijn-sterk);
+  border-radius: 999px;
+  background: var(--vlak);
+  color: var(--accent-tekst);
+  font: 700 var(--t-13) var(--font);
+  white-space: nowrap;
+}
+.pc-klein:hover {
+  border-color: var(--accent);
+  background: var(--accent-zacht);
+}
+.pc-klein.goed {
+  border-color: transparent;
+  background: var(--accent-zacht);
 }
 .pc-schuif {
   overflow-x: auto;
+  margin-bottom: 12px;
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
 }
 .pc-let-op {
   color: var(--binnenkort);
 }
 .pc-acties {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
-}
-.pc-acties > button {
-  width: auto;
 }
 .pc-kies {
   display: block;
   max-width: 420px;
-  margin-top: 24px;
 }
 .pc-lokaties {
   display: flex;
@@ -99,26 +292,131 @@
 .pc-getal input[type='number'] {
   width: 90px;
 }
-.pc-opdracht,
-.pc-instellingen {
-  padding: 8px 0;
+.pc-opdracht {
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
 }
-.pc-instellingen {
-  margin-top: 24px;
+.pc-opdracht + .pc-opdracht {
+  margin-top: 12px;
 }
-.pc-opdracht > summary,
-.pc-instellingen > summary {
-  padding: 8px 0;
+.pc-opdracht[open] {
+  padding: 0 16px 8px;
+}
+.pc-opdracht > summary {
+  padding: 12px 16px;
   font-weight: 700;
   cursor: pointer;
 }
-/* witte vlakken: tekst niet tegen de rand */
-.pc-vakken .sectie-lijst,
-.pc-opdracht,
-.pc .sectie-lijst > .pc-lokaties,
-.pc .sectie-lijst > .pc-ophalen {
+.pc-opdracht[open] > summary {
+  margin: 0 -16px;
+}
+.pc-opdracht .pc-label {
+  margin-left: 8px;
+}
+.pc-herkomst {
+  margin: 0 0 12px;
+}
+.pc-instellingen {
+  padding: 0 24px;
+  background: var(--vlak);
+  border: 1px solid var(--lijn);
+  border-radius: 14px;
+}
+.pc-instellingen[open] {
+  padding-bottom: 24px;
+}
+.pc-instellingen > summary {
+  margin: 0 -24px;
+  padding: 16px 24px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pc-instellingen .sectie-lijst {
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
+}
+.pc-instellingen .sectie:first-of-type {
+  margin-top: 0;
+}
+.pc-instellingen .sectie-lijst > .pc-lokaties,
+.pc-instellingen .sectie-lijst > .pc-ophalen,
+.pc-instellingen .sectie-lijst > .pc-lijst {
+  margin: 0;
   padding: 12px;
 }
-.pc-vakken .sectie-lijst > .pc-ophalen {
-  padding: 12px 0;
+.pc-instellingen .sectie-lijst > .pc-lijst {
+  padding-left: 32px;
+}
+.pc-instellingen .pc-ophalen .knoppen {
+  margin: 12px 0 0;
+}
+.pc-runner {
+  margin: 4px 0 8px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--papier);
+}
+.pc-runner h3 {
+  margin: 0 0 12px;
+  font-size: var(--t-16);
+  font-weight: 800;
+}
+.pc-ruimte {
+  flex: 1;
+}
+.pc-runner ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-14);
+}
+.pc-punten li {
+  display: flex;
+  gap: 8px;
+  color: var(--tekst-2);
+}
+.pc-punten .ic {
+  margin-top: 2px;
+}
+.pc-punten .mis {
+  color: var(--binnenkort);
+}
+.pc-punten .goed {
+  color: var(--accent-tekst);
+}
+.pc-uitslag {
+  margin-top: 12px;
+}
+.pc-uitslag summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.pc-uitslag ul {
+  margin-top: 8px;
+}
+/* vragen in het midden van het venster in plaats van onderaan, zoals op de telefoon */
+.pc .sheet-achter {
+  align-items: center;
+  padding: 24px;
+}
+.pc .sheet {
+  max-width: 520px;
+  padding: 0 24px 12px;
+  border-radius: 14px;
+  background: var(--vlak);
+}
+.pc .sheet-kop {
+  background: var(--vlak);
+}
+.pc .sheet .knoppen {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+/* de titel van een groep vinkjes hoort binnen het kader, niet op de rand */
+.pc-lokaties legend {
+  float: left;
+  width: 100%;
+  padding: 0;
 }

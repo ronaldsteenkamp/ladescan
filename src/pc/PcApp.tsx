@@ -9,7 +9,7 @@ import { alleInventarisRegels, importeerInventarisatieBestand, laatsteInventaris
 import { STANDAARD_WORKER } from '../lib/settings';
 import { haalTeamAssortiment } from '../lib/teamassortiment';
 import { useQuery } from '../ui/common';
-import { Bevestiging, bevestig, Melding, Sectie } from '../ui/ds';
+import { Bevestiging, bevestig, Melding } from '../ui/ds';
 import { Toasts } from '../ui/Toasts';
 import { Controle } from './ControleScherm';
 import { opiaten } from './controle';
@@ -18,8 +18,9 @@ import { InstellingenPc } from './InstellingenPc';
 import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
-import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, ruimOp } from './opslag';
+import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, ruimOp } from './opslag';
 import { qrPlaatje } from './qr';
+import { Stap } from './Stap';
 
 const APP = 'https://ronaldsteenkamp.github.io/ladescan/';
 
@@ -50,19 +51,27 @@ export function PcApp() {
   // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
   const gegevens = useQuery(
     async () => {
-      const [inventaris, assortiment, tellingen, opdrachten, lijst] = await Promise.all([
+      const [inventaris, assortiment, tellingen, opdrachten, lijst, log] = await Promise.all([
         alleInventarisRegels(),
         intnrNaarZi(),
         alleTellingen(),
         alleOpdrachten(),
         alleOpiaten(),
+        heelLogboek(),
       ]);
-      return { inventaris, assortiment, tellingen, opdrachten, lijst };
+      return { inventaris, assortiment, tellingen, opdrachten, lijst, log };
     },
     [],
     undefined,
   );
   const nu = useMinuut();
+  const opiaat =
+    gegevens &&
+    opiaten(
+      gegevens.inventaris,
+      inst.opiaatLokaties,
+      gegevens.lijst.map((o) => o.intnr),
+    );
   const { bewaarDagen } = inst;
   useEffect(() => {
     const ruim = () => void ruimOp(bewaarDagen).catch((e: unknown) => meldFout('het opruimen van oude gegevens', e, { bewaard: false }));
@@ -146,131 +155,144 @@ export function PcApp() {
     if (f) await lees(f).catch((err: unknown) => meldFout(wat, err, { bewaard: false }));
   }
 
+  const verbonden = kop.s === 'open';
   return (
-    <main class="pc">
-      <h1>Ladescan voor pc</h1>
-      {dicht && (
-        <Melding soort="info" role="status">
-          De stand <b>Geen internet</b> staat aan. Zet de telling over met een telbestand.
-        </Melding>
-      )}
-      <div class="pc-vakken">
-        <Sectie titel="Inventarisatie-overzicht" voet="Blijft op deze pc.">
-          <div class="knoppen">
-            <label class="knop-tweede bestand-knop">
-              Overzicht kiezen
-              <input
-                type="file"
-                hidden
-                aria-label="Inventarisatie-overzicht kiezen"
-                onChange={(e) => void kies(e, importeerInventarisatieBestand, 'het lezen van het inventarisatie-overzicht')}
-              />
-            </label>
-            <label class="knop-tweede bestand-knop">
-              Assortiment kiezen
-              <input
-                type="file"
-                hidden
-                aria-label="Assortiment kiezen"
-                onChange={(e) => void kies(e, importeerRapportBestand, 'het lezen van het assortiment')}
-              />
-            </label>
-          </div>
-          <p class="hint" role="status">
-            {meta
-              ? `${meta.aantal} artikelen op ${meta.lokaties.length} lokaties · stand ${meta.rapportDatum ?? 'onbekend'}`
-              : 'Nog niet ingelezen.'}
-            {!!gegevens?.assortiment.size && ` · assortiment: ${gegevens.assortiment.size} interne nummers`}
-          </p>
-          {!dicht && <AssortimentOphalen />}
-        </Sectie>
-        <Sectie
-          titel="Telefoon"
-          voet={
-            dicht
-              ? 'Koppelen kan niet in de stand Geen internet.'
-              : 'De telling komt versleuteld binnen via internet; alleen deze pc kan hem lezen. Je overzicht, voorraadstanden en verschillen blijven op deze pc. Staat op de telefoon de AI-hulp aan, dan stuurt de telefoon foto’s van vakken naar de AI. Naar deze pc gaan geen foto’s.'
-          }
-        >
-          {kop.s === 'open' && (
-            <Melding soort="info" role="status">
-              Gekoppeld met de telefoon.
-              {bijgewerkt && ` Bijgewerkt om ${new Date(bijgewerkt).toLocaleTimeString('nl-NL')}.`}
-            </Melding>
-          )}
-          {kop.s === 'geen_internet' && (
-            <Melding soort="binnenkort" role="status">
-              Even geen verbinding met internet. De telefoon telt gewoon door en de telling komt vanzelf binnen.
-            </Melding>
-          )}
-          {kop.s === 'gestopt' && (
-            <Melding soort="binnenkort" role="status">
-              De koppeling is gestopt. Wat hieronder staat, is de laatst ontvangen telling.
-            </Melding>
-          )}
-          {kop.s === 'fout' && (
-            <Melding soort="binnenkort" role="alert">
-              {kop.tekst}
-            </Melding>
-          )}
-          {kop.s === 'qr' && (
-            <>
-              <img class="pc-qr" src={kop.plaatje} alt="QR-code om te koppelen" />
-              <p class="hint">
-                Open Ladescan op de telefoon: Instellingen → Koppelen met de pc. De code werkt één keer en geldt 5 minuten.
-              </p>
-            </>
-          )}
-          {(kop.s === 'open' || kop.s === 'geen_internet') && (
-            <button type="button" class="knop-tweede" onClick={() => void ontkoppel()}>
-              Ontkoppelen
-            </button>
-          )}
-          {bestandFout && (
-            <Melding soort="binnenkort" role="alert">
-              {bestandFout}
-            </Melding>
-          )}
-          <label class="knop-tekst bestand-knop">
-            Telbestand openen
-            <input
-              type="file"
-              hidden
-              accept=".json,application/json"
-              aria-label="Telbestand kiezen"
-              onChange={(e) => void kies(e, openTelbestand, 'het lezen van het telbestand')}
-            />
-          </label>
-          {!dicht && kop.s !== 'open' && kop.s !== 'qr' && kop.s !== 'geen_internet' && (
-            <button type="button" class="knop" disabled={kop.s === 'maken'} onClick={() => void koppelen()}>
-              Telefoon koppelen
-            </button>
-          )}
-        </Sectie>
-      </div>
-      {gegevens && (
-        <>
-          <Controle
-            tellingen={gegevens.tellingen}
-            inventaris={gegevens.inventaris}
-            assortiment={gegevens.assortiment}
-            opdrachten={gegevens.opdrachten}
-            opiaten={opiaten(
-              gegevens.inventaris,
-              inst.opiaatLokaties,
-              gegevens.lijst.map((o) => o.intnr),
+    <>
+      <header class="pc-balk">
+        <svg class="pc-logo" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M7 5h4v9H7zM12.7 5h4v9h-4zM18.4 5h4v9h-4zM24 5h2v9h-2zM4 16h24v10H4z" />
+          <path class="pc-logo-greep" d="M12.5 20h7v2h-7z" />
+        </svg>
+        <h1>Ladescan voor pc</h1>
+        <span class={`pc-pil ${verbonden ? 'goed' : ''}`}>
+          {dicht ? 'Werkt zonder internet' : verbonden ? 'Telefoon verbonden' : 'Geen telefoon verbonden'}
+        </span>
+      </header>
+      <main class="pc">
+        {dicht && (
+          <Melding soort="info" role="status">
+            De stand <b>Geen internet</b> staat aan. Zet de telling over met een telbestand.
+          </Melding>
+        )}
+        <div class="pc-vakken">
+          <Stap nr={1} titel="Inventarisatie-overzicht" klaar={!!meta} voet="Blijft op deze pc.">
+            <div class="knoppen">
+              <label class={`${meta ? 'knop-tweede' : 'knop'} bestand-knop`}>
+                Overzicht kiezen
+                <input
+                  type="file"
+                  hidden
+                  aria-label="Inventarisatie-overzicht kiezen"
+                  onChange={(e) => void kies(e, importeerInventarisatieBestand, 'het lezen van het inventarisatie-overzicht')}
+                />
+              </label>
+              <label class="knop-tweede bestand-knop">
+                Assortiment kiezen
+                <input
+                  type="file"
+                  hidden
+                  aria-label="Assortiment kiezen"
+                  onChange={(e) => void kies(e, importeerRapportBestand, 'het lezen van het assortiment')}
+                />
+              </label>
+            </div>
+            <p class="hint" role="status">
+              {meta
+                ? `${meta.aantal} artikelen op ${meta.lokaties.length} lokaties · stand ${meta.rapportDatum ?? 'onbekend'}`
+                : 'Nog niet ingelezen.'}
+              {!!gegevens?.assortiment.size && ` · assortiment: ${gegevens.assortiment.size} interne nummers`}
+            </p>
+            {!dicht && <AssortimentOphalen />}
+          </Stap>
+          <Stap
+            nr={2}
+            titel="Telefoon"
+            klaar={!!gegevens?.tellingen.length}
+            voet={
+              dicht
+                ? 'Koppelen kan niet in de stand Geen internet.'
+                : 'De telling komt versleuteld binnen via internet; alleen deze pc kan hem lezen. Je overzicht, voorraadstanden en verschillen blijven op deze pc. Staat op de telefoon de AI-hulp aan, dan stuurt de telefoon foto’s van vakken naar de AI. Naar deze pc gaan geen foto’s.'
+            }
+          >
+            {kop.s === 'open' && (
+              <Melding soort="info" role="status">
+                Gekoppeld met de telefoon.
+                {bijgewerkt && ` Bijgewerkt om ${new Date(bijgewerkt).toLocaleTimeString('nl-NL')}.`}
+              </Melding>
             )}
-            meta={meta}
-            inst={inst}
-            nu={nu}
-          />
-          <Opdrachten opdrachten={gegevens.opdrachten} />
-          <InstellingenPc inst={inst} meta={meta} lijst={gegevens.lijst} inventaris={gegevens.inventaris} ontkoppel={ontkoppel} />
-        </>
-      )}
-      <Toasts />
-      <Bevestiging />
-    </main>
+            {kop.s === 'geen_internet' && (
+              <Melding soort="binnenkort" role="status">
+                Even geen verbinding met internet. De telefoon telt gewoon door en de telling komt vanzelf binnen.
+              </Melding>
+            )}
+            {kop.s === 'gestopt' && (
+              <Melding soort="binnenkort" role="status">
+                De koppeling is gestopt. Wat hieronder staat, is de laatst ontvangen telling.
+              </Melding>
+            )}
+            {kop.s === 'fout' && (
+              <Melding soort="binnenkort" role="alert">
+                {kop.tekst}
+              </Melding>
+            )}
+            {kop.s === 'qr' && (
+              <>
+                <img class="pc-qr" src={kop.plaatje} alt="QR-code om te koppelen" />
+                <p class="hint">
+                  Open Ladescan op de telefoon: Instellingen → Koppelen met de pc. De code werkt één keer en geldt 5 minuten.
+                </p>
+              </>
+            )}
+            {(kop.s === 'open' || kop.s === 'geen_internet') && (
+              <button type="button" class="knop-tweede" onClick={() => void ontkoppel()}>
+                Ontkoppelen
+              </button>
+            )}
+            {bestandFout && (
+              <Melding soort="binnenkort" role="alert">
+                {bestandFout}
+              </Melding>
+            )}
+            <div class="pc-telefoon">
+              {!dicht && kop.s !== 'open' && kop.s !== 'qr' && kop.s !== 'geen_internet' && (
+                <button type="button" class="knop" disabled={kop.s === 'maken'} onClick={() => void koppelen()}>
+                  Telefoon koppelen
+                </button>
+              )}
+              <label class={`${dicht ? 'knop-tweede' : 'knop-tekst'} bestand-knop`}>
+                Telbestand openen
+                <input
+                  type="file"
+                  hidden
+                  accept=".json,application/json"
+                  aria-label="Telbestand kiezen"
+                  onChange={(e) => void kies(e, openTelbestand, 'het lezen van het telbestand')}
+                />
+              </label>
+            </div>
+          </Stap>
+        </div>
+        {gegevens && (
+          <>
+            <Controle
+              tellingen={gegevens.tellingen}
+              inventaris={gegevens.inventaris}
+              assortiment={gegevens.assortiment}
+              opdrachten={gegevens.opdrachten}
+              opiaten={opiaat!}
+              log={gegevens.log}
+              meta={meta}
+              inst={inst}
+              nu={nu}
+            />
+            <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
+            <InstellingenPc inst={inst} meta={meta} lijst={gegevens.lijst} inventaris={gegevens.inventaris} ontkoppel={ontkoppel} />
+          </>
+        )}
+        <Toasts />
+        <Bevestiging />
+      </main>
+    </>
   );
 }
 
