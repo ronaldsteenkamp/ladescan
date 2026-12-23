@@ -29,3 +29,96 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--lijn);
 }
+.pc-tabel td,
+.pc-tabel th {
+  vertical-align: top;
+}
+.pc-tabel .hint {
+  display: block;
+  margin: 2px 0 0;
+}
+.pc-tabel .hint:empty {
+  display: none;
+}
+.pc-tabel .knop-tekst {
+  min-height: 0;
+  padding: 0;
+}
+.pc-schuif {
+  overflow-x: auto;
+}
+.pc-let-op {
+  color: var(--binnenkort);
+}
+.pc-acties {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pc-acties > button {
+  width: auto;
+}
+.pc-kies {
+  display: block;
+  max-width: 420px;
+  margin-top: 24px;
+}
+.pc-lokaties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+.pc-lokaties legend {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.pc-lokaties label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.pc-ophalen {
+  padding: 12px 0;
+}
+.pc-ophalen textarea {
+  padding: 8px 12px;
+}
+.pc-lijst {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.pc-getal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pc-getal input[type='number'] {
+  width: 90px;
+}
+.pc-opdracht,
+.pc-instellingen {
+  padding: 8px 0;
+}
+.pc-instellingen {
+  margin-top: 24px;
+}
+.pc-opdracht > summary,
+.pc-instellingen > summary {
+  padding: 8px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* witte vlakken: tekst niet tegen de rand */
+.pc-vakken .sectie-lijst,
+.pc-opdracht,
+.pc .sectie-lijst > .pc-lokaties,
+.pc .sectie-lijst > .pc-ophalen {
+  padding: 12px;
+}
+.pc-vakken .sectie-lijst > .pc-ophalen {
+  padding: 12px 0;
+}

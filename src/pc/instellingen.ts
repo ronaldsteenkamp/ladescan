@@ -1,0 +1,48 @@
+/** Instellingen van Ladescan voor pc. Staan alleen op deze pc. */
+import { useEffect, useState } from 'preact/hooks';
+
+export interface PcInstellingen {
+  /** waarschuwen als het overzicht ouder is dan dit aantal uren */
+  rapportUren: number;
+  /** aparte bevestiging bij een verschil van meer dan dit aantal verpakkingen */
+  grootVanaf: number;
+  /** tellingen, overzicht en opdrachten na dit aantal dagen wissen */
+  bewaarDagen: number;
+  /** lokaties waarvan de gebruiker heeft aangegeven dat er opiaten liggen */
+  opiaatLokaties: string[];
+}
+export const STANDAARD_PC: PcInstellingen = { rapportUren: 2, grootVanaf: 3, bewaarDagen: 30, opiaatLokaties: [] };
+
+const SLEUTEL = 'ladescan.pc.instellingen';
+const luisteraars = new Set<() => void>();
+
+const getal = (v: unknown, min: number, max: number, anders: number) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : anders;
+
+export function leesPcInstellingen(): PcInstellingen {
+  let r: Partial<PcInstellingen> = {};
+  try {
+    r = (JSON.parse(localStorage.getItem(SLEUTEL) ?? '{}') as Partial<PcInstellingen> | null) ?? {};
+  } catch {
+    // onleesbaar: terug naar de standaard
+  }
+  return {
+    rapportUren: getal(r.rapportUren, 0.5, 72, STANDAARD_PC.rapportUren),
+    grootVanaf: getal(r.grootVanaf, 0, 1000, STANDAARD_PC.grootVanaf),
+    bewaarDagen: getal(r.bewaarDagen, 1, 365, STANDAARD_PC.bewaarDagen),
+    opiaatLokaties: Array.isArray(r.opiaatLokaties) ? r.opiaatLokaties.filter((l) => typeof l === 'string') : [],
+  };
+}
+export function zetPcInstellingen(p: Partial<PcInstellingen>): void {
+  localStorage.setItem(SLEUTEL, JSON.stringify({ ...leesPcInstellingen(), ...p }));
+  for (const f of luisteraars) f();
+}
+export function usePcInstellingen(): PcInstellingen {
+  const [v, set] = useState(leesPcInstellingen);
+  useEffect(() => {
+    const f = () => set(leesPcInstellingen());
+    luisteraars.add(f);
+    return () => void luisteraars.delete(f);
+  }, []);
+  return v;
+}

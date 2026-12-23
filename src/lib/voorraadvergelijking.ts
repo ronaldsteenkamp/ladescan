@@ -29,6 +29,8 @@ export interface PharmacomStand {
   opRecept: number;
   /** de gekoppelde Pharmacom-artikelen */
   artikelen: { intnr: string; naam: string; koppeling: Koppeling }[];
+  /** gekozen lokaties waar deze artikelen op staan */
+  lokaties: string[];
   /** voorraad op lokaties die niet zijn gekozen */
   elders: { lokatie: string; vol: number; los: number }[];
   /** verschil en doelstand; ontbreekt als die niet betrouwbaar te berekenen zijn */
@@ -172,7 +174,7 @@ export function vergelijk(
       }
       continue;
     }
-    const s = stand.get(k.sleutel) ?? { vol: 0, los: 0, opRecept: 0, artikelen: [], elders: [], redenen: [] };
+    const s = stand.get(k.sleutel) ?? { vol: 0, los: 0, opRecept: 0, artikelen: [], lokaties: [], elders: [], redenen: [] };
     if (!s.artikelen.some((a) => a.intnr === art.intnr)) s.artikelen.push({ intnr: art.intnr, naam: art.naam, koppeling: k.koppeling });
     artikelenPer.set(k.sleutel, [...(artikelenPer.get(k.sleutel) ?? []), art]);
     if (opGekozen) {
@@ -210,6 +212,7 @@ function beoordeel(r: ProductRegel, s: PharmacomStand, artikelen: InventarisRege
   // 1. twijfel aan de som zelf: niet rekenen
   if (s.artikelen.length > 1) s.redenen.push(`meerdere interne nummers (${s.artikelen.map((a) => a.intnr).join(', ')})`);
   const lokaties = [...new Set(opGekozen.map((a) => a.lokatie))];
+  s.lokaties = lokaties;
   if (lokaties.length > 1) s.redenen.push(`op meerdere lokaties (${lokaties.join(', ')})`);
   // de doelstand zou anders op een lokatie terechtkomen die niet is geteld
   if (!lokaties.length) s.redenen.push(`staat in Pharmacom alleen op ${[...new Set(artikelen.map((a) => a.lokatie))].join(', ')}`);

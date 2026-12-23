@@ -3,19 +3,11 @@
  * Het scherm voor de pc komt uit pc/dist; het doorgeefpunt draait hier met dezelfde code als de Worker.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { INVENTARISARTIKELEN, inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
 import { Kamer, leesKoppelPad, PC_HERKOMST, verwerkKamer, type Opslag } from '../worker/src/koppel';
+import { openPcContext } from './pc';
 import { beeld, fotografeerVakEnLadeKlaar, nepCamera, productCsv, WORKER, zetCamerabeeld } from './hulp';
-
-const SOORT: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-};
 
 /** Het doorgeefpunt met de code van de Worker en opslag in het geheugen. `weg` = geen internet. */
 function doorgeefpunt() {
@@ -78,19 +70,7 @@ async function scanQr(pc: Page, telefoon: Page): Promise<string> {
 
 test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand', async ({ page: telefoon, context, browser }) => {
   const punt = doorgeefpunt();
-  const pcContext = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
-  const naarBuiten: string[] = [];
-  pcContext.on('request', (r) => {
-    if (!r.url().startsWith(`${PC_HERKOMST}/`) && /^(https?|wss?):/.test(r.url()))
-      naarBuiten.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`);
-  });
-  await pcContext.route(`${PC_HERKOMST}/**`, (route) => {
-    const pad = new URL(route.request().url()).pathname;
-    const bestand = `pc/dist${pad === '/' ? '/index.html' : pad}`;
-    return existsSync(bestand)
-      ? route.fulfill({ body: readFileSync(bestand), contentType: SOORT[extname(bestand)] ?? 'application/octet-stream' })
-      : route.fulfill({ status: 404 });
-  });
+  const { pcContext, naarBuiten } = await openPcContext(browser);
   await Promise.all([punt.sluitAan(context), punt.sluitAan(pcContext)]);
 
   // pc: rapport en assortiment inlezen
@@ -129,6 +109,8 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   const sleutel = await scanQr(pc, telefoon);
   const kop = (n: number) => pc.getByRole('heading', { name: new RegExp(`· ${n} doosjes`) });
   await expect(kop(2)).toBeVisible();
+  // zonder AI-hulp is nog niet beoordeeld of de doosjes vol zijn: dan altijd handmatig bekijken
+  await pc.getByRole('tab', { name: /Handmatig bekijken/ }).click();
   const rij = pc.getByRole('row', { name: /Testamol/ });
   await expect(rij).toContainText('2 verp.');
   await expect(rij).toContainText('gelijk');
@@ -164,12 +146,16 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   await telefoon.getByRole('button', { name: 'Ontkoppelen' }).click();
   await expect(pc.getByText('De koppeling is gestopt.')).toBeVisible({ timeout: 30_000 });
   await pc.reload();
-  await expect(kop(3)).toHaveCount(0);
+  await expect(kop(3)).toBeVisible(); // bewaard op de pc
+  await expect(pc.getByRole('button', { name: 'Telefoon koppelen' })).toBeVisible();
   const bestand = pc.getByLabel('Telbestand kiezen');
   await bestand.setInputFiles({ name: 'fout.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
   await expect(pc.getByText('Dit is geen telbestand van Ladescan.')).toBeVisible();
   await bestand.setInputFiles({ name: d.suggestedFilename(), mimeType: 'application/json', buffer: inhoud });
   await expect(kop(3)).toBeVisible();
+  // nog een keer hetzelfde bestand verandert niets
+  await bestand.setInputFiles({ name: d.suggestedFilename(), mimeType: 'application/json', buffer: inhoud });
+  await expect(pc.getByText('Er is niets veranderd.')).toBeVisible();
 
   // de pc stuurt zelf niets over de telling of de voorraad: alleen lege verzoeken aan het doorgeefpunt
   expect(naarBuiten.length).toBeGreaterThan(0);

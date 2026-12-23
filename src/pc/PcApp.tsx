@@ -1,30 +1,24 @@
-/** Proef voor fase 2: rapport inlezen, koppelen met de telefoon en de telling live tonen. */
+/** Ladescan voor pc: overzicht inlezen, telling van de telefoon ontvangen, controleren en een opdracht maken. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { leesTelbestand, neemOver, type Stand, type Standen } from '../koppel/bericht';
+import { leesTelbestand } from '../koppel/bericht';
 import { koppelLink } from '../koppel/kluis';
 import { doorgeefpunt, KoppelFout } from '../koppel/punt';
 import { importeerRapportBestand, intnrNaarZi } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
 import { alleInventarisRegels, importeerInventarisatieBestand, laatsteInventarisatie } from '../lib/inventarisatie';
-import { maakOverzicht, peildatum, vervallenTekst } from '../lib/overzicht';
-import type { ProductInfo } from '../lib/products';
-import { hoeveelheidTekst } from '../lib/rekenregel';
 import { STANDAARD_WORKER } from '../lib/settings';
-import type { InventarisRegel } from '../lib/types';
-import {
-  afboekTekst,
-  isHandmatig,
-  koppel,
-  metStand,
-  receptTekst,
-  vergelijk,
-  verschilTekst,
-  voorgesteldeLokaties,
-} from '../lib/voorraadvergelijking';
+import { haalTeamAssortiment } from '../lib/teamassortiment';
 import { useQuery } from '../ui/common';
-import { Melding, Sectie } from '../ui/ds';
+import { Bevestiging, bevestig, Melding, Sectie } from '../ui/ds';
 import { Toasts } from '../ui/Toasts';
+import { Controle } from './ControleScherm';
+import { opiaten } from './controle';
+import { usePcInstellingen } from './instellingen';
+import { InstellingenPc } from './InstellingenPc';
+import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
+import { Opdrachten } from './Opdrachten';
+import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, ruimOp } from './opslag';
 import { qrPlaatje } from './qr';
 
 const APP = 'https://ronaldsteenkamp.github.io/ladescan/';
@@ -45,15 +39,37 @@ function bewaardeSessie(): PcSessie | undefined {
 }
 
 export function PcApp() {
-  const [standen, setStanden] = useState<Standen>({});
+  const inst = usePcInstellingen();
+  const dicht = geenInternet();
   const [kop, setKop] = useState<Koppeling>({ s: 'los' });
   const [bijgewerkt, setBijgewerkt] = useState<number>();
   const [bestandFout, setBestandFout] = useState<string>();
   const sessie = useRef<PcSessie | undefined>(undefined);
   const stop = useRef<AbortController | undefined>(undefined);
   const meta = useQuery(laatsteInventarisatie, [], undefined);
-  const inventaris = useQuery(alleInventarisRegels, [], [] as InventarisRegel[]);
-  const assortiment = useQuery(intnrNaarZi, [], new Map<string, string>());
+  // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
+  const gegevens = useQuery(
+    async () => {
+      const [inventaris, assortiment, tellingen, opdrachten, lijst] = await Promise.all([
+        alleInventarisRegels(),
+        intnrNaarZi(),
+        alleTellingen(),
+        alleOpdrachten(),
+        alleOpiaten(),
+      ]);
+      return { inventaris, assortiment, tellingen, opdrachten, lijst };
+    },
+    [],
+    undefined,
+  );
+  const nu = useMinuut();
+  const { bewaarDagen } = inst;
+  useEffect(() => {
+    const ruim = () => void ruimOp(bewaarDagen).catch((e: unknown) => meldFout('het opruimen van oude gegevens', e, { bewaard: false }));
+    ruim();
+    const t = setInterval(ruim, 3_600_000);
+    return () => clearInterval(t);
+  }, [bewaarDagen]);
 
   function volg(s: PcSessie, plaatje?: string) {
     const eigen = new AbortController();
@@ -62,7 +78,7 @@ export function PcApp() {
     setKop(plaatje ? { s: 'qr', plaatje } : { s: 'geen_internet' });
     void luister(s, punt, eigen.signal, {
       stand: (n) => {
-        setStanden((oud) => neemOver(oud, n));
+        void bewaarStand(n).catch((e: unknown) => meldFout('het bewaren van de telling', e, { bewaard: false }));
         setBijgewerkt(Date.now());
       },
       staat: (staat) => {
@@ -83,21 +99,21 @@ export function PcApp() {
 
   useEffect(() => {
     const s = bewaardeSessie();
-    if (s) volg(s);
+    if (s && !dicht) volg(s);
     return () => stop.current?.abort();
   }, []);
 
-  function ontkoppel() {
+  async function ontkoppel() {
     stop.current?.abort();
     const s = sessie.current;
     sessie.current = undefined;
     localStorage.removeItem(SLEUTEL);
     setKop({ s: 'los' });
-    if (s) void punt.stop(s.code.kamer, s.token).catch(() => {}); // anders ruimt het doorgeefpunt zelf op
+    if (s && !dicht) await punt.stop(s.code.kamer, s.token).catch(() => {}); // anders ruimt het doorgeefpunt zelf op
   }
 
   async function koppelen() {
-    ontkoppel();
+    void ontkoppel();
     setKop({ s: 'maken' });
     try {
       const s = await maakSessie(punt);
@@ -116,8 +132,8 @@ export function PcApp() {
   async function openTelbestand(f: File) {
     setBestandFout(undefined);
     try {
-      const n = await leesTelbestand(f);
-      setStanden((oud) => neemOver(oud, n));
+      if (!(await bewaarStand(await leesTelbestand(f))))
+        setBestandFout('Van deze telling staat hier al een even nieuwe of nieuwere stand. Er is niets veranderd.');
     } catch (e) {
       setBestandFout((e as Error).message);
     }
@@ -132,7 +148,12 @@ export function PcApp() {
 
   return (
     <main class="pc">
-      <h1>Ladescan voor pc (proef)</h1>
+      <h1>Ladescan voor pc</h1>
+      {dicht && (
+        <Melding soort="info" role="status">
+          De stand <b>Geen internet</b> staat aan. Zet de telling over met een telbestand.
+        </Melding>
+      )}
       <div class="pc-vakken">
         <Sectie titel="Inventarisatie-overzicht" voet="Blijft op deze pc.">
           <div class="knoppen">
@@ -159,12 +180,17 @@ export function PcApp() {
             {meta
               ? `${meta.aantal} artikelen op ${meta.lokaties.length} lokaties · stand ${meta.rapportDatum ?? 'onbekend'}`
               : 'Nog niet ingelezen.'}
-            {assortiment.size > 0 && ` · assortiment: ${assortiment.size} interne nummers`}
+            {!!gegevens?.assortiment.size && ` · assortiment: ${gegevens.assortiment.size} interne nummers`}
           </p>
+          {!dicht && <AssortimentOphalen />}
         </Sectie>
         <Sectie
           titel="Telefoon"
-          voet="De telling komt versleuteld binnen via internet; alleen deze pc kan hem lezen. Je overzicht, voorraadstanden en verschillen blijven op deze pc."
+          voet={
+            dicht
+              ? 'Koppelen kan niet in de stand Geen internet.'
+              : 'De telling komt versleuteld binnen via internet; alleen deze pc kan hem lezen. Je overzicht, voorraadstanden en verschillen blijven op deze pc. Staat op de telefoon de AI-hulp aan, dan stuurt de telefoon foto’s van vakken naar de AI. Naar deze pc gaan geen foto’s.'
+          }
         >
           {kop.s === 'open' && (
             <Melding soort="info" role="status">
@@ -196,7 +222,7 @@ export function PcApp() {
             </>
           )}
           {(kop.s === 'open' || kop.s === 'geen_internet') && (
-            <button type="button" class="knop-tweede" onClick={ontkoppel}>
+            <button type="button" class="knop-tweede" onClick={() => void ontkoppel()}>
               Ontkoppelen
             </button>
           )}
@@ -215,67 +241,91 @@ export function PcApp() {
               onChange={(e) => void kies(e, openTelbestand, 'het lezen van het telbestand')}
             />
           </label>
-          {kop.s !== 'open' && kop.s !== 'qr' && kop.s !== 'geen_internet' && (
+          {!dicht && kop.s !== 'open' && kop.s !== 'qr' && kop.s !== 'geen_internet' && (
             <button type="button" class="knop" disabled={kop.s === 'maken'} onClick={() => void koppelen()}>
               Telefoon koppelen
             </button>
           )}
         </Sectie>
       </div>
-      {Object.values(standen).map((s) => (
-        <TellingTabel key={s.telling.id} stand={s} inventaris={inventaris} assortiment={assortiment} />
-      ))}
+      {gegevens && (
+        <>
+          <Controle
+            tellingen={gegevens.tellingen}
+            inventaris={gegevens.inventaris}
+            assortiment={gegevens.assortiment}
+            opdrachten={gegevens.opdrachten}
+            opiaten={opiaten(
+              gegevens.inventaris,
+              inst.opiaatLokaties,
+              gegevens.lijst.map((o) => o.intnr),
+            )}
+            meta={meta}
+            inst={inst}
+            nu={nu}
+          />
+          <Opdrachten opdrachten={gegevens.opdrachten} />
+          <InstellingenPc inst={inst} meta={meta} lijst={gegevens.lijst} inventaris={gegevens.inventaris} ontkoppel={ontkoppel} />
+        </>
+      )}
       <Toasts />
+      <Bevestiging />
     </main>
   );
 }
 
-function TellingTabel(props: { stand: Stand; inventaris: InventarisRegel[]; assortiment: Map<string, string> }) {
-  const { telling, dozen, vakken, producten } = props.stand;
-  const id = telling.id;
-  const info = new Map<string, ProductInfo>(producten.map((p) => [p.gtin, { ...p, handmatig: false }]));
-  const basis = maakOverzicht(
-    dozen.map((d) => ({ ...d, tellingId: id })),
-    info,
-    vakken.map((v) => ({ ...v, tellingId: id })),
-    {},
-    peildatum(telling),
-  );
-  const k = koppel(basis, props.inventaris, props.assortiment);
-  const lokaties = voorgesteldeLokaties(props.inventaris.filter((r) => k.has(r.intnr)));
-  const v = props.inventaris.length ? vergelijk(basis, props.inventaris, props.assortiment, lokaties) : undefined;
+/** De tijd, elke minuut bijgewerkt: voor "ouder dan twee uur" en vervaldatums. */
+function useMinuut(): number {
+  const [nu, zet] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => zet(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return nu;
+}
+
+/** Het gedeelde assortiment ophalen is een keuze: gebeurt alleen met deze knop, en het wachtwoord wordt niet bewaard. */
+function AssortimentOphalen() {
+  const [open, setOpen] = useState(false);
+  const [ww, setWw] = useState('');
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState<string>();
+  if (!open)
+    return (
+      <button type="button" class="knop-tekst" onClick={() => setOpen(true)}>
+        Gedeeld assortiment ophalen
+      </button>
+    );
+  async function haal(e: Event) {
+    e.preventDefault();
+    setBezig(true);
+    setFout(undefined);
+    const r = await haalTeamAssortiment(ww).catch(() => ({ staat: 'fout' as const, fout: 'Ophalen is niet gelukt' }));
+    setBezig(false);
+    if (r.staat === 'fout') return setFout(`${r.fout}.`);
+    if (r.staat === 'geen_opslag' || (r.staat === 'bijgewerkt' && !r.aantal)) return setFout('Er is geen gedeeld assortiment.');
+    setWw('');
+    setOpen(false);
+    bevestig('Assortiment opgehaald');
+  }
   return (
-    <Sectie titel={`${telling.naam} · ${dozen.length} doosjes`}>
-      <table class="pc-tabel" aria-label={telling.naam}>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Geteld</th>
-            <th>Verschil met Pharmacom</th>
-            <th>Doelstand</th>
-          </tr>
-        </thead>
-        <tbody>
-          {metStand(basis, v).map((r) => {
-            const s = r.pharmacom;
-            const b = s?.berekening;
-            return (
-              <tr key={r.sleutel}>
-                <td>{r.naam}</td>
-                <td>
-                  {r.invoerVerp} verp.{r.invoerLos ? ` + ${r.invoerLos} los` : ''}
-                  {vervallenTekst(r.vervallen) && ` · ${vervallenTekst(r.vervallen)}`}
-                </td>
-                <td>
-                  {!v ? 'nog geen overzicht' : !s ? 'niet gevonden' : [verschilTekst(s), ...afboekTekst(s), ...receptTekst(s)].join(' · ')}
-                  {v && isHandmatig(s) && <span class="hint"> · handmatig bekijken{s ? `: ${s.redenen.join(', ')}` : ''}</span>}
-                </td>
-                <td>{b ? hoeveelheidTekst(b.doelstand, b.verpakking) : '—'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </Sectie>
+    <form class="pc-ophalen" onSubmit={(e) => void haal(e)}>
+      <label for="pc-ww">Wachtwoord van het assortiment</label>
+      <input id="pc-ww" type="password" autocomplete="off" value={ww} onInput={(e) => setWw(e.currentTarget.value)} />
+      <div class="knoppen">
+        <button class="knop" disabled={!ww || bezig}>
+          Ophalen
+        </button>
+        <button type="button" class="knop-tweede" onClick={() => setOpen(false)}>
+          Annuleren
+        </button>
+      </div>
+      <p class="hint">Dit haalt de lijst op via internet. Er wordt niets van deze pc verstuurd, behalve het wachtwoord.</p>
+      {fout && (
+        <Melding soort="fout" role="alert">
+          {fout}
+        </Melding>
+      )}
+    </form>
   );
 }

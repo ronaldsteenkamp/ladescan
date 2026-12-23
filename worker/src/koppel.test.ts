@@ -162,11 +162,21 @@ describe('koppelroute', () => {
     for (let i = 0; i < 121; i++) laatste = (await verwerk(vraag('PUT', '/telefoon', TEL, { ip: '3.3.3.3' }), env)).status;
     expect(laatste).toBe(429);
   });
-  it('het pc-programma mag nergens anders bij', async () => {
-    const r = await verwerk(
-      new Request('https://w.example/assortiment', { headers: { Origin: PC_HERKOMST, Authorization: 'Bearer geheim-token' } }),
-      omgeving(),
-    );
-    expect(r.status).toBe(403);
+  it('het pc-programma mag verder alleen het assortiment ophalen, met wachtwoord', async () => {
+    const van = (pad: string, method = 'GET', token = 'geheim-token') =>
+      verwerk(
+        new Request(`https://w.example${pad}`, { method, headers: { Origin: PC_HERKOMST, Authorization: `Bearer ${token}` } }),
+        omgeving(),
+      );
+    expect((await van('/assortiment', 'OPTIONS')).status).toBe(204);
+    expect((await van('/assortiment', 'GET', 'fout')).status).toBe(401);
+    expect((await van('/assortiment')).status).toBe(501); // wachtwoord goed; in deze test is er geen opslag
+    for (const [pad, m] of [
+      ['/assortiment/pharmacom', 'PUT'],
+      ['/assortiment/pharmacom', 'DELETE'],
+      ['/analyse', 'POST'],
+      ['/status', 'GET'],
+    ])
+      expect((await van(pad, m)).status).toBe(403);
   });
 });

@@ -64,19 +64,33 @@ jobs:
           [IO.File]::WriteAllText("$PWD\pc\bouw\Ladescan.exe.sha256", $h)
           Write-Host "Ladescan.exe $((Get-Item pc\bouw\Ladescan.exe).VersionInfo.FileVersion), SHA-256 $h"
 
-      - name: Rooktest (venster, opslag en versleutelen)
+      - name: Rooktest (venster, opslag, versleutelen, geen internet en alles wissen)
         shell: pwsh
         run: |
-          $uit = "$env:RUNNER_TEMP\rooktest.txt"
-          $p = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`"" -PassThru
-          if (!$p.WaitForExit(90000)) { $p.Kill(); Write-Error "Rooktest reageert niet"; exit 1 }
-          $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
-          Write-Host "::notice title=Rooktest::Code $($p.ExitCode): $($tekst -replace "[\r\n]+", " ")"
-          if ($p.ExitCode -ne 0) { exit 1 }
-          $r = $tekst | ConvertFrom-Json
-          foreach ($n in 'veilig', 'opslag', 'versleutelen', 'inpakken') {
-            if ($r.$n -ne $true) { Write-Error "Rooktest: $n werkt niet"; exit 1 }
+          function Proef($Naam, $Extra) {
+            $uit = "$env:RUNNER_TEMP\$Naam.txt"
+            $p = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" $Extra".Trim() -PassThru
+            if (!$p.WaitForExit(100000)) { $p.Kill(); Write-Host "::error::$Naam reageert niet"; exit 1 }
+            $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
+            Write-Host "::notice title=$Naam::Code $($p.ExitCode): $($tekst -replace "[\r\n]+", " ")"
+            if ($p.ExitCode -ne 0) { exit 1 }
+            $r = $tekst | ConvertFrom-Json
+            foreach ($n in 'veilig', 'opslag', 'versleutelen', 'inpakken') {
+              if ($r.$n -ne $true) { Write-Host "::error::${Naam}: $n werkt niet"; exit 1 }
+            }
+            return $r
           }
+          $map = "$env:LOCALAPPDATA\Ladescan"
+          $r = Proef "rooktest" ""
+          if ($r.internet -ne $true) { Write-Host "::error::Zonder de stand Geen internet hoort internet te werken"; exit 1 }
+          # nu met de stand Geen internet, en daarna alles wissen
+          Set-Content "$map\geen-internet.txt" "proef"
+          Set-Content "$map\WebView2\proef.txt" "moet weg"
+          $r = Proef "geen-internet" "/wissen"
+          if ($r.internet -ne $false) { Write-Host "::error::De browser komt nog op internet"; exit 1 }
+          $gewist = Get-Content "$env:RUNNER_TEMP\geen-internet.txt.gewist" -Raw
+          if ($gewist -ne "ja" -or (Test-Path "$map\WebView2")) { Write-Host "::error::Niet alles gewist ($gewist)"; exit 1 }
+          Write-Host "::notice title=Wissen::Alle gegevens gewist"
 
       - uses: actions/upload-artifact@v7
         with:

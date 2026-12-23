@@ -8,6 +8,7 @@
 ;
 ; /rooktest <bestand>: start, controleert of het scherm, bewaren en
 ; versleutelen werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
+; Met /wissen erachter gooit hij daarna alle gegevens weg, net als de knop Alles wissen.
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
@@ -25,6 +26,11 @@ global AppMap := EnvGet("LOCALAPPDATA") "\Ladescan"
 global BrowserOpties := "--disable-features=msSmartScreenProtection"
     . " --disable-background-networking --disable-component-update --disable-domain-reliability --disable-sync --no-pings"
 
+; De stand Geen internet: dit bestand bestaat, en de browser krijgt geen naamserver en een proxy die er niet is.
+; Het eigen scherm komt uit de map en heeft geen netwerk nodig.
+global GeenInternetBestand := AppMap "\geen-internet.txt"
+GeenInternet() => FileExist(GeenInternetBestand) != ""
+
 class Venster {
     static Gui := "", Wvc := "", Wv := "", Registraties := []
 
@@ -41,7 +47,8 @@ class Venster {
         this.Gui := g
         g.Show("w1160 h800")
 
-        this.Wvc := WebView2.CreateControllerAsync(g.Hwnd, { AdditionalBrowserArguments: BrowserOpties },
+        this.Wvc := WebView2.CreateControllerAsync(g.Hwnd, { AdditionalBrowserArguments: BrowserOpties (GeenInternet()
+                ? ' --proxy-server="127.0.0.1:9" --proxy-bypass-list="<-loopback>" --host-resolver-rules="MAP * ~NOTFOUND"' : "") },
             AppMap "\WebView2", "", AppMap "\WebView2Loader.dll").await2()
         this.Wv := this.Wvc.CoreWebView2
         s := this.Wv.Settings
@@ -54,19 +61,48 @@ class Venster {
         this.Registraties.Push(this.Wv.NewWindowRequested((wv, a) => a.Handled := true))
         ; 0 = andere pagina's krijgen geen toegang tot deze map
         this.Wv.SetVirtualHostNameToFolderMapping(Herkomst, AppMap "\scherm", 0)
-        this.Wv.Navigate("https://" Herkomst "/index.html")
+        this.Wv.Navigate("https://" Herkomst "/index.html" (GeenInternet() ? "?geeninternet=1" : ""))
     }
 
     ; Eerst de browser sluiten, en pas via een timer stoppen: afsluiten midden in een bericht van WebView2
     ; laat het programma vastlopen
-    static Sluit(code) => SetTimer(() => Venster.Stop(code), -50)
-    static Stop(code) {
+    static Sluit(code, daarna := "") => SetTimer(() => Venster.Stop(code, daarna), -50)
+    static Stop(code, daarna) {
         this.Registraties := []
+        pid := 0
+        if this.Wv
+            try pid := this.Wv.BrowserProcessId
         if this.Wvc
             try this.Wvc.Close()
         this.Wv := "", this.Wvc := ""
-        ExitApp code
+        if daarna = ""
+            ExitApp code
+        ; de browser houdt de map vast tot hij helemaal weg is
+        if pid
+            ProcessWaitClose pid, 15
+        if InStr(daarna, "wissen") {
+            gelukt := WisGegevens()
+            if daarna = "wissen en stoppen" {
+                FileOpen(Rooktest.Bestand ".gewist", "w", "UTF-8-RAW").Write(gelukt ? "ja" : "nee")
+                ExitApp code
+            }
+            if !gelukt
+                MsgBox "Niet alle gegevens konden worden gewist. Sluit Ladescan en verwijder deze map zelf:`n`n" AppMap "\WebView2",
+                    "Ladescan voor pc", "Icon!"
+        }
+        Reload
     }
+}
+
+; Alles wat Ladescan heeft bewaard, staat in de map van de browser
+WisGegevens() {
+    loop 20 {
+        if !DirExist(AppMap "\WebView2")
+            return true
+        try DirDelete AppMap "\WebView2", true
+        Sleep 250
+    }
+    return !DirExist(AppMap "\WebView2")
 }
 
 ; Het venster toont alleen het eigen scherm, nooit een website
@@ -81,11 +117,20 @@ Bericht(wv, args) {
         return
     if Rooktest.Bestand != ""
         Rooktest.Bericht(tekst)
+    else if tekst = "wissen"
+        Venster.Sluit(0, "wissen")
+    else if tekst = "internet uit" || tekst = "internet aan" {
+        if tekst = "internet uit"
+            FileOpen(GeenInternetBestand, "w", "UTF-8-RAW").Write("Ladescan voor pc gebruikt geen internet.")
+        else if GeenInternet()
+            FileDelete GeenInternetBestand
+        Venster.Sluit(0, "opnieuw")
+    }
 }
 
 ; ---------------------------------------------------------------------
 class Rooktest {
-    static Bestand := ""
+    static Bestand := "", Wissen := false
     static Js := "
     (
     (async () => {
@@ -103,6 +148,11 @@ class Rooktest {
         uit.versleutelen = true;
         const klein = new Response(new Blob(['proef']).stream().pipeThrough(new CompressionStream('gzip')));
         uit.inpakken = (await klein.arrayBuffer()).byteLength > 0;
+        // via een leeg kader, dus buiten het slot in het scherm om: dit controleert de browser zelf
+        const kader = document.body.appendChild(document.createElement('iframe'));
+        uit.internet = await kader.contentWindow
+          .fetch('https://ladescan.ladescan-worker.workers.dev/status', { mode: 'no-cors' })
+          .then(() => true, () => false);
       } catch (e) {
         uit.fout = String(e);
       }
@@ -122,12 +172,14 @@ class Rooktest {
     }
     static Klaar(tekst, code) {
         FileOpen(this.Bestand, "w", "UTF-8-RAW").Write(tekst)
-        Venster.Sluit(code)
+        Venster.Sluit(code, this.Wissen ? "wissen en stoppen" : "")
     }
 }
 
-if A_Args.Length = 2 && A_Args[1] = "/rooktest"
+if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
+    Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
     Rooktest.Start(A_Args[2])
+}
 try
     Venster.Open()
 catch as fout {
