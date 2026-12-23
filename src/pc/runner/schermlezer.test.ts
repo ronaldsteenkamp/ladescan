@@ -27,6 +27,11 @@ describe('schermlezer', () => {
     for (let y = 42; y < 54; y++) for (let x = 20; x < 28; x++) b.px[y * b.breed + x] = (x + y) % 2 ? 192 : 0;
     expect(lees(b)[0].slice(0, 5)).toBe(`${ONLEESBAAR} 0 8`);
   });
+  it('een letter die één punt overloopt, maakt het lege vakje ernaast niet onleesbaar', () => {
+    const b = nepVenster(['m m']);
+    for (let y = 48; y < 54; y++) b.px[y * b.breed + 20 + CB] = 150;
+    expect(lees(b)[0].slice(0, 3)).toBe('m m');
+  });
   it('leest een ingevuld veld met een lijn eronder', () => {
     const b = nepVenster(['', '27']);
     for (let x = 20; x < 20 + 2 * CB; x++) b.px[(40 + CH + 17) * b.breed + x] = 192;

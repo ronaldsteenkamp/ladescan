@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
-import { bezwaren, geslaagdeProef, regelStand, type LogRegel, type Modus } from './logboek';
+import { bezetteArtikelen, bezwaren, geslaagdeProef, regelStand, type LogRegel, type Modus } from './logboek';
 import { NepPharmacom, type NepArtikel } from './nep';
 import { NEP_PROFIEL } from './nepprofiel';
 import { leesProfiel, STANDAARD_PROFIEL } from './profiel';
@@ -317,6 +317,28 @@ describe('bezwaren vooraf', () => {
     expect(bezwaren({ ...b, log: t.log, boekenBekend: false }).join()).toContain('Echt boeken kan nog niet');
     await t.ronde('echt');
     expect(bezwaren({ ...b, log: t.log }).join()).toContain('geen regels meer');
+  });
+});
+
+describe('geboekt is geboekt', () => {
+  const NA = NU + 3_600_000;
+  it('een verwerkt artikel komt pas vrij met een nieuwe telling en een overzicht van na de boeking', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    await t.ronde('echt');
+    const bezet = (telling: string, rapport?: number, o = t.o) => [...bezetteArtikelen([o], t.log, telling, rapport).keys()];
+    expect(bezet('t', NA)).toHaveLength(3); // zelfde telling
+    expect(bezet('nieuw', NU)).toHaveLength(3); // oud overzicht
+    expect(bezet('nieuw')).toHaveLength(3); // tijd onbekend
+    expect(bezet('nieuw', NA)).toEqual([]);
+    expect(bezet('t', NU, { ...t.o, ingetrokken: NA })).toHaveLength(3); // intrekken maakt niets ongedaan
+  });
+  it('onzeker blijft ook na intrekken bezet; wat niet is geboekt komt dan vrij', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    t.nep.naToets = (x, n) => void (x === 'J' && n.open!.los++);
+    await t.ronde('echt');
+    expect([...bezetteArtikelen([{ ...t.o, ingetrokken: NA }], t.log, 't', NU).keys()]).toEqual(['T0001|LK']);
   });
 });
 

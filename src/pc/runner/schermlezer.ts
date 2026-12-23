@@ -107,9 +107,15 @@ export function leesVak(
   if (Math.abs(ver) < 24) return { teken: ' ', afwijking: 0, tweede: 1 };
   const vak = new Float32Array(ruw.length);
   for (let i = 0; i < ruw.length; i++) vak[i] = Math.max(0, (ruw[i] - grond) / ver);
+  if (alleenRand(vak, r)) return { teken: ' ', afwijking: 0, tweede: 1 };
   const eerst = zoekTeken(vak, l);
   if (eerst.teken !== ONLEESBAAR || !haalLijnWeg(vak, r)) return eerst;
   return zoekTeken(vak, l); // een ingevuld veld heeft een lijn eronder
+}
+
+/** Een brede letter loopt soms één beeldpunt over in het lege vakje ernaast. Geen enkel teken staat alleen in die rand. */
+function alleenRand(vak: Float32Array, r: Raster): boolean {
+  return vak.every((v, i) => v < 0.1 || i % r.cb === 0 || i % r.cb === r.cb - 1);
 }
 
 function zoekTeken(vak: Float32Array, l: Letters): { teken: string; afwijking: number; tweede: number } {

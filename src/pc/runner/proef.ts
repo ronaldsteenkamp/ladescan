@@ -49,13 +49,17 @@ export async function runnerProef(): Promise<object> {
       ),
     ],
   };
+  let scherm: string[] = [];
+  const machine = new Pharmacom(NEP_PROFIEL);
+  const lees = machine.scherm.bind(machine);
+  machine.scherm = async () => (scherm = await lees());
   const ronde = async (modus: 'proef' | 'echt') =>
     voerUit({
       opdracht,
       modus,
       log: await logVan(opdracht.nummer),
       profiel: NEP_PROFIEL,
-      machine: new Pharmacom(NEP_PROFIEL),
+      machine,
       schrijf: bewaarLog,
       verzoek: () => undefined,
     });
@@ -63,7 +67,12 @@ export async function runnerProef(): Promise<object> {
     const proef = await ronde('proef');
     const echt = proef.einde === 'klaar' ? await ronde('echt') : undefined;
     const log = await logVan(opdracht.nummer);
-    return { proef, echt, regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat) };
+    return {
+      proef,
+      echt,
+      regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
+      ...(echt?.einde === 'klaar' ? {} : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean) }),
+    };
   } catch (e) {
     return { fout: String(e) };
   }
