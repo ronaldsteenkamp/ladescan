@@ -39,7 +39,13 @@ name = "LIMIET"
 namespace_id = "4711"
 simple = { limit = 20, period = 60 }
 
-# Kamers voor het koppelen van telefoon en pc: alleen in het geheugen, vijf minuten geldig (zie src/koppel.ts).
+# Eigen limiet voor het koppelen van telefoon en pc.
+[[ratelimits]]
+name = "KOPPEL_LIMIET"
+namespace_id = "4712"
+simple = { limit = 120, period = 60 }
+
+# Kamers voor het koppelen: alleen de laatste versleutelde stand, wordt vanzelf gewist (zie src/koppel.ts).
 [[durable_objects.bindings]]
 name = "KOPPELKAMER"
 class_name = "Koppelkamer"
