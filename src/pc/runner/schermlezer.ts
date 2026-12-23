@@ -73,12 +73,17 @@ export function leesLetters(strook: Beeld): Letters {
 /** Grootste gemiddelde afwijking, gedeeld door de hoeveelheid inkt, en hoeveel beter dan de nummer twee. */
 export const GRENS = { afwijking: 0.35, voorsprong: 1.6 };
 
-/** Afwijking tussen vakje en teken: 0 = gelijk, 1 = niets gemeen. */
-function vergelijkTeken(vak: Float32Array, inkt: number, t: Float32Array): number {
-  let [verschil, som] = [0, inkt];
+/**
+ * Afwijking tussen vakje en teken: 0 = gelijk, 1 = niets gemeen. Inkt te veel in de buitenste kolom telt niet mee: die
+ * kan van de letter ernaast zijn. Inkt die daar ontbreekt telt wel.
+ */
+function vergelijkTeken(vak: Float32Array, t: Float32Array, cb: number): number {
+  let [verschil, som] = [0, 0];
   for (let i = 0; i < vak.length; i++) {
-    verschil += Math.abs(vak[i] - t[i]);
-    som += t[i];
+    const rand = i % cb === 0 || i % cb === cb - 1;
+    const v = rand && vak[i] > t[i] ? t[i] : vak[i];
+    verschil += Math.abs(v - t[i]);
+    som += v + t[i];
   }
   return verschil / som;
 }
@@ -119,10 +124,9 @@ function alleenRand(vak: Float32Array, r: Raster): boolean {
 }
 
 function zoekTeken(vak: Float32Array, l: Letters): { teken: string; afwijking: number; tweede: number } {
-  const inkt = vak.reduce((a, v) => a + v, 0);
   let [beste, tweede, n] = [9, 9, -1];
   l.dekking.forEach((t, i) => {
-    const a = vergelijkTeken(vak, inkt, t);
+    const a = vergelijkTeken(vak, t, l.cb);
     if (a < beste) [tweede, beste, n] = [beste, a, i];
     else if (a < tweede) tweede = a;
   });
