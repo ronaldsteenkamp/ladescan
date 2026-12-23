@@ -69,7 +69,7 @@ export function useKast(): KastGegevens {
  * Een lade gaan scannen: zorgt voor een actieve telling en het eerste scan-vak van deze lade
  * ("Lade A-14 – vak 1"), en opent het bestaande scanscherm. Na "Lade klaar" gaat de app terug naar de kast.
  */
-export async function startLadeScan(lade: Lade): Promise<void> {
+async function startLadeScan(lade: Lade): Promise<void> {
   let tid = getInstellingen().actieveTellingId;
   const lijst = await tellingen();
   const t = lijst.find((x) => x.id === tid);

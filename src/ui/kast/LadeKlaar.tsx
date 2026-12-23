@@ -1,14 +1,13 @@
 /** "Lade klaar": kort succesmoment, THT-waarschuwingen en door naar de volgende lade. Daarna schuift de lade terug in de kast. */
 import { useEffect } from 'preact/hooks';
 import { Check } from 'lucide-preact';
-import { meldFout } from '../../lib/fouten';
 import { setInstellingen } from '../../lib/settings';
 import type { Lade } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek } from './beweging';
 import { KopKaart, Pil, StatusChip } from './onderdelen';
 import { formatTht, ladeKlaarTekst } from './tekst';
-import { startLadeScan, type KastGegevens } from './useKast';
+import type { KastGegevens } from './useKast';
 
 export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
   const { lade, gegevens } = props;
@@ -67,7 +66,7 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
       )}
       <div class="benu-actie benu-stapel-knoppen">
         {volgende && (
-          <Pil breed onClick={() => void startLadeScan(volgende).catch((e) => meldFout('het starten van de volgende lade', e))}>
+          <Pil breed onClick={() => (location.hash = `#/kast/lade/${encodeURIComponent(volgende.nummer)}`)}>
             Volgende lade: {volgende.nummer}
           </Pil>
         )}
