@@ -139,6 +139,8 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   await telefoon.goto('#/scan');
   await telefoon.locator('.scan-vak').click();
   await telefoon.getByRole('button', { name: 'Beginnen' }).click();
+  // pas verder als de app echt in het nieuwe vak staat
+  await expect(telefoon.locator('.scan-vak-naam')).toHaveText(/vak 2$/);
   await zetCamerabeeld(telefoon, 'vak2', 'foto');
   await fotografeerVakEnLadeKlaar(telefoon);
   await telefoon.goto('#/koppel');
