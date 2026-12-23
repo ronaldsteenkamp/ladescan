@@ -144,6 +144,8 @@ Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **La
 
 **Een brede kast?** Een ladekast kan tot 14 rijen hoog en 26 kolommen breed zijn. Bij meer dan 8 kolommen veeg je in het overzicht opzij naar de volgende kolommen. Een bestaande kast maak je breder bij **Instellingen → Raster aanpassen**.
 
+**Ladekast een eigen naam geven?** Ga naar **Instellingen**, kies bij de kast **Naam aanpassen** en vul bijvoorbeeld *Balie* in. De ladenummers en je tellingen veranderen niet. Laat je het veld leeg, dan kiest de app weer een naam, zoals *Ladekast 1*. Twee kasten kunnen niet dezelfde naam hebben.
+
 **Ladekast verwijderen?** Ga naar **Instellingen**, kies bij de kast **Ladekast verwijderen** en bevestig. De laden, de vakindeling en de foto verdwijnen; dat kun je niet ongedaan maken. Je tellingen blijven bewaard bij **Telling**, met *(oude kast)* achter het ladenummer.
 
 **Even weg tijdens het scannen?** Tik linksboven op de pijl terug. Op de ladekast staat dan **Verder met lade …**: daarmee ga je verder bij het vak waar je was.

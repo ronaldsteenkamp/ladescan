@@ -74,7 +74,7 @@ function schuifLetters(kasten: Kast[]): Kast[] {
       const letter = letterVan(Math.max(vrij, letterNr(k.letter)));
       const n = { ...k, letter };
       // alleen namen die de app zelf gaf
-      if (/^Ladekast ([A-Z]+|\d+)$/.test(k.naam)) n.naam = kastNaam(n, i);
+      if (!k.eigenNaam && /^Ladekast ([A-Z]+|\d+)$/.test(k.naam)) n.naam = kastNaam(n, i);
       vrij = letterNa(n);
       return n;
     });
@@ -177,6 +177,28 @@ export async function wijzigRaster(kastId: string, rijen: number, kolommen: numb
     }
   await tx.done;
   dataChanged();
+}
+
+export const MAX_KASTNAAM = 40;
+
+/**
+ * Een kast een eigen naam geven; leeg = weer de naam van de app. Tellingen hangen aan het ladenummer, dus die merken er
+ * niets van. Geeft de nieuwe naam terug, of een foutmelding als een andere kast al zo heet.
+ */
+export async function hernoemKast(kastId: string, invoer: string): Promise<{ ok: true; naam: string } | { ok: false; fout: string }> {
+  const eigen = invoer.trim().replace(/\s+/g, ' ').slice(0, MAX_KASTNAAM).trim();
+  const tx = (await getDb()).transaction('kasten', 'readwrite');
+  const kasten = (await tx.store.getAll()).sort((a, b) => letterNr(a.letter) - letterNr(b.letter));
+  const i = kasten.findIndex((k) => k.id === kastId);
+  if (i < 0) return { ok: false, fout: 'Deze ladekast bestaat niet meer.' };
+  const { eigenNaam: _eigen, ...kast } = kasten[i];
+  const naam = eigen || kastNaam(kast, i);
+  if (kasten.some((k) => k.id !== kastId && k.naam.toLowerCase() === naam.toLowerCase()))
+    return { ok: false, fout: `Er is al een ladekast met de naam “${naam}”.` };
+  await tx.store.put({ ...kast, naam, ...(eigen && { eigenNaam: true }) });
+  await tx.done;
+  dataChanged();
+  return { ok: true, naam };
 }
 
 export async function bewaarKast(kast: Kast): Promise<void> {

@@ -298,6 +298,8 @@ export interface Kast {
   id: string;
   /** "Ladekast A" */
   naam: string;
+  /** de gebruiker koos de naam zelf: de app past hem niet meer aan */
+  eigenNaam?: boolean;
   /** letter van de ladenummers ("A" → A-01); bij nummering 'letter' de letter van de eerste kolom */
   letter: string;
   bron: 'foto' | 'handmatig';

@@ -6,6 +6,7 @@ import {
   alleKasten,
   bereikUitIndeling,
   getLade,
+  hernoemKast,
   ladenVan,
   ladePlekken,
   ladeStand,
@@ -257,5 +258,39 @@ describe('kast verwijderen', () => {
     const c = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
     expect((await ladenVan(c.id))[0].nummer).toBe('B-01');
     expect(scanVakkenVan(await vakken(t.id), 'B-01')).toEqual([]);
+  });
+});
+
+describe('ladekast een eigen naam geven', () => {
+  beforeEach(resetDbForTests);
+
+  it('bewaart de naam en laat de laden met rust; leeg geeft weer de naam van de app', async () => {
+    const kast = await maakKast({ rijen: 2, kolommen: 2, nummering: 'letter' });
+    const laden = await ladenVan(kast.id);
+    expect(await hernoemKast(kast.id, '  Balie   links ')).toEqual({ ok: true, naam: 'Balie links' });
+    expect((await alleKasten())[0]).toMatchObject({ naam: 'Balie links', eigenNaam: true, letter: 'A' });
+    expect(await ladenVan(kast.id)).toEqual(laden);
+    expect(await hernoemKast(kast.id, ' ')).toEqual({ ok: true, naam: 'Ladekast 1' });
+    expect((await alleKasten())[0].eigenNaam).toBeUndefined();
+    expect(await hernoemKast(kast.id, 'x'.repeat(60))).toEqual({ ok: true, naam: 'x'.repeat(40) });
+    expect(await hernoemKast('weg', 'Balie')).toMatchObject({ ok: false });
+  });
+
+  it('weigert een naam die al bestaat, maar niet de eigen naam', async () => {
+    const a = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    const b = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    await hernoemKast(a.id, 'Balie');
+    expect(await hernoemKast(b.id, 'balie')).toEqual({ ok: false, fout: 'Er is al een ladekast met de naam “balie”.' });
+    expect((await alleKasten()).map((k) => k.naam)).toEqual(['Balie', 'Ladekast 2']);
+    expect(await hernoemKast(a.id, 'BALIE')).toEqual({ ok: true, naam: 'BALIE' });
+  });
+
+  it('een ander raster verandert een zelfgekozen naam niet, ook niet als die op een app-naam lijkt', async () => {
+    const a = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    const b = await maakKast({ rijen: 1, kolommen: 1, nummering: 'letter' });
+    await hernoemKast(a.id, 'Ladekast 7');
+    await hernoemKast(b.id, 'Achterkamer');
+    await wijzigRaster(a.id, 2, 3, 'letter');
+    expect((await alleKasten()).map((k) => k.naam)).toEqual(['Ladekast 7', 'Achterkamer']);
   });
 });
