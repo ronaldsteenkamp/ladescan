@@ -6,8 +6,8 @@
 ; maar een naam die WebView2 naar die map laat wijzen. Een https-naam is
 ; nodig, omdat versleutelen en bewaren in de browser anders niet mag.
 ;
-; /rooktest <bestand>: start, controleert of het scherm en het koppelen
-; werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
+; /rooktest <bestand>: start, controleert of het scherm, bewaren en
+; versleutelen werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
@@ -21,9 +21,8 @@
 global Herkomst := "pc.ladescan.example"
 global AppMap := EnvGet("LOCALAPPDATA") "\Ladescan"
 
-; Rechtstreeks koppelen: geef de telefoon het echte adres op het eigen netwerk (niet elke telefoon kan een
-; .local-naam opzoeken). Verder zo min mogelijk eigen verkeer van de browser.
-global BrowserOpties := "--disable-features=WebRtcHideLocalIpsWithMdns,msSmartScreenProtection"
+; Zo min mogelijk eigen verkeer van de browser
+global BrowserOpties := "--disable-features=msSmartScreenProtection"
     . " --disable-background-networking --disable-component-update --disable-domain-reliability --disable-sync --no-pings"
 
 class Venster {
@@ -102,24 +101,8 @@ class Rooktest {
         uit.opslag = true;
         await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']);
         uit.versleutelen = true;
-        const a = new RTCPeerConnection({ iceServers: [] }), b = new RTCPeerConnection({ iceServers: [] });
-        const kanaal = a.createDataChannel('x');
-        const open = new Promise((ok) => (kanaal.onopen = () => ok(true)));
-        const klaar = (p) => new Promise((ok) => {
-          const kijk = () => p.iceGatheringState === 'complete' && ok();
-          p.onicegatheringstatechange = kijk;
-          kijk();
-        });
-        await a.setLocalDescription(await a.createOffer());
-        await klaar(a);
-        uit.eigenAdres = /typ host/.test(a.localDescription.sdp) && !/\.local /.test(a.localDescription.sdp);
-        await b.setRemoteDescription(a.localDescription);
-        await b.setLocalDescription(await b.createAnswer());
-        await klaar(b);
-        await a.setRemoteDescription(b.localDescription);
-        uit.koppelen = await Promise.race([open, new Promise((ok) => setTimeout(() => ok(false), 15000))]);
-        a.close();
-        b.close();
+        const klein = new Response(new Blob(['proef']).stream().pipeThrough(new CompressionStream('gzip')));
+        uit.inpakken = (await klein.arrayBuffer()).byteLength > 0;
       } catch (e) {
         uit.fout = String(e);
       }

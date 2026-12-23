@@ -5,8 +5,9 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 ## In het kort
 
 - Ladescan telt **voorraad**: doosjes geneesmiddelen in de lades van de apotheek. De app verwerkt **geen patiëntgegevens**. Er zijn geen velden voor namen, BSN's, recepten of iets anders over patiënten.
-- Alles wat je telt, staat **alleen op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
-- Alleen als de **AI-hulp** is ingesteld, gaat er iets naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
+- Alles wat je telt, staat **op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
+- **Koppel je de telefoon met Ladescan voor pc**, dan gaat de telling via internet naar die pc, zo versleuteld dat niemand onderweg hem kan lezen. Zie *Koppelen met de pc*.
+- Is de **AI-hulp** ingesteld, dan gaat er een foto naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
 - Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. Bij het tellen van de tabletten in een aangebroken doosje gaat er pas een beeld naar de AI als je op *Foto maken* tikt: één foto van de strips.
 - De productlijst (taxe-export) wordt alleen op het toestel ingelezen. Hij gaat nooit naar de Worker en staat nooit in de broncode.
 
@@ -45,6 +46,19 @@ Wat de Worker doet en niet doet:
 Anthropic verwerkt de foto om het antwoord te maken. Volgens de zakelijke voorwaarden van Anthropic worden gegevens die via de API binnenkomen niet gebruikt om modellen te trainen. Voor de actuele bewaartermijnen en voorwaarden: zie de privacyverklaring en de Commercial Terms op anthropic.com. Kijk die na voordat je de AI-hulp in gebruik neemt.
 
 **Advies:** fotografeer alleen het vak of de strip. Zit er op een doosje toch een etiket met een patiëntnaam (bijvoorbeeld een retour), maak dan geen AI-foto van dat vak en tel het met de hand.
+
+## Koppelen met de pc (optioneel)
+
+De telefoon en de pc hoeven niet op hetzelfde netwerk te zitten. Daarom loopt de telling via ons eigen doorgeefpunt (de Worker, bij Cloudflare).
+
+- **Wat gaat er mee:** de telling waar je mee bezig bent: naam van de telling, lades en vakken, en per doosje het product (naam, ZI- en RVG-nummer, verpakking), aantal, tijdstip, vervaldatum, partij- en serienummer, en wat de app van de opdruk heeft gelezen. **Geen foto's.**
+- **Wat blijft op de pc:** het inventarisatie-overzicht, de voorraadstanden, de verschillen en je assortiment. Ladescan voor pc verstuurt daar niets van, ook niet naar de telefoon.
+- **Versleuteling:** de telefoon versleutelt de telling en alleen jouw pc kan hem openen. De sleutel staat alleen in de QR-code op je scherm en op de twee gekoppelde apparaten. Het doorgeefpunt krijgt hem nooit. Laat de QR-code dus niet door anderen scannen of fotograferen.
+- **Wat Cloudflare wel ziet:** dat er verkeer is, wanneer, hoeveel, en vanaf welke internetadressen. Wij houden daar geen logboek van bij.
+- **Bewaren:** het doorgeefpunt houdt alleen de laatste versleutelde stand vast. Die is weg zodra je op de pc ontkoppelt, binnen een minuut na ontkoppelen op de telefoon, na vier uur zonder nieuwe telling, en hoe dan ook na twaalf uur.
+- **De koppelcode** werkt voor één telefoon en geldt vijf minuten.
+
+Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf over. Dat bestand is niet versleuteld: behandel het als een intern bedrijfsdocument en gooi het weg als je klaar bent.
 
 ## Zonder internet
 

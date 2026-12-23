@@ -64,7 +64,7 @@ jobs:
           [IO.File]::WriteAllText("$PWD\pc\bouw\Ladescan.exe.sha256", $h)
           Write-Host "Ladescan.exe $((Get-Item pc\bouw\Ladescan.exe).VersionInfo.FileVersion), SHA-256 $h"
 
-      - name: Rooktest (venster, opslag, versleutelen en koppelen)
+      - name: Rooktest (venster, opslag en versleutelen)
         shell: pwsh
         run: |
           $uit = "$env:RUNNER_TEMP\rooktest.txt"
@@ -74,7 +74,7 @@ jobs:
           Write-Host "::notice title=Rooktest::Code $($p.ExitCode): $($tekst -replace "[\r\n]+", " ")"
           if ($p.ExitCode -ne 0) { exit 1 }
           $r = $tekst | ConvertFrom-Json
-          foreach ($n in 'veilig', 'opslag', 'versleutelen', 'eigenAdres', 'koppelen') {
+          foreach ($n in 'veilig', 'opslag', 'versleutelen', 'inpakken') {
             if ($r.$n -ne $true) { Write-Error "Rooktest: $n werkt niet"; exit 1 }
           }
 

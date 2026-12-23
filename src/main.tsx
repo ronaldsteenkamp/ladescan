@@ -4,6 +4,7 @@ import { MetWelkom } from './ui/Welkom';
 import { startInstalleren } from './lib/installeren';
 import { verwerkWachtrij } from './lib/aiwachtrij';
 import { vraagPersistent } from './lib/opslag';
+import { hervatKoppeling } from './koppel/telefoon';
 import { installeerFoutafhandeling, logRegel } from './lib/fouten';
 import { onDatabaseVerouderd } from './lib/db';
 import { houdSchermAan } from './lib/schermaan';
@@ -23,6 +24,7 @@ import './design/benu.css';
 import './ui/kast/kast.css';
 
 installeerFoutafhandeling();
+hervatKoppeling();
 logRegel('info', `App gestart, versie ${APP_VERSIE}`);
 onDatabaseVerouderd(() => location.reload());
 startInstalleren();
