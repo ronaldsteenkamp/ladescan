@@ -57,6 +57,9 @@ export function vindRaster(b: Beeld): Raster | undefined {
   return { x, y, cb, ch };
 }
 
+/** Zwart is niet op elke pc precies 0; over een heel vakje telt zo'n verschil op en verdrinkt een klein teken als de punt. */
+const schoon = (v: number) => (v < 0.06 ? 0 : v);
+
 /** Eén lange strook met alle TEKENS naast elkaar, wit op zwart. */
 export function leesLetters(strook: Beeld): Letters {
   const cb = strook.breed / TEKENS.length;
@@ -64,7 +67,7 @@ export function leesLetters(strook: Beeld): Letters {
   if (!Number.isInteger(cb) || strook.px.length !== strook.breed * ch) throw new Error('De voorbeeldletters kloppen niet.');
   const dekking = [...TEKENS].map((_, n) => {
     const d = new Float32Array(cb * ch);
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cb; x++) d[y * cb + x] = strook.px[y * strook.breed + n * cb + x] / 255;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cb; x++) d[y * cb + x] = schoon(strook.px[y * strook.breed + n * cb + x] / 255);
     return d;
   });
   return { cb, ch, dekking };
@@ -111,7 +114,7 @@ export function leesVak(
   for (const v of ruw) if (Math.abs(v - grond) > Math.abs(ver)) ver = v - grond;
   if (Math.abs(ver) < 24) return { teken: ' ', afwijking: 0, tweede: 1 };
   const vak = new Float32Array(ruw.length);
-  for (let i = 0; i < ruw.length; i++) vak[i] = Math.max(0, (ruw[i] - grond) / ver);
+  for (let i = 0; i < ruw.length; i++) vak[i] = schoon((ruw[i] - grond) / ver);
   if (alleenRand(vak, r)) return { teken: ' ', afwijking: 0, tweede: 1 };
   const eerst = zoekTeken(vak, l);
   if (eerst.teken !== ONLEESBAAR || !haalLijnWeg(vak, r)) return eerst;

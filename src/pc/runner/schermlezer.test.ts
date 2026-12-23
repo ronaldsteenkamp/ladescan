@@ -32,6 +32,12 @@ describe('schermlezer', () => {
     for (let y = 48; y < 54; y++) b.px[y * b.breed + 20 + CB] = 150;
     expect(lees(b)[0].slice(0, 3)).toBe('m m');
   });
+  it('een achtergrond die net niet zwart is, stoort niet', () => {
+    const s = nepLetters();
+    const grijzer = leesLetters({ ...s, px: s.px.map((v) => Math.max(v, 2)) });
+    const b = nepVenster([TEKENS.slice(0, 80)]);
+    expect(leesScherm(b, vindRaster(b)!, grijzer)[0]).toBe(TEKENS.slice(0, 80));
+  });
   it('leest een ingevuld veld met een lijn eronder', () => {
     const b = nepVenster(['', '27']);
     for (let x = 20; x < 20 + 2 * CB; x++) b.px[(40 + CH + 17) * b.breed + x] = 192;
