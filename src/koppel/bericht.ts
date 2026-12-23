@@ -78,43 +78,25 @@ export function neemOver(standen: Standen, nieuw: Stand): Standen {
   return oud && oud.volgnr >= nieuw.volgnr ? standen : { ...standen, [nieuw.telling.id]: nieuw };
 }
 
-// ---- in stukken over het datakanaal ------------------------------------------------------
+/** Alleen "de telefoon is er", als er nog geen telling loopt. */
+export const HALLO = { v: 1, soort: 'hallo' } as const;
+export const BerichtSchema = z.discriminatedUnion('soort', [StandSchema, z.object({ v: z.literal(1), soort: z.literal('hallo') })]);
 
-/** tekens per stuk; ruim onder de grens van 64 KB die elke browser aankan */
-const STUK = 12_000;
-/** een telling van duizenden doosjes is een paar MB; meer hoort er niet te komen */
-const MAX_STUKKEN = 2000;
+// ---- telbestand --------------------------------------------------------------------------
 
-export function inStukken(tekst: string, id: string): string[] {
-  const n = Math.max(1, Math.ceil(tekst.length / STUK));
-  return Array.from({ length: n }, (_, i) => JSON.stringify({ id, i, n, t: tekst.slice(i * STUK, (i + 1) * STUK) }));
+/** Dezelfde telgegevens als bestand, voor als live koppelen niet kan of niet mag. */
+export function telbestand(s: Stand): File {
+  const naam = s.telling.naam
+    .replace(/[^\p{L}\p{N} _-]+/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+  return new File([JSON.stringify(s)], `${naam || 'telling'}-telbestand.json`, { type: 'application/json' });
 }
 
-const StukSchema = z.object({
-  id: z.string(),
-  i: z.number().int().nonnegative(),
-  n: z.number().int().positive().max(MAX_STUKKEN),
-  t: z.string(),
-});
-
-/** Plakt stukken weer aan elkaar. Een half bericht (verbinding weg) vervalt zodra er een nieuw begint. */
-export function plakker(): (stuk: string) => string | undefined {
-  let id = '';
-  let delen: string[] = [];
-  return (stuk) => {
-    const s = StukSchema.parse(JSON.parse(stuk));
-    if (s.id !== id) {
-      id = s.id;
-      delen = [];
-    }
-    // het kanaal levert op volgorde; klopt die niet, dan is dit bericht onbruikbaar
-    if (s.i !== delen.length) {
-      id = '';
-      return undefined;
-    }
-    delen.push(s.t);
-    if (delen.length < s.n) return undefined;
-    id = '';
-    return delen.join('');
-  };
+export async function leesTelbestand(f: Blob): Promise<Stand> {
+  try {
+    return StandSchema.parse(JSON.parse(await f.text()));
+  } catch {
+    throw new Error('Dit is geen telbestand van Ladescan. Kies het bestand dat eindigt op “telbestand.json”.');
+  }
 }

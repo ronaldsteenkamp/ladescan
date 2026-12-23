@@ -69,6 +69,8 @@ export interface Env {
   ASSORTIMENT?: KvOpslag;
   /** kamers voor het koppelen van telefoon en pc (zie koppel.ts) */
   KOPPELKAMER?: KamerRuimte;
+  /** eigen, ruimere limiet voor het koppelen: elke wijziging in de telling is een verzoek */
+  KOPPEL_LIMIET?: RateLimiter;
   /** token waarmee alleen de beheerder het gedeelde assortiment mag plaatsen of wissen */
   BEHEERTOKEN?: string;
 }
@@ -176,9 +178,8 @@ function json(body: unknown, status: number, headers: Record<string, string>): R
 
 /** Eenvoudige teller per isolate als er geen rate-limit-binding is. */
 const tellers = new Map<string, { minuut: number; aantal: number }>();
-async function binnenLimiet(env: Env, sleutel: string): Promise<boolean> {
-  if (env.LIMIET) return (await env.LIMIET.limit({ key: sleutel })).success;
-  const max = Number(env.MAX_PER_MINUUT ?? '20');
+async function binnenLimiet(env: Env, sleutel: string, limiet = env.LIMIET, max = Number(env.MAX_PER_MINUUT ?? '20')): Promise<boolean> {
+  if (limiet) return (await limiet.limit({ key: sleutel })).success;
   const minuut = Math.floor(Date.now() / 60_000);
   const t = tellers.get(sleutel);
   if (!t || t.minuut !== minuut) {
@@ -572,18 +573,27 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   }
 }
 
-/** Geeft versleutelde verbindingsgegevens door. Zonder token, dus met een limiet per IP-adres. */
+const KOPPEL_PER_MINUUT = 120;
+
+/** Geeft de versleutelde telling door. Zonder token, dus met een limiet per IP-adres. */
 async function verwerkKoppel(req: Request, env: Env, kamer: string, cors: Record<string, string>): Promise<Response> {
-  if (req.method !== 'PUT' && req.method !== 'GET')
-    return new Response(null, { status: 405, headers: { ...cors, Allow: 'PUT, GET, OPTIONS' } });
+  if (!['PUT', 'GET', 'DELETE'].includes(req.method))
+    return new Response(null, { status: 405, headers: { ...cors, Allow: 'PUT, GET, DELETE, OPTIONS' } });
   if (!env.KOPPELKAMER) return new Response(null, { status: 501, headers: cors });
   const ip = req.headers.get('CF-Connecting-IP') ?? 'onbekend';
-  if (!(await binnenLimiet(env, `koppel:${ip}`))) return new Response(null, { status: 429, headers: { ...cors, 'Retry-After': '60' } });
+  if (!(await binnenLimiet(env, `koppel:${ip}`, env.KOPPEL_LIMIET, KOPPEL_PER_MINUUT)))
+    return new Response(null, { status: 429, headers: { ...cors, 'Retry-After': '60' } });
   const body = req.method === 'PUT' ? await leesBegrensd(req, MAX_PAKKET) : undefined;
   if (body === null) return new Response(null, { status: 413, headers: cors });
-  // alleen het pakket doorgeven, geen herkomst of andere kopregels
-  const r = await env.KOPPELKAMER.get(env.KOPPELKAMER.idFromName(kamer) as never).fetch(new Request(req.url, { method: req.method, body }));
-  return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+  // alleen wat de kamer nodig heeft doorgeven: geen IP-adres, herkomst of andere kopregels
+  const headers = new Headers();
+  for (const h of ['Authorization', 'If-None-Match']) if (req.headers.has(h)) headers.set(h, req.headers.get(h)!);
+  const r = await env.KOPPELKAMER.get(env.KOPPELKAMER.idFromName(kamer) as never).fetch(
+    new Request(req.url, { method: req.method, headers, body }),
+  );
+  const uit = new Headers({ ...cors, 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' });
+  if (r.headers.has('ETag')) uit.set('ETag', r.headers.get('ETag')!);
+  return new Response(r.body, { status: r.status, headers: uit });
 }
 
 /** GET /assortiment (toegangstoken), PUT en DELETE /assortiment/{pharmacom|brocacef} (beheertoken). */

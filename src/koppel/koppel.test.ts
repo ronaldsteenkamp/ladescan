@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductInfo } from '../lib/products';
 import type { Doos, Telling, Vak } from '../lib/types';
-import { inStukken, maakStand, neemOver, plakker, volgendNummer, type Standen } from './bericht';
+import { HALLO, leesTelbestand, maakStand, neemOver, telbestand, volgendNummer, type Standen } from './bericht';
 import { koppelLink, leesKoppelLink, nieuweKoppelcode, ontsleutel, versleutel } from './kluis';
-import { aantalKandidaten, alleenLokaal, isLokaalAdres } from './lokaal';
-import { KoppelFout, workerSignaal } from './signaal';
+import { doorgeefpunt, KoppelFout, type Doorgeefpunt, type KoppelFoutCode } from './punt';
+import { luister } from '../pc/luister';
 
 describe('koppelcode en versleuteling', () => {
   it('leest de code terug uit de link, met de sleutel achter het #-teken', () => {
@@ -18,40 +18,16 @@ describe('koppelcode en versleuteling', () => {
   it('herkent andere QR-codes niet als koppelcode', () => {
     for (const t of ['', 'https://voorbeeld.nl', '#/koppel/kort.kort', '0108712345678906']) expect(leesKoppelLink(t)).toBeUndefined();
   });
-  it('alleen met dezelfde sleutel, kamer en rol te openen', async () => {
+  it('alleen met dezelfde sleutel en kamer te openen', async () => {
     const c = nieuweKoppelcode();
-    const p = await versleutel(c, 'aanbod', 'geheim 192.168.1.5');
-    expect(p).not.toContain('192.168');
-    expect(await ontsleutel(c, 'aanbod', p)).toBe('geheim 192.168.1.5');
-    await expect(ontsleutel(c, 'antwoord', p)).rejects.toThrow();
-    await expect(ontsleutel({ ...c, kamer: nieuweKoppelcode().kamer }, 'aanbod', p)).rejects.toThrow();
-    await expect(ontsleutel({ ...c, sleutel: nieuweKoppelcode().sleutel }, 'aanbod', p)).rejects.toThrow();
-  });
-});
-
-describe('alleen het eigen netwerk', () => {
-  it.each(['10.0.0.4', '192.168.178.20', '172.16.0.1', '172.31.9.9', '169.254.3.3', 'fe80::1', 'fd12:3456::1', '1a2b-3c.local'])(
-    '%s is lokaal',
-    (a) => expect(isLokaalAdres(a)).toBe(true),
-  );
-  it.each(['8.8.8.8', '172.32.0.1', '172.15.0.1', '192.169.1.1', '2a02:a44f::1', '10.0.0.999', 'server.example', 'x.local.example'])(
-    '%s is niet lokaal',
-    (a) => expect(isLokaalAdres(a)).toBe(false),
-  );
-  it('haalt openbare en omgeleide kandidaten uit de verbindingsgegevens', () => {
-    const sdp = [
-      'v=0',
-      'a=candidate:1 1 udp 2113937151 192.168.1.5 50000 typ host generation 0',
-      'a=candidate:2 1 udp 2113937151 2a02:a44f::1 50001 typ host generation 0',
-      'a=candidate:3 1 udp 1677729535 192.168.1.5 50002 typ srflx raddr 0.0.0.0 rport 0',
-      'a=candidate:4 1 udp 41885439 10.0.0.1 50003 typ relay raddr 0.0.0.0 rport 0',
-      'a=mid:0',
-      '',
-    ].join('\r\n');
-    const uit = alleenLokaal(sdp);
-    expect(aantalKandidaten(uit)).toBe(1);
-    expect(uit).toContain('192.168.1.5 50000 typ host');
-    expect(uit).toContain('a=mid:0\r\n');
+    const lang = 'Testamol é € '.repeat(5000);
+    const p = await versleutel(c, lang);
+    expect(p).toMatch(/^[\w-]{16}\.[\w-]+$/);
+    expect(p.length).toBeLessThan(lang.length / 10); // ingepakt
+    expect(await ontsleutel(c, p)).toBe(lang);
+    expect(await versleutel(c, lang)).not.toBe(p);
+    await expect(ontsleutel({ ...c, kamer: nieuweKoppelcode().kamer }, p)).rejects.toThrow();
+    await expect(ontsleutel({ ...c, sleutel: nieuweKoppelcode().sleutel }, p)).rejects.toThrow();
   });
 });
 
@@ -101,47 +77,92 @@ describe('stand van de telling', () => {
     expect(volgendNummer(0, 1000)).toBe(1000);
     expect(volgendNummer(1000, 500)).toBe(1001);
   });
-  it('gaat in stukken over het kanaal; een half bericht vervalt', () => {
-    const lang = 'é€'.repeat(20_000);
-    const plak = plakker();
-    const a = inStukken(lang, 'a');
-    expect(a.length).toBeGreaterThan(2);
-    expect(plak(a[0])).toBeUndefined();
-    const uit = inStukken(lang, 'b').map(plak);
-    expect(uit.at(-1)).toBe(lang);
-    expect(uit.slice(0, -1).every((x) => x === undefined)).toBe(true);
-    // begint halverwege: niets
-    expect(
-      a
-        .slice(1)
-        .map(plak)
-        .every((x) => x === undefined),
-    ).toBe(true);
+  it('telbestand: opslaan en openen geeft dezelfde stand; iets anders wordt geweigerd', async () => {
+    const f = telbestand(stand(3, 2));
+    expect(f.name).toBe('Kast-telbestand.json');
+    expect(await leesTelbestand(f)).toEqual(stand(3, 2));
+    await expect(leesTelbestand(new Blob(['{"iets":1}']))).rejects.toThrow('geen telbestand');
+    await expect(leesTelbestand(new Blob(['geen json']))).rejects.toThrow('geen telbestand');
   });
 });
 
 describe('doorgeefpunt aanroepen', () => {
-  const met = (status: number, tekst?: string) =>
-    workerSignaal(
+  const met = (status: number, tekst?: string, headers = {}) =>
+    doorgeefpunt(
       'https://w.example',
-      vi.fn(async () => new Response(tekst ?? null, { status })),
+      vi.fn(async () => new Response(tekst ?? null, { status, headers })),
     );
   const stop = new AbortController().signal;
-  it('geeft het pakket, of niets als het er nog niet is', async () => {
-    expect(await met(200, 'x').haal('k', 'antwoord', stop)).toBe('x');
-    expect(await met(204).haal('k', 'antwoord', stop)).toBeUndefined();
+  it('geeft de stand met zijn nummer, of niets', async () => {
+    expect(await met(200, 'x', { ETag: 'W/"7"' }).haal('k', 't', 0, stop)).toEqual({ nr: 7, pakket: 'x' });
+    expect(await met(204).haal('k', 't', 7, stop)).toBeUndefined();
   });
   it.each([
     [410, 'verlopen'],
-    [404, 'verlopen'],
     [409, 'gebruikt'],
+    [413, 'te_groot'],
     [429, 'druk'],
     [500, 'geen_internet'],
   ])('status %i → %s', async (status, code) => {
-    await expect(met(status).haal('k', 'aanbod', stop)).rejects.toMatchObject({ code });
+    await expect(met(status).stuur('k', 't', 'p')).rejects.toMatchObject({ code });
   });
-  it('geen internet geeft een begrijpelijke fout', async () => {
-    const s = workerSignaal('https://w.example', async () => Promise.reject(new TypeError('x')));
-    await expect(s.plaats('k', 'aanbod', 'p')).rejects.toBeInstanceOf(KoppelFout);
+  it('de sleutel gaat nooit mee', async () => {
+    const haal = vi.fn(async (..._a: unknown[]) => new Response(null, { status: 201 }));
+    const c = nieuweKoppelcode();
+    const p = doorgeefpunt('https://w.example', haal as unknown as typeof fetch);
+    await p.maak(c.kamer, 'tok');
+    await p.neemIn(c.kamer, 'tok');
+    await p.stuur(c.kamer, 'tok', await versleutel(c, 'Testamol'));
+    expect(haal).toHaveBeenCalledTimes(3);
+    for (const a of haal.mock.calls) expect(JSON.stringify(a)).not.toContain(c.sleutel);
+    expect(JSON.stringify(haal.mock.calls)).not.toContain('Testamol');
+  });
+});
+
+describe('pc luistert', () => {
+  const c = nieuweKoppelcode();
+  const punt = (antwoorden: (() => Promise<{ nr: number; pakket: string } | undefined>)[]) => {
+    const na: number[] = [];
+    const p = {
+      haal: (_k: string, _t: string, n: number) => {
+        na.push(n);
+        return antwoorden.shift()!();
+      },
+    } as unknown as Doorgeefpunt;
+    return { p, na };
+  };
+  const fout = (code: KoppelFoutCode) => () => Promise.reject(new KoppelFout(code, ''));
+  const pakket = (nr: number, x: unknown) => async () => ({ nr, pakket: await versleutel(c, JSON.stringify(x)) });
+
+  it('herstelt na een storing, slaat een onleesbaar bericht over en stopt aan het eind', async () => {
+    const { p, na } = punt([
+      async () => undefined,
+      pakket(1, HALLO),
+      pakket(2, stand(1, 1)),
+      fout('geen_internet'),
+      async () => ({ nr: 3, pakket: 'kapot.kapot' }),
+      pakket(4, stand(2, 3)),
+      fout('verlopen'),
+    ]);
+    const staten: string[] = [];
+    const aantallen: number[] = [];
+    await luister(
+      { code: c, token: 't' },
+      p,
+      new AbortController().signal,
+      { staat: (s) => staten.push(s), stand: (s) => aantallen.push(s.dozen.length) },
+      1,
+    );
+    expect(staten).toEqual(['wacht_op_telefoon', 'open', 'open', 'geen_internet', 'open', 'gestopt']);
+    expect(aantallen).toEqual([1, 3]);
+    expect(na).toEqual([0, 0, 1, 2, 2, 3, 4]);
+  });
+  it('een nooit gebruikte code verloopt', async () => {
+    const staten: string[] = [];
+    await luister({ code: c, token: 't' }, punt([fout('verlopen')]).p, new AbortController().signal, {
+      staat: (s) => staten.push(s),
+      stand: () => {},
+    });
+    expect(staten).toEqual(['verlopen']);
   });
 });
