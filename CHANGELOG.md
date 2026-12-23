@@ -22,6 +22,8 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Gewijzigd
 
 - **De kopieerknoppen kopiëren de doelstand** als er een Pharmacom-stand is ingelezen, en niet meer het getelde aantal. Dat staat erboven. Is er geen betrouwbare doelstand, dan valt er niets te kopiëren. In de CSV heten de getelde aantallen nu *Geteld volle verpakkingen* en *Geteld losse stuks*.
+- **De vakindeling maakt de app nu zelf** zodra je een gefilmde kolom opslaat of een lade met foto's afrondt. Bij een volgende scan komen alleen nieuwe middelen erbij; bestaande vakken en je eigen aanpassingen blijven staan. Ligt een middel in beide kolommen, dan tellen de doosjes in de tweede kolom gewoon mee.
+- De knop **Scan deze lade** is weg: in een lade film je de kolommen. *Volgende lade* opent nu die lade. Een foto per vak maken kan nog via *Telling*.
 - **Vervaldatum: geel binnen de termijn, rood alleen als het verlopen is.** In de ladekast, het nakijken, *Lade klaar*, het vak-detail en het scanscherm. Bij het filmen meldt de app een verlopen of bijna verlopen doosje meteen: een geluid, een label bij het doosje (*Verlopen* of *Binnen termijn*) en onderin de naam en de vervaldatum.
 - De app zegt overal **vervaldatum** in plaats van *THT*. Op het front van een lade staat een klokje (vervalt binnen de termijn) of een verbodsteken (verlopen).
 - De keuze tussen **snelle en volledige telling** is weg. De tabletten in een aangebroken doosje tel je nu meteen nadat je het hebt aangewezen.

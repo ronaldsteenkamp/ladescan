@@ -4,7 +4,17 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
+import {
+  animatiesKlaar,
+  beeld,
+  nepCamera,
+  nepWorker,
+  productCsv,
+  scanLadeMetFoto,
+  TOKEN,
+  zetCamerabeeld,
+  fotografeerVakEnLadeKlaar,
+} from './hulp';
 
 const UIT = 'docs/afbeeldingen';
 const foto = (page: Page, naam: string) => page.screenshot({ path: `${UIT}/${naam}.png`, animations: 'disabled' });
@@ -87,9 +97,9 @@ test('schermafbeeldingen ladekast', async ({ page }) => {
 
   // lade A-02 tellen: vak 1 met een vol en een aangebroken doosje, vak 2 met een verlopen doosje
   const lade = page.getByRole('button', { name: /^Lade A-02,/ });
-  await lade.click();
-  await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  // pas verder als de kast er staat: na het aanmaken gaat de app zelf naar de ladekast
+  await expect(lade).toBeVisible();
+  await scanLadeMetFoto(page, 'A-02');
   await page.getByRole('button', { name: 'Foto vak 1' }).click();
   await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
   await zetCamerabeeld(page, 'vak2', 'foto');
@@ -101,9 +111,16 @@ test('schermafbeeldingen ladekast', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Verder met lade A-02' })).toBeVisible();
   await foto(page, '14-ladekast');
 
+  // afronden: de app maakt de vakindeling
+  await page.getByRole('button', { name: 'Verder met lade A-02' }).click();
+  await page.getByRole('button', { name: 'Lade afronden' }).click();
+  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' }).getByRole('button', { name: 'Volgende lade' });
+  const klaar = page.getByRole('button', { name: 'Terug naar de kast' });
+  await expect(analyse.or(klaar)).toBeVisible({ timeout: 30_000 });
+  if (await analyse.isVisible()) await analyse.click();
+  await klaar.click();
   await lade.click();
   await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
   await expect(page.getByRole('button', { name: /^Testamol 500 mg/ })).toBeVisible();
   await animatiesKlaar(page);
   await foto(page, '15-lade-open');

@@ -119,14 +119,14 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
    - **Meteen de tabletten tellen:** haal de strips uit het doosje, leg ze plat onder de camera (kuipjes naar boven) en tik op **Foto maken**. De AI telt de tabletten; pas het aantal zo nodig aan met **−** en **+** en tik op **Aantal opslaan**. Zonder AI-hulp vul je het aantal zelf in. Vergist? Tik op **Toch vol**. Liever later? Tik op **Later tellen**.
    - Pak daarna het volgende aangebroken doosje. Klaar, of geen aangebroken doosjes? Tik op **Klaar met aangebroken** of **Geen aangebroken doosjes**.
 5. Controleer de aantallen. Onder elk vak staat hoeveel tabletten je in de aangebroken doosjes hebt geteld. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
-6. Tik op **Kolom opslaan**. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
+6. Tik op **Kolom opslaan**. De app maakt dan meteen zelf de [vakindeling](#vakindeling) van die kolom. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
 7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of vul het aantal zelf in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je; de doosjes blijven staan bij **Let op**.
 
 De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Een elastiekje zoekt de app niet zelf: dat zit vaak aan de onderkant, of is beige of zwart, en dan is het van boven niet te zien. Bij het filmen gaan er geen beelden naar buiten. Alleen een foto van de strips gaat naar de AI, en pas als je op **Foto maken** tikt.
 
 ### Foto per vak (met AI-hulp)
 
-1. Tik op de **Ladekast** op een lade en dan op **Scan deze lade**; je begint meteen bij vak 1. Werk je zonder ladekast, tik dan op **Scannen zonder ladekast** of bij **Telling** op **Lade scannen**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Liever zelf een vak kiezen? Tik op **Zelf kiezen** en daarna op **Beginnen**.
+1. Tik bij **Telling** op **Lade scannen**, of zonder ladekast op **Scannen zonder ladekast**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Hoort de lade bij je ladekast, of kies je liever zelf een vak? Tik op **Zelf kiezen**, vul het vak in (bijvoorbeeld *Lade A-02 – vak 1*) en tik op **Beginnen**.
 2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
 3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit, leg ze onder de camera en maak een foto; de AI telt het losse aantal (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.
 4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan verlopen zijn of binnen de termijn vervallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
@@ -134,7 +134,14 @@ De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Ee
 
 **Elk doosje telt één keer per lade.** Staat een doosje ook op de foto van het vak ernaast, dan telt het niet nog eens. Voor doosjes zonder leesbare code neemt de app per product het hoogste aantal dat op één foto te zien is. Ligt hetzelfde product op twee plekken in de lade, zorg dan dat de codes leesbaar zijn, anders kan de app te weinig tellen.
 
-**Vakindeling voorstellen** maakt één vak per stofnaam of merknaam, sterkte en fabrikant. Zijn de schotjes op de foto te zien, dan volgt het voorstel de echte vakken; anders staat het op alfabet. Klopt een oude indeling niet (bijvoorbeeld sterktes bij elkaar), open dan **Vakindeling bewerken** en laat de app opnieuw een voorstel doen.
+### Vakindeling
+
+De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opslaat of een lade met foto's afrondt. Elke combinatie van stofnaam of merknaam, sterkte en fabrikant krijgt één vak. Na het filmen staan de vakken in de volgorde van de kolom. Bij foto's volgt de app de schotjes; zijn die niet te zien, dan staan de vakken op alfabet.
+
+- **Volgende keer scannen:** alleen nieuwe middelen krijgen er een vak bij. Bestaande vakken en je eigen aanpassingen blijven staan, ook als een vak leeg is.
+- **Onbekend doosje:** daar maakt de app geen vak voor. Koppel eerst het product. Bij de volgende scan komt het vak er vanzelf bij, of je tikt in de lade op **Vak toevoegen** (of **Vakindeling voorstellen**, als de lade nog geen vakken heeft).
+- **Klopt het niet?** Open **Vakindeling bewerken**. Met **Voorstel uit de laatste scan** maak je de indeling helemaal opnieuw.
+- **Hetzelfde middel in beide kolommen** krijgt één vak, in de kolom die je het eerst filmde.
 
 Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
 

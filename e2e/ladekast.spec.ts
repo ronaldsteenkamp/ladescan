@@ -1,11 +1,11 @@
 /**
- * De ladekast: kast aanmaken → lade uitschuiven → scannen vanuit de lade → Lade klaar → lade schuift terug →
- * vakindeling voorstellen → doos-detail → opnieuw scannen met THT-waarschuwing. Daarnaast de manieren om een lade
+ * De ladekast: kast aanmaken → lade uitschuiven → lade scannen → Lade klaar, met vakindeling → lade schuift terug →
+ * doos-detail → opnieuw scannen met THT-waarschuwing. Daarnaast de manieren om een lade
  * terug te schuiven, de vakindeling bewerken en het raster wijzigen.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, scanLadeMetFoto, TOKEN, zetCamerabeeld } from './hulp';
 
 /** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
 const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });
@@ -62,12 +62,14 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page.getByText('0 van 6 lades geteld')).toBeVisible();
   await verwachtToegankelijk(page, 'ladekast');
 
-  // 2. Lade A-02 openen en van daaruit scannen
+  // 2. Lade A-02: in de lade alleen filmen; een foto per vak begint in het scanscherm
   await front(page, 'A-02').click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await expect(lade(page, 'A-02')).toContainText('nog geen vakindeling');
-  await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  await expect(lade(page, 'A-02')).toContainText('Na het filmen maakt de app zelf de vakindeling.');
+  await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Scan deze lade|opnieuw scannen/ })).toHaveCount(0);
+  await scanLadeMetFoto(page, 'A-02');
   const vakNaam = page.locator('.scan-vak-naam');
   await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
   const strook = page.locator('.scan-lade-strook');
@@ -98,13 +100,14 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page).toHaveURL(/#\/kast\/klaar\/A-02$/);
   await expect(page.getByRole('heading', { name: 'Lade A-02 klaar' })).toBeVisible();
   await expect(page.getByText('3 dozen geteld')).toBeVisible();
-  await expect(page.getByText('2 merken gevonden · nog geen vakindeling')).toBeVisible();
-  // ook zonder vakindeling: het verlopen doosje wordt gemeld, Testamol (06-2031) niet
+  // de vakindeling is meteen gemaakt
+  await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
+  // het verlopen doosje wordt gemeld, Testamol (06-2031) niet
   const tht = page.locator('.klaar-tht');
   await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
   await expect(tht.getByRole('listitem')).toHaveCount(1);
   await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*Verlopen 01-25/);
-  await expect(tht.getByRole('link', { name: 'Bekijk' })).toHaveAttribute('href', '#/kast/lade/A-02');
+  await expect(tht.getByRole('link', { name: 'Bekijk' })).toHaveAttribute('href', /^#\/kast\/lade\/A-02\/vak\/.+/);
   await expect(page.getByRole('button', { name: 'Volgende lade: A-03' })).toBeVisible();
   await verwachtToegankelijk(page, 'lade klaar');
 
@@ -112,14 +115,13 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await page.getByRole('button', { name: 'Terug naar de kast' }).click();
   await expect(page).toHaveURL(/#\/kast\?gloei=/);
   await expect(lade(page, 'A-02')).toHaveCount(0);
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, geteld, verlopen doosje');
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, verlopen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
 
-  // 6. Vakindeling voorstellen uit de scan: één vak per middel, alfabetisch over twee kolommen
+  // 6. De automatische vakindeling: één vak per middel, alfabetisch over twee kolommen
   await front(page, 'A-02').click();
-  await expect(lade(page, 'A-02')).toContainText('3 doosjes gescand, van 2 merken.');
   await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
+  await expect(page.getByRole('button', { name: 'Vakindeling voorstellen' })).toHaveCount(0);
   const kolommen = page.locator('.lade-kolom');
   const fictiva = kolommen.nth(0).getByRole('button', { name: /^Fictivastatine 20 mg/ });
   const testamol = kolommen.nth(1).getByRole('button', { name: /^Testamol 500 mg/ });
@@ -140,8 +142,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(lade(page, 'A-02')).toBeVisible();
 
   // 8. Opnieuw scannen en afronden: Lade klaar kent nu de vakken en waarschuwt voor de THT
-  await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Lade opnieuw scannen' }).click();
+  await scanLadeMetFoto(page, 'A-02');
   await expect(strook).toContainText('Lade A-02 · 3 dozen · 2 van 2 vakken');
   await strook.getByRole('button', { name: 'Lade afronden' }).click();
   await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
@@ -150,7 +151,8 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
 
   // 9. Door naar de volgende lade; alles staat er na herladen nog
   await page.getByRole('button', { name: 'Volgende lade: A-03' }).click();
-  await expect(vakNaam).toHaveText('Lade A-03 – vak 1');
+  await expect(lade(page, 'A-03')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
   await page.goto('#/kast');
   await page.reload();
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, verlopen doosje');
@@ -330,9 +332,7 @@ test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verde
   await expect(page).toHaveURL(/#\/kast$/);
 
   // scannen vult het scherm: geen tabbalk, wel een terugknop
-  await front(page, 'A-02').click();
-  await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Scan deze lade' }).click();
+  await scanLadeMetFoto(page, 'A-02');
   const vakNaam = page.locator('.scan-vak-naam');
   await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
   await expect(menu).toHaveCount(0);

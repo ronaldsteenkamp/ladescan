@@ -155,7 +155,9 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await animatiesKlaar(page);
-  await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
+  // de vakindeling is er meteen na het opslaan, in de kolom die gefilmd is
+  await expect(page.locator('.lade-kolom').nth(0).locator('.vak').filter({ hasText: 'Testamol' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vakindeling voorstellen' })).toHaveCount(0);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/3 vol, 1 aangebroken/);
   await animatiesKlaar(page);
   await page.screenshot({ path: info.outputPath('lade.png') });

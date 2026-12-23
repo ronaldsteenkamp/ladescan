@@ -352,3 +352,24 @@ export async function cameraStand(page: Page): Promise<string> {
     return uit.join('\n');
   });
 }
+
+/** Een lade uit de ladekast scannen met een foto per vak: het vak kies je in het scanscherm. */
+export async function scanLadeMetFoto(page: Page, nummer: string): Promise<void> {
+  await page.goto('#/scan');
+  // zonder actief vak ligt het labelscherm over de vakknop heen; dat verschijnt net na het openen
+  const zelf = page.getByRole('button', { name: 'Zelf kiezen' });
+  await expect(zelf.or(page.locator('.scan-vak:not([aria-label^="Vak: geen"])')).first()).toBeVisible();
+  if (await zelf.isVisible()) await zelf.click();
+  else await page.locator('.scan-vak').click();
+  const vak = `Lade ${nummer} – vak 1`;
+  const kiezer = page.getByRole('dialog', { name: 'Vak kiezen' });
+  // eerst het naamvoorstel afwachten: komt dat tijdens het invullen binnen, dan staan beide namen achter elkaar
+  await expect(kiezer.getByLabel('Nieuw vak')).not.toHaveValue('');
+  const bestaand = kiezer.getByRole('button', { name: vak, exact: true });
+  if (await bestaand.count()) await bestaand.click();
+  else {
+    await kiezer.getByLabel('Nieuw vak').fill(vak);
+    await kiezer.getByRole('button', { name: 'Beginnen' }).click();
+  }
+  await expect(page.locator('.scan-lade-strook')).toContainText(`Lade ${nummer}`);
+}
