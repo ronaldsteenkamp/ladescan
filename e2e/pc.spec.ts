@@ -29,7 +29,12 @@ function telbestand(volgnr: number, testamol: number): Buffer {
     volgnr,
     telling: { id: 't1', naam: 'Proefkast', gemaakt: NU },
     vakken: [{ id: 'v1', naam: 'Lade A-1 – vak 1', volgorde: 1, gemaakt: NU }],
-    dozen: [...Array.from({ length: testamol }, (_, i) => doos(`t${i}`, GTIN.testamol)), doos('v', GTIN.veelol), doos('s', GTIN.slaap)],
+    dozen: [
+      ...Array.from({ length: testamol }, (_, i) => doos(`t${i}`, GTIN.testamol)),
+      doos('v', GTIN.veelol),
+      { ...doos('o', GTIN.veelol), expiry: '2020-01-31' },
+      doos('s', GTIN.slaap),
+    ],
     producten: [
       product(GTIN.testamol, 'Testamol tablet 500mg', '90000011', 50),
       product(GTIN.veelol, 'Veelol tablet 20mg', '90000021', 30),
@@ -93,7 +98,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
     buffer: Buffer.from(inventarisatieRapport(artikelen), 'latin1'),
   });
   await open(pc, 1, 2);
-  await expect(pc.getByRole('heading', { name: 'Proefkast · 4 doosjes' })).toBeVisible();
+  await expect(pc.getByRole('heading', { name: 'Proefkast · 5 doosjes' })).toBeVisible();
   // het verzonnen overzicht is van 16-12-2026: ouder dan de telling
   await expect(pc.getByText('Dit overzicht is gemaakt voordat de telling begon.')).toBeVisible();
 
@@ -147,6 +152,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.locator('summary', { hasText: /^Opdracht/ }).click();
   const opdracht = pc.getByRole('table', { name: /^Opdracht/ });
   await expect(opdracht.getByRole('row', { name: /TESTAMOL/ })).toContainText('2 verp.');
+  await expect(opdracht.getByRole('row', { name: /VEELOL/ })).toContainText('HI 2 verp., dan VV 1 verp.');
   await expect(opdracht).not.toContainText('SLAAPVERZIN');
   const axe = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);

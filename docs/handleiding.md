@@ -251,7 +251,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
    - **Handmatig bekijken**: Ladescan twijfelt; de reden staat erbij. Deze regels kun je niet goedkeuren.
    - **Verwerkt**: hier komt later wat in Pharmacom is verwerkt.
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
-6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. In Pharmacom verandert er nog niets.
+6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
 **Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
 

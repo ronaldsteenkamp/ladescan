@@ -3,11 +3,15 @@ import { meldFout } from '../lib/fouten';
 import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import { TweeTikKnop } from '../ui/common';
 import { Sectie } from '../ui/ds';
-import type { Opdracht } from './controle';
+import type { Boeking, Opdracht } from './controle';
 import { trekOpdrachtIn } from './opslag';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
-const stand = (s: { verp: number; los: number }) => `${s.verp} verp.${s.los ? ` + ${getalTekst(s.los)} los` : ''}`;
+const stand = (s: { verp: number; los: number }) =>
+  [s.verp || !s.los ? `${s.verp} verp.` : '', s.los ? `${getalTekst(s.los)} los` : ''].filter(Boolean).join(' + ');
+
+/** "HI 4 verp. + 3 los, dan VV 1 verp." */
+export const boekingTekst = (l: Boeking[]) => l.map((x) => `${x.soort} ${stand(x.soort === 'HI' ? x.stand : x.aantal)}`).join(', dan ');
 
 export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
   if (!opdrachten.length) return null;
@@ -33,6 +37,7 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
                   <th>Geteld</th>
                   <th>Verschil</th>
                   <th>Doelstand</th>
+                  <th>Boeken als</th>
                 </tr>
               </thead>
               <tbody>
@@ -59,6 +64,7 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
                     </td>
                     <td>{hoeveelheidTekst(r.verschil, r.verpakking, true)}</td>
                     <td>{stand(r.doelstand)}</td>
+                    <td>{r.boekingen ? boekingTekst(r.boekingen) : 'oude opdracht: trek in en maak opnieuw'}</td>
                   </tr>
                 ))}
               </tbody>

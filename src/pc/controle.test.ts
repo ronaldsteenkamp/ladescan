@@ -6,6 +6,7 @@ import { bewaarInventarisatie, laatsteInventarisatie } from '../lib/inventarisat
 import type { InventarisRegel } from '../lib/types';
 import {
   beginTelling,
+  boekingen,
   controleer,
   isGoedTeKeuren,
   maakOpdracht,
@@ -141,6 +142,63 @@ describe('indelen in tabbladen', () => {
   });
 });
 
+describe('vervallen doosjes apart boeken', () => {
+  const oud = { expiry: '2020-01-31' };
+  const met = (vol: number, dozen: Stand['dozen'], los = 0) =>
+    doe(stand(dozen), {}, { inventaris: [art('T0001', 'TESTAMOL', vol, { los })] }).regels[0];
+  const boek = (r: ReturnType<typeof met>) => boekingen(r.regel.pharmacom!.berekening!);
+  it('alleen vervallen: alleen VV', () => {
+    const r = met(2, [doos('1', 'A'), doos('2', 'A', oud)]);
+    expect(r.tab).toBe('verschillen');
+    expect(boek(r)).toEqual([{ soort: 'VV', aantal: { verp: 1, los: 0 } }]);
+  });
+  it('ook te weinig geteld: eerst HI, dan VV', () => {
+    const r = met(4, [
+      doos('1', 'A'),
+      doos('2', 'A', oud),
+      doos('3', 'A', { ...oud, status: 'aangebroken', telStatus: 'geteld', aantal: 7 }),
+    ]);
+    expect(r.tab).toBe('verschillen');
+    expect(boek(r)).toEqual([
+      { soort: 'HI', stand: { verp: 2, los: 7 } },
+      { soort: 'VV', aantal: { verp: 1, los: 7 } },
+    ]);
+  });
+  it.each([
+    ['evenveel over als vervallen', 1, [doos('1', 'A'), doos('2', 'A', oud)], 'misschien al afgeboekt'],
+    ['meer over dan vervallen', 0, [doos('1', 'A'), doos('2', 'A', oud)], 'misschien al afgeboekt'],
+    ['niet beoordeeld', 2, [doos('1', 'A'), doos('2', 'A', { ...oud, status: 'nieuw' })], 'niet zeker'],
+    [
+      'aangebroken en niet geteld',
+      2,
+      [doos('1', 'A'), doos('2', 'A', { ...oud, status: 'aangebroken', telStatus: 'niet_te_tellen' })],
+      'niet zeker',
+    ],
+  ] as [string, number, Stand['dozen'], string][])('bij twijfel handmatig: %s', (_n, vol, dozen, reden) => {
+    const r = met(vol, dozen);
+    expect(r.tab).toBe('handmatig');
+    expect(r.regel.pharmacom!.redenen.join()).toContain(reden);
+    expect(isGoedTeKeuren(r)).toBe(false);
+  });
+  it('samen komen de boekingen altijd uit op de doelstand', () => {
+    for (let vol = 0; vol < 6; vol++)
+      for (let goed = 0; goed < 4; goed++)
+        for (let slecht = 0; slecht < 4; slecht++) {
+          if (!goed && !slecht) continue;
+          const r = met(vol, [
+            ...Array.from({ length: goed }, (_, i) => doos(`g${i}`, 'A')),
+            ...Array.from({ length: slecht }, (_, i) => doos(`s${i}`, 'A', oud)),
+          ]);
+          const b = r.regel.pharmacom!.berekening;
+          if (r.tab === 'handmatig' || !b) continue;
+          let stand = vol;
+          for (const x of boekingen(b)) stand = x.soort === 'HI' ? x.stand.verp : stand - x.aantal.verp;
+          expect(stand).toBe(goed);
+          expect(boekingen(b).length > 0).toBe(r.tab === 'verschillen');
+        }
+  });
+});
+
 describe('goedkeuring vervalt', () => {
   const g = goed(doe(), 'Testamol');
   it('blijft staan als er niets verandert, ook als de volgorde anders is', () => {
@@ -226,6 +284,7 @@ describe('opdracht', () => {
         vervallen: 0,
         verschil: 30,
         doelstand: { verp: 2, los: 0 },
+        boekingen: [{ soort: 'HI', stand: { verp: 2, los: 0 } }],
         plekken: [
           { lade: 'A-1', vak: 'Lade A-1 – vak 1', doosjes: 1, geteldOp: T0 + 1000 },
           { lade: 'B-2', vak: 'Lade B-2 – vak 1', doosjes: 1, geteldOp: T0 + 9000 },

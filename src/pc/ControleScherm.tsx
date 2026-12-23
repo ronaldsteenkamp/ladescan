@@ -8,8 +8,10 @@ import type { InventarisRegel } from '../lib/types';
 import { afboekTekst, receptTekst, verschilTekst, type NietGeteld } from '../lib/voorraadvergelijking';
 import { Sheet, TweeTikKnop } from '../ui/common';
 import { bevestig, Leeg, Melding, Sectie, Tabs } from '../ui/ds';
+import { boekingTekst } from './Opdrachten';
 import {
   beginTelling,
+  boekingen,
   controleer,
   isGoedTeKeuren,
   maakOpdracht,
@@ -301,6 +303,7 @@ function Tabel(props: {
                 <td>
                   {s ? verschilTekst(s) : '—'}
                   {s && <span class="hint">{[...afboekTekst(s), ...receptTekst(s)].join(' · ')}</span>}
+                  {r.tab === 'verschillen' && b && <span class="hint">{boekingTekst(boekingen(b))}</span>}
                   {r.tab === 'handmatig' && <span class="hint">{s ? s.redenen.join(', ') : 'niet gevonden in het overzicht'}</span>}
                 </td>
                 <td>{b && r.tab !== 'handmatig' ? hoeveelheidTekst(b.doelstand, b.verpakking) : '—'}</td>
