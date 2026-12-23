@@ -71,7 +71,7 @@ jobs:
           $p = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`"" -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); Write-Error "Rooktest reageert niet"; exit 1 }
           $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
-          Write-Host "Code $($p.ExitCode): $tekst"
+          Write-Host "::notice title=Rooktest::Code $($p.ExitCode): $($tekst -replace "[\r\n]+", " ")"
           if ($p.ExitCode -ne 0) { exit 1 }
           $r = $tekst | ConvertFrom-Json
           foreach ($n in 'veilig', 'opslag', 'versleutelen', 'eigenAdres', 'koppelen') {
