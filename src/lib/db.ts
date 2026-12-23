@@ -44,7 +44,8 @@ export interface MetaWaarden {
   gtinVoorstellen: Record<string, GtinVoorstel>;
 }
 export interface MetaRecord {
-  sleutel: keyof MetaWaarden;
+  /** `film:…`: een gefilmde kolom die nog niet is opgeslagen (filmconcept.ts) */
+  sleutel: keyof MetaWaarden | `film:${string}`;
   waarde: unknown;
 }
 

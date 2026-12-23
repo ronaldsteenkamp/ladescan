@@ -206,7 +206,7 @@ export function Lade3D(props: Lade3DProps) {
     const n = Math.max(1, Math.ceil(duur / STAP));
     const oud = loop.current;
     l.classList.add('lade-beweegt');
-    l.classList.remove('lade-open');
+    l.classList.remove('lade-open', 'lade-terug-in-kast');
     if (m) kastFront()?.classList.add('lade-is-uit');
     const anims = lagen.current.map(({ el, stijl }) => {
       const beelden: Keyframe[] = [];
@@ -220,6 +220,11 @@ export function Lade3D(props: Lade3DProps) {
     const deze: Loop = { doel, p, y, s, anims };
     loop.current = deze;
     oud?.anims.forEach((a) => a.cancel());
+    if (!doel) {
+      let t = 0;
+      while (t < duur && p.pos(t) > LADE.kastVanaf) t += STAP;
+      setTimeout(() => loop.current === deze && l.classList.add('lade-terug-in-kast'), t);
+    }
     const tellingen = doel && uitRust && m ? toonTellingen() : [];
     await naAnimaties(anims, duur);
     if (loop.current !== deze) return; // onderweg omgekeerd, vastgepakt of weggehaald
@@ -230,9 +235,32 @@ export function Lade3D(props: Lade3DProps) {
       if (loop.current === deze) rustOpen();
       return;
     }
+    gesloten();
+  }
+
+  function gesloten(): void {
     kastFront()?.classList.remove('lade-is-uit');
     eigenschappen.current.onGesloten(volgende.current);
   }
+
+  /** De lade oogt dicht maar loopt nog uit, en de vinger gaat al naar de kast: meteen klaar, anders blijft hij achter bij de kast. */
+  function rondAf(): void {
+    const l = laag.current;
+    if (!l?.classList.contains('lade-terug-in-kast') || loop.current?.doel !== 0) return;
+    l.style.display = 'none';
+    const oud = loop.current;
+    loop.current = undefined;
+    oud.anims.forEach((a) => a.cancel());
+    gesloten();
+  }
+  useLayoutEffect(() => {
+    addEventListener('pointerdown', rondAf, true);
+    addEventListener('scroll', rondAf, true);
+    return () => {
+      removeEventListener('pointerdown', rondAf, true);
+      removeEventListener('scroll', rondAf, true);
+    };
+  }, []);
 
   /** De getallen per vak komen zacht na elkaar op. Staat los van de hoofdbeweging en loopt bij omkeren gewoon door. */
   function toonTellingen(): Animation[] {
@@ -336,6 +364,12 @@ export function Lade3D(props: Lade3DProps) {
     if (!v.actief) {
       const dy = e.clientY - v.y0;
       if (Math.abs(dy) < LADE.sleepVanaf || Math.abs(dy) < Math.abs(e.clientX - v.x0) || !magSlepen(e.target, dy)) return;
+      if (loop.current?.doel === 0) {
+        // de lade gaat dicht: vegen trekt hem niet weer uit de kast
+        veeg.current = undefined;
+        negeerKlik.current = true;
+        return;
+      }
       vang(e.currentTarget, e.pointerId);
       const { p, y, s } = nu();
       laag.current!.classList.add('lade-beweegt', 'lade-sleept');

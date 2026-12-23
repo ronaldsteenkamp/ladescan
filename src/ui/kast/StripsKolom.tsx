@@ -3,6 +3,7 @@ import type { CSSProperties } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, ChevronRight } from 'lucide-preact';
 import { KOLOMNAAM, maandJaar, nogTellen, scanBijTellen, telGroepen } from '../../lib/livekolom';
+import { doosInvoer, leesInvoer } from '../../lib/invoer';
 import type { Lade } from '../../lib/types';
 import { signaal } from '../../scan/feedback';
 import { Scanner } from '../../scan/scanner';
@@ -93,7 +94,15 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
               {g.dozen.map((d, n) => {
                 const kenmerk =
                   [d.lot && `lot ${d.lot}`, d.expiry && maandJaar(d.expiry)].filter(Boolean).join(' · ') || 'code niet gelezen';
-                const stand = d.telStatus === 'niet_te_tellen' ? 'n.v.t.' : nogTellen(d) ? 'Tellen' : `${d.aantal}`;
+                const invoer = nogTellen(d) ? leesInvoer<number>(doosInvoer(d.id)) : undefined;
+                const stand =
+                  invoer !== undefined
+                    ? `${invoer}, nog opslaan`
+                    : d.telStatus === 'niet_te_tellen'
+                      ? 'n.v.t.'
+                      : nogTellen(d)
+                        ? 'Tellen'
+                        : `${d.aantal}`;
                 return (
                   <li key={d.id}>
                     <button type="button" class={nogTellen(d) ? '' : 'strips-geteld'} onClick={() => setOpen(d.id)}>

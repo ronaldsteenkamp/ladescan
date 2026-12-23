@@ -67,7 +67,8 @@ export async function hernoemTelling(id: string, naam: string): Promise<void> {
 
 export async function verwijderTelling(id: string): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'fotos', 'ladeFotos'], 'readwrite');
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'fotos', 'ladeFotos', 'meta'], 'readwrite');
+  await tx.objectStore('meta').delete(IDBKeyRange.bound(`film:${id}:`, `film:${id}:\uffff`));
   for (const key of await tx.objectStore('ladeFotos').index('telling').getAllKeys(id)) await tx.objectStore('ladeFotos').delete(key);
   for (const v of await tx.objectStore('vakken').index('telling').getAll(id)) {
     for (const key of await tx.objectStore('fotos').index('vak').getAllKeys(v.id)) await tx.objectStore('fotos').delete(key);

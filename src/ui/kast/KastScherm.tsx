@@ -29,6 +29,7 @@ import { LadeOpen } from './LadeOpen';
 import { NieuweKast } from './NieuweKast';
 import { RasterAanpassen } from './RasterAanpassen';
 import { KopKaart, Pil, statusTekst } from './onderdelen';
+import { OpenOpnames } from './OpenOpnames';
 import { Schuif, schuifNaarLade } from './Schuif';
 import { StripsKolom } from './StripsKolom';
 import { tijdOfDatum } from './tekst';
@@ -245,6 +246,7 @@ function KastOverzicht(props: {
           Verder met lade {bezig.nummer}
         </Pil>
       )}
+      <OpenOpnames />
       {props.kasten.length > 1 && (
         <div class="benu-chips" role="radiogroup" aria-label="Ladekast kiezen">
           {props.kasten.map((k) => (

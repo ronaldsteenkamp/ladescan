@@ -44,6 +44,9 @@ export const LADE = {
   /** tikken tijdens het uitschuiven keert om tot dit deel van de beweging; daarna werkt de tik gewoon op het vak */
   tikKeertOmTot: 0.9,
 
+  /** terugschuiven: vanaf dit deel oogt de lade dicht en is het scherm weer van de kast */
+  kastVanaf: 0.06,
+
   /** vegen: vanaf zoveel px is het slepen, sneller dan dit (px/ms) is het een veeg */
   sleepVanaf: 8,
   veegSnelheid: 0.35,

@@ -8,6 +8,7 @@ import { meldFout } from '../../lib/fouten';
 import type { Lade, LadeVak } from '../../lib/types';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
+import { OpenOpnames } from './OpenOpnames';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
 import type { KastGegevens } from './useKast';
 
@@ -107,6 +108,7 @@ export function LadeOpen(props: {
                 </Pil>
               </div>
             ))}
+          <OpenOpnames ladeId={lade.id} />
           {!nietGeteld && <VakLegenda />}
           <div class="lade-film" role="group" aria-label="Kolom live filmen">
             {([0, 1] as const).map((k) => (
