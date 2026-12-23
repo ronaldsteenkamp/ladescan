@@ -2,7 +2,7 @@
  * Een kolom (halve lade) live gefilmd: de gevolgde doosjes verdelen over de vakken, en opslaan in de telling.
  * Alles gebeurt op het toestel; er gaan geen beelden naar de Worker.
  */
-import { afstand, type LiveDoos } from '../herkenning/volger';
+import { afstand, langs, VAN_BOVEN, type LiveDoos, type Richting } from '../herkenning/volger';
 import { nieuweDoos, TellingAfgerondFout } from './counting';
 import { legTellingVast, zetAantal } from './stripsfoto';
 import { dataChanged, getDb, uid } from './db';
@@ -104,6 +104,19 @@ export function groepeer(dozen: LiveDoos[], lade: Lade, kolom: 0 | 1, productVan
     groepen.set(sleutel, g);
   }
   return [...groepen.values()];
+}
+
+/** De groepen zoals ze in de lade liggen, van achter naar voren; wat niet gefilmd is achteraan. */
+export function opPlek(groepen: LiveGroep[], richting: Richting): LiveGroep[] {
+  const midden = (g: LiveGroep) => {
+    const l = g.dozen
+      .filter((d) => !d.zonderPlek)
+      .map((d) => langs(d.plek, richting))
+      .sort((a, b) => a - b);
+    return l[Math.floor(l.length / 2)];
+  };
+  const met = groepen.map((g) => ({ g, m: midden(g) }));
+  return [...met.filter((x) => x.m !== undefined).sort((a, b) => a.m - b.m), ...met.filter((x) => x.m === undefined)].map((x) => x.g);
 }
 
 export interface TelGroep {
@@ -214,11 +227,14 @@ export async function bewaarKolom(
   nu: number = Date.now(),
   /** gefilmde schotjes (kolomhoogtes): het vak tussen de schotjes wordt de plek van het doosje */
   grenzen: number[] = [],
+  richting: Richting = VAN_BOVEN,
 ): Promise<BewaarUitkomst> {
   const uit: Omit<BewaarUitkomst, 'doosVan'> = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
   const doosVan = new Map<string, string>();
   const merk = `${lade.id}:${kolom}`;
-  const dozen = live.filter((d) => d.telt).sort((a, b) => Number(!!a.zonderPlek) - Number(!!b.zonderPlek) || a.plek.y - b.plek.y);
+  const dozen = live
+    .filter((d) => d.telt)
+    .sort((a, b) => Number(!!a.zonderPlek) - Number(!!b.zonderPlek) || langs(a.plek, richting) - langs(b.plek, richting));
   const db = await getDb();
   const tx = db.transaction(['tellingen', 'vakken', 'dozen'], 'readwrite');
   if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
@@ -240,7 +256,7 @@ export async function bewaarKolom(
 
   // plek in de kolom: daarmee volgt de vakindeling de echte volgorde in de lade. Zonder schotjes is elk product een vak.
   const volgorde: string[] = [];
-  const hoogtes = dozen.filter((d) => !d.zonderPlek).map((d) => d.plek.y);
+  const hoogtes = dozen.filter((d) => !d.zonderPlek).map((d) => langs(d.plek, richting));
   const boven = Math.min(...hoogtes),
     lengte = Math.max(...hoogtes) - boven || 1;
   const plekVan = (d: LiveDoos): DoosPlek => {
@@ -248,9 +264,10 @@ export async function bewaarKolom(
     const bron = d.zonderPlek ? dozen.find((x) => !x.zonderPlek && x.gtin && x.gtin === d.gtin) : d;
     const k = d.gtin ?? '';
     if (!volgorde.includes(k)) volgorde.push(k);
-    const vak = grenzen.length ? vakNr(bron?.plek.y ?? Infinity, grenzen) : volgorde.indexOf(k);
+    // de schotjes worden als liggende streep gezocht; wie van opzij filmt, ziet ze staand
+    const vak = grenzen.length && richting.as === 'y' && !richting.om ? vakNr(bron?.plek.y ?? Infinity, grenzen) : volgorde.indexOf(k);
     const plek: DoosPlek = { foto: 1, schotvak: kolom * 100 + vak + 1, kolom, x: kolom ? 75 : 25, y: 100, film: nu };
-    return bron ? { ...plek, y: ((bron.plek.y - boven) / lengte) * 100 } : { ...plek, onbekend: true };
+    return bron ? { ...plek, y: ((langs(bron.plek, richting) - boven) / lengte) * 100 } : { ...plek, onbekend: true };
   };
 
   const gezien = new Set<string>();

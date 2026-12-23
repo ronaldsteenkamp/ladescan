@@ -1,12 +1,14 @@
 /** Doos-detail van één vak: middel, merk, status, resterende tabletten, THT; "Aanpassen" (hier meteen), "Klopt" en "Weggegooid". Sleepbare sheet. */
 import type { CSSProperties } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Search } from 'lucide-preact';
 import { nieuweTelling, tellingen, updateDoos } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
 import type { LadeStand } from '../../lib/kast';
 import { getInstellingen, setInstellingen } from '../../lib/settings';
 import { zetVoorraad, type OpenDoos } from '../../lib/voorraad';
 import { TweeTikKnop, vandaagNaam } from '../common';
+import { ProductFormulier } from '../product';
 import type { Lade } from '../../lib/types';
 import { EASE, haptiek, minderBeweging, naAnimaties, spring, vang } from './beweging';
 import { aantalTekst, DoosBlokjes, Pil, Stapper, StatusChip } from './onderdelen';
@@ -77,6 +79,9 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
   /** de aantallen die nu worden aangepast; leeg: alleen bekijken */
   const [nieuw, setNieuw] = useState<{ vol: number; open: OpenDoos[] }>();
   const [bezig, setBezig] = useState(false);
+  /** staat de GTIN van dit vak niet in het assortiment, dan kies je hier het product */
+  const [koppel, setKoppel] = useState(false);
+  const onbekend = s?.vak.middel.startsWith('Onbekend') ? s.vak.gtins[0] : undefined;
 
   async function bewaar(naar: { vol: number; open: OpenDoos[] }): Promise<boolean> {
     if (!s || bezig) return false;
@@ -149,6 +154,14 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
                 {s.vol + s.aangebroken.length === 1 ? 'doos' : 'dozen'}
               </span>
             </div>
+            {onbekend && !nieuw && (
+              <>
+                <p class="benu-hint">Deze GTIN staat niet in het assortiment. Kies één keer het product; de app onthoudt het.</p>
+                <Pil breed soort="zacht" icoon={Search} onClick={() => setKoppel(true)}>
+                  Product kiezen
+                </Pil>
+              </>
+            )}
             {nieuw && (
               <div class="detail-aanpassen">
                 <div class="stapper-rij">
@@ -240,6 +253,12 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
           </>
         )}
       </div>
+      {koppel && onbekend && (
+        <ProductFormulier
+          product={props.gegevens.producten.get(onbekend) ?? { gtin: onbekend, naam: '', onbekend: true, handmatig: false }}
+          onKlaar={() => setKoppel(false)}
+        />
+      )}
     </div>
   );
 }

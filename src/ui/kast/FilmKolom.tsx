@@ -9,16 +9,26 @@
  */
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Camera as CameraIc, Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
+import { ArrowUpDown, Camera as CameraIc, Check, Flashlight, Minus, Plus, Search, X } from 'lucide-preact';
 import type { FilmStand } from '../../herkenning/stilstand';
-import { extraDoos, KolomVolger, type LiveDoos } from '../../herkenning/volger';
+import { extraDoos, KolomVolger, type LiveDoos, type Richting } from '../../herkenning/volger';
 import { aiStaat } from '../../lib/ai';
 import { maakFoto } from '../../lib/beeld';
 import { nieuweTelling, tellingen } from '../../lib/counting';
 import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
 import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
 import { werkIndelingBij } from '../../lib/indeling';
-import { bewaarKolom, groepeer, KOLOMNAAM, maandJaar, teltInAndereKolom, vakVan, vulProductAan, type LiveGroep } from '../../lib/livekolom';
+import {
+  bewaarKolom,
+  groepeer,
+  KOLOMNAAM,
+  maandJaar,
+  opPlek,
+  teltInAndereKolom,
+  vakVan,
+  vulProductAan,
+  type LiveGroep,
+} from '../../lib/livekolom';
 import { boxKey } from '../../lib/gs1';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
 import type { Doos, Lade } from '../../lib/types';
@@ -42,6 +52,8 @@ const WEG_MS = 2000;
  * dat nog in de lade ligt niet als aangebroken, ook al is het in beeld.
  */
 const OPGEPAKT = 1.3;
+const groepNaam = (g: LiveGroep) => `${g.delen.middel} ${g.delen.sterkte}`.trim();
+
 /** zo lang blijft de melding van een verlopen of bijna verlopen doosje staan bij het filmen */
 const THT_MS = 8000;
 
@@ -640,8 +652,13 @@ function Nakijken(props: {
   onWijzig: () => void;
   onFilmen: () => void;
 }) {
-  const { lade, kolom, volger, groepen } = props;
+  const { lade, kolom, volger } = props;
   const verval = useVerval();
+  const inst = useInstellingen();
+  const gemeten = volger.as();
+  const richting: Richting = { as: gemeten ?? inst.filmAs ?? 'y', om: inst.filmOm?.[kolom] ?? false };
+  const groepen = opPlek(props.groepen, richting);
+  const geplaatst = groepen.filter((g) => g.dozen.some((d) => !d.zonderPlek));
   const [bezig, setBezig] = useState(false);
   /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
   const [koppel, setKoppel] = useState<string>();
@@ -651,6 +668,12 @@ function Nakijken(props: {
   const strips = volger.dozen.some(nogTellen);
   useEffect(() => window.scrollTo(0, 0), []);
 
+  function keerOm() {
+    const om: [boolean, boolean] = [...(inst.filmOm ?? [false, false])];
+    om[kolom] = !om[kolom];
+    setInstellingen({ filmOm: om });
+    haptiek('tik');
+  }
   function wissel(d: LiveDoos) {
     d.status = d.status === 'aangebroken' ? 'vol' : 'aangebroken';
     d.handmatig = true;
@@ -678,7 +701,8 @@ function Nakijken(props: {
       const t = (await tellingen()).find((x) => x.id === tid);
       if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
       const nu = Date.now();
-      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, nu, volger.vakgrenzen());
+      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, nu, volger.vakgrenzen(), richting);
+      if (gemeten) setInstellingen({ filmAs: gemeten });
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
       // lukt de indeling niet, dan zijn de doosjes wel opgeslagen
       await werkIndelingBij(lade.id, tid!, { kolom, op: nu }).catch((e) => meldFout('het maken van de vakindeling', e));
@@ -702,6 +726,19 @@ function Nakijken(props: {
     <div class="benu-scherm film-nakijken">
       <KopKaart titel={`Lade ${lade.nummer} nakijken`} sub={`${KOLOMNAAM[kolom]} · ${aantal} ${aantal === 1 ? 'doosje' : 'doosjes'}`} />
       {groepen.length === 0 && <p class="benu-hint">Nog geen doosjes herkend. Film de kolom nog een keer.</p>}
+      {geplaatst.length > 1 && (
+        <section class="benu-kaart na-richting" aria-label="Volgorde in de lade">
+          <dl>
+            <dt>Achterin</dt>
+            <dd>{groepNaam(geplaatst[0])}</dd>
+            <dt>Voorin</dt>
+            <dd>{groepNaam(geplaatst[geplaatst.length - 1])}</dd>
+          </dl>
+          <Pil soort="zacht" icoon={ArrowUpDown} onClick={keerOm}>
+            Omdraaien
+          </Pil>
+        </section>
+      )}
       {groepen.length > 0 && <p class="benu-hint">Tik op een blokje om vol of aangebroken te kiezen.</p>}
       {groepen.map((g, i) => {
         const naam = `${g.delen.middel} ${g.delen.sterkte}`.trim();

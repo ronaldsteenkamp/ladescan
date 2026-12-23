@@ -13,6 +13,19 @@ export interface Plek {
   y: number;
 }
 
+/**
+ * Hoe de kolom door het beeld loopt. Wie voor de lade staat, filmt van boven naar beneden ('y'); wie ernaast staat, van links naar
+ * rechts ('x'). Achterin de lade is boven of links, tenzij `om`.
+ */
+export interface Richting {
+  as: 'x' | 'y';
+  om: boolean;
+}
+export const VAN_BOVEN: Richting = { as: 'y', om: false };
+
+/** Hoe ver naar voren in de lade (kolompixels, van achter naar voren). */
+export const langs = (p: Plek, r: Richting): number => (r.om ? -p[r.as] : p[r.as]);
+
 export type LiveStatus = 'vol' | 'aangebroken' | 'twijfel';
 
 export interface LiveDoos {
@@ -212,6 +225,16 @@ export class KolomVolger {
     this.geschat = goed;
     // wie daarna verder filmt, begint misschien ergens anders
     this.kaart.onderbroken();
+  }
+
+  /** Langs welke as de kolom loopt: de codes liggen daarlangs het verst uit elkaar. Leeg als dat niet duidelijk is (kort stukje). */
+  as(): 'x' | 'y' | undefined {
+    const p = this.dozen.filter((d) => d.telt && !d.zonderPlek).map((d) => d.plek);
+    if (p.length < 2) return undefined;
+    const bereik = (as: 'x' | 'y') => Math.max(...p.map((q) => q[as])) - Math.min(...p.map((q) => q[as]));
+    const x = bereik('x'),
+      y = bereik('y');
+    return x > 1.6 * y ? 'x' : y > 1.6 * x ? 'y' : undefined;
   }
 
   /** De schotjes die vaak genoeg gezien zijn, van boven naar beneden (kolomcoördinaten). */

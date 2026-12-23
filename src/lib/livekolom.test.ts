@@ -20,6 +20,7 @@ import {
   inAndereKolom,
   maandJaar,
   nogTellen,
+  opPlek,
   scanBijTellen,
   telGroepen,
   teltInAndereKolom,
@@ -229,6 +230,19 @@ describe('kolom opslaan', () => {
     await bewaarKolom(leeg, 1, tid, [metCode('3', 'vol', 10, TESTPRODUCTEN[2].gtin)]);
     const k = voorstelIndeling(await dozenInTelling(tid), productVan);
     expect(k.map((x) => x.vakken.map((v) => v.gtins[0]))).toEqual([[T.gtin, F.gtin], [TESTPRODUCTEN[2].gtin]]);
+  });
+  it('van opzij gefilmd: de volgorde volgt links naar rechts, of omgekeerd', async () => {
+    const leeg = { ...lade(), kolommen: [{ vakken: [] }, { vakken: [] }] } as Lade;
+    const op = (d: LiveDoos, x: number) => Object.assign(d, { plek: { x, y: d.plek.y } });
+    // hoogte zegt hier niets: het linker doosje ligt juist het laagst
+    const film = () => [op(metCode('1', 'vol', 500), 0), op(metCode('2', 'vol', 10, F.gtin), 900)];
+    const hoogte = async () => Object.fromEntries((await dozenInTelling(tid)).map((d) => [d.serial, d.plek?.y]));
+    await bewaarKolom(leeg, 0, tid, film(), 1, [], { as: 'x', om: false });
+    expect(await hoogte()).toEqual({ 1: 0, 2: 100 });
+    await bewaarKolom(leeg, 0, tid, film(), 2, [], { as: 'x', om: true });
+    expect(await hoogte()).toEqual({ 1: 100, 2: 0 });
+    const groepen = groepeer(film(), leeg, 0, productVan);
+    expect(opPlek(groepen, { as: 'x', om: true }).map((g) => g.dozen[0].gtin)).toEqual([F.gtin, T.gtin]);
   });
   it('gefilmde schotjes bepalen het vak; zonder schotjes is elk product een vak', async () => {
     const zonder = { ...lade(), kolommen: [{ vakken: [] }, { vakken: [] }] } as Lade;

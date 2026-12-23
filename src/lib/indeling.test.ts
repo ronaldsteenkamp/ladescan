@@ -132,3 +132,20 @@ describe('opslaan', () => {
     expect(namen((await getLade(ander.id))!.kolommen)).toEqual([[], []]);
   });
 });
+
+describe('vak van een GTIN die eerst onbekend was', () => {
+  it('krijgt de naam van het product zodra dat gekoppeld is, ook in de opgeslagen lade', async () => {
+    const GTIN = '08710000000017';
+    const kast = await maakKast({ rijen: 1, kolommen: 1, nummering: 'rij' });
+    const l = (await ladenVan(kast.id))[0];
+    await bewaarLade({ ...l, kolommen: [{ vakken: [vak('v1', `Onbekend (GTIN ${GTIN})`, '', [GTIN])] }, { vakken: [] }] });
+    const tid = (await nieuweTelling('T')).id;
+    await werkIndelingBij(l.id, tid);
+    expect((await getLade(l.id))!.kolommen[0].vakken[0].middel).toMatch(/^Onbekend/);
+    await bewaarProductEdit(GTIN, { naam: 'Testamol 500 mg tabletten', zi: '90000011' });
+    await werkIndelingBij(l.id, tid);
+    expect((await getLade(l.id))!.kolommen[0].vakken).toMatchObject([
+      { id: 'v1', middel: 'Testamol', sterkte: '500 mg', zi: '90000011', gtins: [GTIN] },
+    ]);
+  });
+});
