@@ -2,7 +2,7 @@
 import { heeftHost, vanHost, vraagHost } from '../host';
 import { leesProfiel, STANDAARD_PROFIEL, type Profiel } from './profiel';
 import { Stop, type Machine } from './runner';
-import { leesLetters, leesScherm, vindRaster, type Beeld, type Letters } from './schermlezer';
+import { leesLetters, leesScherm, vindRaster, type Beeld, type Letters, type Raster } from './schermlezer';
 
 interface Antwoord {
   runner: number;
@@ -66,7 +66,11 @@ export async function haalProfiel(): Promise<Profiel> {
 
 export class Pharmacom implements Machine {
   private letters?: Letters;
-  constructor(private readonly profiel: Profiel) {}
+  constructor(
+    private readonly profiel: Profiel,
+    /** alleen voor de proef op het nagemaakte Pharmacom: het beeld waar de tekst uit komt */
+    private readonly kijk?: (b: Beeld, r: Raster, l: Letters) => void,
+  ) {}
   async begin() {
     await vraag('begin');
   }
@@ -85,6 +89,7 @@ export class Pharmacom implements Machine {
     if (!r) throw new Stop('Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.');
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
       this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)));
+    this.kijk?.(b, r, this.letters);
     return leesScherm(b, r, this.letters);
   }
 }

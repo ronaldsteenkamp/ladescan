@@ -8,6 +8,26 @@ import { regelStand } from './logboek';
 import { Pharmacom } from './machine';
 import { NEP_PROFIEL } from './nepprofiel';
 import { voerUit } from './runner';
+import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
+
+/** Het eerste onleesbare vakje als beeldpunten (0-f), naast het voorbeeld van een punt; om op afstand te zien wat er mis is. */
+function onleesbaar(scherm: string[], [b, r, , , l]: Parameters<typeof leesVak>) {
+  const y = scherm.findIndex((x) => x.includes(ONLEESBAAR));
+  if (y < 0) return undefined;
+  const k = scherm[y].indexOf(ONLEESBAAR);
+  const hex = (n: number) => Math.min(15, Math.round(n * 15)).toString(16);
+  const rijen = (f: (x: number, y: number) => number) =>
+    Array.from({ length: r.ch }, (_, j) => Array.from({ length: r.cb }, (_, i) => hex(f(i, j))).join('')).join('/');
+  const { afwijking, tweede } = leesVak(b, r, k, y, l);
+  return {
+    plaats: [y, k],
+    raster: r,
+    afwijking,
+    tweede,
+    vak: rijen((i, j) => b.px[(r.y + y * r.ch + j) * b.breed + r.x + k * r.cb + i] / 255),
+    punt: rijen((i, j) => l.dekking[TEKENS.indexOf('.')][j * r.cb + i]),
+  };
+}
 
 export async function runnerProef(): Promise<object> {
   const nu = Date.now();
@@ -50,7 +70,8 @@ export async function runnerProef(): Promise<object> {
     ],
   };
   let scherm: string[] = [];
-  const machine = new Pharmacom(NEP_PROFIEL);
+  let laatste: Parameters<typeof leesVak> | undefined;
+  const machine = new Pharmacom(NEP_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
   const lees = machine.scherm.bind(machine);
   machine.scherm = async () => (scherm = await lees());
   const ronde = async (modus: 'proef' | 'echt') =>
@@ -71,7 +92,9 @@ export async function runnerProef(): Promise<object> {
       proef,
       echt,
       regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
-      ...(echt?.einde === 'klaar' ? {} : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean) }),
+      ...(echt?.einde === 'klaar'
+        ? {}
+        : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),
     };
   } catch (e) {
     return { fout: String(e) };
