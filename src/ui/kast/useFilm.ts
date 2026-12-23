@@ -86,7 +86,7 @@ export function useFilm(
     if (s.vorig) {
       const m = schatVerschuiving(s.vorig, g);
       const schaal = v.videoWidth / KLEIN;
-      volger.beweeg(m.dx * schaal, m.dy * schaal);
+      volger.beweeg(m.dx * schaal, m.dy * schaal, m.zeker, v.videoHeight);
       // beeldhoogtes per seconde
       const nuSnel = Math.hypot(m.dx, m.dy) / h / Math.max(0.016, (nu - s.vorigNu) / 1000);
       s.snelheid = s.snelheid * 0.8 + nuSnel * 0.2;

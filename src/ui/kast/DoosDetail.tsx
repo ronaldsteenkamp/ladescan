@@ -1,14 +1,15 @@
-/** Doos-detail van één vak: middel, merk, status, resterende tabletten, THT; "Aanpassen" en "Klopt". Sleepbare sheet. */
+/** Doos-detail van één vak: middel, merk, status, resterende tabletten, THT; "Aanpassen" (hier meteen), "Klopt" en "Weggegooid". Sleepbare sheet. */
 import type { CSSProperties } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
-import { updateDoos } from '../../lib/counting';
-import { meldFout } from '../../lib/fouten';
-import { scanVakkenVan, type LadeStand } from '../../lib/kast';
-import { vakken } from '../../lib/counting';
-import { getInstellingen } from '../../lib/settings';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { nieuweTelling, tellingen, updateDoos } from '../../lib/counting';
+import { meldFout, toon } from '../../lib/fouten';
+import type { LadeStand } from '../../lib/kast';
+import { getInstellingen, setInstellingen } from '../../lib/settings';
+import { zetVoorraad, type OpenDoos } from '../../lib/voorraad';
+import { TweeTikKnop, vandaagNaam } from '../common';
 import type { Lade } from '../../lib/types';
 import { EASE, haptiek, minderBeweging, naAnimaties, spring, vang } from './beweging';
-import { aantalTekst, DoosBlokjes, Pil, StatusChip } from './onderdelen';
+import { aantalTekst, DoosBlokjes, Pil, Stapper, StatusChip } from './onderdelen';
 import { maandJaar } from '../../lib/livekolom';
 import type { KastGegevens } from './useKast';
 
@@ -73,11 +74,34 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
     terug();
   }
 
-  async function aanpassen() {
-    const tid = getInstellingen().actieveTellingId;
-    if (!tid) return;
-    const ids = scanVakkenVan(await vakken(tid), props.lade.nummer).map((v) => v.id);
-    location.hash = `#/controleren?tellen=${ids.join(',')}`;
+  /** de aantallen die nu worden aangepast; leeg: alleen bekijken */
+  const [nieuw, setNieuw] = useState<{ vol: number; open: OpenDoos[] }>();
+  const [bezig, setBezig] = useState(false);
+
+  async function bewaar(naar: { vol: number; open: OpenDoos[] }): Promise<boolean> {
+    if (!s || bezig) return false;
+    setBezig(true);
+    try {
+      let tid = getInstellingen().actieveTellingId;
+      if (!tid || !(await tellingen()).some((t) => t.id === tid)) {
+        tid = (await nieuweTelling(vandaagNaam())).id;
+        setInstellingen({ actieveTellingId: tid });
+      }
+      await zetVoorraad(props.lade, s.vak, tid, s.dozen, naar);
+      haptiek('succes');
+      return true;
+    } catch (e) {
+      meldFout('het aanpassen van de voorraad', e);
+      return false;
+    } finally {
+      setBezig(false);
+    }
+  }
+
+  async function weggegooid() {
+    if (!s || !(await bewaar({ vol: 0, open: [] }))) return;
+    toon(`${`${s.vak.middel} ${s.vak.sterkte}`.trim()}: weggegooid, de voorraad is 0.`);
+    terug();
   }
 
   const aangebrokenTotaal = s?.aangebroken.reduce((t, a) => t + (a.geschatAantal ?? 0), 0) ?? 0;
@@ -111,7 +135,9 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
               {product?.naam && <p class="detail-naam">{product.naam}</p>}
             </div>
             <div class="detail-status">
-              {s.dozen.length === 0 ? (
+              {s.leeg ? (
+                <StatusChip soort="geteld">Geteld: leeg</StatusChip>
+              ) : s.dozen.length === 0 ? (
                 <StatusChip soort="open" />
               ) : s.aangebroken.length ? (
                 <StatusChip soort="aangebroken">{`${s.aangebroken.length} aangebroken`}</StatusChip>
@@ -123,7 +149,38 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
                 {s.vol + s.aangebroken.length === 1 ? 'doos' : 'dozen'}
               </span>
             </div>
-            {s.aangebroken.length > 0 && (
+            {nieuw && (
+              <div class="detail-aanpassen">
+                <div class="stapper-rij">
+                  <Stapper label="Vol" waarde={nieuw.vol} min={0} max={99} onWaarde={(vol) => setNieuw({ ...nieuw, vol })} />
+                  <Stapper
+                    label="Aangebroken"
+                    waarde={nieuw.open.length}
+                    min={0}
+                    max={20}
+                    onWaarde={(n) => setNieuw({ ...nieuw, open: n > nieuw.open.length ? [...nieuw.open, {}] : nieuw.open.slice(0, n) })}
+                  />
+                </div>
+                {nieuw.open.map((o, i) => (
+                  <label key={i} class="detail-los">
+                    <span>Tabletten in aangebroken doos {nieuw.open.length > 1 ? i + 1 : ''}</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      placeholder="?"
+                      value={o.aantal ?? ''}
+                      onInput={(e) => {
+                        const t = e.currentTarget.value;
+                        const aantal = t === '' ? undefined : Math.max(0, Math.round(Number(t)));
+                        setNieuw({ ...nieuw, open: nieuw.open.map((x, j) => (j === i ? { ...x, aantal } : x)) });
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            {!nieuw && s.aangebroken.length > 0 && (
               <div class="detail-tabletten">
                 <span class="detail-groot">±{aangebrokenTotaal}</span>
                 <span class="detail-groot-label">tabletten over in aangebroken {s.aangebroken.length === 1 ? 'doos' : 'dozen'}</span>
@@ -149,15 +206,37 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
               <div class={`detail-tht ${s.thtNiveau ? `detail-tht-${s.thtNiveau}` : ''}`}>
                 <span>Vroegste gescande datum:</span>
                 <strong>{maandJaar(s.tht)}</strong>
-                {s.thtNiveau && <StatusChip soort={s.thtNiveau}>{s.thtNiveau === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</StatusChip>}
+                {s.thtNiveau && <StatusChip soort={s.thtNiveau}>{s.thtNiveau === 'verlopen' ? 'Vervallen' : 'Binnen termijn'}</StatusChip>}
               </div>
             )}
-            <div class="benu-actie benu-actie-twee">
-              <Pil soort="zacht" onClick={() => void aanpassen()}>
-                Aanpassen
-              </Pil>
-              <Pil onClick={() => void klopt()}>Klopt</Pil>
-            </div>
+            {!nieuw && s.thtNiveau === 'verlopen' && (
+              <TweeTikKnop
+                class="pil pil-breed detail-weg"
+                label="Weggegooid"
+                bevestig={s.dozen.length === 1 ? 'Zeker? Voorraad wordt 0' : `Zeker? Alle ${s.dozen.length} dozen weg, voorraad 0`}
+                onBevestig={() => void weggegooid()}
+              />
+            )}
+            {nieuw ? (
+              <div class="benu-actie benu-actie-twee">
+                <Pil soort="zacht" onClick={() => setNieuw(undefined)}>
+                  Annuleren
+                </Pil>
+                <Pil disabled={bezig} onClick={() => void bewaar(nieuw).then((ok) => ok && setNieuw(undefined))}>
+                  Opslaan
+                </Pil>
+              </div>
+            ) : (
+              <div class="benu-actie benu-actie-twee">
+                <Pil
+                  soort="zacht"
+                  onClick={() => setNieuw({ vol: s.vol, open: s.aangebroken.map((a) => ({ doosId: a.doosId, aantal: a.geschatAantal })) })}
+                >
+                  Aanpassen
+                </Pil>
+                <Pil onClick={() => void klopt()}>Klopt</Pil>
+              </div>
+            )}
           </>
         )}
       </div>

@@ -60,6 +60,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
 
   function filmKlaar() {
     haptiek('medium');
+    volger.plaats();
     setFase(open.length ? 'optillen' : 'aangebroken');
   }
 
@@ -206,6 +207,7 @@ function FilmCamera(props: {
         data: c.data,
         gtin: c.data.gtin,
         plek: los?.plek ?? { x: 0, y: 0 },
+        zonderPlek: !los || los.zonderPlek,
         status: los?.status ?? 'twijfel',
         handmatig: los?.handmatig,
       }),
@@ -368,7 +370,7 @@ function FilmCamera(props: {
           {volger.zichtbaar().some((d) => !d.telt) && <p class="film-tip film-tip-extra">Draai doosjes zonder code om, of tik ze aan.</p>}
           {tht && (
             <p class={`film-tht film-tht-${tht.soort}`} role="alert">
-              <strong>{tht.soort === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</strong> {tht.naam} · vervaldatum {tht.datum}
+              <strong>{tht.soort === 'verlopen' ? 'Vervallen' : 'Binnen termijn'}</strong> {tht.naam} · vervaldatum {tht.datum}
             </p>
           )}
           {tellers}
@@ -657,7 +659,8 @@ function Nakijken(props: {
   }
   function erbij(g: LiveGroep) {
     const gtin = g.dozen.find((d) => d.gtin)?.gtin ?? g.vak?.gtins[0];
-    volger.dozen.push(extraDoos({ gtin, plek: g.dozen[g.dozen.length - 1]?.plek ?? { x: 0, y: 0 }, handmatig: true }));
+    const buur = g.dozen.find((d) => !d.zonderPlek);
+    volger.dozen.push(extraDoos({ gtin, plek: buur?.plek ?? { x: 0, y: 0 }, zonderPlek: !buur, handmatig: true }));
     haptiek('tik');
     props.onWijzig();
   }
@@ -674,10 +677,11 @@ function Nakijken(props: {
       let tid = getInstellingen().actieveTellingId;
       const t = (await tellingen()).find((x) => x.id === tid);
       if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
-      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, Date.now(), volger.vakgrenzen());
+      const nu = Date.now();
+      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, nu, volger.vakgrenzen());
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
       // lukt de indeling niet, dan zijn de doosjes wel opgeslagen
-      await werkIndelingBij(lade.id, tid!).catch((e) => meldFout('het maken van de vakindeling', e));
+      await werkIndelingBij(lade.id, tid!, { kolom, op: nu }).catch((e) => meldFout('het maken van de vakindeling', e));
       haptiek('succes');
       if (uit.verplaatst)
         toon(
@@ -763,7 +767,7 @@ function Nakijken(props: {
               <p class={`na-datum ${v === 'verlopen' || v === 'binnenkort' ? `na-datum-${v}` : ''}`}>
                 Vroegste gescande datum: <strong>{maandJaar(g.vroegste)}</strong>
                 {(v === 'verlopen' || v === 'binnenkort') && (
-                  <StatusChip soort={v}>{v === 'verlopen' ? 'Verlopen' : 'Binnen termijn'}</StatusChip>
+                  <StatusChip soort={v}>{v === 'verlopen' ? 'Vervallen' : 'Binnen termijn'}</StatusChip>
                 )}
               </p>
             )}

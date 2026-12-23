@@ -91,7 +91,7 @@ export function TellingScherm() {
       {(nVerlopen > 0 || nBinnenkort > 0) && <> · </>}
       {nVerlopen > 0 && (
         <button type="button" class="kop-link tekst-verlopen" onClick={toonTht}>
-          {nVerlopen} verlopen
+          {nVerlopen} vervallen
         </button>
       )}
       {nVerlopen > 0 && nBinnenkort > 0 && <> · </>}

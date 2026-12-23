@@ -35,7 +35,7 @@ export function ThtKaart(props: { banner: Banner; meer: number; termijnTekst: st
     <div class={`scan-kaart kaart-${b.soort}`} key={b.id} role="alert">
       <p class="kaart-kop">
         <I als={b.soort === 'verlopen' ? Ban : Clock} />
-        {b.soort === 'verlopen' ? 'Verlopen' : `Vervalt binnen ${props.termijnTekst}`}
+        {b.soort === 'verlopen' ? 'Vervallen' : `Vervalt binnen ${props.termijnTekst}`}
         {props.meer > 0 && <span class="kaart-meer mono">+{props.meer}</span>}
       </p>
       <p class="kaart-naam">{b.naam}</p>
@@ -230,7 +230,9 @@ export function LadeAnalyse(props: {
             </span>
             {!!(r.verlopen || r.binnenkort) && (
               <span class={`lade-regel-tht ${r.verlopen ? 'lade-regel-verlopen' : ''}`}>
-                {[r.verlopen && `${r.verlopen} verlopen`, r.binnenkort && `${r.binnenkort} vervalt binnenkort`].filter(Boolean).join(' · ')}
+                {[r.verlopen && `${r.verlopen} vervallen`, r.binnenkort && `${r.binnenkort} vervalt binnenkort`]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             )}
             {r.melding && <span class="lade-regel-melding">{r.melding}</span>}

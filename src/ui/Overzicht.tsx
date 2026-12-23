@@ -208,7 +208,7 @@ function ThtLijst(props: {
 }) {
   if (!props.dozen.length) return <Leeg>Geen doosjes die binnen de termijn vervallen.</Leeg>;
   const groepen: [VervalStatus, string][] = [
-    ['verlopen', 'Verlopen'],
+    ['verlopen', 'Vervallen'],
     ['binnenkort', 'Vervalt binnen termijn'],
   ];
   return (
@@ -299,7 +299,7 @@ export function ProductRij(props: {
             <span class="prod-labels">
               {vs === 'verlopen' && (
                 <StatusLabel s="verlopen">
-                  Verlopen <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
+                  Vervallen <span class="mono">{formatExpiry(r.vroegsteVervaldatum)}</span>
                 </StatusLabel>
               )}
               {vs === 'binnenkort' && (

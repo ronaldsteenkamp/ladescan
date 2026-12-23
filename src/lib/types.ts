@@ -161,6 +161,8 @@ export interface Doos {
   plek?: DoosPlek;
   /** zonder unieke code toegevoegd bij het filmen van een kolom (`ladeId:kolom`); opnieuw filmen vervangt ze */
   live?: string;
+  /** met de hand in dit vak van de lade gezet (id van het LadeVak) */
+  ladeVak?: string;
 }
 
 /** Tussen welke schotjes een doosje ligt, afgeleid uit een vakfoto. */
@@ -174,6 +176,10 @@ export interface DoosPlek {
   /** midden van dat vak in procenten van de foto */
   x: number;
   y: number;
+  /** gefilmd: tijdstip van opslaan; y is dan 0 (achterin) tot 100 (voorin) langs de gefilmde kolom */
+  film?: number;
+  /** wel in deze kolom, maar waar precies is niet gezien */
+  onbekend?: boolean;
 }
 
 export interface Foto {
@@ -355,4 +361,8 @@ export interface LadeVak {
   gtins: string[];
   zi?: string;
   hpk?: string;
+  /** kolom en volgorde zijn gemeten bij het filmen */
+  gemeten?: boolean;
+  /** telling waarin de voorraad met de hand op 0 is gezet (leeg, dus niet "nog niet geteld") */
+  leegIn?: string;
 }

@@ -55,7 +55,7 @@ export function LadeKlaar(props: { lade: Lade; gegevens: KastGegevens }) {
                 </span>
                 <StatusChip
                   soort={v.thtNiveau ?? 'binnenkort'}
-                >{`${v.thtNiveau === 'verlopen' ? 'Verlopen' : 'Vervalt'} ${v.tht ? formatTht(v.tht) : ''}`}</StatusChip>
+                >{`${v.thtNiveau === 'verlopen' ? 'Vervallen' : 'Vervalt'} ${v.tht ? formatTht(v.tht) : ''}`}</StatusChip>
                 <a class="benu-link" href={v.url}>
                   Bekijk
                 </a>

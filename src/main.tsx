@@ -6,6 +6,7 @@ import { verwerkWachtrij } from './lib/aiwachtrij';
 import { vraagPersistent } from './lib/opslag';
 import { installeerFoutafhandeling, logRegel } from './lib/fouten';
 import { onDatabaseVerouderd } from './lib/db';
+import { houdSchermAan } from './lib/schermaan';
 import { APP_VERSIE } from './lib/versie';
 import { startUpdates } from './lib/update';
 import { haalTeamAssortiment } from './lib/teamassortiment';
@@ -25,6 +26,7 @@ installeerFoutafhandeling();
 logRegel('info', `App gestart, versie ${APP_VERSIE}`);
 onDatabaseVerouderd(() => location.reload());
 startInstalleren();
+houdSchermAan();
 void startUpdates().catch((e) => logRegel('waarschuwing', `Service worker: ${String(e)}`));
 // Vraag de browser de gegevens niet weg te gooien bij ruimtegebrek
 void vraagPersistent();

@@ -1,10 +1,10 @@
 /**
- * Camera en scanner voor het scanscherm: starten, stoppen bij achtergrond/vergrendelen, opnieuw starten bij terugkomen,
- * scherm aan houden (Wake Lock) en een nette foutmelding met "opnieuw proberen".
+ * Camera en scanner voor het scanscherm: starten, stoppen bij achtergrond/vergrendelen, opnieuw starten bij terugkomen
+ * en een nette foutmelding met "opnieuw proberen".
  */
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { cameraFoutTekst, SchermAan, startCamera, type Camera } from './camera';
+import { cameraFoutTekst, startCamera, type Camera } from './camera';
 import { Scanner, type Detectie } from './scanner';
 import { ontgrendelGeluid } from './feedback';
 
@@ -49,7 +49,6 @@ export function useCamera(o: CameraOpties): CameraStaat {
     let scanner: Scanner | undefined;
     let stop = false;
     let raf = 0;
-    const schermAan = new SchermAan();
 
     async function start() {
       try {
@@ -67,7 +66,6 @@ export function useCamera(o: CameraOpties): CameraStaat {
         scanner = await Scanner.maak('auto');
         scannerRef.current = scanner;
         setScannerNaam(scanner.naam);
-        void schermAan.aan();
         void lus();
         teken();
       } catch (e) {
@@ -80,7 +78,6 @@ export function useCamera(o: CameraOpties): CameraStaat {
       scanner?.stop();
       cancelAnimationFrame(raf);
       setCamera(undefined);
-      void schermAan.uit();
     }
     async function lus() {
       while (!stop && scanner && cb.current.videoRef.current) {

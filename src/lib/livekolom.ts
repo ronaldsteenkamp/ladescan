@@ -45,6 +45,7 @@ export function inAndereKolom(lade: Lade, kolom: 0 | 1, gtin: string | undefined
 
 /**
  * Telt deze code niet mee in deze opname, omdat het doosje bij de andere kolom hoort?
+ * Alleen als bij het filmen is gemeten dat het vak daar ligt; een indeling op alfabet zegt niets over de echte plek.
  * Een product kan in beide kolommen liggen, terwijl de indeling er één vak voor heeft. Is de andere kolom in deze telling al
  * gescand, dan telt alleen niet mee wat daar al geteld is; een nieuw doosje wel. Zonder serienummer is dat niet te zien.
  * `inLade`: de doosjes van deze lade in de telling.
@@ -53,6 +54,7 @@ export function teltInAndereKolom(lade: Lade, kolom: 0 | 1, data: Gs1Data, produ
   if (!inAndereKolom(lade, kolom, data.gtin, productVan)) return false;
   const daar = inLade.filter((d) => d.plek?.kolom === (kolom ? 0 : 1));
   const sleutel = boxKey(data);
+  if (!vakVan(lade, data.gtin, productVan)?.gemeten) return !!sleutel && daar.some((d) => d.sleutel === sleutel);
   return !sleutel || !daar.length || daar.some((d) => d.sleutel === sleutel);
 }
 
@@ -216,7 +218,7 @@ export async function bewaarKolom(
   const uit: Omit<BewaarUitkomst, 'doosVan'> = { nieuw: 0, bijgewerkt: 0, verplaatst: 0 };
   const doosVan = new Map<string, string>();
   const merk = `${lade.id}:${kolom}`;
-  const dozen = live.filter((d) => d.telt).sort((a, b) => a.plek.y - b.plek.y);
+  const dozen = live.filter((d) => d.telt).sort((a, b) => Number(!!a.zonderPlek) - Number(!!b.zonderPlek) || a.plek.y - b.plek.y);
   const db = await getDb();
   const tx = db.transaction(['tellingen', 'vakken', 'dozen'], 'readwrite');
   if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
@@ -238,17 +240,23 @@ export async function bewaarKolom(
 
   // plek in de kolom: daarmee volgt de vakindeling de echte volgorde in de lade. Zonder schotjes is elk product een vak.
   const volgorde: string[] = [];
-  const plekVan = (d: LiveDoos, i: number): DoosPlek => {
+  const hoogtes = dozen.filter((d) => !d.zonderPlek).map((d) => d.plek.y);
+  const boven = Math.min(...hoogtes),
+    lengte = Math.max(...hoogtes) - boven || 1;
+  const plekVan = (d: LiveDoos): DoosPlek => {
+    // niet gezien, alleen opgepakt: dan ligt het bij de andere doosjes van dat product
+    const bron = d.zonderPlek ? dozen.find((x) => !x.zonderPlek && x.gtin && x.gtin === d.gtin) : d;
     const k = d.gtin ?? '';
     if (!volgorde.includes(k)) volgorde.push(k);
-    const vak = grenzen.length ? vakNr(d.plek.y, grenzen) : volgorde.indexOf(k);
-    return { foto: 1, schotvak: kolom * 100 + vak + 1, kolom, x: kolom ? 75 : 25, y: ((i + 1) / (dozen.length + 1)) * 100 };
+    const vak = grenzen.length ? vakNr(bron?.plek.y ?? Infinity, grenzen) : volgorde.indexOf(k);
+    const plek: DoosPlek = { foto: 1, schotvak: kolom * 100 + vak + 1, kolom, x: kolom ? 75 : 25, y: 100, film: nu };
+    return bron ? { ...plek, y: ((bron.plek.y - boven) / lengte) * 100 } : { ...plek, onbekend: true };
   };
 
   const gezien = new Set<string>();
   const los: { d: LiveDoos; plek: DoosPlek }[] = [];
-  for (const [i, d] of dozen.entries()) {
-    const plek = plekVan(d, i);
+  for (const d of dozen) {
+    const plek = plekVan(d);
     const sleutel = d.data && boxKey(d.data);
     if (!d.data || !sleutel) {
       los.push({ d, plek });
@@ -275,7 +283,7 @@ export async function bewaarKolom(
       status,
       handmatig: oud.handmatig || d.handmatig,
       telStatus: telStatus(status, oud),
-      plek,
+      plek: plek.onbekend && oud.plek?.kolom === kolom ? oud.plek : plek,
       gescand: nu,
     });
     gezien.add(oud.id);

@@ -87,7 +87,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Foto vak 2' }).click();
   await page.getByRole('button', { name: /^Lade klaar/ }).click();
   const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
-  await expect(analyse).toContainText('1 verlopen', { timeout: 60_000 });
+  await expect(analyse).toContainText('1 vervallen', { timeout: 60_000 });
   await analyse.getByRole('button', { name: 'Sluiten' }).click();
   await expect(teller).toContainText('1 doosje');
 

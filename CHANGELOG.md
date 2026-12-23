@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Weggegooid** bij een vak met een vervallen doosje: de voorraad van dat middel in de lade wordt 0, het vak blijft staan.
 - **Verschil met Pharmacom houdt rekening met "op recept".** Een overschot wordt weggestreept tegen wat klaarligt voor een recept; wat niet in de lade ligt, staat *in bestelling*. Een tekort verandert er nooit door. Per product zie je geteld, Pharmacom, op recept, verrekend, in bestelling, verschil en **doelstand**. Nieuwe filters: *Verrekend met recept* en *Handmatig bekijken* (met de reden). De CSV heeft hiervoor extra kolommen.
 - **Vervallen doosjes staan als af te boeken verschil in de vergelijking met Pharmacom.** Ze tellen niet mee bij *Geteld* en gaan van de doelstand af, met *vervallen* erbij. Ligt er ook iets klaar voor een recept, dan staat het product bij *Handmatig bekijken*. Een afgeronde telling rekent met de dag van afronden. De CSV heeft kolommen voor vervallen verpakkingen en losse stuks.
 - **Lijst met GTIN als assortiment.** Bij *Instellingen → Producten → Assortiment* kun je nu ook een Excel-lijst met de kolommen GTIN, ZI-nummer en naam inlezen, zoals een Pharmacom-export met GTIN. De lijst vult het Pharmacom-assortiment aan (RVG en HPK blijven staan) en een gescand doosje met zo'n GTIN is daarna direct bekend, zonder koppelen. Een ongeldige of dubbele GTIN wordt weggelaten. De GTIN's gaan mee met *Delen met het team* en *Assortiment ophalen*; de Worker hoeft daarvoor niet bij.
@@ -22,10 +23,14 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **De volgorde in de lade klopt met de echte lade.** Na het filmen berekent de app een ruimtelijke kaart uit welke codes samen in beeld waren; ook na een snelle beweging komt de volgorde goed. Bestaande vakken gaan mee naar hun echte plek en kolom. Een opgepakt doosje dat niet gefilmd is, komt niet meer vanzelf bovenaan.
+- **Aanpassen in een vak** wijzigt meteen het aantal vol, aangebroken en losse tabletten, zonder omweg via *Telling*.
+- **Vervallen** in plaats van *verlopen*, in de hele app.
+- **Het scherm blijft altijd aan** zolang de app open is, niet alleen bij het scannen.
 - **De kopieerknoppen kopiëren de doelstand** als er een Pharmacom-stand is ingelezen, en niet meer het getelde aantal. Dat staat erboven. Is er geen betrouwbare doelstand, dan valt er niets te kopiëren. In de CSV heten de getelde aantallen nu *Geteld volle verpakkingen* en *Geteld losse stuks*.
 - **De vakindeling maakt de app nu zelf** zodra je een gefilmde kolom opslaat of een lade met foto's afrondt. Bij een volgende scan komen alleen nieuwe middelen erbij; bestaande vakken en je eigen aanpassingen blijven staan. Ligt een middel in beide kolommen, dan tellen de doosjes in de tweede kolom gewoon mee.
 - De knop **Scan deze lade** is weg: in een lade film je de kolommen. *Volgende lade* opent nu die lade. Een foto per vak maken kan nog via *Telling*.
-- **Vervaldatum: geel binnen de termijn, rood alleen als het verlopen is.** In de ladekast, het nakijken, *Lade klaar*, het vak-detail en het scanscherm. Bij het filmen meldt de app een verlopen of bijna verlopen doosje meteen: een geluid, een label bij het doosje (*Verlopen* of *Binnen termijn*) en onderin de naam en de vervaldatum.
+- **Vervaldatum: geel binnen de termijn, rood alleen als het vervallen is.** In de ladekast, het nakijken, *Lade klaar*, het vak-detail en het scanscherm. Bij het filmen meldt de app een verlopen of bijna verlopen doosje meteen: een geluid, een label bij het doosje (*Verlopen* of *Binnen termijn*) en onderin de naam en de vervaldatum.
 - De app zegt overal **vervaldatum** in plaats van *THT*. Op het front van een lade staat een klokje (vervalt binnen de termijn) of een verbodsteken (verlopen).
 - De keuze tussen **snelle en volledige telling** is weg. De tabletten in een aangebroken doosje tel je nu meteen nadat je het hebt aangewezen.
 - **Strips tellen alleen met een foto.** *Live tellen* (de AI telde vanzelf zodra het beeld stilstond) is weg: je tikt op *Foto maken*. Zo gaat er alleen een beeld naar buiten als jij dat wilt, en telt de AI één scherpe foto.

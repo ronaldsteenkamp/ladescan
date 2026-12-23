@@ -12,7 +12,7 @@ const eerder = (a: DoosPlek, b: DoosPlek) => a.foto < b.foto || (a.foto === b.fo
 const eerste = (dozen: Doos[], kolom?: 0 | 1) =>
   dozen
     .map((d) => d.plek)
-    .filter((p): p is DoosPlek => !!p && (kolom === undefined || p.kolom === kolom))
+    .filter((p): p is DoosPlek => !!p && !p.onbekend && (kolom === undefined || p.kolom === kolom))
     .reduce<DoosPlek | undefined>((m, p) => (!m || eerder(p, m) ? p : m), undefined);
 
 /**
@@ -41,7 +41,7 @@ export function vulIndelingAan(lade: Lade, dozen: Doos[], productVan: ProductVan
   const kolommen = lade.kolommen.map((k) => [...k.vakken].sort((a, b) => a.volgorde - b.volgorde)) as [LadeVak[], LadeVak[]];
   for (const nieuw of voorstelIndeling(los, productVan).flatMap((k) => k.vakken)) {
     const eigen = los.filter((d) => vindVak([nieuw], d, productVan(d)));
-    const kolom = eerste(eigen)?.kolom ?? (kolommen[0].length <= kolommen[1].length ? 0 : 1);
+    const kolom = (eerste(eigen) ?? eigen.find((d) => d.plek)?.plek)?.kolom ?? (kolommen[0].length <= kolommen[1].length ? 0 : 1);
     const plek = eerste(eigen, kolom);
     const erna = plek
       ? kolommen[kolom].findIndex((v) => {
@@ -55,8 +55,53 @@ export function vulIndelingAan(lade: Lade, dozen: Doos[], productVan: ProductVan
   return kolommen.map((l) => ({ vakken: l.map((v, i) => ({ ...v, volgorde: i })) })) as Lade['kolommen'];
 }
 
-/** Na het scannen van een lade: de vakindeling maken of aanvullen uit deze telling. */
-export async function werkIndelingBij(ladeId: string, tellingId: string): Promise<void> {
+/** Een gefilmde kolom: welke, en het tijdstip waarmee de doosjes zijn opgeslagen (`plek.film`). */
+export interface Film {
+  kolom: 0 | 1;
+  op: number;
+}
+
+/**
+ * De vakken van een gefilmde kolom op hun echte plek zetten: van achter naar voren, zoals ze in de lade liggen.
+ * Een vak dat volgens de indeling in de andere kolom hoort terwijl alle doosjes hier liggen, verhuist mee.
+ * Een vak dat nu niet gezien is (leeg, of maar een deel gefilmd), blijft achter het vak waar het al achter lag.
+ */
+export function ordenKolom(kolommen: Lade['kolommen'], film: Film, dozen: Doos[], productVan: ProductVan): Lade['kolommen'] {
+  const { kolom } = film;
+  const ander = kolom ? 0 : 1;
+  const alle = [...kolommen[0].vakken, ...kolommen[1].vakken];
+  const hoogtes = new Map<string, number[]>();
+  const elders = new Set<string>();
+  for (const d of dozen) {
+    const v = vindVak(alle, d, productVan(d));
+    if (!v || !d.plek) continue;
+    if (d.plek.kolom === ander) elders.add(v.id);
+    else if (d.plek.film === film.op && !d.plek.onbekend) hoogtes.set(v.id, [...(hoogtes.get(v.id) ?? []), d.plek.y]);
+  }
+  const op = (l: LadeVak[]) => [...l].sort((a, b) => a.volgorde - b.volgorde);
+  const verhuist = (v: LadeVak) => hoogtes.has(v.id) && !elders.has(v.id);
+  const daar = op(kolommen[ander].vakken);
+  const hier = [...op(kolommen[kolom].vakken), ...daar.filter(verhuist)];
+  const midden = (v: LadeVak) => {
+    const h = hoogtes.get(v.id)!.sort((a, b) => a - b);
+    return h[Math.floor(h.length / 2)];
+  };
+  const gezien = hier.filter((v) => hoogtes.has(v.id)).sort((a, b) => midden(a) - midden(b));
+  /** niet geziene vakken, per vak waar ze achter lagen ('' = voorop) */
+  const achter = new Map<string, LadeVak[]>();
+  let vorige = '';
+  for (const v of hier) {
+    if (hoogtes.has(v.id)) vorige = v.id;
+    else achter.set(vorige, [...(achter.get(vorige) ?? []), v]);
+  }
+  const lijst = [...(achter.get('') ?? []), ...gezien.flatMap((v) => [{ ...v, gemeten: true }, ...(achter.get(v.id) ?? [])])];
+  const nummer = (l: LadeVak[]) => ({ vakken: l.map((v, i) => ({ ...v, volgorde: i })) });
+  const uit = { [kolom]: nummer(lijst), [ander]: nummer(daar.filter((v) => !verhuist(v))) };
+  return [uit[0], uit[1]];
+}
+
+/** Na het scannen van een lade: de vakindeling maken of aanvullen uit deze telling, en na het filmen de volgorde rechtzetten. */
+export async function werkIndelingBij(ladeId: string, tellingId: string, film?: Film): Promise<void> {
   const lade = await getLade(ladeId);
   if (!lade) return;
   const [vk, dozen, producten] = await Promise.all([vakkenVan(tellingId), dozenInTelling(tellingId), alleProducten()]);
@@ -64,8 +109,10 @@ export async function werkIndelingBij(ladeId: string, tellingId: string): Promis
   const inLade = dozen.filter((d) => ids.has(d.vakId));
   const tx = (await getDb()).transaction('laden', 'readwrite');
   const nu = await tx.store.get(ladeId);
-  const kolommen = nu && vulIndelingAan(nu, inLade, (d) => (d.gtin ? producten.get(d.gtin) : undefined));
-  if (kolommen) await tx.store.put({ ...nu, kolommen });
+  const productVan: ProductVan = (d) => (d.gtin ? producten.get(d.gtin) : undefined);
+  let kolommen = nu && vulIndelingAan(nu, inLade, productVan);
+  if (nu && film) kolommen = ordenKolom(kolommen ?? nu.kolommen, film, inLade, productVan);
+  if (nu && kolommen) await tx.store.put({ ...nu, kolommen });
   await tx.done;
   if (kolommen) dataChanged();
 }
