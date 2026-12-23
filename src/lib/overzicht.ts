@@ -5,23 +5,14 @@
 import { VELDEN } from './csv';
 import { formatExpiry } from './gs1';
 import { sterkteSleutel, sterkteUit } from './middelnaam';
+import { openTekst, type OpenPunten } from './openpunten';
 import type { ProductInfo } from './products';
-import type { Doos, Vak, VerwerktStand } from './types';
+import { getalTekst, splits, type Berekening } from './rekenregel';
+import type { Doos, Eenheid, Vak, VerwerktStand } from './types';
 import { verschilTekst, type PharmacomStand } from './voorraadvergelijking';
 import { moetOmdraaien } from './vakanalyse';
 
-export interface OpenPunten {
-  /** vol/aangebroken nog niet beoordeeld (geen AI of AI wacht) */
-  onbekend: number;
-  /** twijfel over het elastiekje */
-  twijfel: number;
-  /** aangebroken, nog niet geteld (of telling met twijfel) */
-  teTellen: number;
-  /** doosjes zonder leesbare code */
-  zonderCode: number;
-  /** product zonder ZI-nummer */
-  geenZi: boolean;
-}
+export { openTekst, type OpenPunten };
 
 export interface ProductRegel {
   sleutel: string;
@@ -29,6 +20,8 @@ export interface ProductRegel {
   zi?: string;
   rvg?: string;
   verpakking?: number;
+  /** eenheid van de verpakkingsgrootte, als de productlijst die noemt */
+  eenheid?: Eenheid;
   gtins: string[];
   dozen: Doos[];
   /** volle verpakkingen (incl. nog niet beoordeeld en twijfel) — zo gaat het Pharmacom in */
@@ -112,6 +105,7 @@ export function maakOverzicht(
       zi: p?.zi,
       rvg: p?.rvg ?? ds.find((d) => d.gelezen?.rvg)?.gelezen?.rvg,
       verpakking,
+      eenheid: p?.eenheid,
       gtins: [...new Set(ds.map((d) => d.gtin).filter((g): g is string => !!g))],
       dozen: ds,
       vol,
@@ -143,17 +137,15 @@ export function verwerktStand(r: ProductRegel): VerwerktStand {
   return { op: Date.now(), vol: r.vol, stuks: r.stuksAangebroken };
 }
 
-export function openTekst(o: OpenPunten): string[] {
-  const t: string[] = [];
-  if (o.teTellen) t.push(`${o.teTellen} te tellen`);
-  if (o.twijfel) t.push(`${o.twijfel} twijfel`);
-  if (o.onbekend) t.push(`${o.onbekend} niet beoordeeld`);
-  if (o.zonderCode) t.push(`${o.zonderCode} zonder code`);
-  if (o.geenZi) t.push('geen ZI-nummer');
-  return t;
+/** Een aantal eenheden uit de vergelijking, als volle verpakkingen en losse eenheden. */
+function deel(r: ProductRegel, veld: keyof Berekening, soort: 'verp' | 'los'): string | undefined {
+  const b = r.pharmacom?.berekening;
+  return b && getalTekst(splits(b[veld], b.verpakking)[soort]);
 }
 
 // ---- Export ----------------------------------------------------------------------
+
+const eenheden = (n?: number) => (n === undefined ? undefined : getalTekst(n));
 
 export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) => string | number | undefined }[] = [
   { id: 'zi', titel: 'ZI-nummer', waarde: (r) => r.zi },
@@ -161,10 +153,10 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'naam', titel: 'Naam', waarde: (r) => r.naam },
   { id: 'gtin', titel: 'GTIN', waarde: (r) => r.gtins.join(' ') },
   { id: 'verpakking', titel: 'Verpakking', waarde: (r) => r.verpakking },
-  { id: 'vol', titel: 'Volle verpakkingen', waarde: (r) => r.invoerVerp },
+  { id: 'vol', titel: 'Geteld volle verpakkingen', waarde: (r) => r.invoerVerp },
   { id: 'vol_doosjes', titel: 'Volle doosjes (geteld)', waarde: (r) => r.vol },
   { id: 'aangebroken', titel: 'Aangebroken doosjes', waarde: (r) => r.aangebroken },
-  { id: 'stuks_aangebroken', titel: 'Losse stuks', waarde: (r) => r.invoerLos },
+  { id: 'stuks_aangebroken', titel: 'Geteld losse stuks', waarde: (r) => r.invoerLos },
   { id: 'totaal', titel: 'Totaal stuks (informatief)', waarde: (r) => r.totaal },
   {
     id: 'vervaldatum',
@@ -175,9 +167,14 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
   { id: 'open', titel: 'Open punten', waarde: (r) => openTekst(r.open).join(', ') },
   { id: 'verwerkt', titel: 'Verwerkt', waarde: (r) => (r.verwerkt ? (r.gewijzigd ? 'gewijzigd' : 'ja') : 'nee') },
   { id: 'pharmacom', titel: 'Pharmacom volle verpakkingen', waarde: (r) => r.pharmacom?.vol },
-  { id: 'pharmacom_los', titel: 'Pharmacom losse eenheden', waarde: (r) => r.pharmacom?.los },
-  { id: 'op_recept', titel: 'Pharmacom op recept', waarde: (r) => r.pharmacom?.opRecept },
+  { id: 'pharmacom_los', titel: 'Pharmacom losse eenheden', waarde: (r) => eenheden(r.pharmacom?.los) },
+  { id: 'op_recept', titel: 'Pharmacom op recept', waarde: (r) => eenheden(r.pharmacom?.opRecept) },
+  { id: 'verrekend', titel: 'Verrekend met recept (eenheden)', waarde: (r) => eenheden(r.pharmacom?.berekening?.verrekend) },
+  { id: 'in_bestelling', titel: 'In bestelling (eenheden)', waarde: (r) => eenheden(r.pharmacom?.berekening?.inBestelling) },
   { id: 'verschil', titel: 'Verschil met Pharmacom', waarde: (r) => (r.pharmacom ? verschilTekst(r.pharmacom) : undefined) },
+  { id: 'doel_verp', titel: 'Doelstand volle verpakkingen', waarde: (r) => deel(r, 'doelstand', 'verp') },
+  { id: 'doel_los', titel: 'Doelstand losse eenheden', waarde: (r) => deel(r, 'doelstand', 'los') },
+  { id: 'handmatig', titel: 'Handmatig bekijken', waarde: (r) => r.pharmacom?.redenen.join(', ') },
 ];
 
 export function csvVeld(v: string | number | undefined, scheiding: string): string {
