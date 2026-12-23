@@ -9,6 +9,7 @@ import { naarHost } from './host';
 import { leesPcInstellingen, zetPcInstellingen, type PcInstellingen } from './instellingen';
 import { geenInternet, zetGeenInternet } from './internet';
 import { leesNummers, verwijderOpiaat, voegOpiatenToe, wisDatabases, type OpiaatRecord } from './opslag';
+import { useRonde } from './runner/ronde';
 
 interface Props {
   inst: PcInstellingen;
@@ -34,6 +35,7 @@ export function InstellingenPc(p: Props) {
           min={0.5}
           max={72}
         />
+        <Getal inst={p.inst} veld="opdrachtUren" label="Een opdracht niet meer uitvoeren na" eenheid="uur" stap={0.5} min={0.5} max={24} />
         <Getal
           inst={p.inst}
           veld="grootVanaf"
@@ -69,7 +71,7 @@ export function InstellingenPc(p: Props) {
 
 function Getal(p: {
   inst: PcInstellingen;
-  veld: 'rapportUren' | 'grootVanaf' | 'bewaarDagen';
+  veld: 'rapportUren' | 'opdrachtUren' | 'grootVanaf' | 'bewaarDagen';
   label: string;
   eenheid: string;
   stap: number;
@@ -182,6 +184,7 @@ function Opiaten({ inst, meta, lijst, inventaris }: Props) {
 
 function AllesWissen(p: { ontkoppel: () => Promise<void>; onSluit: () => void }) {
   const [bezig, setBezig] = useState(false);
+  const ronde = useRonde();
   async function wis() {
     setBezig(true);
     try {
@@ -202,14 +205,14 @@ function AllesWissen(p: { ontkoppel: () => Promise<void>; onSluit: () => void })
   return (
     <Sheet titel="Alles wissen?" onSluit={p.onSluit}>
       <p class="sheet-tekst">
-        Je overzicht, assortiment, tellingen, goedkeuringen, opdrachten, opiatenlijst en instellingen verdwijnen van deze pc. Dit kan niet
-        ongedaan worden gemaakt. De telling op de telefoon blijft staan.
+        Je overzicht, assortiment, tellingen, goedkeuringen, opdrachten, logboek, opiatenlijst en instellingen verdwijnen van deze pc. Dit
+        kan niet ongedaan worden gemaakt. De telling op de telefoon blijft staan.
       </p>
       <div class="knoppen">
         <button type="button" class="knop-tweede" onClick={p.onSluit}>
           Annuleren
         </button>
-        <button type="button" class="knop" disabled={bezig} onClick={() => void wis()}>
+        <button type="button" class="knop" disabled={bezig || ronde?.bezig} onClick={() => void wis()}>
           Alles wissen
         </button>
       </div>

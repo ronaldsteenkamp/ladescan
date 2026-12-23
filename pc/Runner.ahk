@@ -1,0 +1,177 @@
+; =====================================================================
+; Autorunner, het deel dat Pharmacom Classic (AniTa) leest en bedient.
+; Alle beslissingen zitten in het scherm (src/pc/runner); hier staan alleen de handen, de ogen en de sloten:
+;  - er is precies één AniTa-venster, en dat blijft vooraan;
+;  - muis of toetsenbord aangeraakt, of Pause: er gaat geen toets meer uit tot er opnieuw op een knop is geklikt;
+;  - alleen toetsen van de vaste lijst.
+; Opdrachten komen binnen als "runner <nummer> <wat> <rest>"; elk krijgt één antwoord.
+; =====================================================================
+class Runner {
+    static Exe := "Anita.exe", Hwnd := 0, Actief := false, Begin := 0, Nood := false
+
+    static Doe(tekst) {
+        d := StrSplit(tekst, " ", , 4)
+        if d.Length < 3 || !IsInteger(d[2])
+            return
+        try
+            uit := '"ok":true' this.Voer(d[3], d.Length > 3 ? d[4] : "")
+        catch as f {
+            this.Einde()
+            uit := '"ok":false,"fout":"' (RegExMatch(f.Message, "^[a-z_]+$") ? f.Message : "techniek") '"'
+        }
+        if Venster.Wv
+            Venster.Wv.PostWebMessageAsString('{"runner":' Integer(d[2]) "," uit "}")
+    }
+
+    static Voer(wat, rest) {
+        switch wat {
+            case "profiel":
+                b := FileExist(AppMap "\pharmacom.json") ? FileRead(AppMap "\pharmacom.json", "RAW") : Buffer(0)
+                return ',"profiel":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '"'
+            case "begin": this.Start()
+            case "einde": this.Einde()
+            case "wacht":
+                Sleep Min(Max(Integer(rest), 0), 5000)
+                this.Controle()
+            case "beeld":
+                this.Controle()
+                return Beeld.Venster(this.Hwnd)
+            case "letters":
+                if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
+                    throw Error("techniek")
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
+            case "toets": this.Toets(rest)
+            default: throw Error("techniek")
+        }
+        return ""
+    }
+
+    static Start() {
+        gevonden := []
+        for h in WinGetList("ahk_exe " this.Exe)
+            if WinGetTitle(h) != "" && DllCall("IsWindowVisible", "ptr", h)
+                gevonden.Push(h)
+        if gevonden.Length != 1
+            throw Error(gevonden.Length ? "meer_vensters" : "geen_venster")
+        this.Hwnd := gevonden[1]
+        if WinGetMinMax(this.Hwnd) = -1
+            throw Error("geminimaliseerd")
+        InstallKeybdHook true
+        InstallMouseHook true
+        WinActivate this.Hwnd
+        if !WinWaitActive(this.Hwnd, , 3)
+            throw Error("voorgrond")
+        Sleep 700 ; de klik op de knop zelf telt niet mee
+        this.Nood := false
+        this.Begin := A_TickCount
+        this.Actief := true
+        Hotkey "*Pause", (*) => Runner.Nood := true, "On"
+    }
+
+    static Einde() {
+        was := this.Actief
+        this.Actief := false
+        if !was
+            return
+        try Hotkey "*Pause", "Off"
+        InstallKeybdHook false
+        InstallMouseHook false
+        try WinActivate Venster.Gui.Hwnd
+    }
+
+    static Controle() {
+        if !this.Actief
+            throw Error("niet_begonnen")
+        if this.Nood
+            throw Error("noodstop")
+        if A_TickCount - A_TimeIdlePhysical > this.Begin + 50
+            throw Error("aangeraakt")
+        if !WinExist(this.Hwnd)
+            throw Error("weg")
+        if WinActive("A") != this.Hwnd
+            throw Error("voorgrond")
+    }
+
+    ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. W staat er niet los in: dat is Wijzigen of Website.
+    static Toets(t) {
+        if !RegExMatch(t, "^(\+\{F1\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
+            throw Error("toets")
+        this.Controle()
+        ; zolang SendEvent bezig is, wachten de toetsen van de gebruiker; ze tellen daarna als aanraken
+        BlockInput "Send"
+        SetKeyDelay 30, 30
+        SendEvent (SubStr(t, 1, 1) = "+" || SubStr(t, 1, 1) = "{") ? t : "{Raw}" t
+        BlockInput "Default"
+        this.Controle()
+    }
+}
+
+; Beelden in grijstinten, als tekst voor het scherm
+class Beeld {
+    static Venster(hwnd) {
+        rc := Buffer(16)
+        if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)
+            throw Error("weg")
+        w := NumGet(rc, 8, "int") - NumGet(rc, 0, "int"), h := NumGet(rc, 12, "int") - NumGet(rc, 4, "int")
+        if w < 100 || h < 100 || w > 8000 || h > 5000
+            throw Error("techniek")
+        ; 2 = ook wat de grafische kaart tekent; werkt zonder dat het venster iets merkt
+        return this.Maak(w, h, (dc) => DllCall("PrintWindow", "ptr", hwnd, "ptr", dc, "uint", 2))
+    }
+
+    ; van ! tot en met ~ naast elkaar, wit op zwart
+    static Letters(cb, ch, naam) {
+        teken(dc) {
+            f := DllCall("CreateFontW", "int", ch, "int", cb, "int", 0, "int", 0, "int", 400, "uint", 0, "uint", 0, "uint", 0,
+                "uint", 0, "uint", 0, "uint", 0, "uint", 0, "uint", 0, "wstr", naam, "ptr")
+            oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
+            DllCall("SetBkMode", "ptr", dc, "int", 1)
+            DllCall("SetTextColor", "ptr", dc, "uint", 0xFFFFFF)
+            loop 94
+                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", 0, "wstr", Chr(32 + A_Index), "int", 1)
+            DllCall("SelectObject", "ptr", dc, "ptr", oud, "ptr")
+            DllCall("DeleteObject", "ptr", f)
+            return true
+        }
+        return this.Maak(cb * 94, ch, teken)
+    }
+
+    static Maak(w, h, teken) {
+        scherm := DllCall("GetDC", "ptr", 0, "ptr")
+        kleur := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), grijs := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
+        bk := this.Dib(w, h, 32, &pk), bg := this.Dib(w, h, 8, &pg)
+        try {
+            if !bk || !bg
+                throw Error("techniek")
+            ok := DllCall("SelectObject", "ptr", kleur, "ptr", bk, "ptr"), og := DllCall("SelectObject", "ptr", grijs, "ptr", bg, "ptr")
+            gelukt := teken(kleur) && DllCall("BitBlt", "ptr", grijs, "int", 0, "int", 0, "int", w, "int", h, "ptr", kleur, "int", 0, "int", 0, "uint", 0xCC0020)
+            DllCall("GdiFlush")
+            stap := (w + 3) & ~3
+            tekst := gelukt ? this.Base64(pg, stap * h) : ""
+            DllCall("SelectObject", "ptr", kleur, "ptr", ok), DllCall("SelectObject", "ptr", grijs, "ptr", og)
+            if !gelukt
+                throw Error("beeld")
+            return ',"breed":' w ',"hoog":' h ',"stap":' stap ',"px":"' tekst '"'
+        } finally {
+            DllCall("DeleteObject", "ptr", bk), DllCall("DeleteObject", "ptr", bg)
+            DllCall("DeleteDC", "ptr", kleur), DllCall("DeleteDC", "ptr", grijs)
+            DllCall("ReleaseDC", "ptr", 0, "ptr", scherm)
+        }
+    }
+
+    static Dib(w, h, bits, &p) {
+        bi := Buffer(40 + 1024, 0)
+        NumPut("uint", 40, "int", w, "int", -h, "ushort", 1, "ushort", bits, bi)
+        loop 256
+            NumPut("uint", (A_Index - 1) * 0x010101, bi, 36 + A_Index * 4)
+        return DllCall("CreateDIBSection", "ptr", 0, "ptr", bi, "uint", 0, "ptr*", &p := 0, "ptr", 0, "uint", 0, "ptr")
+    }
+
+    static Base64(p, n) {
+        DllCall("crypt32\CryptBinaryToStringW", "ptr", p, "uint", n, "uint", 0x40000001, "ptr", 0, "uint*", &len := 0)
+        uit := Buffer(len * 2)
+        if !DllCall("crypt32\CryptBinaryToStringW", "ptr", p, "uint", n, "uint", 0x40000001, "ptr", uit, "uint*", &len)
+            throw Error("techniek")
+        return StrGet(uit, "UTF-16")
+    }
+}

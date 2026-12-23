@@ -9,12 +9,14 @@
 ; /rooktest <bestand>: start, controleert of het scherm, bewaren en
 ; versleutelen werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
 ; Met /wissen erachter gooit hij daarna alle gegevens weg, net als de knop Alles wissen.
+; Met /runner erachter doet de autorunner een ronde op het nagemaakte Pharmacom (pc/proef), nooit op het echte.
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
 #NoTrayIcon
 #Include bouw\scherm.ahk
 #Include lib\WebView2\WebView2.ahk
+#Include Runner.ahk
 ;@Ahk2Exe-SetName Ladescan voor pc
 ;@Ahk2Exe-SetDescription Ladescan voor pc
 ;@Ahk2Exe-SetMainIcon ..\public\favicon.ico
@@ -61,7 +63,7 @@ class Venster {
         this.Registraties.Push(this.Wv.NewWindowRequested((wv, a) => a.Handled := true))
         ; 0 = andere pagina's krijgen geen toegang tot deze map
         this.Wv.SetVirtualHostNameToFolderMapping(Herkomst, AppMap "\scherm", 0)
-        this.Wv.Navigate("https://" Herkomst "/index.html" (GeenInternet() ? "?geeninternet=1" : ""))
+        this.Wv.Navigate("https://" Herkomst "/index.html" (Rooktest.Runner ? "?runnerproef=1" : GeenInternet() ? "?geeninternet=1" : ""))
     }
 
     ; Eerst de browser sluiten, en pas via een timer stoppen: afsluiten midden in een bericht van WebView2
@@ -115,7 +117,10 @@ Bericht(wv, args) {
     try tekst := args.TryGetWebMessageAsString()
     catch
         return
-    if Rooktest.Bestand != ""
+    ; buiten dit bericht om: wachten binnen een bericht van WebView2 laat het programma vastlopen
+    if InStr(tekst, "runner ") = 1
+        SetTimer(() => Runner.Doe(tekst), -1)
+    else if Rooktest.Bestand != ""
         Rooktest.Bericht(tekst)
     else if tekst = "wissen"
         Venster.Sluit(0, "wissen")
@@ -130,7 +135,7 @@ Bericht(wv, args) {
 
 ; ---------------------------------------------------------------------
 class Rooktest {
-    static Bestand := "", Wissen := false
+    static Bestand := "", Wissen := false, Runner := false
     static Js := "
     (
     (async () => {
@@ -162,10 +167,10 @@ class Rooktest {
 
     static Start(bestand) {
         this.Bestand := bestand
-        SetTimer () => Rooktest.Klaar("te lang gewacht", 2), -60000
+        SetTimer () => Rooktest.Klaar("te lang gewacht", 2), this.Runner ? -150000 : -60000
     }
     static Bericht(tekst) {
-        if tekst = "klaar"
+        if tekst = "klaar" && !this.Runner
             Venster.Wv.ExecuteScriptAsync(this.Js)
         else if InStr(tekst, "uitslag ") = 1
             this.Klaar(SubStr(tekst, 9), 0)
@@ -178,6 +183,8 @@ class Rooktest {
 
 if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
     Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
+    if A_Args.Length = 3 && A_Args[3] = "/runner"
+        Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe"
     Rooktest.Start(A_Args[2])
 }
 try

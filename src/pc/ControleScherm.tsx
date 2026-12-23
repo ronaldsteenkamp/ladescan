@@ -8,7 +8,9 @@ import type { InventarisRegel } from '../lib/types';
 import { afboekTekst, receptTekst, verschilTekst, type NietGeteld } from '../lib/voorraadvergelijking';
 import { Sheet, TweeTikKnop } from '../ui/common';
 import { bevestig, Leeg, Melding, Sectie, Tabs } from '../ui/ds';
+import { VerwerktTabel, verwerkteRegels } from './Autorunner';
 import { boekingTekst } from './Opdrachten';
+import type { LogRegel } from './runner/logboek';
 import {
   beginTelling,
   boekingen,
@@ -31,6 +33,7 @@ interface Props {
   inventaris: InventarisRegel[];
   assortiment: Map<string, string>;
   opdrachten: Opdracht[];
+  log: LogRegel[];
   opiaten: Opiaten;
   meta: MetaWaarden['laatsteInventarisatie'] | undefined;
   inst: PcInstellingen;
@@ -84,10 +87,12 @@ function Telling(p: Props & { t: TellingRecord }) {
         goedkeuringen: t.goedkeuringen,
         opiaten: p.opiaten,
         opdrachten: p.opdrachten,
+        log: p.log,
+        rapportTijd: rapportTijd(p.meta?.rapportDatum),
         grootVanaf: p.inst.grootVanaf,
       }),
     // nu: om middernacht kan een doosje vervallen zijn
-    [t, inventaris, p.assortiment, p.opdrachten, p.opiaten.bekend, p.opiaten.intnrs.size, p.inst, nu],
+    [t, inventaris, p.assortiment, p.opdrachten, p.log, p.meta?.rapportDatum, p.opiaten.bekend, p.opiaten.intnrs.size, p.inst, nu],
   );
 
   // goedgekeurd, maar daarna veranderd: de goedkeuring vervalt voorgoed
@@ -98,7 +103,7 @@ function Telling(p: Props & { t: TellingRecord }) {
   }, [c, t]);
 
   const per = (x: Tab) => c.regels.filter((r) => r.tab === x);
-  const verwerkt: ControleRegel[] = []; // wordt gevuld zodra de verwerking in Pharmacom er is
+  const verwerkt = verwerkteRegels(p.opdrachten, p.log, t.id);
   const goed = c.regels.filter((r) => r.goedgekeurd);
   const teKeuren = c.regels.filter(isGoedTeKeuren);
   const gekozen = teKeuren.filter((r) => selectie.has(r.regel.sleutel));
@@ -129,7 +134,7 @@ function Telling(p: Props & { t: TellingRecord }) {
         <Leeg>Kies het Inventarisatie-overzicht om de telling te vergelijken.</Leeg>
       </section>
     );
-  const rijen = tab === 'niet_geteld' ? [] : tab === 'verwerkt' ? verwerkt : per(tab);
+  const rijen = tab === 'niet_geteld' || tab === 'verwerkt' ? [] : per(tab);
   return (
     <section class="sectie">
       {kop}
@@ -169,6 +174,8 @@ function Telling(p: Props & { t: TellingRecord }) {
       )}
       {tab === 'niet_geteld' ? (
         <NietGeteldTabel regels={c.vergelijking.nietGeteld} opRecept={c.vergelijking.alleenOpRecept.length} />
+      ) : tab === 'verwerkt' && verwerkt.length ? (
+        <VerwerktTabel regels={verwerkt} />
       ) : rijen.length ? (
         <Tabel
           regels={rijen}
@@ -181,7 +188,7 @@ function Telling(p: Props & { t: TellingRecord }) {
           trekIn={(r) => probeer('het intrekken', trekGoedkeuringIn(t.id, r.regel.sleutel))}
         />
       ) : (
-        <Leeg>{tab === 'verwerkt' ? 'Hier komt straks wat in Pharmacom is verwerkt. Dat deel is nog niet gebouwd.' : 'Geen regels.'}</Leeg>
+        <Leeg>{tab === 'verwerkt' ? 'Hier komt wat de autorunner in Pharmacom heeft verwerkt.' : 'Geen regels.'}</Leeg>
       )}
       <TweeTikKnop
         class="knop-tekst gevaar"

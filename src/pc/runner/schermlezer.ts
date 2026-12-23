@@ -1,0 +1,146 @@
+/**
+ * Maakt tekst van een beeld van het AniTa-venster: 80 kolommen, 24 regels, vaste letterbreedte.
+ *
+ * Het Windows-programma levert grijze beeldpunten en tekent met hetzelfde lettertype en dezelfde maat een voorbeeld van
+ * elk teken. Een vakje wordt alleen een teken als het duidelijk beter past dan alle andere. Anders wordt het ONLEESBAAR:
+ * nooit de beste gok.
+ */
+export const KOLOMMEN = 80;
+export const REGELS = 24;
+export const ONLEESBAAR = '\uFFFD';
+/** alle tekens waarvan het Windows-programma een voorbeeld tekent, in deze volgorde */
+export const TEKENS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');
+
+/** één byte per beeldpunt, van boven naar beneden */
+export interface Beeld {
+  breed: number;
+  hoog: number;
+  px: Uint8Array;
+}
+export interface Raster {
+  x: number;
+  y: number;
+  cb: number;
+  ch: number;
+}
+export interface Letters {
+  cb: number;
+  ch: number;
+  /** per teken cb × ch dekking van 0 tot 1 */
+  dekking: Float32Array[];
+}
+
+/** Het zwarte tekstvlak in het venster. Undefined als de maat niet precies op 80 × 24 vakjes past. */
+export function vindRaster(b: Beeld): Raster | undefined {
+  const donker = (x: number, y: number) => b.px[y * b.breed + x] < 60;
+  // een witte lijn dwars over het scherm (hooguit 3 punten) hoort erbij
+  const langste = (n: number, f: (i: number) => boolean) => {
+    let [best, begin, start, laatst] = [0, 0, -9, -9];
+    for (let i = 0; i < n; i++) {
+      if (!f(i)) continue;
+      if (i - laatst > 4) start = i;
+      laatst = i;
+      if (i - start + 1 > best) [best, begin] = [i - start + 1, start];
+    }
+    return [begin, best];
+  };
+  // een rij of kolom hoort bij het vlak als er veel zwart in zit; de rand is grijs en wit
+  const deel = (n: number, f: (i: number) => boolean) => {
+    let t = 0;
+    for (let i = 0; i < n; i += 4) if (f(i)) t++;
+    return (t * 4) / n;
+  };
+  const [x, w] = langste(b.breed, (i) => deel(b.hoog, (y) => donker(i, y)) > 0.3);
+  const [y, h] = langste(b.hoog, (j) => deel(b.breed, (i) => donker(i, j)) > 0.02);
+  const [cb, ch] = [Math.round(w / KOLOMMEN), Math.round(h / REGELS)];
+  if (cb < 7 || ch < 12 || Math.abs(w - cb * KOLOMMEN) > 2 || Math.abs(h - ch * REGELS) > 2) return undefined;
+  return { x, y, cb, ch };
+}
+
+/** Eén lange strook met alle TEKENS naast elkaar, wit op zwart. */
+export function leesLetters(strook: Beeld): Letters {
+  const cb = strook.breed / TEKENS.length;
+  const ch = strook.hoog;
+  if (!Number.isInteger(cb) || strook.px.length !== strook.breed * ch) throw new Error('De voorbeeldletters kloppen niet.');
+  const dekking = [...TEKENS].map((_, n) => {
+    const d = new Float32Array(cb * ch);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cb; x++) d[y * cb + x] = strook.px[y * strook.breed + n * cb + x] / 255;
+    return d;
+  });
+  return { cb, ch, dekking };
+}
+
+/** Grootste gemiddelde afwijking, gedeeld door de hoeveelheid inkt, en hoeveel beter dan de nummer twee. */
+export const GRENS = { afwijking: 0.35, voorsprong: 1.6 };
+
+/** Afwijking tussen vakje en teken: 0 = gelijk, 1 = niets gemeen. */
+function vergelijkTeken(vak: Float32Array, inkt: number, t: Float32Array): number {
+  let [verschil, som] = [0, inkt];
+  for (let i = 0; i < vak.length; i++) {
+    verschil += Math.abs(vak[i] - t[i]);
+    som += t[i];
+  }
+  return verschil / som;
+}
+
+export function leesVak(
+  b: Beeld,
+  r: Raster,
+  kolom: number,
+  regel: number,
+  l: Letters,
+): { teken: string; afwijking: number; tweede: number } {
+  const [x0, y0] = [r.x + kolom * r.cb, r.y + regel * r.ch];
+  const telling = new Uint32Array(256);
+  const ruw = new Uint8Array(r.cb * r.ch);
+  for (let y = 0; y < r.ch; y++)
+    for (let x = 0; x < r.cb; x++) {
+      const v = b.px[(y0 + y) * b.breed + x0 + x] ?? 0;
+      ruw[y * r.cb + x] = v;
+      telling[v]++;
+    }
+  // de achtergrond is de kleur die het meest voorkomt; de letter is wat daar het verst vanaf ligt
+  let grond = 0;
+  for (let v = 1; v < 256; v++) if (telling[v] > telling[grond]) grond = v;
+  let ver = 0;
+  for (const v of ruw) if (Math.abs(v - grond) > Math.abs(ver)) ver = v - grond;
+  if (Math.abs(ver) < 24) return { teken: ' ', afwijking: 0, tweede: 1 };
+  const vak = new Float32Array(ruw.length);
+  for (let i = 0; i < ruw.length; i++) vak[i] = Math.max(0, (ruw[i] - grond) / ver);
+  const eerst = zoekTeken(vak, l);
+  if (eerst.teken !== ONLEESBAAR || !haalLijnWeg(vak, r)) return eerst;
+  return zoekTeken(vak, l); // een ingevuld veld heeft een lijn eronder
+}
+
+function zoekTeken(vak: Float32Array, l: Letters): { teken: string; afwijking: number; tweede: number } {
+  const inkt = vak.reduce((a, v) => a + v, 0);
+  let [beste, tweede, n] = [9, 9, -1];
+  l.dekking.forEach((t, i) => {
+    const a = vergelijkTeken(vak, inkt, t);
+    if (a < beste) [tweede, beste, n] = [beste, a, i];
+    else if (a < tweede) tweede = a;
+  });
+  const goed = beste <= GRENS.afwijking && tweede >= beste * GRENS.voorsprong;
+  return { teken: goed ? TEKENS[n] : ONLEESBAAR, afwijking: beste, tweede };
+}
+
+/** Wist een lijn over de volle breedte onder in het vakje. False als die er niet is. */
+function haalLijnWeg(vak: Float32Array, r: Raster): boolean {
+  let gevonden = false;
+  for (let y = Math.floor(r.ch * 0.75); y < r.ch; y++) {
+    const rij = vak.subarray(y * r.cb, (y + 1) * r.cb);
+    if (rij.every((v) => v > 0.5)) {
+      rij.fill(0);
+      gevonden = true;
+    }
+  }
+  return gevonden;
+}
+
+/** 24 regels van 80 tekens. */
+export function leesScherm(b: Beeld, r: Raster, l: Letters): string[] {
+  if (l.cb !== r.cb || l.ch !== r.ch) throw new Error('De voorbeeldletters hebben een andere maat dan het scherm.');
+  return Array.from({ length: REGELS }, (_, regel) =>
+    Array.from({ length: KOLOMMEN }, (_, k) => leesVak(b, r, k, regel, l).teken).join(''),
+  );
+}

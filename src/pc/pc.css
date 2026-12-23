@@ -122,3 +122,12 @@
 .pc-vakken .sectie-lijst > .pc-ophalen {
   padding: 12px 0;
 }
+.pc-runner {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.pc-runner ul {
+  margin: 0;
+  padding-left: 18px;
+}

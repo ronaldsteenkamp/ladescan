@@ -3,7 +3,10 @@ import { meldFout } from '../lib/fouten';
 import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import { TweeTikKnop } from '../ui/common';
 import { Sectie } from '../ui/ds';
-import type { Boeking, Opdracht } from './controle';
+import { Autorunner } from './Autorunner';
+import type { Boeking, Opdracht, Opiaten } from './controle';
+import type { LogRegel } from './runner/logboek';
+import { useRonde } from './runner/ronde';
 import { trekOpdrachtIn } from './opslag';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
@@ -13,10 +16,15 @@ const stand = (s: { verp: number; los: number }) =>
 /** "HI 4 verp. + 3 los, dan VV 1 verp." */
 export const boekingTekst = (l: Boeking[]) => l.map((x) => `${x.soort} ${stand(x.soort === 'HI' ? x.stand : x.aantal)}`).join(', dan ');
 
-export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
+export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten: Opiaten; uren: number; nu: number }) {
+  const { opdrachten } = p;
+  const bezig = useRonde()?.bezig;
   if (!opdrachten.length) return null;
   return (
-    <Sectie titel="Opdrachten" voet="Een opdracht staat alleen op deze pc. Er is nog niets in Pharmacom veranderd.">
+    <Sectie
+      titel="Opdrachten"
+      voet="Opdrachten en het logboek staan alleen op deze pc. In Pharmacom verandert pas iets als je op Start klikt."
+    >
       {opdrachten.map((o) => (
         <details key={o.nummer} class="pc-opdracht">
           <summary>
@@ -71,6 +79,9 @@ export function Opdrachten({ opdrachten }: { opdrachten: Opdracht[] }) {
             </table>
           </div>
           {!o.ingetrokken && (
+            <Autorunner opdracht={o} log={p.log.filter((l) => l.opdracht === o.nummer)} opiaten={p.opiaten} uren={p.uren} nu={p.nu} />
+          )}
+          {!o.ingetrokken && !bezig && (
             <TweeTikKnop
               class="knop-tekst gevaar"
               label="Opdracht intrekken"

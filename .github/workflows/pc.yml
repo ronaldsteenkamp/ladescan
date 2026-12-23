@@ -20,7 +20,7 @@ permissions:
 jobs:
   bouw:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -91,6 +91,33 @@ jobs:
           $gewist = Get-Content "$env:RUNNER_TEMP\geen-internet.txt.gewist" -Raw
           if ($gewist -ne "ja" -or (Test-Path "$map\WebView2")) { Write-Host "::error::Niet alles gewist ($gewist)"; exit 1 }
           Write-Host "::notice title=Wissen::Alle gegevens gewist"
+
+      - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, ander venster ervoor)
+        shell: pwsh
+        run: |
+          $nep = "$env:RUNNER_TEMP\NepPharmacom.exe"
+          $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in pc\proef\NepPharmacom.ahk /out `"$nep`" /base `"$env:RUNNER_TEMP\ahk\AutoHotkey64.exe`" /silent verbose" -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode -ne 0 -or !(Test-Path $nep)) { Write-Host "::error::Nagemaakt Pharmacom compileren mislukt"; exit 1 }
+          $mis = 0
+          foreach ($s in @(
+            @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" },
+            @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "onzeker,open,open"; boek = "T0001 HI 2+7" },
+            @{ naam = "venster"; proef = "klaar"; echt = "gestopt";  regels = "open,open,open"; boek = "" })) {
+            $map = "$env:RUNNER_TEMP\nep-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
+            $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3
+            $uit = "$map\uitslag.txt"
+            $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /runner" -PassThru
+            if (!$l.WaitForExit(170000)) { $l.Kill() }
+            if (!$n.HasExited) { $n.Kill() }
+            $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
+            $boek = if (Test-Path "$map\boekingen.txt") { (Get-Content "$map\boekingen.txt") -join "|" } else { "" }
+            Write-Host "::notice title=Autorunner $($s.naam)::$tekst / geboekt: $boek"
+            $r = try { $tekst | ConvertFrom-Json } catch { $null }
+            if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek) {
+              Write-Host "::error::Autorunner $($s.naam): verwacht $($s.proef)/$($s.echt), $($s.regels), $($s.boek)"; $mis++
+            }
+          }
+          if ($mis) { exit 1 }
 
       - uses: actions/upload-artifact@v7
         with:

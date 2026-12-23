@@ -68,7 +68,8 @@ Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf 
   - *Gedeeld assortiment ophalen*: een verzoek met het wachtwoord dat je invult. Het wachtwoord wordt niet bewaard.
 - **Wat nooit via internet gaat:** het overzicht, voorraadstanden, verschillen, opdrachten en het logboek. Een automatische test speelt het hele werk na en keurt de versie af als er iets anders wordt verstuurd.
 - **De stand *Geen internet*** (Instellingen) weigert elk internetverzoek van Ladescan. Ook het browseronderdeel van Windows (Microsoft Edge WebView2) start dan zonder toegang tot internet. De telling zet je over met een telbestand. Windows zelf en andere programma's vallen hier niet onder.
-- **Bewaren:** tellingen, het overzicht en opdrachten worden na 30 dagen gewist. Je kunt dit instellen van 1 tot 365 dagen. Het opruimen gebeurt als het programma open is.
+- **De autorunner leest het venster van Pharmacom Classic** en maakt daar op deze pc tekst van. Beelden worden niet bewaard en niet verstuurd. In het logboek komen alleen artikel, aantallen, tijd en uitslag. De autorunner bewaart of vraagt nooit je inlogcode.
+- **Bewaren:** tellingen, het overzicht, opdrachten en het logboek worden na 30 dagen gewist. Je kunt dit instellen van 1 tot 365 dagen. Het opruimen gebeurt als het programma open is.
 - **Alles wissen** (Instellingen) verwijdert alle gegevens hierboven van de pc. De keuze *Geen internet* blijft staan. Telbestanden en rapporten in je eigen mappen, zoals Downloads, verwijder je zelf.
 - **AI-hulp:** Ladescan voor pc werkt helemaal zonder AI. Staat de AI-hulp op de *telefoon* aan, dan stuurt de telefoon wel foto's naar buiten. Zie *De AI-hulp*.
 

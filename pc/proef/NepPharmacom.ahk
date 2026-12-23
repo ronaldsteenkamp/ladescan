@@ -1,0 +1,138 @@
+; =====================================================================
+; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
+; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
+; NepPharmacom.exe <map> <goed|terug|venster>: schrijft elke boeking in <map>\boekingen.txt
+;   terug:   na het opslaan klopt de voorraad niet
+;   venster: tijdens het boeken springt er een ander venster voor
+; =====================================================================
+#Requires AutoHotkey v2.0 64-bit
+#SingleInstance Force
+#NoTrayIcon
+
+global CB := 11, CH := 20, MapUit := A_Args[1], Storing := A_Args[2]
+global Artikelen := Map(
+    "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
+    "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
+    "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
+global Soort := "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", ""]
+
+global G := Gui("-Resize", "Nagemaakt Pharmacom")
+G.BackColor := "808080"
+OnMessage 0x0F, Teken
+OnMessage 0x100, Toets
+G.OnEvent("Close", (*) => ExitApp())
+G.Show("x20 y20 w" 80 * CB + 20 " h" 24 * CH + 20)
+
+Regels() {
+    r := []
+    loop 24
+        r.Push("")
+    r[1] := Format("{:-20}{:-42}{}", "Pharmacom CE", "Voorraad per geneesmiddel", "23-12-2026    P XX")
+    if Soort = "zoeken" {
+        r[5] := "  Intern nummer   :*    " Invoer
+        return r
+    }
+    a := Artikelen[Nr]
+    r[3] := Format("Intern nr.  {} {:-49}{:10}", Nr, a.naam, "30ST")
+    r[23] := "Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde"
+    if Soort = "totalen" {
+        r[5] := Format("{:29}** Voorraad-status **", "")
+        r[6] := "Minimum voorraad    1  (   100.0) Voorraad        " a.verp " (   " a.verp * 30 "  )   Recept       0"
+        r[7] := "Bestel  grootte      1 (   100.0) Aangebroken              " a.los
+        r[8] := Format("Lokatie-kodes : {:-18}Besteld         0 (     0.0) Per.  0 (      0)", "LK")
+        r[13] := Format("{:44}F6=Alle apotheken of geef 'RETURN'", "")
+    } else if Soort = "muteren" {
+        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervallen" : ""
+        r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
+        r[5] := Format("Mutatie-reden                : {:-35}{}", W[1] " " naam, Veld > 1 ? "Rapp.code:___" : "")
+        r[6] := Format("Mutatie aantal hele verpakk. : {:-15}{}", W[3], Veld > 2 ? "30ST" : "")
+        r[7] := Format("Mutatie-hoeveelheid aangebr. : {:-21}Bij/Af/Her: {}", W[4], W[5])
+        if Veld = 6
+            r[9] := "Akkoord (J/N) :"
+    }
+    return r
+}
+
+Toets(vk, lp, msg, hwnd) {
+    global Soort, Invoer, Nr, Veld, W
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 112 && GetKeyState("Shift") ? "F11" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    if t = ""
+        return
+    if Soort = "zoeken" {
+        if StrLen(t) = 1
+            Invoer .= t
+        if StrLen(Invoer) = 5 {
+            if Artikelen.Has(Invoer)
+                Nr := Invoer, Soort := "artikel"
+            Invoer := ""
+        }
+    } else if Soort = "artikel" {
+        if t = "F11"
+            Soort := "totalen"
+        else if t = "ESC"
+            Soort := "zoeken"
+        else if t = "M"
+            Soort := "muteren", Veld := 1, W := ["", "", "", "", ""]
+    } else if Soort = "totalen" {
+        if t = "ENTER" || t = "ESC"
+            Soort := "artikel"
+    } else if t = "ESC"
+        Soort := "artikel"
+    else
+        Boek(t)
+    DllCall("InvalidateRect", "ptr", G.Hwnd, "ptr", 0, "int", 0)
+    return 0
+}
+
+Boek(t) {
+    global Soort, Veld, W
+    if Veld = 6 {
+        if t = "J"
+            Bewaar()
+        return
+    }
+    if t != "ENTER"
+        W[Veld] .= t
+    if t = "ENTER" || (Veld = 1 && StrLen(W[1]) = 2) || Veld = 5
+        Veld++
+    if Veld = 5 && W[1] = "HI"
+        W[5] := "H", Veld := 6
+    if Veld = 4 && Storing = "venster" && W[3] != ""
+        Gui("+AlwaysOnTop", "Iets anders").Show("x200 y200 w200 h100")
+}
+
+Bewaar() {
+    global Soort
+    a := Artikelen[Nr], verp := Integer(W[3]), los := Integer(W[4])
+    if W[1] = "HI"
+        a.verp := verp, a.los := los
+    else
+        rest := a.verp * 30 + a.los - verp * 30 - los, a.verp := rest // 30, a.los := Mod(rest, 30)
+    if Storing = "terug"
+        a.los += 1
+    FileAppend Nr " " W[1] " " verp "+" los "`n", MapUit "\boekingen.txt"
+    Soort := "artikel"
+}
+
+Teken(wp, lp, msg, hwnd) {
+    if hwnd != G.Hwnd
+        return
+    ps := Buffer(72, 0)
+    dc := DllCall("BeginPaint", "ptr", hwnd, "ptr", ps, "ptr")
+    f := DllCall("CreateFontW", "int", CH, "int", CB, "int", 0, "int", 0, "int", 400, "uint", 0, "uint", 0, "uint", 0,
+        "uint", 0, "uint", 0, "uint", 0, "uint", 0, "uint", 0, "wstr", "Courier New", "ptr")
+    oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
+    zwart := DllCall("CreateSolidBrush", "uint", 0, "ptr"), rc := Buffer(16)
+    NumPut("int", 10, "int", 10, "int", 10 + 80 * CB, "int", 10 + 24 * CH, rc)
+    DllCall("FillRect", "ptr", dc, "ptr", rc, "ptr", zwart)
+    DllCall("SetBkMode", "ptr", dc, "int", 1)
+    DllCall("SetTextColor", "ptr", dc, "uint", 0xC0C0C0)
+    for y, regel in Regels()
+        loop parse regel
+            if A_LoopField != " "
+                DllCall("TextOutW", "ptr", dc, "int", 10 + (A_Index - 1) * CB, "int", 10 + (y - 1) * CH, "wstr", A_LoopField, "int", 1)
+    DllCall("SelectObject", "ptr", dc, "ptr", oud)
+    DllCall("DeleteObject", "ptr", f), DllCall("DeleteObject", "ptr", zwart)
+    DllCall("EndPaint", "ptr", hwnd, "ptr", ps)
+    return 0
+}

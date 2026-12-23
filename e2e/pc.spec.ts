@@ -5,6 +5,7 @@ import type { Stand } from '../src/koppel/bericht';
 import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
 import { PC_HERKOMST } from '../worker/src/koppel';
 import { WORKER } from './hulp';
+import { zetNepHost } from './nephost';
 import { openPcContext } from './pc';
 
 const NU = Date.now();
@@ -161,6 +162,34 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.reload();
   await expect(pc.locator('summary', { hasText: /^Opdracht/ })).toBeVisible();
   await expect(testamol).toContainText('in opdracht');
+
+  // autorunner: zonder het programma kan er niets
+  const runner = pc.getByRole('group', { name: /^Verwerken van opdracht/ });
+  await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  await expect(runner.getByRole('button', { name: 'Proefronde' })).toBeDisabled();
+  await expect(runner).toContainText('Dit werkt alleen in het programma');
+  // met het programma en een nagemaakt Pharmacom; van VEELOL is de voorraad intussen veranderd
+  const nep = await zetNepHost(pc, [
+    { nr: 'T0001', naam: 'TESTAMOL TABLET 500MG', verpakking: 50, verp: 1, los: 0 },
+    { nr: 'T0002', naam: 'VEELOL TABLET 20MG', verpakking: 30, verp: 8, los: 0 },
+  ]);
+  await pc.reload();
+  await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  nep.fout = 'geen_venster';
+  await runner.getByRole('button', { name: 'Proefronde' }).click();
+  await expect(runner).toContainText('Gestopt: Pharmacom Classic is niet open.');
+  nep.fout = undefined;
+  await runner.getByRole('button', { name: 'Proefronde' }).click();
+  await expect(runner).toContainText('Proefronde klaar.', { timeout: 30_000 });
+  await expect(runner).toContainText('Proefronde geslaagd: 1 van 2 regels klopten.');
+  expect(nep.toetsen).toEqual(['T0001', '+{F1}', '{ENTER}', '{ESC}', 'T0002', '+{F1}', '{ENTER}', '{ESC}']);
+  await runner.getByText('Uitslag per regel').click();
+  await expect(runner.getByRole('listitem').filter({ hasText: /VEELOL/ })).toContainText('opnieuw tellen');
+  // echt boeken staat dicht tot de laatste schermen samen zijn bekeken
+  await expect(runner.getByRole('button', { name: 'Start' })).toBeDisabled();
+  await expect(runner).toContainText('Echt boeken kan nog niet');
+  await pc.screenshot({ path: test.info().outputPath('autorunner.png'), fullPage: true });
+  await pc.evaluate(() => delete (window as unknown as { chrome: { webview?: object } }).chrome.webview);
 
   // alles wissen; de stand Geen internet blijft
   await pc.getByText('Instellingen', { exact: true }).click();

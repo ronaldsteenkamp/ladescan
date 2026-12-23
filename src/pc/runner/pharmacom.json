@@ -1,0 +1,11 @@
+{
+  "lettertype": "Courier New",
+  "peiling": 150,
+  "uiterlijk": 8000,
+  "toetsen": { "totalen": "+{F1}", "sluiten": "{ENTER}", "terug": "{ESC}", "muteren": "M" },
+  "boeken": {
+    "bekend": false,
+    "HI": { "stappen": [], "vraag": "", "opslaan": "J" },
+    "VV": { "stappen": [], "vraag": "", "opslaan": "J" }
+  }
+}

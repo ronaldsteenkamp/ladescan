@@ -59,7 +59,15 @@ src/
 src/koppel/           telefoon en pc koppelen: bericht (schema), kluis (versleutelen), punt (doorgeefpunt), telefoon
 src/pc/               scherm van Ladescan voor pc
     controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
-    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, opruimen, wissen
+    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, opruimen, wissen
+    runner/             de autorunner
+      runner.ts         zuiver: één opdracht uitvoeren, stopt bij elk onverwacht scherm
+      logboek.ts        zuiver: wat er met een regel mag volgt uit het logboek; 'opslaan' zonder 'verwerkt' = onzeker
+      schermen.ts       zuiver: 24 regels tekst naar een bekend scherm
+      schermlezer.ts    zuiver: grijs beeld naar tekst; twijfel wordt onleesbaar
+      pharmacom.json    toetsen, wachttijden en stappen van een boeking (vervangbaar in %LOCALAPPDATA%\Ladescan)
+      machine.ts        praat met pc/Runner.ahk (venster vinden, beeld, toetsen, stoppen bij aanraken)
+      nep*.ts           nagemaakt Pharmacom voor de tests; pc/proef heeft hetzelfde als Windows-venster
     internet.ts / host.ts   stand Geen internet; berichten aan het Windows-programma
 pc/                   Windows-programma (AutoHotkey + WebView2) om dat scherm heen
 worker/src/           Cloudflare Worker (doorgeefserver naar Claude)

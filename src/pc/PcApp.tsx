@@ -18,7 +18,7 @@ import { InstellingenPc } from './InstellingenPc';
 import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
-import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, ruimOp } from './opslag';
+import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, ruimOp } from './opslag';
 import { qrPlaatje } from './qr';
 
 const APP = 'https://ronaldsteenkamp.github.io/ladescan/';
@@ -50,19 +50,27 @@ export function PcApp() {
   // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
   const gegevens = useQuery(
     async () => {
-      const [inventaris, assortiment, tellingen, opdrachten, lijst] = await Promise.all([
+      const [inventaris, assortiment, tellingen, opdrachten, lijst, log] = await Promise.all([
         alleInventarisRegels(),
         intnrNaarZi(),
         alleTellingen(),
         alleOpdrachten(),
         alleOpiaten(),
+        heelLogboek(),
       ]);
-      return { inventaris, assortiment, tellingen, opdrachten, lijst };
+      return { inventaris, assortiment, tellingen, opdrachten, lijst, log };
     },
     [],
     undefined,
   );
   const nu = useMinuut();
+  const opiaat =
+    gegevens &&
+    opiaten(
+      gegevens.inventaris,
+      inst.opiaatLokaties,
+      gegevens.lijst.map((o) => o.intnr),
+    );
   const { bewaarDagen } = inst;
   useEffect(() => {
     const ruim = () => void ruimOp(bewaarDagen).catch((e: unknown) => meldFout('het opruimen van oude gegevens', e, { bewaard: false }));
@@ -255,16 +263,13 @@ export function PcApp() {
             inventaris={gegevens.inventaris}
             assortiment={gegevens.assortiment}
             opdrachten={gegevens.opdrachten}
-            opiaten={opiaten(
-              gegevens.inventaris,
-              inst.opiaatLokaties,
-              gegevens.lijst.map((o) => o.intnr),
-            )}
+            opiaten={opiaat!}
+            log={gegevens.log}
             meta={meta}
             inst={inst}
             nu={nu}
           />
-          <Opdrachten opdrachten={gegevens.opdrachten} />
+          <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
           <InstellingenPc inst={inst} meta={meta} lijst={gegevens.lijst} inventaris={gegevens.inventaris} ontkoppel={ontkoppel} />
         </>
       )}

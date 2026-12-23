@@ -8,6 +8,7 @@ import type { Stand } from '../koppel/bericht';
 import { maakOverzicht, peildatum, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { splits, type Berekening } from '../lib/rekenregel';
+import { bezetteArtikelen, type LogRegel } from './runner/logboek';
 import type { InventarisRegel } from '../lib/types';
 import {
   heeftVerschil,
@@ -174,6 +175,9 @@ export function controleer(i: {
   goedkeuringen: Record<string, Goedkeuring>;
   opiaten: Opiaten;
   opdrachten: Opdracht[];
+  /** van de autorunner */
+  log?: LogRegel[];
+  rapportTijd?: number;
   grootVanaf: number;
 }): Controle {
   const { telling, dozen, vakken, producten } = i.stand;
@@ -190,9 +194,7 @@ export function controleer(i: {
     lokaties = voorgesteldeLokaties(i.inventaris.filter((r) => k.has(r.intnr)));
   }
   const vergelijking = vergelijk(basis, i.inventaris, i.assortiment, lokaties);
-  const inOpdracht = new Map(
-    i.opdrachten.filter((o) => !o.ingetrokken).flatMap((o) => o.regels.map((r) => [artikelSleutel(r.internNummer, r.lokatie), o.nummer])),
-  );
+  const inOpdracht = bezetteArtikelen(i.opdrachten, i.log ?? [], telling.id, i.rapportTijd);
   const regels = metStand(basis, vergelijking)
     .map(metVervallenTwijfel)
     .map((regel): ControleRegel => {

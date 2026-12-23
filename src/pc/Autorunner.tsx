@@ -1,0 +1,158 @@
+/** Knoppen en stand van de autorunner bij één opdracht, en de tabel van het tabblad Verwerkt. */
+import { useEffect, useState } from 'preact/hooks';
+import { getalTekst } from '../lib/rekenregel';
+import { Melding } from '../ui/ds';
+import type { Opdracht, Opiaten } from './controle';
+import { heeftHost } from './host';
+import { bezwaren, geslaagdeProef, regelStand, type LogRegel, type RegelStaat, type RegelStand } from './runner/logboek';
+import { haalProfiel } from './runner/machine';
+import type { Profiel } from './runner/profiel';
+import { startRonde, useRonde, vraagPauze, vraagStop } from './runner/ronde';
+import type { Voorraad } from './runner/schermen';
+
+const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'medium' });
+const voorraad = (v?: Voorraad) => (v ? `${v.verp} verp.${v.los ? ` + ${getalTekst(v.los)} los` : ''}` : '–');
+const STAAT: Record<RegelStaat, string> = {
+  open: 'Nog niet verwerkt',
+  verwerkt: 'Verwerkt',
+  veranderd: 'Tussendoor veranderd, opnieuw tellen',
+  handmatig: 'Zelf boeken',
+  onzeker: 'Niet zeker of dit is geboekt',
+};
+
+export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Opiaten; uren: number; nu: number }) {
+  const { opdracht: o, log } = p;
+  const ronde = useRonde();
+  const [profiel, setProfiel] = useState<Profiel>();
+  const [fout, setFout] = useState<string>();
+  useEffect(() => {
+    haalProfiel().then(setProfiel, (e: Error) => setFout(e.message));
+  }, []);
+  const mis = (modus: 'proef' | 'echt') => [
+    ...(heeftHost() ? [] : ['Dit werkt alleen in het programma Ladescan voor pc.']),
+    ...(fout ? [fout] : []),
+    ...bezwaren({ opdracht: o, log, modus, nu: p.nu, uren: p.uren, opiaten: p.opiaten, boekenBekend: !!profiel?.boeken.bekend }),
+  ];
+  const proefMis = mis('proef');
+  const echtMis = mis('echt').filter((m) => !proefMis.includes(m));
+  const proef = geslaagdeProef(log, o.nummer);
+  const eigen = ronde?.opdracht === o.nummer ? ronde : undefined;
+  const start = (modus: 'proef' | 'echt') => void startRonde(o, modus, p.opiaten, p.uren);
+  const inProef = (nr: string) => log.filter((l) => l.modus === 'proef' && l.soort === 'regel' && l.regelnummer === nr).at(-1);
+
+  return (
+    <div class="pc-runner" role="group" aria-label={`Verwerken van opdracht ${o.nummer}`}>
+      {eigen?.bezig ? (
+        <Melding soort="binnenkort" role="status">
+          <b>{eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} bezig</b>
+          {eigen.van > 0 && ` · regel ${eigen.n} van ${eigen.van}`}. Raak muis en toetsenbord niet aan: dan stopt hij meteen. Noodstop: de
+          toets Pause.
+        </Melding>
+      ) : (
+        eigen?.einde && (
+          <Melding soort={eigen.einde === 'klaar' ? 'info' : 'binnenkort'} role="status">
+            {eigen.einde === 'klaar'
+              ? `${eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} klaar.`
+              : `${eigen.einde === 'gepauzeerd' ? 'Gepauzeerd' : 'Gestopt'}: ${eigen.tekst}`}
+            {eigen.einde !== 'klaar' &&
+              ' Kijk welk scherm er in Pharmacom openstaat. Staat er een boeking open, sluit die dan met Esc en niet met J. Zet Pharmacom daarna terug op het zoekscherm.'}
+          </Melding>
+        )
+      )}
+      <div class="knoppen">
+        <button type="button" class="knop-tweede" disabled={ronde?.bezig || proefMis.length > 0} onClick={() => start('proef')}>
+          Proefronde
+        </button>
+        <button type="button" class="knop" disabled={ronde?.bezig || proefMis.length + echtMis.length > 0} onClick={() => start('echt')}>
+          Start
+        </button>
+        <button type="button" class="knop-tweede" disabled={!eigen?.bezig} onClick={vraagPauze}>
+          Pauze
+        </button>
+        <button type="button" class="knop-tweede" disabled={!eigen?.bezig} onClick={vraagStop}>
+          Stop
+        </button>
+      </div>
+      {!ronde?.bezig && (
+        <ul class="hint">
+          {proefMis.length === 0 && (
+            <li>Zet Pharmacom Classic open op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).</li>
+          )}
+          {[...proefMis, ...echtMis].map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+          {proef && (
+            <li>
+              Proefronde geslaagd: {proef.size} van {o.regels.length} regels klopten.
+            </li>
+          )}
+        </ul>
+      )}
+      {log.length > 0 && (
+        <details>
+          <summary>Uitslag per regel</summary>
+          <ul>
+            {o.regels.map((r) => {
+              const s = regelStand(log, r.regelnummer);
+              const pr = inProef(r.regelnummer);
+              return (
+                <li key={r.regelnummer}>
+                  {r.internNummer} {r.naam}: {s.staat !== 'open' ? (s.tekst ?? STAAT[s.staat]) : STAAT.open}
+                  {s.staat === 'open' && pr && ` · proefronde: ${pr.uitslag === 'klopt' ? 'klopt' : pr.tekst}`}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+export interface VerwerkteRegel extends RegelStand {
+  regelnummer: string;
+  internNummer: string;
+  naam: string;
+}
+/** Alles van deze telling waar de autorunner een uitslag voor heeft. */
+export function verwerkteRegels(opdrachten: Opdracht[], log: LogRegel[], tellingId: string): VerwerkteRegel[] {
+  return opdrachten
+    .filter((o) => o.tellingId === tellingId)
+    .flatMap((o) =>
+      o.regels.map(({ regelnummer, internNummer, naam }) => ({ regelnummer, internNummer, naam, ...regelStand(log, regelnummer) })),
+    )
+    .filter((r) => r.staat !== 'open');
+}
+export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
+  return (
+    <div class="pc-schuif">
+      <table class="pc-tabel" aria-label="Verwerkt">
+        <thead>
+          <tr>
+            <th>Artikel</th>
+            <th>Uitslag</th>
+            <th>Was</th>
+            <th>Is geworden</th>
+            <th>Tijd</th>
+          </tr>
+        </thead>
+        <tbody>
+          {regels.map((r) => (
+            <tr key={r.regelnummer}>
+              <td>
+                {r.naam}
+                <span class="hint">
+                  {r.internNummer} · regel {r.regelnummer}
+                </span>
+              </td>
+              <td>{r.tekst ?? STAAT[r.staat]}</td>
+              <td>{voorraad(r.voor)}</td>
+              <td>{voorraad(r.na)}</td>
+              <td>{r.op ? tijd(r.op) : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
