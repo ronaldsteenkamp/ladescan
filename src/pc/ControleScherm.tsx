@@ -1,0 +1,465 @@
+/** Telling naast het overzicht: tabbladen, goedkeuren en een opdracht maken. */
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { MetaWaarden } from '../lib/db';
+import { meldFout } from '../lib/fouten';
+import { vervallenTekst } from '../lib/overzicht';
+import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
+import type { InventarisRegel } from '../lib/types';
+import { afboekTekst, receptTekst, verschilTekst, type NietGeteld } from '../lib/voorraadvergelijking';
+import { Sheet, TweeTikKnop } from '../ui/common';
+import { bevestig, Leeg, Melding, Sectie, Tabs } from '../ui/ds';
+import {
+  beginTelling,
+  controleer,
+  isGoedTeKeuren,
+  maakOpdracht,
+  rapportTijd,
+  rapportWaarschuwingen,
+  verlopenGoedkeuringen,
+  type ControleRegel,
+  type Opdracht,
+  type Opiaten,
+  type Tab,
+} from './controle';
+import type { PcInstellingen } from './instellingen';
+import { bewaarOpdracht, keurGoed, markeerVervallen, trekGoedkeuringIn, verwijderTelling, zetLokaties, type TellingRecord } from './opslag';
+
+interface Props {
+  tellingen: TellingRecord[];
+  inventaris: InventarisRegel[];
+  assortiment: Map<string, string>;
+  opdrachten: Opdracht[];
+  opiaten: Opiaten;
+  meta: MetaWaarden['laatsteInventarisatie'] | undefined;
+  inst: PcInstellingen;
+  nu: number;
+}
+const probeer = (bij: string, p: Promise<unknown>) => void p.catch((e: unknown) => meldFout(bij, e, { bewaard: false }));
+
+export function Controle(p: Props) {
+  const [gekozen, setGekozen] = useState<string>();
+  const t = p.tellingen.find((x) => x.id === gekozen) ?? p.tellingen[0];
+  if (!t)
+    return (
+      <Sectie titel="Controleren">
+        <Leeg>Er is nog geen telling. Koppel de telefoon of open een telbestand.</Leeg>
+      </Sectie>
+    );
+  return (
+    <>
+      {p.tellingen.length > 1 && (
+        <label class="pc-kies">
+          Telling
+          <select value={t.id} onChange={(e) => setGekozen(e.currentTarget.value)}>
+            {p.tellingen.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.stand.telling.naam} ({x.stand.dozen.length} doosjes)
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Telling key={t.id} {...p} t={t} />
+    </>
+  );
+}
+
+function Telling(p: Props & { t: TellingRecord }) {
+  const { t, inventaris, nu } = p;
+  const { stand } = t;
+  const [tab, setTab] = useState<Tab>('verschillen');
+  const [selectie, setSelectie] = useState<Set<string>>(new Set());
+  const [groot, setGroot] = useState<ControleRegel[]>();
+  const [klaar, setKlaar] = useState(false);
+
+  const c = useMemo(
+    () =>
+      controleer({
+        stand,
+        inventaris,
+        assortiment: p.assortiment,
+        lokaties: t.lokaties,
+        goedkeuringen: t.goedkeuringen,
+        opiaten: p.opiaten,
+        opdrachten: p.opdrachten,
+        grootVanaf: p.inst.grootVanaf,
+      }),
+    // nu: om middernacht kan een doosje vervallen zijn
+    [t, inventaris, p.assortiment, p.opdrachten, p.opiaten.bekend, p.opiaten.intnrs.size, p.inst, nu],
+  );
+
+  // goedgekeurd, maar daarna veranderd: de goedkeuring vervalt voorgoed
+  useEffect(() => {
+    const weg = verlopenGoedkeuringen(c.regels, t.goedkeuringen);
+    if (weg.length)
+      probeer('het bijwerken van de goedkeuringen', markeerVervallen(t.id, new Map(weg.map((k) => [k, t.goedkeuringen[k].vinger]))));
+  }, [c, t]);
+
+  const per = (x: Tab) => c.regels.filter((r) => r.tab === x);
+  const verwerkt: ControleRegel[] = []; // wordt gevuld zodra de verwerking in Pharmacom er is
+  const goed = c.regels.filter((r) => r.goedgekeurd);
+  const teKeuren = c.regels.filter(isGoedTeKeuren);
+  const gekozen = teKeuren.filter((r) => selectie.has(r.regel.sleutel));
+  const tijd = rapportTijd(p.meta?.rapportDatum);
+  const waarschuwingen = inventaris.length ? rapportWaarschuwingen(tijd, beginTelling(stand), nu, p.inst.rapportUren) : [];
+
+  function leg(regels: ControleRegel[]) {
+    setSelectie(new Set());
+    setGroot(undefined);
+    probeer('het goedkeuren', keurGoed(t.id, regels, c.lokaties));
+  }
+  function keur(regels: ControleRegel[]) {
+    if (regels.some((r) => r.groot)) setGroot(regels);
+    else leg(regels);
+  }
+  const wissel = (k: string) =>
+    setSelectie((s) => {
+      const n = new Set(s);
+      if (!n.delete(k)) n.add(k);
+      return n;
+    });
+
+  const kop = <h2 class="sectie-kop">{`${stand.telling.naam} · ${stand.dozen.length} doosjes`}</h2>;
+  if (!inventaris.length)
+    return (
+      <section class="sectie">
+        {kop}
+        <Leeg>Kies het Inventarisatie-overzicht om de telling te vergelijken.</Leeg>
+      </section>
+    );
+  const rijen = tab === 'niet_geteld' ? [] : tab === 'verwerkt' ? verwerkt : per(tab);
+  return (
+    <section class="sectie">
+      {kop}
+      <p class="hint">
+        Overzicht van {p.meta?.rapportDatum ?? 'onbekende tijd'} · telling begonnen{' '}
+        {new Date(beginTelling(stand)).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}
+        {stand.telling.afgerond ? ' · afgerond' : ' · nog niet afgerond op de telefoon'}
+      </p>
+      {waarschuwingen.map((w) => (
+        <Melding key={w} soort="binnenkort" role="status">
+          {w} Maak liefst een nieuw overzicht.
+        </Melding>
+      ))}
+      <Lokaties p={p} t={t} lokaties={c.lokaties} />
+      <Tabs<Tab>
+        label="Uitslag"
+        waarde={tab}
+        onKies={setTab}
+        opties={[
+          ['verschillen', 'Verschillen', per('verschillen').length],
+          ['gelijk', 'Gelijk', per('gelijk').length],
+          ['verrekend', 'Verrekend met recept', per('verrekend').length],
+          ['niet_geteld', 'Niet geteld', c.vergelijking.nietGeteld.length],
+          ['handmatig', 'Handmatig bekijken', per('handmatig').length],
+          ['verwerkt', 'Verwerkt', verwerkt.length],
+        ]}
+      />
+      {tab === 'verschillen' && rijen.length > 0 && (
+        <div class="pc-acties">
+          <button type="button" class="knop-tweede" disabled={!gekozen.length} onClick={() => keur(gekozen)}>
+            Selectie goedkeuren ({gekozen.length})
+          </button>
+          <button type="button" class="knop" disabled={!goed.length} onClick={() => setKlaar(true)}>
+            Opdracht maken ({goed.length})
+          </button>
+        </div>
+      )}
+      {tab === 'niet_geteld' ? (
+        <NietGeteldTabel regels={c.vergelijking.nietGeteld} opRecept={c.vergelijking.alleenOpRecept.length} />
+      ) : rijen.length ? (
+        <Tabel
+          regels={rijen}
+          kies={
+            tab === 'verschillen'
+              ? { selectie, wissel, teKeuren, alles: (aan) => setSelectie(new Set(aan ? teKeuren.map((r) => r.regel.sleutel) : [])) }
+              : undefined
+          }
+          keur={(r) => keur([r])}
+          trekIn={(r) => probeer('het intrekken', trekGoedkeuringIn(t.id, r.regel.sleutel))}
+        />
+      ) : (
+        <Leeg>{tab === 'verwerkt' ? 'Hier komt straks wat in Pharmacom is verwerkt. Dat deel is nog niet gebouwd.' : 'Geen regels.'}</Leeg>
+      )}
+      <TweeTikKnop
+        class="knop-tekst gevaar"
+        label="Telling van deze pc verwijderen"
+        bevestig="Echt verwijderen?"
+        onBevestig={() => probeer('het verwijderen', verwijderTelling(t.id))}
+      />
+      {groot && <GroteVerschillen regels={groot} grens={p.inst.grootVanaf} onSluit={() => setGroot(undefined)} onGoed={() => leg(groot)} />}
+      {klaar && (
+        <OpdrachtMaken
+          aantal={goed.length}
+          bekend={p.opiaten.bekend}
+          tijd={tijd}
+          waarschuwingen={[
+            ...waarschuwingen,
+            ...(stand.telling.afgerond ? [] : ['De telling is op de telefoon nog niet afgerond. Er kunnen nog doosjes bij komen.']),
+          ]}
+          onSluit={() => setKlaar(false)}
+          onMaak={async () => {
+            const o = maakOpdracht({ stand, regels: c.regels, inventaris, opiaten: p.opiaten, rapportTijd: tijd, nu: Date.now() });
+            await bewaarOpdracht(o, stand.volgnr);
+            setKlaar(false);
+            bevestig(`Opdracht ${o.nummer} gemaakt`);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Lokaties({ p, t, lokaties }: { p: Props; t: TellingRecord; lokaties: string[] }) {
+  return (
+    <fieldset class="pc-lokaties">
+      <legend>Getelde lokaties{t.lokaties ? '' : ' (voorstel)'}</legend>
+      {p.meta?.lokaties.map((l) => (
+        <label key={l.code}>
+          <input
+            type="checkbox"
+            checked={lokaties.includes(l.code)}
+            onChange={(e) =>
+              probeer(
+                'het kiezen van de lokatie',
+                zetLokaties(t.id, e.currentTarget.checked ? [...lokaties, l.code].sort() : lokaties.filter((x) => x !== l.code)),
+              )
+            }
+          />
+          {l.code} {l.naam !== l.code && l.naam}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Tabel(props: {
+  regels: ControleRegel[];
+  kies?: { selectie: Set<string>; wissel: (k: string) => void; teKeuren: ControleRegel[]; alles: (aan: boolean) => void };
+  keur: (r: ControleRegel) => void;
+  trekIn: (r: ControleRegel) => void;
+}) {
+  const { kies } = props;
+  return (
+    <div class="pc-schuif">
+      <table class="pc-tabel" aria-label="Regels">
+        <thead>
+          <tr>
+            {kies && (
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Alles selecteren"
+                  disabled={!kies.teKeuren.length}
+                  checked={kies.teKeuren.length > 0 && kies.teKeuren.every((r) => kies.selectie.has(r.regel.sleutel))}
+                  onChange={(e) => kies.alles(e.currentTarget.checked)}
+                />
+              </th>
+            )}
+            <th>Product</th>
+            <th>Geteld</th>
+            <th>Pharmacom</th>
+            <th>Verschil</th>
+            <th>Doelstand</th>
+            {kies && <th>Goedkeuren</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {props.regels.map((r) => {
+            const { regel } = r;
+            const s = regel.pharmacom;
+            const b = s?.berekening;
+            return (
+              <tr key={regel.sleutel}>
+                {kies && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`${regel.naam} selecteren`}
+                      disabled={!isGoedTeKeuren(r)}
+                      checked={isGoedTeKeuren(r) && kies.selectie.has(regel.sleutel)}
+                      onChange={() => kies.wissel(regel.sleutel)}
+                    />
+                  </td>
+                )}
+                <td>
+                  {regel.naam}
+                  <span class="hint">
+                    {[s?.artikelen.map((a) => a.intnr).join(', '), s?.lokaties.join(', '), regel.vakken.join(', ')]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </td>
+                <td>
+                  {regel.invoerVerp} verp.{regel.invoerLos ? ` + ${getalTekst(regel.invoerLos)} los` : ''}
+                  {vervallenTekst(regel.vervallen) && <span class="hint">{vervallenTekst(regel.vervallen)}</span>}
+                </td>
+                <td>
+                  {s ? `${s.vol} verp.${s.los ? ` + ${getalTekst(s.los)} los` : ''}` : 'niet gevonden'}
+                  {s && s.opRecept > 0 && <span class="hint">{getalTekst(s.opRecept)} op recept</span>}
+                </td>
+                <td>
+                  {s ? verschilTekst(s) : '—'}
+                  {s && <span class="hint">{[...afboekTekst(s), ...receptTekst(s)].join(' · ')}</span>}
+                  {r.tab === 'handmatig' && <span class="hint">{s ? s.redenen.join(', ') : 'niet gevonden in het overzicht'}</span>}
+                </td>
+                <td>{b && r.tab !== 'handmatig' ? hoeveelheidTekst(b.doelstand, b.verpakking) : '—'}</td>
+                {kies && (
+                  <td>
+                    {r.inOpdracht ? (
+                      <span class="hint">in opdracht {r.inOpdracht}</span>
+                    ) : r.opiaat ? (
+                      <span class="hint">Opiaat: zelf verwerken</span>
+                    ) : r.goedgekeurd ? (
+                      <button
+                        type="button"
+                        class="knop-tekst"
+                        aria-label={`Goedkeuring van ${regel.naam} intrekken`}
+                        onClick={() => props.trekIn(r)}
+                      >
+                        ✓ Goedgekeurd
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" class="knop-tekst" aria-label={`${regel.naam} goedkeuren`} onClick={() => props.keur(r)}>
+                          Goedkeuren
+                        </button>
+                        {r.goedkeuringVervallen && <span class="hint pc-let-op">Goedkeuring vervallen: er is iets veranderd</span>}
+                      </>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept: number }) {
+  return (
+    <>
+      <p class="hint">
+        Staat in Pharmacom, maar is niet gescand. Dat betekent niet dat het er niet ligt: deze artikelen worden nooit vanzelf op 0 gezet.
+        {opRecept > 0 && ` Daarnaast staan er ${opRecept} artikelen zonder voorraad alleen op recept.`}
+      </p>
+      {regels.length ? (
+        <div class="pc-schuif">
+          <table class="pc-tabel" aria-label="Niet geteld">
+            <thead>
+              <tr>
+                <th>Artikel</th>
+                <th>Verpakking</th>
+                <th>Lokatie</th>
+                <th>Pharmacom</th>
+              </tr>
+            </thead>
+            <tbody>
+              {regels.map((n) => (
+                <tr key={n.intnr}>
+                  <td>
+                    {n.naam}
+                    <span class="hint">{n.intnr}</span>
+                  </td>
+                  <td>{n.verpakkingTekst ?? '—'}</td>
+                  <td>{n.lokaties.join(', ')}</td>
+                  <td>
+                    {n.vol} verp.{n.los ? ` + ${getalTekst(n.los)} los` : ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Leeg>Alles op de gekozen lokaties is geteld.</Leeg>
+      )}
+    </>
+  );
+}
+
+function GroteVerschillen(props: { regels: ControleRegel[]; grens: number; onSluit: () => void; onGoed: () => void }) {
+  const groot = props.regels.filter((r) => r.groot);
+  const rest = props.regels.length - groot.length;
+  return (
+    <Sheet titel="Groot verschil: klopt dit?" sub={`Meer dan ${getalTekst(props.grens)} verpakkingen verschil`} onSluit={props.onSluit}>
+      <ul class="pc-lijst">
+        {groot.map((r) => (
+          <li key={r.regel.sleutel}>
+            <b>{r.regel.naam}</b>: {verschilTekst(r.regel.pharmacom!)}
+          </li>
+        ))}
+      </ul>
+      <p class="hint">
+        Kijk of er nog doosjes in een andere lade liggen.{rest > 0 && ` De andere ${rest} geselecteerde regels worden ook goedgekeurd.`}
+      </p>
+      <div class="knoppen">
+        <button type="button" class="knop-tweede" onClick={props.onSluit}>
+          Annuleren
+        </button>
+        <button type="button" class="knop" onClick={props.onGoed}>
+          Klopt, goedkeuren
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function OpdrachtMaken(props: {
+  aantal: number;
+  bekend: boolean;
+  tijd?: number;
+  waarschuwingen: string[];
+  onSluit: () => void;
+  onMaak: () => Promise<void>;
+}) {
+  const [fout, setFout] = useState<string>();
+  const [bezig, setBezig] = useState(false);
+  async function maak() {
+    setBezig(true);
+    try {
+      await props.onMaak();
+    } catch (e) {
+      setFout((e as Error).message);
+      setBezig(false);
+    }
+  }
+  return (
+    <Sheet titel="Opdracht maken" onSluit={props.onSluit}>
+      <p class="sheet-tekst">
+        {props.aantal === 1 ? 'De goedgekeurde regel wordt' : `De ${props.aantal} goedgekeurde regels worden`} vastgelegd op deze pc. Er
+        verandert niets in Pharmacom.
+      </p>
+      {props.waarschuwingen.map((w) => (
+        <Melding key={w} soort="binnenkort">
+          {w}
+        </Melding>
+      ))}
+      {!props.bekend && (
+        <Melding soort="fout" role="alert">
+          Ladescan weet nog niet welke artikelen opiaten zijn. Geef dat eerst aan bij Instellingen → Opiaten.
+        </Melding>
+      )}
+      {props.tijd === undefined && (
+        <Melding soort="fout" role="alert">
+          Van dit overzicht is geen tijd bekend. Lees een nieuw overzicht in.
+        </Melding>
+      )}
+      {fout && (
+        <Melding soort="fout" role="alert">
+          {fout}
+        </Melding>
+      )}
+      <div class="knoppen">
+        <button type="button" class="knop-tweede" onClick={props.onSluit}>
+          Annuleren
+        </button>
+        <button type="button" class="knop" disabled={bezig || !props.bekend || props.tijd === undefined} onClick={() => void maak()}>
+          Vastleggen
+        </button>
+      </div>
+    </Sheet>
+  );
+}

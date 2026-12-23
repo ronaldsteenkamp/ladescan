@@ -56,6 +56,12 @@ src/
     db.ts / migraties.ts   IndexedDB openen en migreren
     fouten.ts           centrale foutafhandeling en logboek (ringbuffer 500 regels)
     update.ts / versie.ts  updatemelding en versienummer
+src/koppel/           telefoon en pc koppelen: bericht (schema), kluis (versleutelen), punt (doorgeefpunt), telefoon
+src/pc/               scherm van Ladescan voor pc
+    controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
+    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, opruimen, wissen
+    internet.ts / host.ts   stand Geen internet; berichten aan het Windows-programma
+pc/                   Windows-programma (AutoHotkey + WebView2) om dat scherm heen
 worker/src/           Cloudflare Worker (doorgeefserver naar Claude)
 e2e/                  Playwright-tests (nagebootste camera en Worker, axe)
 scripts/              hulpscripts (testbeelden, geheimencontrole)

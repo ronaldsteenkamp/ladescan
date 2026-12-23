@@ -480,8 +480,9 @@ export async function verwerk(req: Request, env: Env, aanroepTest?: ModelAanroep
   const origin = req.headers.get('Origin');
   const url = new URL(req.url);
   const koppelPad = leesKoppelPad(url.pathname);
-  // het scherm van Ladescan voor pc mag alleen bij het doorgeefpunt
-  const lijst = koppelPad ? [...herkomsten(env), PC_HERKOMST] : herkomsten(env);
+  // het scherm van Ladescan voor pc mag alleen bij het doorgeefpunt en het gedeelde assortiment ophalen (niet plaatsen)
+  const ophalen = url.pathname === '/assortiment' && ['GET', 'OPTIONS'].includes(req.method);
+  const lijst = koppelPad || ophalen ? [...herkomsten(env), PC_HERKOMST] : herkomsten(env);
   const cors = corsHeaders(lijst, origin);
   if (origin && !lijst.includes(origin)) return json({ ok: false, fout: 'Herkomst niet toegestaan', code: 'herkomst' }, 403, cors);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });

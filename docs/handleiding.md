@@ -228,7 +228,7 @@ Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-numme
 - Het inventarisatie-overzicht blijft alleen op deze telefoon en zit niet in de back-up. Met een nieuw rapport vervang je het oude.
 - Zet je ze aan bij **Exporteren → Kolommen kiezen**, dan gaan de Pharmacom-stand, het verschil en de **doelstand** ook mee in de CSV. De kolommen *Geteld* bevatten wat je hebt geteld; neem die niet over in Pharmacom als er een doelstand is.
 
-### Koppelen met Ladescan voor pc (proef)
+### Koppelen met Ladescan voor pc
 
 1. Klik op de pc op **Telefoon koppelen**. Er verschijnt een QR-code, vijf minuten geldig.
 2. Ga op de telefoon naar **Instellingen → Koppelen met de pc** en tik op **QR-code op de pc scannen**. Gebruik niet de gewone camera-app.
@@ -237,6 +237,25 @@ Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-numme
 De telefoon hoeft niet op dezelfde wifi te zitten; mobiele data is genoeg. Valt het internet weg, tel dan door: de pc wordt daarna vanzelf bijgewerkt. Na het opnieuw openen van de app of het programma gaat de koppeling verder. Na vier uur zonder nieuwe telling, of na twaalf uur, koppel je opnieuw.
 
 Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoorbeeld met een usb-kabel) en kies op de pc **Telbestand openen**. Wat er precies wordt verstuurd, staat in [Privacy](privacy.md).
+
+### Controleren en goedkeuren op de pc
+
+1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan.
+2. Kies ook het **assortiment**, of klik op **Gedeeld assortiment ophalen**. Zonder assortiment komen veel producten bij *Handmatig bekijken*.
+3. Kijk bij **Getelde lokaties** of de goede lokaties aan staan.
+4. Loop de tabbladen na:
+   - **Verschillen**: zeker verschil, goed te keuren.
+   - **Gelijk**: niets te doen.
+   - **Verrekend met recept**: er ligt meer dan in Pharmacom staat, maar dat ligt klaar voor een recept.
+   - **Niet geteld**: staat in Pharmacom, maar is niet gescand. Dit wordt nooit vanzelf 0.
+   - **Handmatig bekijken**: Ladescan twijfelt; de reden staat erbij. Deze regels kun je niet goedkeuren.
+   - **Verwerkt**: hier komt later wat in Pharmacom is verwerkt.
+5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
+6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. In Pharmacom verandert er nog niets.
+
+**Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
+
+Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.
 
 ## 6. Back-up
 

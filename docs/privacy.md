@@ -60,6 +60,18 @@ De telefoon en de pc hoeven niet op hetzelfde netwerk te zitten. Daarom loopt de
 
 Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf over. Dat bestand is niet versleuteld: behandel het als een intern bedrijfsdocument en gooi het weg als je klaar bent.
 
+## Ladescan voor pc
+
+- **Alles staat op je eigen pc**, in `%LOCALAPPDATA%\Ladescan` van je eigen Windows-account: het inventarisatie-overzicht, het assortiment, tellingen, goedkeuringen, opdrachten, je opiatenlijst en instellingen. Een andere gewone gebruiker van dezelfde pc ziet ze niet; een beheerder van de pc kan er wel bij. De bestanden zijn niet apart versleuteld.
+- **Wat er via internet gaat**, en alleen als jij het gebruikt:
+  - *Telefoon koppelen*: verzoeken aan het doorgeefpunt om de versleutelde telling op te halen;
+  - *Gedeeld assortiment ophalen*: een verzoek met het wachtwoord dat je invult. Het wachtwoord wordt niet bewaard.
+- **Wat nooit via internet gaat:** het overzicht, voorraadstanden, verschillen, opdrachten en het logboek. Een automatische test speelt het hele werk na en keurt de versie af als er iets anders wordt verstuurd.
+- **De stand *Geen internet*** (Instellingen) weigert elk internetverzoek van Ladescan. Ook het browseronderdeel van Windows (Microsoft Edge WebView2) start dan zonder toegang tot internet. De telling zet je over met een telbestand. Windows zelf en andere programma's vallen hier niet onder.
+- **Bewaren:** tellingen, het overzicht en opdrachten worden na 30 dagen gewist. Je kunt dit instellen van 1 tot 365 dagen. Het opruimen gebeurt als het programma open is.
+- **Alles wissen** (Instellingen) verwijdert alle gegevens hierboven van de pc. De keuze *Geen internet* blijft staan. Telbestanden en rapporten in je eigen mappen, zoals Downloads, verwijder je zelf.
+- **AI-hulp:** Ladescan voor pc werkt helemaal zonder AI. Staat de AI-hulp op de *telefoon* aan, dan stuurt de telefoon wel foto's naar buiten. Zie *De AI-hulp*.
+
 ## Zonder internet
 
 De app werkt zonder internet. Vakfoto's voor de AI-hulp worden dan op het toestel bewaard (maximaal 50) en later verstuurd. In het scherm **Diagnose** kun je ze bekijken en verwijderen.

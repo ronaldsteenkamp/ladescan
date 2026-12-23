@@ -10,9 +10,12 @@ import '../design/tokens.css';
 import '../style.css';
 import '../design/benu.css';
 import './pc.css';
+import { naarHost } from './host';
+import { installeerSlot } from './internet';
 import { PcApp } from './PcApp';
 
 installeerFoutafhandeling();
+installeerSlot();
 render(<PcApp />, document.getElementById('app')!);
 // het Windows-programma wacht hierop voordat het zegt dat het scherm werkt
-(window as unknown as { chrome?: { webview?: { postMessage(s: string): void } } }).chrome?.webview?.postMessage('klaar');
+naarHost('klaar');

@@ -1,0 +1,172 @@
+/** Ladescan voor pc zonder telefoon: telbestand, controleren, goedkeuren, opdracht, geen internet en wissen. */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import type { Stand } from '../src/koppel/bericht';
+import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
+import { PC_HERKOMST } from '../worker/src/koppel';
+import { WORKER } from './hulp';
+import { openPcContext } from './pc';
+
+const NU = Date.now();
+const GTIN = { testamol: '08712345000011', veelol: '08712345000028', slaap: '08712345000035' };
+/** Verzonnen artikelen; de naam in het overzicht en in de telling komt via het interne nummer bij elkaar. */
+const artikelen = [
+  { lokatie: 'LK', intnr: 'T0001', kontr: '99001', naam: 'TESTAMOL TABLET 500MG', verpakking: '50ST', vol: 1 },
+  { lokatie: 'LK', intnr: 'T0002', kontr: '99002', naam: 'VEELOL TABLET 20MG', verpakking: '30ST', vol: 9 },
+  { lokatie: 'LK', intnr: 'T0003', kontr: '99003', naam: 'SLAAPVERZIN TABLET 5MG', verpakking: '20ST', vol: 2 },
+  { lokatie: 'LK', intnr: 'T0007', kontr: '99007', naam: 'NERGENSOL TABLET 5MG', verpakking: '20ST', vol: 4 },
+  { lokatie: 'OW', intnr: 'T0003', kontr: '99003', naam: 'SLAAPVERZIN TABLET 5MG', verpakking: '20ST' },
+];
+
+function telbestand(volgnr: number, testamol: number): Buffer {
+  const doos = (id: string, gtin: string) =>
+    ({ id, vakId: 'v1', soort: 'gs1', gtin, status: 'vol', telStatus: 'niet_nodig', gescand: NU }) as const;
+  const product = (gtin: string, naam: string, zi: string, verpakking: number) =>
+    ({ gtin, naam, zi, verpakking, eenheid: 'stuks', onbekend: false }) as const;
+  const s: Stand = {
+    v: 1,
+    soort: 'stand',
+    volgnr,
+    telling: { id: 't1', naam: 'Proefkast', gemaakt: NU },
+    vakken: [{ id: 'v1', naam: 'Lade A-1 – vak 1', volgorde: 1, gemaakt: NU }],
+    dozen: [...Array.from({ length: testamol }, (_, i) => doos(`t${i}`, GTIN.testamol)), doos('v', GTIN.veelol), doos('s', GTIN.slaap)],
+    producten: [
+      product(GTIN.testamol, 'Testamol tablet 500mg', '90000011', 50),
+      product(GTIN.veelol, 'Veelol tablet 20mg', '90000021', 30),
+      product(GTIN.slaap, 'Slaapverzin tablet 5mg', '90000031', 20),
+    ],
+  };
+  return Buffer.from(JSON.stringify(s));
+}
+const open = (pc: Page, volgnr: number, testamol: number) =>
+  pc
+    .getByLabel('Telbestand kiezen')
+    .setInputFiles({ name: 'Proefkast-telbestand.json', mimeType: 'application/json', buffer: telbestand(volgnr, testamol) });
+
+/** Interne nummers aan de ZI-nummers van de telling koppelen, zoals een ingelezen assortiment doet. */
+async function koppelNummers(pc: Page): Promise<void> {
+  await pc
+    .getByLabel('Assortiment kiezen')
+    .setInputFiles({ name: 'assortiment.txt', mimeType: 'text/plain', buffer: Buffer.from(pharmacomRapport(), 'latin1') });
+  await expect(pc.getByText(/assortiment: \d+ interne nummers/)).toBeVisible();
+  await pc.evaluate(
+    (paren) =>
+      new Promise<void>((ok, fout) => {
+        const v = indexedDB.open('ladescan');
+        v.onerror = () => fout(new Error('database'));
+        v.onsuccess = () => {
+          const tx = v.result.transaction('assortiment', 'readwrite');
+          const s = tx.objectStore('assortiment');
+          s.clear();
+          for (const [intnr, zi] of paren) s.put({ zi, naam: 'x', intnr });
+          tx.oncomplete = () => (v.result.close(), ok());
+        };
+      }),
+    [
+      ['T0001', '90000011'],
+      ['T0002', '90000021'],
+      ['T0003', '90000031'],
+    ],
+  );
+  await pc.reload();
+}
+
+test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen', async ({ browser }) => {
+  const { pcContext, naarBuiten } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  const fouten: string[] = [];
+  pc.on('pageerror', (e) => fouten.push(e.message));
+  await pc.goto(`${PC_HERKOMST}/`);
+
+  // stand Geen internet: koppelen en ophalen zijn er niet meer
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await pc.getByRole('switch', { name: 'Geen internet' }).click();
+  await expect(pc.getByText('Zet de telling over met een telbestand.')).toBeVisible();
+  await expect(pc.getByRole('button', { name: 'Telefoon koppelen' })).toHaveCount(0);
+  await expect(pc.getByRole('button', { name: 'Gedeeld assortiment ophalen' })).toHaveCount(0);
+  expect(await pc.evaluate((w) => fetch(`${w}/status`).then(String, (e: Error) => e.message), WORKER)).toContain('Geen internet');
+
+  await koppelNummers(pc);
+  await pc.getByLabel('Inventarisatie-overzicht kiezen').setInputFiles({
+    name: 'LOG123',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(inventarisatieRapport(artikelen), 'latin1'),
+  });
+  await open(pc, 1, 2);
+  await expect(pc.getByRole('heading', { name: 'Proefkast · 4 doosjes' })).toBeVisible();
+  // het verzonnen overzicht is van 16-12-2026: ouder dan de telling
+  await expect(pc.getByText('Dit overzicht is gemaakt voordat de telling begon.')).toBeVisible();
+
+  // tabbladen
+  const tab = (naam: string) => pc.getByRole('tab', { name: new RegExp(`^${naam}`) });
+  // op twee lokaties: niet te zeggen waar het verschil zit, dus handmatig; zonder OW wel
+  await expect(tab('Handmatig')).toHaveText('Handmatig bekijken1');
+  await pc
+    .getByRole('group', { name: /Getelde lokaties/ })
+    .getByRole('checkbox', { name: /^OW/ })
+    .uncheck();
+  await expect(tab('Verschillen')).toHaveText('Verschillen3');
+  await tab('Niet geteld').click();
+  await expect(pc.getByRole('row', { name: /NERGENSOL/ })).toContainText('4 verp.');
+  await expect(pc.getByText('nooit vanzelf op 0 gezet')).toBeVisible();
+  await tab('Verschillen').click();
+
+  // één regel goedkeuren; een nieuwe stand laat de goedkeuring vervallen, ook als het aantal daarna weer klopt
+  const testamol = pc.getByRole('row', { name: /Testamol/ });
+  await testamol.getByRole('button', { name: /goedkeuren/ }).click();
+  await expect(testamol).toContainText('Goedgekeurd');
+  await open(pc, 2, 3);
+  await expect(testamol).toContainText('Goedkeuring vervallen');
+  await open(pc, 3, 2);
+  await expect(testamol).toContainText('1 verp.');
+  await expect(testamol).toContainText('Goedkeuring vervallen');
+
+  // selectie: het grote verschil vraagt een aparte bevestiging
+  await pc.getByRole('checkbox', { name: 'Alles selecteren' }).check();
+  await pc.getByRole('button', { name: 'Selectie goedkeuren (3)' }).click();
+  const groot = pc.getByRole('dialog', { name: 'Groot verschil: klopt dit?' });
+  await expect(groot.getByRole('listitem')).toHaveCount(1);
+  await expect(groot).toContainText('Veelol');
+  await groot.getByRole('button', { name: 'Klopt, goedkeuren' }).click();
+  await expect(pc.getByText('✓ Goedgekeurd')).toHaveCount(3);
+
+  // zonder opiatengegeven geen opdracht
+  await pc.getByRole('button', { name: 'Opdracht maken (3)' }).click();
+  const maken = pc.getByRole('dialog', { name: 'Opdracht maken' });
+  await expect(maken.getByText('welke artikelen opiaten zijn')).toBeVisible();
+  await expect(maken.getByRole('button', { name: 'Vastleggen' })).toBeDisabled();
+  await maken.getByRole('button', { name: 'Annuleren' }).click();
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await pc.getByRole('group', { name: 'Lokaties met opiaten' }).getByRole('checkbox', { name: /^OW/ }).check();
+  await expect(pc.getByRole('row', { name: /Slaapverzin/ })).toContainText('Opiaat: zelf verwerken');
+  await pc.getByRole('button', { name: 'Opdracht maken (2)' }).click();
+  await maken.getByRole('button', { name: 'Vastleggen' }).click();
+  await expect(testamol).toContainText(/in opdracht \d{8}-\d{4}-[0-9A-F]{6}/);
+
+  // toegankelijkheid, met alles open
+  await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  const opdracht = pc.getByRole('table', { name: /^Opdracht/ });
+  await expect(opdracht.getByRole('row', { name: /TESTAMOL/ })).toContainText('2 verp.');
+  await expect(opdracht).not.toContainText('SLAAPVERZIN');
+  const axe = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+
+  // alles staat er na opnieuw openen nog
+  await pc.reload();
+  await expect(pc.locator('summary', { hasText: /^Opdracht/ })).toBeVisible();
+  await expect(testamol).toContainText('in opdracht');
+
+  // alles wissen; de stand Geen internet blijft
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await pc.getByRole('button', { name: /Alles wissen/ }).click();
+  await pc.getByRole('dialog', { name: 'Alles wissen?' }).getByRole('button', { name: 'Alles wissen' }).click();
+  await expect(pc.getByText('Er is nog geen telling.')).toBeVisible();
+  await expect(pc.getByText('Nog niet ingelezen.')).toBeVisible();
+  await expect(pc.getByText('Zet de telling over met een telbestand.')).toBeVisible();
+  expect(await pc.evaluate(() => Object.keys(localStorage))).toEqual(['ladescan.pc.geeninternet']);
+
+  // en in al die tijd is er geen enkel verzoek naar buiten gegaan
+  expect(naarBuiten).toEqual([]);
+  expect(fouten).toEqual([]);
+  await pcContext.close();
+});
