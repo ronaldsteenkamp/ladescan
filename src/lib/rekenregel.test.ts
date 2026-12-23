@@ -11,6 +11,27 @@ const reken = (geteld: [number, number], pharmacom: [number, number], opRecept: 
     opRecept,
   });
 
+describe('vervallen doosjes', () => {
+  // alles in volle verpakkingen van 30; geteld is inclusief vervallen
+  it.each([
+    { wat: 'afboeken', geteld: 2, pharmacom: 2, opRecept: 0, vervallen: 1, verschil: -30, doelstand: 30 },
+    { wat: 'al afgeboekt', geteld: 1, pharmacom: 0, opRecept: 0, vervallen: 1, verschil: 0, doelstand: 0 },
+    { wat: 'met een echt overschot', geteld: 4, pharmacom: 2, opRecept: 0, vervallen: 1, verschil: 30, doelstand: 90 },
+    { wat: 'op recept verbergt de afboeking niet', geteld: 2, pharmacom: 1, opRecept: 30, vervallen: 1, verschil: -30, doelstand: 0 },
+  ])('$wat', ({ geteld, pharmacom, opRecept, vervallen, verschil, doelstand }) => {
+    const b = berekenVerschil({
+      verpakking: 30,
+      geteldVol: geteld,
+      geteldLos: 0,
+      pharmacomVol: pharmacom,
+      pharmacomLos: 0,
+      opRecept,
+      vervallen: vervallen * 30,
+    });
+    expect(b).toMatchObject({ verschil, doelstand, vervallen: 30 });
+  });
+});
+
 describe('verschil met Pharmacom, inclusief op recept', () => {
   // verpakking van 30 stuks; geteld en Pharmacom in volle verpakkingen, de rest in stuks
   it.each([

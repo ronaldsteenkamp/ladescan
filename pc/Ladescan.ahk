@@ -37,7 +37,7 @@ class Venster {
         g := Gui("+Resize +MinSize800x600", "Ladescan voor pc")
         g.BackColor := "EEF2F7"
         g.MarginX := g.MarginY := 0
-        g.OnEvent("Close", (*) => ExitApp())
+        g.OnEvent("Close", (*) => Venster.Sluit(0))
         g.OnEvent("Size", (gui, stand, *) => stand != -1 && Venster.Wvc ? Venster.Wvc.Fill() : 0)
         this.Gui := g
         g.Show("w1160 h800")
@@ -56,6 +56,17 @@ class Venster {
         ; 0 = andere pagina's krijgen geen toegang tot deze map
         this.Wv.SetVirtualHostNameToFolderMapping(Herkomst, AppMap "\scherm", 0)
         this.Wv.Navigate("https://" Herkomst "/index.html")
+    }
+
+    ; Eerst de browser sluiten, en pas via een timer stoppen: afsluiten midden in een bericht van WebView2
+    ; laat het programma vastlopen
+    static Sluit(code) => SetTimer(() => Venster.Stop(code), -50)
+    static Stop(code) {
+        this.Registraties := []
+        if this.Wvc
+            try this.Wvc.Close()
+        this.Wv := "", this.Wvc := ""
+        ExitApp code
     }
 }
 
@@ -128,7 +139,7 @@ class Rooktest {
     }
     static Klaar(tekst, code) {
         FileOpen(this.Bestand, "w", "UTF-8-RAW").Write(tekst)
-        ExitApp code
+        Venster.Sluit(code)
     }
 }
 
@@ -139,7 +150,9 @@ try
 catch as fout {
     if Rooktest.Bestand != ""
         Rooktest.Klaar("fout: " fout.Message " (" fout.What " regel " fout.Line ")", 1)
-    MsgBox "Ladescan kan het venster niet openen.`n`n" fout.Message
-        . "`n`nControleer of Microsoft Edge WebView2 op deze pc staat.", "Ladescan voor pc", "Icon!"
-    ExitApp 1
+    else {
+        MsgBox "Ladescan kan het venster niet openen.`n`n" fout.Message
+            . "`n`nControleer of Microsoft Edge WebView2 op deze pc staat.", "Ladescan voor pc", "Icon!"
+        ExitApp 1
+    }
 }

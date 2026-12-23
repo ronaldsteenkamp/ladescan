@@ -7,12 +7,21 @@ import { wachtOpTelefoon, type Verbinding } from '../koppel/verbinding';
 import { importeerRapportBestand, intnrNaarZi } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
 import { alleInventarisRegels, importeerInventarisatieBestand, laatsteInventarisatie } from '../lib/inventarisatie';
-import { maakOverzicht } from '../lib/overzicht';
+import { maakOverzicht, peildatum, vervallenTekst } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { hoeveelheidTekst } from '../lib/rekenregel';
 import { STANDAARD_WORKER } from '../lib/settings';
 import type { InventarisRegel } from '../lib/types';
-import { isHandmatig, koppel, metStand, receptTekst, vergelijk, verschilTekst, voorgesteldeLokaties } from '../lib/voorraadvergelijking';
+import {
+  afboekTekst,
+  isHandmatig,
+  koppel,
+  metStand,
+  receptTekst,
+  vergelijk,
+  verschilTekst,
+  voorgesteldeLokaties,
+} from '../lib/voorraadvergelijking';
 import { useQuery } from '../ui/common';
 import { Melding, Sectie } from '../ui/ds';
 import { Toasts } from '../ui/Toasts';
@@ -147,6 +156,8 @@ function TellingTabel(props: { stand: Stand; inventaris: InventarisRegel[]; asso
     dozen.map((d) => ({ ...d, tellingId: id })),
     info,
     vakken.map((v) => ({ ...v, tellingId: id })),
+    {},
+    peildatum(telling),
   );
   const k = koppel(basis, props.inventaris, props.assortiment);
   const lokaties = voorgesteldeLokaties(props.inventaris.filter((r) => k.has(r.intnr)));
@@ -171,9 +182,10 @@ function TellingTabel(props: { stand: Stand; inventaris: InventarisRegel[]; asso
                 <td>{r.naam}</td>
                 <td>
                   {r.invoerVerp} verp.{r.invoerLos ? ` + ${r.invoerLos} los` : ''}
+                  {vervallenTekst(r.vervallen) && ` · ${vervallenTekst(r.vervallen)}`}
                 </td>
                 <td>
-                  {!v ? 'nog geen overzicht' : !s ? 'niet gevonden' : [verschilTekst(s), ...receptTekst(s)].join(' · ')}
+                  {!v ? 'nog geen overzicht' : !s ? 'niet gevonden' : [verschilTekst(s), ...afboekTekst(s), ...receptTekst(s)].join(' · ')}
                   {v && isHandmatig(s) && <span class="hint"> · handmatig bekijken{s ? `: ${s.redenen.join(', ')}` : ''}</span>}
                 </td>
                 <td>{b ? hoeveelheidTekst(b.doelstand, b.verpakking) : '—'}</td>

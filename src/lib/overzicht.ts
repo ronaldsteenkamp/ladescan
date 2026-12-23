@@ -3,6 +3,7 @@
  * Zuivere functies: los te testen.
  */
 import { VELDEN } from './csv';
+import { vandaagIso } from './expiry';
 import { formatExpiry } from './gs1';
 import { sterkteSleutel, sterkteUit } from './middelnaam';
 import { openTekst, type OpenPunten } from './openpunten';
@@ -24,12 +25,15 @@ export interface ProductRegel {
   eenheid?: Eenheid;
   gtins: string[];
   dozen: Doos[];
-  /** volle verpakkingen (incl. nog niet beoordeeld en twijfel) — zo gaat het Pharmacom in */
+  /** volle verpakkingen die nog niet vervallen zijn (incl. nog niet beoordeeld en twijfel) — zo gaat het Pharmacom in */
   vol: number;
   /** aangebroken doosjes */
   aangebroken: number;
   /** losse stuks: getelde stuks in aangebroken doosjes — zo gaat het Pharmacom in */
   stuksAangebroken: number;
+  /** over de datum en dus af te boeken; zit niet in vol, aangebroken, stuksAangebroken en totaal */
+  vervallen: { vol: number; los: number };
+  vervallenIds: Set<string>;
   /** voor Pharmacom: volle verpakkingen, inclusief losse stuks die samen een volle verpakking vormen */
   invoerVerp: number;
   /** voor Pharmacom: losse stuks die overblijven (minder dan één verpakking, als de grootte bekend is) */
@@ -58,12 +62,21 @@ export function regelSleutel(d: Doos, p?: ProductInfo): string {
 }
 
 const ALS_VOL = new Set(['vol', 'nieuw', 'onbekend', 'twijfel']);
+const aantalVol = (ds: Doos[]) => ds.filter((d) => ALS_VOL.has(d.status)).length;
+const aantalStuks = (ds: Doos[]) =>
+  ds.reduce((s, d) => s + (d.status === 'aangebroken' && (d.telStatus === 'geteld' || d.telStatus === 'twijfel') ? (d.aantal ?? 0) : 0), 0);
+
+/** Peildatum voor vervallen: vandaag, of de dag van afronden, zodat een oude telling later niet verandert. */
+export function peildatum(t: { afgerond?: number }): Date {
+  return new Date(t.afgerond ?? Date.now());
+}
 
 export function maakOverzicht(
   dozen: Doos[],
   producten: Map<string, ProductInfo>,
   vakken: Vak[],
   verwerkt: Record<string, VerwerktStand> = {},
+  nu: Date = new Date(),
 ): ProductRegel[] {
   const vakNaam = new Map(vakken.map((v) => [v.id, v]));
   const groepen = new Map<string, { p?: ProductInfo; dozen: Doos[] }>();
@@ -75,15 +88,20 @@ export function maakOverzicht(
     g.dozen.push(d);
     groepen.set(k, g);
   }
+  const vandaag = vandaagIso(nu);
+  const isVervallen = (d: Doos) => !!d.expiry && d.expiry < vandaag;
   const regels: ProductRegel[] = [];
   for (const [sleutel, { p, dozen: ds }] of groepen) {
     const verpakking = p?.verpakking ?? ds.map((d) => d.gtin && producten.get(d.gtin)?.verpakking).find((x): x is number => !!x);
-    const vol = ds.filter((d) => ALS_VOL.has(d.status)).length;
-    const aangebrokenD = ds.filter((d) => d.status === 'aangebroken');
-    const stuks = aangebrokenD.reduce((s, d) => s + (d.telStatus === 'geteld' || d.telStatus === 'twijfel' ? (d.aantal ?? 0) : 0), 0);
+    const goed = ds.filter((d) => !isVervallen(d));
+    const slecht = ds.filter(isVervallen);
+    const vol = aantalVol(goed);
+    const aangebrokenD = goed.filter((d) => d.status === 'aangebroken');
+    const stuks = aantalStuks(goed);
     const open: OpenPunten = {
-      onbekend: ds.filter((d) => d.status === 'nieuw' || d.status === 'onbekend').length,
-      twijfel: ds.filter((d) => d.status === 'twijfel').length,
+      // wat vervallen is, gaat weg: vol of aangebroken maakt dan niet meer uit
+      onbekend: goed.filter((d) => d.status === 'nieuw' || d.status === 'onbekend').length,
+      twijfel: goed.filter((d) => d.status === 'twijfel').length,
       teTellen: aangebrokenD.filter((d) => d.telStatus === 'wachtrij' || d.telStatus === 'twijfel').length,
       zonderCode: ds.filter(moetOmdraaien).length,
       geenZi: !p?.zi,
@@ -111,6 +129,8 @@ export function maakOverzicht(
       vol,
       aangebroken: aangebrokenD.length,
       stuksAangebroken: stuks,
+      vervallen: { vol: aantalVol(slecht), los: aantalStuks(slecht) },
+      vervallenIds: new Set(slecht.map((d) => d.id)),
       invoerVerp,
       invoerLos,
       totaal,
@@ -131,6 +151,12 @@ export function maakOverzicht(
 export function pharmacomInvoer(vol: number, los: number, verpakking?: number): { verp: number; los: number } {
   if (!verpakking || verpakking <= 0) return { verp: vol, los };
   return { verp: vol + Math.floor(los / verpakking), los: los % verpakking };
+}
+
+/** "2 verp. + 5 los vervallen"; leeg als er niets vervallen is */
+export function vervallenTekst(v: ProductRegel['vervallen']): string {
+  const t = [v.vol ? `${v.vol} verp.` : '', v.los ? `${getalTekst(v.los)} los` : ''].filter(Boolean).join(' + ');
+  return t && `${t} vervallen`;
 }
 
 export function verwerktStand(r: ProductRegel): VerwerktStand {
@@ -163,6 +189,8 @@ export const KOLOMMEN: { id: string; titel: string; waarde: (r: ProductRegel) =>
     titel: 'Vroegste vervaldatum',
     waarde: (r) => (r.vroegsteVervaldatum ? formatExpiry(r.vroegsteVervaldatum, true) : undefined),
   },
+  { id: 'vervallen_verp', titel: 'Vervallen volle verpakkingen', waarde: (r) => r.vervallen.vol },
+  { id: 'vervallen_los', titel: 'Vervallen losse stuks', waarde: (r) => r.vervallen.los },
   { id: 'vakken', titel: 'Vakken', waarde: (r) => r.vakken.join(', ') },
   { id: 'open', titel: 'Open punten', waarde: (r) => openTekst(r.open).join(', ') },
   { id: 'verwerkt', titel: 'Verwerkt', waarde: (r) => (r.verwerkt ? (r.gewijzigd ? 'gewijzigd' : 'ja') : 'nee') },
