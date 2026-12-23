@@ -36,8 +36,8 @@ export const Elastiek = createLucideIcon('elastiek', [
 export type StatusSoort = 'verlopen' | 'binnenkort' | 'aangebroken' | 'twijfel' | 'zonder_code';
 
 export const STATUS: Record<StatusSoort, { icoon: LucideIcon; tekst: string }> = {
-  verlopen: { icoon: Ban, tekst: 'Verlopen' },
-  binnenkort: { icoon: Clock, tekst: 'Verloopt binnenkort' },
+  verlopen: { icoon: Ban, tekst: 'Vervallen' },
+  binnenkort: { icoon: Clock, tekst: 'Vervalt binnenkort' },
   aangebroken: { icoon: Elastiek, tekst: 'Aangebroken' },
   twijfel: { icoon: CircleQuestionMark, tekst: 'Controleren' },
   zonder_code: { icoon: RotateCcw, tekst: 'Zonder code' },

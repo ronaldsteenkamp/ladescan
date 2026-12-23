@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Weggegooid** bij een vak met een vervallen doosje: de voorraad van dat middel in de lade wordt 0, het vak blijft staan.
 - **Lijst met GTIN als assortiment.** Bij *Instellingen → Producten → Assortiment* kun je nu ook een Excel-lijst met de kolommen GTIN, ZI-nummer en naam inlezen, zoals een Pharmacom-export met GTIN. De lijst vult het Pharmacom-assortiment aan (RVG en HPK blijven staan) en een gescand doosje met zo'n GTIN is daarna direct bekend, zonder koppelen. Een ongeldige of dubbele GTIN wordt weggelaten. De GTIN's gaan mee met *Delen met het team* en *Assortiment ophalen*; de Worker hoeft daarvoor niet bij.
 - **Kolom live filmen.** Vanuit een lade film je de linker- of rechterkolom, met de codes naar boven. Elk doosje waarvan de code gelezen is, krijgt meteen een vinkje en telt als vol; een doosje met alleen een streepjescode ook. Van vakken waarvan nog geen code gelezen is, til je het voorste doosje op. Daarna wijs je de **aangebroken doosjes** aan: pak ze op en houd de code dicht bij de camera; het serienummer zegt precies welk doosje het is. Een doosje dat bij het filmen met de code omlaag lag, telt dan alsnog mee. Meteen daarna tel je de **tabletten** in dat doosje: strips onder de camera, één foto, en de AI telt; zonder AI vul je het aantal zelf in. Wat je overslaat met *Later tellen*, tel je na het opslaan in **Strips tellen**. Daarna controleer je de aantallen per vak en sla je op. Opnieuw filmen telt niet dubbel. De herkenning gebeurt op het toestel; alleen een stripfoto gaat naar de Worker, na een tik op *Foto maken*. *Scan deze lade* (foto per vak, met AI) blijft bestaan.
 - **Productlijst exporteren als CSV** (Instellingen → Producten), met je eigen aanvullingen. Het bestand is op een ander toestel weer te importeren.
@@ -20,6 +21,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Gewijzigd
 
+- **De volgorde in de lade klopt met de echte lade.** Na het filmen berekent de app een ruimtelijke kaart uit welke codes samen in beeld waren; ook na een snelle beweging komt de volgorde goed. Bestaande vakken gaan mee naar hun echte plek en kolom. Een opgepakt doosje dat niet gefilmd is, komt niet meer vanzelf bovenaan.
+- **Aanpassen in een vak** wijzigt meteen het aantal vol, aangebroken en losse tabletten, zonder omweg via *Telling*.
+- **Vervallen** in plaats van *verlopen*, in de hele app.
+- **Het scherm blijft altijd aan** zolang de app open is, niet alleen bij het scannen.
 - **De vakindeling maakt de app nu zelf** zodra je een gefilmde kolom opslaat of een lade met foto's afrondt. Bij een volgende scan komen alleen nieuwe middelen erbij; bestaande vakken en je eigen aanpassingen blijven staan. Ligt een middel in beide kolommen, dan tellen de doosjes in de tweede kolom gewoon mee.
 - De knop **Scan deze lade** is weg: in een lade film je de kolommen. *Volgende lade* opent nu die lade. Een foto per vak maken kan nog via *Telling*.
 - **Vervaldatum: geel binnen de termijn, rood alleen als het verlopen is.** In de ladekast, het nakijken, *Lade klaar*, het vak-detail en het scanscherm. Bij het filmen meldt de app een verlopen of bijna verlopen doosje meteen: een geluid, een label bij het doosje (*Verlopen* of *Binnen termijn*) en onderin de naam en de vervaldatum.

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { nieuweTelling, nieuwVak, registreerScan } from './counting';
 import { resetDbForTests } from './db';
 import type { Gs1Data } from './gs1';
-import { vulIndelingAan, werkIndelingBij } from './indeling';
+import { ordenKolom, vulIndelingAan, werkIndelingBij } from './indeling';
 import { bewaarLade, getLade, ladenVan, maakKast, type DoosProduct } from './kast';
 import { bewaarProductEdit } from './products';
 import type { Doos, Lade, LadeVak } from './types';
@@ -84,6 +84,32 @@ describe('vakindeling na een scan', () => {
       ['Testamol'],
       ['Fictivastatine'],
     ]);
+  });
+});
+
+describe('volgorde na het filmen', () => {
+  const film = (gtin: string, kolom: 0 | 1, y: number, op = 5, onbekend = false) =>
+    doos(gtin, undefined, 0, { plek: { foto: 1, schotvak: 1, kolom, x: 25, y, film: op, ...(onbekend && { onbekend }) } });
+  const V = {
+    a: vak('1', 'Testamol', '500 mg', ['a']),
+    b: vak('2', 'Fictivastatine', '20 mg', ['b'], 1),
+    c: vak('3', 'Verzinnol', '10 mg', ['c'], 2),
+  };
+  it('een indeling op alfabet wordt de echte volgorde, ook over de kolommen heen', () => {
+    const l = lade([V.a, V.b], [{ ...V.c, volgorde: 0 }]);
+    const na = ordenKolom(l.kolommen, { kolom: 0, op: 5 }, [film('c', 0, 0), film('b', 0, 50), film('a', 0, 100)], productVan);
+    expect(namen(na)).toEqual([['Verzinnol', 'Fictivastatine', 'Testamol'], []]);
+    expect(na[0].vakken.every((v) => v.gemeten)).toBe(true);
+  });
+  it('niet gezien of alleen opgepakt: het vak blijft achter het vak waar het al achter lag', () => {
+    const l = lade([V.a, V.b, V.c]);
+    const na = ordenKolom(l.kolommen, { kolom: 0, op: 5 }, [film('c', 0, 0), film('a', 0, 60), film('b', 0, 100, 5, true)], productVan);
+    expect(namen(na)).toEqual([['Verzinnol', 'Testamol', 'Fictivastatine'], []]);
+  });
+  it('plekken van een eerdere film tellen niet mee, en wat ook in de andere kolom ligt verhuist niet', () => {
+    const l = lade([V.a], [V.b]);
+    const na = ordenKolom(l.kolommen, { kolom: 0, op: 5 }, [film('b', 0, 0), film('b', 1, 0, 4), film('a', 0, 50)], productVan);
+    expect(namen(na)).toEqual([['Testamol'], ['Fictivastatine']]);
   });
 });
 

@@ -6,6 +6,7 @@
 import { boxKey, type Gs1Data } from '../lib/gs1';
 import type { VoorlopigeTelling } from '../lib/stripsfoto';
 import type { Kader, Schot } from './doosjes';
+import { RuimteKaart } from './ruimte';
 
 export interface Plek {
   x: number;
@@ -23,6 +24,10 @@ export interface LiveDoos {
   gtin?: string;
   /** midden, in kolomcoördinaten */
   plek: Plek;
+  /** niet bij het filmen gezien (alleen opgepakt of met de hand toegevoegd): `plek` zegt dan niets */
+  zonderPlek?: boolean;
+  /** beeld in de ruimtelijke kaart waarbij `plek` is gemeten */
+  beeldNr?: number;
   /** waar de code stond in het laatste beeld waarin hij gelezen is (beeldpixels); `plek` kan daarvan afwijken */
   beeld?: Plek;
   /** zijde van de code in beeldpixels (0 = onbekend) */
@@ -55,6 +60,7 @@ export interface SchotLijn {
   y: number;
   gezien: number;
   laatst: number;
+  beeldNr: number;
 }
 
 let teller = 0;
@@ -65,8 +71,16 @@ export class KolomVolger {
   dozen: LiveDoos[] = [];
   schotLijnen: SchotLijn[] = [];
 
+  private kaart = new RuimteKaart();
+  /** nummer van het laatste beeld in de kaart, en per beeld de offset waarmee de plekken zijn uitgerekend */
+  private nr = -1;
+  private geschat: Plek[] = [];
+  /** offset van het eerste beeld */
+  private begin: Plek = { x: 0, y: 0 };
+
   /** De inhoud van het beeld is dx, dy opgeschoven. */
-  beweeg(dx: number, dy: number): void {
+  beweeg(dx: number, dy: number, zeker = 1, beeldhoogte = 1000): void {
+    this.kaart.beweeg(dx, dy, zeker, beeldhoogte);
     this.offset = { x: this.offset.x - dx, y: this.offset.y - dy };
   }
 
@@ -75,12 +89,21 @@ export class KolomVolger {
     const bekend = gelezen
       .map((c) => ({ c, d: this.dozen.find((x) => x.sleutel && x.sleutel === boxKey(c.data)) }))
       .filter((x): x is { c: (typeof gelezen)[number]; d: LiveDoos } => !!x.d);
+    const metSleutel = gelezen.flatMap((c) => {
+      const sleutel = boxKey(c.data);
+      return sleutel ? [{ sleutel, midden: c.midden }] : [];
+    });
+    this.nr = this.kaart.beeld(metSleutel, { x: this.offset.x - offset.x, y: this.offset.y - offset.y });
     // bekende codes zijn vaste bakens: daarmee verdwijnt de afwijking die bij het volgen van beweging oploopt
     if (bekend.length) {
       const ex = mediaan(bekend.map(({ c, d }) => d.plek.x - c.midden.x - offset.x)),
         ey = mediaan(bekend.map(({ c, d }) => d.plek.y - c.midden.y - offset.y));
       this.offset = { x: this.offset.x + ex, y: this.offset.y + ey };
       offset = { x: offset.x + ex, y: offset.y + ey };
+    }
+    if (metSleutel.length) {
+      if (!this.geschat.length) this.begin = { ...offset };
+      this.geschat[this.nr] = { ...offset };
     }
     for (const { c, d } of bekend) {
       d.plek = { x: meng(d.plek.x, c.midden.x + offset.x), y: meng(d.plek.y, c.midden.y + offset.y) };
@@ -120,6 +143,7 @@ export class KolomVolger {
       const ean = this.dozen.find((d) => d.soort === 'ean' && d.gtin === c.data.gtin && afstand(d.plek, plek) < c.maat);
       if (ean) {
         ean.plek = plek;
+        ean.beeldNr = this.nr;
         ean.gezien++;
         ean.laatst = nu;
         if (!ean.telt && !ean.handmatig && ean.gezien >= EAN_KEER) Object.assign(ean, { telt: true, sinds: nu });
@@ -143,6 +167,7 @@ export class KolomVolger {
       if (zelfde) {
         zelfde.kader = kader;
         zelfde.plek = middenVan(kader);
+        zelfde.beeldNr = this.nr;
         zelfde.gezien++;
         zelfde.laatst = nu;
       } else this.maak('los', middenVan(kader), nu, { kader, telt: false });
@@ -156,10 +181,37 @@ export class KolomVolger {
     for (const s of lijst) {
       const y = s.y + s.h / 2 + offset.y;
       const zelfde = this.schotLijnen.find((l) => Math.abs(l.y - y) < marge);
-      if (zelfde) Object.assign(zelfde, { y: meng(zelfde.y, y), gezien: zelfde.gezien + 1, laatst: nu });
-      else this.schotLijnen.push({ y, gezien: 1, laatst: nu });
+      if (zelfde) Object.assign(zelfde, { y: meng(zelfde.y, y), gezien: zelfde.gezien + 1, laatst: nu, beeldNr: this.nr });
+      else this.schotLijnen.push({ y, gezien: 1, laatst: nu, beeldNr: this.nr });
     }
     this.schotLijnen = this.schotLijnen.filter((l) => l.gezien >= SCHOT_KEER || nu - l.laatst < 600);
+  }
+
+  /**
+   * Klaar met filmen: alle plekken opnieuw uitrekenen uit wat samen in beeld was (zie ruimte.ts). Zo klopt de volgorde ook als de
+   * app onderweg de beweging even kwijt was. Doosjes zonder serienummer en schotjes schuiven mee met het beeld waarin ze stonden.
+   */
+  plaats(): void {
+    if (this.nr < 0) return;
+    const { beelden, dozen } = this.kaart.los();
+    const goed = beelden.map((p) => ({ x: p.x + this.begin.x, y: p.y + this.begin.y }));
+    const schuif = (nr = 0): Plek => {
+      const n = Math.max(0, Math.min(nr, goed.length - 1));
+      return { x: goed[n].x - this.geschat[n].x, y: goed[n].y - this.geschat[n].y };
+    };
+    for (const d of this.dozen) {
+      if (d.zonderPlek) continue;
+      const p = d.sleutel ? dozen.get(d.sleutel) : undefined;
+      const s = p ? { x: p.x + this.begin.x - d.plek.x, y: p.y + this.begin.y - d.plek.y } : schuif(d.beeldNr);
+      d.plek = { x: d.plek.x + s.x, y: d.plek.y + s.y };
+      if (d.kader) d.kader = { ...d.kader, x: d.kader.x + s.x, y: d.kader.y + s.y };
+    }
+    for (const l of this.schotLijnen) l.y += schuif(l.beeldNr).y;
+    const eind = schuif(this.nr);
+    this.offset = { x: this.offset.x + eind.x, y: this.offset.y + eind.y };
+    this.geschat = goed;
+    // wie daarna verder filmt, begint misschien ergens anders
+    this.kaart.onderbroken();
   }
 
   /** De schotjes die vaak genoeg gezien zijn, van boven naar beneden (kolomcoördinaten). */
@@ -190,6 +242,7 @@ export class KolomVolger {
     const los = telt.find((d) => d.soort === 'los' && d.gtin === data.gtin && d.status !== 'aangebroken');
     if (los) this.dozen = this.dozen.filter((d) => d !== los);
     const doos = this.maak(sleutel ? 'code' : 'ean', los?.plek ?? { x: 0, y: 0 }, nu, {
+      zonderPlek: !los || los.zonderPlek,
       sleutel,
       data,
       gtin: data.gtin,
@@ -238,6 +291,7 @@ export class KolomVolger {
       gezien: 1,
       laatst: nu,
       sinds: nu,
+      beeldNr: this.nr,
       ...extra,
     };
     this.dozen.push(d);

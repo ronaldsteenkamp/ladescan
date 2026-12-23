@@ -113,7 +113,7 @@ export function tekenFilm(canvas: HTMLCanvasElement, video: HTMLVideoElement, f:
       : d.status === 'twijfel'
         ? 'Kantel dit doosje'
         : verval === 'verlopen'
-          ? 'Verlopen'
+          ? 'Vervallen'
           : verval === 'binnenkort'
             ? 'Binnen termijn'
             : d.status === 'aangebroken'

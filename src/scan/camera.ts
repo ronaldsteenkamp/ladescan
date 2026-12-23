@@ -21,31 +21,6 @@ export function cameraFoutTekst(err: unknown): string {
   return `De camera start niet (${naam ?? 'onbekende fout'}). Tik op Opnieuw proberen, of sluit de app en open hem opnieuw.`;
 }
 
-/**
- * Houdt het scherm aan tijdens het scannen (Wake Lock API). Na terugkomen uit de achtergrond moet de lock
- * opnieuw worden aangevraagd; de browser laat hem los als de pagina verborgen wordt.
- */
-export class SchermAan {
-  private lock?: { release(): Promise<void>; released?: boolean };
-  async aan(): Promise<boolean> {
-    const wl = (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void>; released?: boolean }> } })
-      .wakeLock;
-    if (!wl || document.hidden) return false;
-    if (this.lock && !this.lock.released) return true;
-    try {
-      this.lock = await wl.request('screen');
-      return true;
-    } catch {
-      return false; // bijv. batterijbesparing; geen probleem
-    }
-  }
-  async uit(): Promise<void> {
-    const l = this.lock;
-    this.lock = undefined;
-    await l?.release().catch(() => {});
-  }
-}
-
 export async function startCamera(video: HTMLVideoElement, opGestopt?: () => void): Promise<Camera> {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('geen getUserMedia'), { name: 'NotFoundError' });
   // 4:3 = het hele sensorbeeld; 16:9 snijdt boven en onder af en lijkt daardoor ingezoomd

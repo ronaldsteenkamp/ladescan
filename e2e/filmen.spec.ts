@@ -105,7 +105,7 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await filmNaar(page, 1640);
   await expect(teller(page, 'vol')).toHaveText('5');
   // het verlopen doosje wordt meteen gemeld, in rood
-  await expect(page.locator('.film-tht-verlopen')).toHaveText(/^Verlopen Fictivastatine 20 mg.* · vervaldatum 01-2025$/);
+  await expect(page.locator('.film-tht-verlopen')).toHaveText(/^Vervallen Fictivastatine 20 mg.* · vervaldatum 01-2025$/);
   await page.screenshot({ path: info.outputPath('verlopen.png') });
   // terugbewegen telt niets dubbel
   await filmNaar(page, 0);
@@ -147,7 +147,7 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await expect(testamol).toContainText('1 aangebroken (7 tabletten)');
   await expect(testamol.getByRole('button', { name: /aangebroken, 7 tabletten/ })).toBeVisible();
   await expect(testamol).toContainText('Vroegste gescande datum: 03-2030');
-  await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('Verlopen');
+  await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('Vervallen');
   await page.getByRole('button', { name: 'Testamol 500 mg: doosje erbij' }).click();
   await expect(testamol).toContainText('3 vol · 1 aangebroken');
   await toegankelijk(page, 'nakijken');
@@ -158,6 +158,8 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   // de vakindeling is er meteen na het opslaan, in de kolom die gefilmd is
   await expect(page.locator('.lade-kolom').nth(0).locator('.vak').filter({ hasText: 'Testamol' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Vakindeling voorstellen' })).toHaveCount(0);
+  // in de volgorde van de lade, niet op alfabet
+  await expect(page.locator('.lade-kolom').nth(0).locator('.vak-middel')).toHaveText(['Testamol', 'Fictivastatine']);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/3 vol, 1 aangebroken/);
   await animatiesKlaar(page);
   await page.screenshot({ path: info.outputPath('lade.png') });

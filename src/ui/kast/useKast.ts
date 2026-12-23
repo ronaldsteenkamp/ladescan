@@ -59,10 +59,10 @@ export function useKast(): KastGegevens {
       const ids = new Set(sv.map((v) => v.id));
       const dz = ruw.dozen.filter((d) => ids.has(d.vakId));
       dozenPerLade.set(l.id, dz);
-      standen.set(l.id, ladeStand(l, dz, productVan, termijn, sv.length > 0 && dz.length > 0));
+      standen.set(l.id, ladeStand(l, dz, productVan, termijn, sv.length > 0 && dz.length > 0, new Date(), tid));
     }
     return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden: ruw.laden, standen, dozenPerLade, productVan, producten };
-  }, [ruw, producten, termijn, inst.actieveKastId]);
+  }, [ruw, producten, termijn, inst.actieveKastId, tid]);
 }
 
 /**

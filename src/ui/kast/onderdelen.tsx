@@ -120,14 +120,14 @@ const STATUS_TEKST: Record<LadeStatus, string> = {
   nietGeteld: 'nog niet geteld',
   geteld: 'geteld',
   thtBinnenkort: 'geteld, vervalt binnen termijn',
-  thtVerlopen: 'geteld, verlopen doosje',
+  thtVerlopen: 'geteld, vervallen doosje',
 };
 
 export function statusTekst(s: LadeStatus): string {
   return STATUS_TEKST[s];
 }
 
-/** Statuschip: "Verlopen" (rood), "Vervalt" binnen termijn (geel), "Aangebroken" (oranje), "Geteld" (groen). Vorm + label, niet alleen kleur. */
+/** Statuschip: "Vervallen" (rood), "Vervalt" binnen termijn (geel), "Aangebroken" (oranje), "Geteld" (groen). Vorm + label, niet alleen kleur. */
 export function StatusChip(props: {
   soort: 'verlopen' | 'binnenkort' | 'aangebroken' | 'vol' | 'geteld' | 'open';
   children?: ComponentChildren;
@@ -135,7 +135,7 @@ export function StatusChip(props: {
 }) {
   const tekst =
     props.children ??
-    { verlopen: 'Verlopen', binnenkort: 'Vervalt', aangebroken: 'Aangebroken', vol: 'VOL', geteld: 'Geteld', open: 'Nog niet geteld' }[
+    { verlopen: 'Vervallen', binnenkort: 'Vervalt', aangebroken: 'Aangebroken', vol: 'VOL', geteld: 'Geteld', open: 'Nog niet geteld' }[
       props.soort
     ];
   return <span class={`status-chip chip-${props.soort} ${props.puls ? 'chip-puls' : ''}`}>{tekst}</span>;
@@ -176,13 +176,13 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
     );
   }
   const { aantal, schatting } = aantalTekst(s);
-  const geteld = s.dozen.length > 0;
+  const geteld = s.dozen.length > 0 || !!s.leeg;
   const klasse = s.thtNiveau ? `vak-tht-${s.thtNiveau}` : s.aangebroken.length ? 'vak-aangebroken' : geteld ? 'vak-geteld' : 'vak-open';
   const sr = [
     `${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk || 'merk onbekend'}`,
     geteld ? `${s.vol} vol` : 'nog niet geteld',
     s.aangebroken.length ? `${s.aangebroken.length} aangebroken${schatting ? `, ongeveer ${schatting.slice(1)} tabletten` : ''}` : '',
-    s.thtNiveau && s.tht ? `${s.thtNiveau === 'verlopen' ? 'verlopen' : 'vervalt binnen termijn'}: ${formatTht(s.tht)}` : '',
+    s.thtNiveau && s.tht ? `${s.thtNiveau === 'verlopen' ? 'vervallen' : 'vervalt binnen termijn'}: ${formatTht(s.tht)}` : '',
   ]
     .filter(Boolean)
     .join(', ');

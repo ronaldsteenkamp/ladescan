@@ -30,8 +30,8 @@ const KLEUREN: [string, string, string, string][] = [
   ['tekst-2', 'metadata', '#5C5B56', '#A9A79F'],
   ['lijn', 'scheidingslijn', '#E2E0DA', '#2C2B28'],
   ['accent', 'primaire actie', '#0F5E5A', '#5FB3AA'],
-  ['verlopen', 'verlopen', '#B42318', '#F0857A'],
-  ['binnenkort', 'verloopt binnenkort', '#B54708', '#F0A45C'],
+  ['verlopen', 'vervallen', '#B42318', '#F0857A'],
+  ['binnenkort', 'vervalt binnenkort', '#B54708', '#F0A45C'],
   ['aangebroken', 'aangebroken', '#3E5C76', '#93B2CC'],
   ['ok', 'gescand / in orde', '#1F7A4D', '#6CC596'],
   ['twijfel', 'controleren (neutraal, gestippeld)', '#E4E2DC', '#33322E'],
@@ -293,7 +293,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
         <div class="scan-kaart kaart-verlopen">
           <p class="kaart-kop">
             <I als={Ban} />
-            Verlopen
+            Vervallen
           </p>
           <p class="kaart-naam">Flecaïnide Sandoz 50 mg</p>
         </div>

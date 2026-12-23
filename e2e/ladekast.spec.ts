@@ -43,7 +43,7 @@ async function maakKast(page: Page): Promise<void> {
   await expect(page.locator('.lade-front')).toHaveCount(6);
 }
 
-test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }) => {
+test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }, info) => {
   // de langste test: op een trage CI-machine in WebKit bijna 90 s
   test.setTimeout(180_000);
   const fouten: string[] = [];
@@ -106,7 +106,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   const tht = page.locator('.klaar-tht');
   await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
   await expect(tht.getByRole('listitem')).toHaveCount(1);
-  await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*Verlopen 01-25/);
+  await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*Vervallen 01-25/);
   await expect(tht.getByRole('link', { name: 'Bekijk' })).toHaveAttribute('href', /^#\/kast\/lade\/A-02\/vak\/.+/);
   await expect(page.getByRole('button', { name: 'Volgende lade: A-03' })).toBeVisible();
   await verwachtToegankelijk(page, 'lade klaar');
@@ -115,7 +115,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await page.getByRole('button', { name: 'Terug naar de kast' }).click();
   await expect(page).toHaveURL(/#\/kast\?gloei=/);
   await expect(lade(page, 'A-02')).toHaveCount(0);
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, verlopen doosje');
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
 
   // 6. De automatische vakindeling: één vak per middel, alfabetisch over twee kolommen
@@ -125,7 +125,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   const kolommen = page.locator('.lade-kolom');
   const fictiva = kolommen.nth(0).getByRole('button', { name: /^Fictivastatine 20 mg/ });
   const testamol = kolommen.nth(1).getByRole('button', { name: /^Testamol 500 mg/ });
-  await expect(fictiva).toHaveAccessibleName(/verlopen: 01-25/);
+  await expect(fictiva).toHaveAccessibleName(/vervallen: 01-25/);
   await expect(testamol).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 7 tabletten/);
   await verwachtToegankelijk(page, 'open lade', VAK_LABEL);
 
@@ -155,8 +155,37 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
   await page.goto('#/kast');
   await page.reload();
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, verlopen doosje');
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
+
+  // 10. Aantallen aanpassen in het vak zelf, zonder omweg via Telling
+  await front(page, 'A-02').click();
+  await animatiesKlaar(page);
+  await testamol.click();
+  await detail.getByRole('button', { name: 'Aanpassen' }).click();
+  await detail.getByRole('button', { name: 'Vol: meer' }).click();
+  await detail.getByRole('button', { name: 'Aangebroken: meer' }).click();
+  await detail.getByLabel('Tabletten in aangebroken doos 2').fill('5');
+  await verwachtToegankelijk(page, 'aantallen aanpassen', VAK_LABEL);
+  await page.screenshot({ path: info.outputPath('aanpassen.png') });
+  await detail.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(detail).toContainText('2 aangebroken');
+  await expect(detail).toContainText('±12');
+  await detail.getByRole('button', { name: 'Klopt' }).click();
+  await expect(testamol).toHaveAccessibleName(/2 vol, 2 aangebroken, ongeveer 12 tabletten/);
+
+  // 11. Vervallen: weggegooid, voorraad 0, het vak blijft
+  await fictiva.click();
+  const weg = page.getByRole('dialog', { name: /^Fictivastatine 20 mg/ });
+  await animatiesKlaar(page);
+  await page.screenshot({ path: info.outputPath('vervallen.png') });
+  await weg.getByRole('button', { name: 'Weggegooid' }).click();
+  await verwachtToegankelijk(page, 'weggegooid', VAK_LABEL);
+  await weg.getByRole('button', { name: 'Zeker? Voorraad wordt 0' }).click();
+  await expect(weg).toHaveCount(0);
+  await expect(fictiva).toHaveAccessibleName(/, 0 vol$/);
+  await animatiesKlaar(page);
+  await page.screenshot({ path: info.outputPath('leeg.png') });
   expect(fouten).toEqual([]);
 });
 

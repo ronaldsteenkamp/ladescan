@@ -1302,6 +1302,7 @@
   font-weight: 700;
 }
 .detail-tht strong {
+  white-space: nowrap;
   font-size: var(--t-20);
   font-weight: var(--gewicht-kop);
 }
@@ -1312,6 +1313,37 @@
 .detail-tht-binnenkort {
   background: var(--benu-binnen-chip);
   color: var(--benu-binnen-tekst);
+}
+.detail-aanpassen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-3);
+}
+.detail-los {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r-3);
+  font-weight: 700;
+}
+.detail-los input {
+  width: 96px;
+  min-height: 48px;
+  border: 2px solid var(--benu-rand-open);
+  border-radius: var(--rond-kaart-klein);
+  background: var(--benu-kaart);
+  color: var(--benu-tekst);
+  font: inherit;
+  font-size: var(--t-20);
+  text-align: center;
+}
+.detail-weg {
+  background: var(--benu-tht-chip);
+  color: var(--benu-tht-tekst);
+}
+.detail-weg.bevestig {
+  background: var(--benu-tht-tekst);
+  color: var(--benu-kaart);
 }
 ::view-transition-group(vak-detail) {
   animation-duration: 380ms;

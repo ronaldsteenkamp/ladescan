@@ -87,7 +87,7 @@ export function InstellingenScherm() {
 
       <Sectie
         titel="Vervaldatum"
-        voet="Doosjes die binnen deze termijn verlopen krijgen een waarschuwing voor de vervaldatum. Alles wordt direct opnieuw berekend."
+        voet="Doosjes die binnen deze termijn vervallen, krijgen een waarschuwing voor de vervaldatum. Alles wordt direct opnieuw berekend."
       >
         <div class="rij stepper-rij">
           <span class="rij-label">Waarschuwen binnen</span>
@@ -106,7 +106,7 @@ export function InstellingenScherm() {
       </Sectie>
 
       <Sectie titel="Scannen">
-        <Rij label="Geluid bij scannen" sub="Kort tikje per doosje, drie tonen bij verlopen">
+        <Rij label="Geluid bij scannen" sub="Kort tikje per doosje, drie tonen bij vervallen">
           <Schakelaar label="Geluid bij scannen" aan={s.geluid} onWissel={(v) => setInstellingen({ geluid: v })} />
         </Rij>
         <Rij label="Haptiek" sub="Trillen bij tikken, scannen en waarschuwingen · niet op iPhone">

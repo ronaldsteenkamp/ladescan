@@ -148,12 +148,17 @@ describe('groeperen per vak', () => {
     const code = (serial?: string): Gs1Data => ({ gtin: F.gtin, serial, raw: '' }) as Gs1Data;
     const daar = [{ sleutel: `${F.gtin}|1`, plek: { foto: 1, schotvak: 101, kolom: 1, x: 75, y: 10 } }] as Doos[];
     daar[0].sleutel = boxKey(code('1'));
-    // de andere kolom is nog niet gescand: dit doosje ligt waarschijnlijk daar
-    expect(teltInAndereKolom(lade(), 0, code('2'), productVan, [])).toBe(true);
+    // een indeling die niet gemeten is, zegt niets over de echte kolom
+    expect(teltInAndereKolom(lade(), 0, code('2'), productVan, [])).toBe(false);
     expect(teltInAndereKolom(lade(), 0, code('1'), productVan, daar)).toBe(true);
-    expect(teltInAndereKolom(lade(), 0, code('2'), productVan, daar)).toBe(false);
-    expect(teltInAndereKolom(lade(), 0, code(), productVan, daar)).toBe(true);
-    expect(teltInAndereKolom(lade(), 1, code('2'), productVan, [])).toBe(false);
+    const l = lade();
+    l.kolommen[1].vakken[0].gemeten = true;
+    // gemeten, en de andere kolom is nog niet gescand: dit doosje ligt waarschijnlijk daar
+    expect(teltInAndereKolom(l, 0, code('2'), productVan, [])).toBe(true);
+    expect(teltInAndereKolom(l, 0, code('1'), productVan, daar)).toBe(true);
+    expect(teltInAndereKolom(l, 0, code('2'), productVan, daar)).toBe(false);
+    expect(teltInAndereKolom(l, 0, code(), productVan, daar)).toBe(true);
+    expect(teltInAndereKolom(l, 1, code('2'), productVan, [])).toBe(false);
   });
   it('doosje zonder code krijgt het product van het doosje ernaast, niet van ver weg', () => {
     const naast = extraDoos({ plek: { x: 0, y: 100 } }),

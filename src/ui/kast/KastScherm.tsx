@@ -299,7 +299,7 @@ function KastOverzicht(props: {
           <span class="legenda-front st-thtBinnenkort" aria-hidden="true" /> Vervalt binnen termijn
         </li>
         <li>
-          <span class="legenda-front st-thtVerlopen" aria-hidden="true" /> Verlopen
+          <span class="legenda-front st-thtVerlopen" aria-hidden="true" /> Vervallen
         </li>
         <li>
           <span class="legenda-front st-nietGeteld" aria-hidden="true" /> Nog niet geteld

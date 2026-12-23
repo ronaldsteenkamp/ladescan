@@ -275,6 +275,8 @@ export function delenVan(d: Doos, p?: DoosProduct): MiddelDelen {
  * Een vak heeft één sterkte. Een vak dat eerder meerdere sterktes heeft geleerd, trekt die niet meer aan.
  */
 export function vindVak(alle: LadeVak[], d: Doos, p?: DoosProduct): LadeVak | undefined {
+  const gezet = d.ladeVak && alle.find((v) => v.id === d.ladeVak);
+  if (gezet) return gezet;
   const delen = delenVan(d, p);
   const vakken = alle.filter((v) => (v.sterkte.trim() ? !sterkteBotst(v.sterkte, delen.sterkte) : !delen.sterkte || v.gtins.length <= 1));
   if (d.gtin) {
@@ -304,6 +306,8 @@ export interface VakStand {
   thtWaarschuwing: boolean;
   /** het ergste van de doosjes in dit vak; leeg als niets binnen de termijn valt */
   thtNiveau?: ThtNiveau;
+  /** in deze telling met de hand op 0 gezet, bijv. na Weggegooid */
+  leeg?: boolean;
 }
 
 export interface LadeStand {
@@ -344,6 +348,7 @@ export function ladeStand(
   termijn: { waarde: number; eenheid: TermijnEenheid },
   geteld: boolean,
   now: Date = new Date(),
+  tellingId?: string,
 ): LadeStand {
   const alle = [...lade.kolommen[0].vakken, ...lade.kolommen[1].vakken];
   const perVak = new Map<string, Doos[]>();
@@ -385,13 +390,21 @@ export function ladeStand(
           vol: dz.filter((d) => !isAangebroken(d)).length,
           aangebroken: dz.filter(isAangebroken).map((d) => ({ doosId: d.id, geschatAantal: d.aantal })),
           ...vroegsteTht(dz),
+          ...(!dz.length && tellingId && vak.leegIn === tellingId && { leeg: true }),
         };
       }),
   ) as [VakStand[], VakStand[]];
   for (const g of los.values()) Object.assign(g, vroegsteTht(g.dozen));
   const laatst = dozen.reduce((m, d) => Math.max(m, d.gescand), 0);
   return {
-    status: !geteld && !dozen.length ? 'nietGeteld' : tht === 'verlopen' ? 'thtVerlopen' : tht ? 'thtBinnenkort' : 'geteld',
+    status:
+      !geteld && !dozen.length && !kolommen.flat().some((v) => v.leeg)
+        ? 'nietGeteld'
+        : tht === 'verlopen'
+          ? 'thtVerlopen'
+          : tht
+            ? 'thtBinnenkort'
+            : 'geteld',
     kolommen,
     voorstellen: [...los.values()],
     laatstGeteld: laatst || undefined,
@@ -409,7 +422,13 @@ function plekVanGroep(dozen: Doos[]): DoosPlek | undefined {
     t.n++;
     tel.set(k, t);
   }
-  return [...tel.values()].sort((a, b) => b.n - a.n || a.plek.foto - b.plek.foto || a.plek.schotvak - b.plek.schotvak)[0]?.plek;
+  const beste = [...tel.values()].sort((a, b) => b.n - a.n || a.plek.foto - b.plek.foto || a.plek.schotvak - b.plek.schotvak)[0]?.plek;
+  if (!beste) return undefined;
+  const hoogtes = dozen
+    .filter((d) => d.plek?.foto === beste.foto && d.plek.schotvak === beste.schotvak && !d.plek.onbekend)
+    .map((d) => d.plek!.y)
+    .sort((a, b) => a - b);
+  return { ...beste, y: hoogtes[Math.floor(hoogtes.length / 2)] ?? beste.y };
 }
 
 /**
