@@ -212,13 +212,18 @@ const matrix = () =>
 test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens het terugschuiven', async ({ page }) => {
   await maakKast(page);
   await front(page, 'A-05').click();
-  // de tijd zelf zetten, zodat de test op elke machine op hetzelfde punt omkeert
+  // de tijd zelf zetten, zodat de test op elke machine op hetzelfde punt omkeert. Eerst pauzeren en twee
+  // beeldjes wachten: WebKit geeft na het verzetten van een lopende animatie anders nog de oude stand terug
   const keerOm = (ms: number) =>
     page.evaluate(
-      ([ms, bron]) => {
+      async ([ms, bron]) => {
         const matrix = new Function(`return (${bron})()`) as () => number[];
         const obj = document.querySelector('.lade-obj')!;
-        for (const a of document.querySelector('.lade-laag')!.getAnimations({ subtree: true })) a.currentTime = ms as number;
+        for (const a of document.querySelector('.lade-laag')!.getAnimations({ subtree: true })) {
+          a.pause();
+          a.currentTime = ms as number;
+        }
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
         const voor = matrix();
         obj.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
         const na = matrix();
