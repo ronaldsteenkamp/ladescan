@@ -9,6 +9,8 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Een telling blijft bewaard als je per ongeluk teruggaat.** Een gefilmde kolom staat meteen op de telefoon, ook als de app wegvalt. Daarna kies je *Verder gaan* of *Opnieuw beginnen*; op de ladekast, in de lade en bij *Telling* staat welke kolom nog niet is opgeslagen. Ingevulde aantallen blijven staan tot je ze opslaat of annuleert.
+- **Tabletten zelf invullen of tellen met AI.** Bij elk aangebroken doosje kies je hoe je telt; de app onthoudt je laatste keuze.
 - **Weggegooid** bij een vak met een vervallen doosje: de voorraad van dat middel in de lade wordt 0, het vak blijft staan.
 - **Verschil met Pharmacom houdt rekening met "op recept".** Een overschot wordt weggestreept tegen wat klaarligt voor een recept; wat niet in de lade ligt, staat *in bestelling*. Een tekort verandert er nooit door. Per product zie je geteld, Pharmacom, op recept, verrekend, in bestelling, verschil en **doelstand**. Nieuwe filters: *Verrekend met recept* en *Handmatig bekijken* (met de reden). De CSV heeft hiervoor extra kolommen.
 - **Controleren op de pc**: tabbladen voor verschillen, gelijk, verrekend met recept, niet geteld en handmatig bekijken; regels goedkeuren, met een extra vraag bij grote verschillen; opiaten apart; en een opdracht vastleggen. Alles blijft op de pc, met een bewaartermijn, *Alles wissen* en een stand *Geen internet*. In Pharmacom verandert nog niets.

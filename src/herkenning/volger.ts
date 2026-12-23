@@ -6,7 +6,7 @@
 import { boxKey, type Gs1Data } from '../lib/gs1';
 import type { VoorlopigeTelling } from '../lib/stripsfoto';
 import type { Kader, Schot } from './doosjes';
-import { RuimteKaart } from './ruimte';
+import { RuimteKaart, type KaartStand } from './ruimte';
 
 export interface Plek {
   x: number;
@@ -57,6 +57,8 @@ export interface LiveDoos {
   sinds: number;
   /** aangebroken: de losse tabletten, meteen na het aanwijzen geteld; `telling` is de foto met wat de AI telde */
   strips?: { aantal: number; telling?: VoorlopigeTelling };
+  /** al ingevuld bij het tellen van de tabletten, maar nog niet opgeslagen */
+  invoer?: { aantal?: number; telling?: VoorlopigeTelling };
 }
 
 /** zo vaak moet een rechthoek op dezelfde plek staan voordat hij in beeld komt */
@@ -78,6 +80,17 @@ export interface SchotLijn {
 
 let teller = 0;
 
+/** Alles wat nodig is om later verder te filmen; kan zo de database in. */
+export interface VolgerStand {
+  offset: Plek;
+  dozen: LiveDoos[];
+  schotLijnen: SchotLijn[];
+  nr: number;
+  geschat: Plek[];
+  begin: Plek;
+  kaart: KaartStand;
+}
+
 export class KolomVolger {
   /** kolomplek = beeldplek + offset */
   offset: Plek = { x: 0, y: 0 };
@@ -90,6 +103,27 @@ export class KolomVolger {
   private geschat: Plek[] = [];
   /** offset van het eerste beeld */
   private begin: Plek = { x: 0, y: 0 };
+
+  stand(): VolgerStand {
+    const { offset, dozen, schotLijnen, nr, geschat, begin } = this;
+    return structuredClone({ offset, dozen, schotLijnen, nr, geschat, begin, kaart: this.kaart.stand() });
+  }
+
+  /** Verder met een bewaarde opname. De klok van een nieuwe pagina begint weer bij nul, dus de tijden van toen zeggen niets meer. */
+  static herstel(bewaard: VolgerStand): KolomVolger {
+    const { offset, dozen, schotLijnen, nr, geschat, begin, kaart } = structuredClone(bewaard);
+    const v = new KolomVolger();
+    v.offset = offset;
+    v.nr = nr;
+    v.geschat = geschat;
+    v.begin = begin;
+    v.dozen = dozen.map((d) => ({ ...d, laatst: 0, sinds: 0 }));
+    v.schotLijnen = schotLijnen.map((l) => ({ ...l, laatst: 0 }));
+    v.kaart.herstel(kaart);
+    // nieuwe doosjes mogen geen nummer krijgen dat al bestaat
+    teller = Math.max(teller, ...dozen.map((d) => Number(d.id.replace('live', '')) || 0));
+    return v;
+  }
 
   /** De inhoud van het beeld is dx, dy opgeschoven. */
   beweeg(dx: number, dy: number, zeker = 1, beeldhoogte = 1000): void {

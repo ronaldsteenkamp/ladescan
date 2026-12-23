@@ -15,6 +15,7 @@ import { extraDoos, KolomVolger, type LiveDoos, type Richting } from '../../herk
 import { aiStaat } from '../../lib/ai';
 import { maakFoto } from '../../lib/beeld';
 import { nieuweTelling, tellingen } from '../../lib/counting';
+import { dataChanged } from '../../lib/db';
 import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
 import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
 import { werkIndelingBij } from '../../lib/indeling';
@@ -29,22 +30,36 @@ import {
   vulProductAan,
   type LiveGroep,
 } from '../../lib/livekolom';
+import {
+  aantalInConcept,
+  bewaarConcept,
+  leesConcept,
+  wisConcept,
+  type Aangewezen,
+  type FilmConcept,
+  type FilmFase,
+} from '../../lib/filmconcept';
 import { boxKey } from '../../lib/gs1';
 import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
 import type { Doos, Lade } from '../../lib/types';
 import { signaal } from '../../scan/feedback';
 import { useCamera } from '../../scan/useCamera';
-import { useVerval, vandaagNaam } from '../common';
+import { TweeTikKnop, useVerval, vandaagNaam } from '../common';
 import { I } from '../ds';
 import { ProductFormulier } from '../product';
+import { TelWijzeKeuze, useTelWijze } from '../TelWijze';
 import { CameraStatus } from '../scan/CameraStatus';
 import { haptiek, minderBeweging } from './beweging';
 import { tekenFilm, type TikPlek } from './filmOverlay';
 import { KopKaart, Pil, RolGetal, StatusChip } from './onderdelen';
+import { aantalDoosjes } from './OpenOpnames';
+import { tijdOfDatum } from './tekst';
 import { KOLOM_LINKS, KOLOM_RECHTS, leesCodes, useFilm, type GelezenCode } from './useFilm';
 import type { KastGegevens } from './useKast';
 
-type Fase = 'filmen' | 'optillen' | 'aangebroken' | 'nakijken';
+type Fase = FilmFase;
+/** zo snel na een wijziging staat de opname in de database */
+const BEWAAR_MS = 300;
 /** zolang niet gezien, en dezelfde code is een volgend doosje (bij een streepjescode zonder serienummer) */
 const WEG_MS = 2000;
 /**
@@ -57,14 +72,132 @@ const groepNaam = (g: LiveGroep) => `${g.delen.middel} ${g.delen.sterkte}`.trim(
 /** zo lang blijft de melding van een verlopen of bijna verlopen doosje staan bij het filmen */
 const THT_MS = 8000;
 
-export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegevens }) {
+interface FilmProps {
+  lade: Lade;
+  kolom: 0 | 1;
+  gegevens: KastGegevens;
+}
+
+/** Is er van deze kolom een opname die nog niet is opgeslagen, dan eerst vragen of je daarmee verdergaat. */
+export function FilmKolom(props: FilmProps) {
   const { lade, kolom } = props;
-  const [volger] = useState(() => new KolomVolger());
-  const [fase, setFase] = useState<Fase>('filmen');
+  const [tellingId] = useState(() => getInstellingen().actieveTellingId);
+  const [bewaard, setBewaard] = useState<FilmConcept | 'laden' | 'geen'>('laden');
+  const [verder, setVerder] = useState(false);
+  useEffect(() => {
+    leesConcept(tellingId, lade.id, kolom).then(
+      (c) => setBewaard(c ?? 'geen'),
+      (e) => {
+        meldFout('het ophalen van de bewaarde opname', e);
+        setBewaard('geen');
+      },
+    );
+  }, []);
+  if (bewaard === 'laden') return <div class="benu-scherm" aria-busy="true" />;
+  if (bewaard === 'geen') return <Opname {...props} tellingId={tellingId} />;
+  if (verder) return <Opname {...props} tellingId={bewaard.tellingId} begin={bewaard} />;
+  return (
+    <div class="benu-scherm">
+      <KopKaart titel={`Lade ${lade.nummer} ${KOLOMNAAM[kolom]}`} sub="Nog niet opgeslagen" />
+      <div class="benu-kaart geen-kast">
+        <h2>Verder met deze kolom?</h2>
+        <p>
+          Er staan nog {aantalDoosjes(aantalInConcept(bewaard))} klaar van {tijdOfDatum(bewaard.op)}. Ze zijn bewaard, maar nog niet
+          opgeslagen in de telling.
+        </p>
+        <Pil breed onClick={() => setVerder(true)}>
+          Verder gaan
+        </Pil>
+        <TweeTikKnop
+          class="pil pil-zacht pil-breed"
+          label="Opnieuw beginnen"
+          bevestig="Zeker? Deze doosjes vervallen"
+          onBevestig={() =>
+            void wisConcept(bewaard).then(
+              () => setBewaard('geen'),
+              (e) => meldFout('het wissen van de bewaarde opname', e),
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Houdt de opname in de database bij, ook als het scherm ineens verdwijnt. Geeft een functie om dat te stoppen: opgeslagen. */
+function useBewaarOpname(
+  sleutel: Pick<FilmConcept, 'tellingId' | 'ladeId' | 'kolom'>,
+  volger: KolomVolger,
+  rest: () => Omit<FilmConcept, keyof typeof sleutel | 'op' | 'volger'>,
+) {
+  const s = useRef({ klaar: false, vorige: '', timer: undefined as ReturnType<typeof setTimeout> | undefined, rest });
+  s.current.rest = rest;
+  const telt = () => volger.dozen.filter((d) => d.telt);
+  /** wat de gebruiker kwijt zou zijn; dat plekken nog wat verschuiven, is geen reden om opnieuw te bewaren */
+  const vinger = () =>
+    JSON.stringify([s.current.rest(), telt().map((d) => [d.id, d.status, d.sleutel, d.strips?.aantal, d.invoer?.aantal])]);
+
+  async function bewaar(): Promise<void> {
+    clearTimeout(s.current.timer);
+    s.current.timer = undefined;
+    if (s.current.klaar) return;
+    const nu = vinger();
+    if (telt().length) await bewaarConcept({ ...sleutel, ...s.current.rest(), op: Date.now(), volger: volger.stand() });
+    else if (s.current.vorige) await wisConcept(sleutel);
+    else return;
+    s.current.vorige = nu;
+  }
+  const probeer = () => bewaar().catch((e) => meldFout('het bewaren van de opname', e));
+
+  // na elke weergave: is er iets veranderd?
+  useEffect(() => {
+    if (s.current.klaar || s.current.timer || (!telt().length && !s.current.vorige) || vinger() === s.current.vorige) return;
+    s.current.timer = setTimeout(() => void probeer(), BEWAAR_MS);
+  });
+  useEffect(() => {
+    const weg = () => document.hidden && void probeer();
+    const uit = () => void probeer();
+    document.addEventListener('visibilitychange', weg);
+    addEventListener('pagehide', uit);
+    return () => {
+      document.removeEventListener('visibilitychange', weg);
+      removeEventListener('pagehide', uit);
+      const n = telt().length;
+      if (s.current.klaar || !n) return void probeer();
+      void bewaar().then(
+        () => {
+          dataChanged();
+          toon(`${aantalDoosjes(n)} bewaard, maar nog niet opgeslagen in de telling. Ga later verder met deze kolom.`);
+        },
+        (e) => meldFout('het bewaren van de opname', e),
+      );
+    };
+  }, []);
+
+  return async () => {
+    s.current.klaar = true;
+    clearTimeout(s.current.timer);
+    await wisConcept(sleutel);
+  };
+}
+
+function Opname(props: FilmProps & { tellingId?: string; begin?: FilmConcept }) {
+  const { lade, kolom, begin } = props;
+  const [volger] = useState(() => (begin ? KolomVolger.herstel(begin.volger) : new KolomVolger()));
+  const [fase, setFase] = useState<Fase>(begin?.fase ?? 'filmen');
+  /** aangebroken: het laatst aangewezen doosje, en het doosje waarvan nu de tabletten geteld worden */
+  const [laatste, setLaatste] = useState(begin?.laatste);
+  const [tellen, setTellen] = useState(begin?.tellen);
   const [, setTik] = useState(0);
   const ververs = () => setTik((n) => n + 1);
   /** vakken die volgens de gebruiker leeg zijn of worden overgeslagen */
-  const [klaar, setKlaar] = useState<Set<string>>(new Set());
+  const [klaar, setKlaar] = useState<Set<string>>(() => new Set(begin?.klaar));
+  const opgeslagen = useBewaarOpname({ tellingId: props.tellingId, ladeId: lade.id, kolom }, volger, () => ({
+    fase,
+    klaar: [...klaar],
+    laatste,
+    tellen,
+  }));
   const productVan = (d: { gtin?: string }) => props.gegevens.productVan(d as Parameters<KastGegevens['productVan']>[0]);
   const groepen = groepeer(volger.dozen, lade, kolom, productVan);
   const open = groepen.filter((g) => g.vak && !g.bevestigd && !klaar.has(g.sleutel));
@@ -74,11 +207,6 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
     haptiek('medium');
     volger.plaats();
     setFase(open.length ? 'optillen' : 'aangebroken');
-  }
-
-  function sluit() {
-    if (volger.dozen.some((d) => d.telt) && !confirm('Stoppen zonder op te slaan? De doosjes van deze opname gaan verloren.')) return;
-    location.hash = terug;
   }
 
   if (fase === 'nakijken')
@@ -91,6 +219,7 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
         producten={props.gegevens.producten}
         terug={terug}
         onWijzig={ververs}
+        onOpgeslagen={opgeslagen}
         onFilmen={() => (setKlaar(new Set()), setFase('filmen'))}
       />
     );
@@ -116,7 +245,11 @@ export function FilmKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGegev
         haptiek('medium');
         setFase('nakijken');
       }}
-      onSluit={sluit}
+      laatste={laatste}
+      setLaatste={setLaatste}
+      tellen={tellen}
+      setTellen={setTellen}
+      onSluit={() => (location.hash = terug)}
     />
   );
 }
@@ -137,9 +270,15 @@ function FilmCamera(props: {
   onKlaar: () => void;
   onVakKlaar: (sleutel: string) => void;
   onAangebrokenKlaar: () => void;
+  /** aangebroken: het laatst aangewezen doosje, om het terug te kunnen draaien */
+  laatste?: Aangewezen;
+  setLaatste: (a?: Aangewezen) => void;
+  /** aangebroken: het doosje waarvan nu de tabletten geteld worden */
+  tellen?: string;
+  setTellen: (id?: string) => void;
   onSluit: () => void;
 }) {
-  const { lade, kolom, volger, fase, groepen } = props;
+  const { lade, kolom, volger, fase, groepen, laatste, setLaatste, tellen, setTellen } = props;
   const inst = useInstellingen();
   const verval = useVerval();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -153,8 +292,6 @@ function FilmCamera(props: {
   const doel = gelukt ?? props.doel;
   const [vreemd, setVreemd] = useState<{ code: GelezenCode; naam: string }>();
   const rustig = useMemo(() => minderBeweging(), []);
-  /** aangebroken: het laatst aangewezen doosje, om het terug te kunnen draaien */
-  const [laatste, setLaatste] = useState<{ id: string; naam: string; soort: 'al' | 'gemarkeerd' | 'nieuw' }>();
   /** aangebroken: een doosje dat volgens de indeling in de andere kolom hoort */
   const [andere, setAndere] = useState<string>();
   /** filmen: het laatste doosje dat verlopen is of binnen de termijn valt */
@@ -164,8 +301,6 @@ function FilmCamera(props: {
     const t = setTimeout(() => setTht(undefined), Math.max(0, tht.tot - performance.now()));
     return () => clearTimeout(t);
   }, [tht]);
-  /** aangebroken: het doosje waarvan nu de tabletten geteld worden */
-  const [tellen, setTellen] = useState<string>();
   const tellenDoos = tellen ? volger.dozen.find((d) => d.id === tellen) : undefined;
   /** wanneer elke code voor het laatst voor de camera was */
   const gezien = useRef(new Map<string, number>());
@@ -274,7 +409,7 @@ function FilmCamera(props: {
   }
 
   function tabletten(aantal: number, telling?: VoorlopigeTelling) {
-    if (tellenDoos) tellenDoos.strips = { aantal, telling };
+    if (tellenDoos) Object.assign(tellenDoos, { strips: { aantal, telling }, invoer: undefined });
     setTellen(undefined);
     haptiek('succes');
     props.onWijzig();
@@ -411,6 +546,11 @@ function FilmCamera(props: {
           nr={aangebroken}
           verpakking={tellenDoos.gtin ? props.producten.get(tellenDoos.gtin)?.verpakking : undefined}
           foto={() => (videoRef.current ? maakFoto(videoRef.current, cam.camera?.track) : undefined)}
+          begin={tellenDoos.invoer}
+          onInvoer={(invoer) => {
+            tellenDoos.invoer = invoer;
+            props.onWijzig();
+          }}
           onOpslaan={tabletten}
           onTochVol={ongedaan}
           onLater={() => setTellen(undefined)}
@@ -509,13 +649,22 @@ function StripsTellen(props: {
   nr: number;
   verpakking?: number;
   foto: () => Promise<ImageBitmap> | undefined;
+  /** eerder ingevuld, maar nog niet opgeslagen */
+  begin?: LiveDoos['invoer'];
+  onInvoer: (invoer: LiveDoos['invoer']) => void;
   onOpslaan: (aantal: number, telling?: VoorlopigeTelling) => void;
   onTochVol: () => void;
   onLater: () => void;
 }) {
-  const ai = aiStaat() === 'aan';
-  const [aantal, setAantal] = useState<number>();
-  const [telling, setTelling] = useState<VoorlopigeTelling>();
+  /** zonder AI-hulp valt er niets te kiezen */
+  const kanAi = aiStaat() === 'aan';
+  const wijze = useTelWijze();
+  const ai = kanAi && wijze === 'ai';
+  const [aantal, setAantal] = useState(props.begin?.aantal);
+  const [telling, setTelling] = useState(props.begin?.telling);
+  useEffect(() => {
+    if (aantal !== props.begin?.aantal || telling !== props.begin?.telling) props.onInvoer({ aantal, telling });
+  }, [aantal, telling]);
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<string>();
 
@@ -563,6 +712,7 @@ function StripsTellen(props: {
           </p>
         </div>
       </div>
+      {kanAi && !bezig && <TelWijzeKeuze />}
       {bezig && (
         <p class="film-tip" role="status">
           Tellen…
@@ -650,6 +800,8 @@ function Nakijken(props: {
   producten: KastGegevens['producten'];
   terug: string;
   onWijzig: () => void;
+  /** staat in de telling: het vangnet mag weg */
+  onOpgeslagen: () => Promise<void>;
   onFilmen: () => void;
 }) {
   const { lade, kolom, volger } = props;
@@ -702,6 +854,7 @@ function Nakijken(props: {
       if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
       const nu = Date.now();
       const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, nu, volger.vakgrenzen(), richting);
+      await props.onOpgeslagen().catch((e) => meldFout('het opruimen van de bewaarde opname', e));
       if (gemeten) setInstellingen({ filmAs: gemeten });
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
       // lukt de indeling niet, dan zijn de doosjes wel opgeslagen

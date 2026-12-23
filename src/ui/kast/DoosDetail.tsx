@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Search } from 'lucide-preact';
 import { nieuweTelling, tellingen, updateDoos } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
+import { bewaarInvoer, leesInvoer } from '../../lib/invoer';
 import type { LadeStand } from '../../lib/kast';
 import { getInstellingen, setInstellingen } from '../../lib/settings';
 import { zetVoorraad, type OpenDoos } from '../../lib/voorraad';
@@ -15,8 +16,15 @@ import { aantalTekst, DoosBlokjes, Pil, Stapper, StatusChip } from './onderdelen
 import { maandJaar } from '../../lib/livekolom';
 import type { KastGegevens } from './useKast';
 
+interface Aanpassing {
+  vol: number;
+  open: OpenDoos[];
+}
+
 export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand; gegevens: KastGegevens }) {
   const s = props.stand && [...props.stand.kolommen[0], ...props.stand.kolommen[1]].find((x) => x.vak.id === props.vakId);
+  const sleutel = `vak:${getInstellingen().actieveTellingId ?? '-'}:${props.lade.id}:${props.vakId}`;
+  const basis = JSON.stringify(s?.dozen.map((d) => [d.id, d.status, d.aantal]) ?? []);
   const sheet = useRef<HTMLDivElement>(null);
   const terug = () => (location.hash = `#/kast/lade/${encodeURIComponent(props.lade.nummer)}`);
 
@@ -77,7 +85,24 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
   }
 
   /** de aantallen die nu worden aangepast; leeg: alleen bekijken */
-  const [nieuw, setNieuw] = useState<{ vol: number; open: OpenDoos[] }>();
+  const [nieuw, zetNieuw] = useState<Aanpassing | undefined>(() => {
+    const b = leesInvoer<{ basis: string; naar: Aanpassing }>(sleutel);
+    // is de voorraad intussen veranderd, dan hoort wat toen is ingevuld daar niet meer bij
+    return b && b.basis === basis ? b.naar : undefined;
+  });
+  const [eerder, setEerder] = useState(!!nieuw);
+  /** wat is ingevuld blijft staan tot opslaan of annuleren, ook als dit venster per ongeluk dichtgaat */
+  function setNieuw(naar?: Aanpassing) {
+    zetNieuw(naar);
+    if (!naar) setEerder(false);
+    bewaarInvoer(sleutel, naar && { basis, naar });
+  }
+  useEffect(
+    () => () => {
+      if (leesInvoer(sleutel)) toon('Je aanpassing is bewaard, maar nog niet opgeslagen. Open het vak om verder te gaan.');
+    },
+    [],
+  );
   const [bezig, setBezig] = useState(false);
   /** staat de GTIN van dit vak niet in het assortiment, dan kies je hier het product */
   const [koppel, setKoppel] = useState(false);
@@ -164,6 +189,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
             )}
             {nieuw && (
               <div class="detail-aanpassen">
+                {eerder && <p class="benu-hint">Dit vulde je eerder in, maar het is nog niet opgeslagen.</p>}
                 <div class="stapper-rij">
                   <Stapper label="Vol" waarde={nieuw.vol} min={0} max={99} onWaarde={(vol) => setNieuw({ ...nieuw, vol })} />
                   <Stapper
@@ -243,7 +269,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
               <div class="benu-actie benu-actie-twee">
                 <Pil
                   soort="zacht"
-                  onClick={() => setNieuw({ vol: s.vol, open: s.aangebroken.map((a) => ({ doosId: a.doosId, aantal: a.geschatAantal })) })}
+                  onClick={() => zetNieuw({ vol: s.vol, open: s.aangebroken.map((a) => ({ doosId: a.doosId, aantal: a.geschatAantal })) })}
                 >
                   Aanpassen
                 </Pil>

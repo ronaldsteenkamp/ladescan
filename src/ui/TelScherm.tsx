@@ -1,8 +1,9 @@
-import { foutTekst, logRegel } from '../lib/fouten';
+import { foutTekst, logRegel, toon } from '../lib/fouten';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Camera as CameraIc, Check, Minus, Plus, ScanLine } from 'lucide-preact';
 import { maakFoto } from '../lib/beeld';
 import { getDb } from '../lib/db';
+import { bewaarInvoer, doosInvoer, leesInvoer } from '../lib/invoer';
 import { nietTeTellen, opnieuwTellen, telStrips, zetAantal, type StripsResultaat } from '../lib/stripsfoto';
 import type { Doos } from '../lib/types';
 import { zetHandmatig } from '../lib/vakfoto';
@@ -10,6 +11,8 @@ import { cameraFoutTekst, startCamera, type Camera } from '../scan/camera';
 import { Sheet } from './common';
 import { I } from './ds';
 import { StripsWeergave } from './StripsWeergave';
+import { TelWijzeKeuze, useTelWijze } from './TelWijze';
+import { aiStaat } from '../lib/ai';
 
 /** Wat er uit een gelezen code volgt; `klaar`: het juiste doosje, verder lezen is niet nodig. */
 export interface CodeUitslag {
@@ -40,14 +43,37 @@ export function TelSheet(props: {
   const [camFout, setCamFout] = useState<string>();
   const [bezig, setBezig] = useState(false);
   const [res, setRes] = useState<StripsResultaat>();
-  const [aantal, setAantal] = useState<number | undefined>(d.aantal);
+  const [aantal, setAantal] = useState<number | undefined>(() => leesInvoer<number>(doosInvoer(d.id)) ?? d.aantal);
+  /** eerder ingevuld, maar toen niet opgeslagen */
+  const [eerder] = useState(() => leesInvoer<number>(doosInvoer(d.id)) !== undefined);
   const [eerdereFoto, setEerdereFoto] = useState<Blob>();
-  const toonCamera = !res && !bezig;
   /** het aantal is met de hand veranderd */
-  const zelfAangepast = useRef(false);
+  const zelfAangepast = useRef(eerder);
   const [code, setCode] = useState<CodeUitslag | undefined>(props.codeVooraf);
+  /** zonder AI-hulp valt er niets te kiezen */
+  const kanAi = aiStaat() !== 'geen_instelling';
+  const wijze = useTelWijze();
+  const zelf = kanAi && wijze === 'zelf';
+  // wie zelf invult, heeft de camera alleen nodig om de code van het doosje te lezen
+  const toonCamera = !bezig && (zelf ? !!props.leesCode && !code?.klaar : !res);
   const leesCode = useRef(props.leesCode);
   leesCode.current = props.leesCode;
+
+  /** met de hand ingevuld: blijft staan tot het is opgeslagen, ook als dit venster per ongeluk dichtgaat */
+  function vulIn(n: number | undefined) {
+    zelfAangepast.current = true;
+    setAantal(n);
+    bewaarInvoer(doosInvoer(d.id), n);
+  }
+  /** een keuze is gemaakt: het ingevulde aantal hoeft niet meer bewaard */
+  const kies = (p: Promise<unknown>) => p.then(() => bewaarInvoer(doosInvoer(d.id), undefined));
+  useEffect(
+    () => () => {
+      const n = leesInvoer<number>(doosInvoer(d.id));
+      if (n !== undefined) toon(`${props.naam}: ${n} is nog niet opgeslagen. Open het doosje om het op te slaan.`);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!toonCamera) return;
@@ -104,7 +130,10 @@ export function TelSheet(props: {
     try {
       const r = await telStrips(bm, { doos: d, context: { naam: props.naam, verpakking: props.verpakking } });
       setRes(r);
-      if (r.uitslag) setAantal(r.uitslag.aantal);
+      if (r.uitslag) {
+        setAantal(r.uitslag.aantal);
+        bewaarInvoer(doosInvoer(d.id), undefined);
+      }
     } catch (e) {
       logRegel('fout', `strips tellen: ${foutTekst(e)}`);
       setRes({
@@ -130,7 +159,7 @@ export function TelSheet(props: {
 
   async function opslaan(verder: boolean) {
     if (aantal === undefined || aantal < 0) return;
-    await zetAantal(d.id, aantal);
+    await kies(zetAantal(d.id, aantal));
     if (verder && props.volgende) props.onVolgende(props.volgende.id);
     else props.onSluit();
   }
@@ -150,33 +179,39 @@ export function TelSheet(props: {
 
   return (
     <Sheet titel={props.naam} sub={sub} onSluit={props.onSluit}>
+      {kanAi && !bezig && <TelWijzeKeuze />}
+      {props.leesCode && (toonCamera || zelf) && (
+        <p class={`strips-code ${code?.klaar ? 'strips-code-klaar' : ''}`} role="status">
+          <I als={code?.klaar ? Check : ScanLine} maat={20} />
+          {code?.tekst ?? 'Houd eerst de code van het doosje voor de camera.'}
+        </p>
+      )}
+      {zelf && <p class="hint">Tel de tabletten uit dit doosje en vul het aantal in.</p>}
       {toonCamera && (
         <>
-          {props.leesCode && (
-            <p class={`strips-code ${code?.klaar ? 'strips-code-klaar' : ''}`} role="status">
-              <I als={code?.klaar ? Check : ScanLine} maat={20} />
-              {code?.tekst ?? 'Houd eerst de code van het doosje voor de camera.'}
+          {!zelf && (
+            <p class="hint">
+              {props.leesCode
+                ? 'Leg daarna de strips plat onder de camera, kuipjes naar boven.'
+                : 'Leg de strips plat naast elkaar, kuipjes naar boven.'}
             </p>
           )}
-          <p class="hint">
-            {props.leesCode
-              ? 'Leg daarna de strips plat onder de camera, kuipjes naar boven.'
-              : 'Leg de strips plat naast elkaar, kuipjes naar boven.'}
-          </p>
           <div class="strips-camera">
             <video ref={videoRef} playsInline muted />
             {camFout && <p class="cam-fout">{camFout}</p>}
           </div>
-          <div class="knoppen">
-            <button class="knop-tweede" onClick={foto} disabled={!!camFout}>
-              <I als={CameraIc} /> Foto maken
-            </button>
-            <label class="knop-tekst">
-              Foto kiezen
-              <input type="file" accept="image/*" onChange={uitBestand} hidden />
-            </label>
-          </div>
-          {eerdereFoto && (
+          {!zelf && (
+            <div class="knoppen">
+              <button class="knop-tweede" onClick={foto} disabled={!!camFout}>
+                <I als={CameraIc} /> Foto maken
+              </button>
+              <label class="knop-tekst">
+                Foto kiezen
+                <input type="file" accept="image/*" onChange={uitBestand} hidden />
+              </label>
+            </div>
+          )}
+          {!zelf && eerdereFoto && (
             <details class="uitklap-tekst">
               <summary>Eerdere foto</summary>
               <StripsWeergave res={{ aiStatus: 'klaar', beeld: eerdereFoto, duurMs: 0 }} />
@@ -190,7 +225,7 @@ export function TelSheet(props: {
           Tellen…
         </p>
       )}
-      {res && (
+      {res && !zelf && (
         <>
           <StripsWeergave res={res} />
           <button class="knop-tekst" onClick={() => setRes(undefined)}>
@@ -199,6 +234,7 @@ export function TelSheet(props: {
         </>
       )}
 
+      {eerder && <p class="hint">Dit aantal vulde je eerder in, maar het is nog niet opgeslagen.</p>}
       <label class="aantal-veld" for="tel-aantal">
         Resterend aantal
       </label>
@@ -207,8 +243,7 @@ export function TelSheet(props: {
           type="button"
           class="stap"
           onClick={() => {
-            zelfAangepast.current = true;
-            setAantal(Math.max(0, (aantal ?? 0) - 1));
+            vulIn(Math.max(0, (aantal ?? 0) - 1));
           }}
           aria-label="Eén minder"
         >
@@ -222,16 +257,14 @@ export function TelSheet(props: {
           value={aantal ?? ''}
           onInput={(e) => {
             const v = e.currentTarget.value;
-            zelfAangepast.current = true;
-            setAantal(v === '' ? undefined : Math.max(0, Math.round(Number(v))));
+            vulIn(v === '' ? undefined : Math.max(0, Math.round(Number(v))));
           }}
         />
         <button
           type="button"
           class="stap"
           onClick={() => {
-            zelfAangepast.current = true;
-            setAantal((aantal ?? 0) + 1);
+            vulIn((aantal ?? 0) + 1);
           }}
           aria-label="Eén meer"
         >
@@ -242,15 +275,15 @@ export function TelSheet(props: {
         {props.volgende ? 'Opslaan, volgende' : 'Aantal opslaan'}
       </button>
       <div class="knoppen knoppen-tekst">
-        <button class="knop-tekst" onClick={() => void nietTeTellen(d.id).then(props.onSluit)}>
+        <button class="knop-tekst" onClick={() => void kies(nietTeTellen(d.id)).then(props.onSluit)}>
           Niet te tellen
         </button>
         {d.telStatus !== 'wachtrij' && (
-          <button class="knop-tekst" onClick={() => void opnieuwTellen(d.id).then(props.onSluit)}>
+          <button class="knop-tekst" onClick={() => void kies(opnieuwTellen(d.id)).then(props.onSluit)}>
             Terug naar te tellen
           </button>
         )}
-        <button class="knop-tekst" onClick={() => void zetHandmatig(d.id, 'vol').then(props.onSluit)}>
+        <button class="knop-tekst" onClick={() => void kies(zetHandmatig(d.id, 'vol')).then(props.onSluit)}>
           Toch vol
         </button>
       </div>

@@ -263,6 +263,13 @@ test('tabletten tellen: meteen na het aanwijzen met een foto, of later in Strips
   await nogNietsAangewezen(page);
   // Testamol: de strips onder de camera en één foto; de AI telt 7, er komt er met de hand één bij
   let deel = await pakOp(page, 520, 'Testamol 500 mg');
+  // zelf invullen of de AI; wie van keuze wisselt, ziet de foto weer
+  await deel.getByRole('radio', { name: 'Zelf invullen' }).click();
+  await expect(deel.getByRole('button', { name: 'Foto maken' })).toHaveCount(0);
+  await expect(deel.getByLabel('Losse tabletten')).toBeVisible();
+  await toegankelijk(page, 'zelf invullen');
+  await page.screenshot({ path: info.outputPath('zelf.png') });
+  await deel.getByRole('radio', { name: 'Tellen met AI' }).click();
   await zetCamerabeeld(page, 'strips');
   expect(verzoeken).toEqual([]);
   await deel.getByRole('button', { name: 'Foto maken' }).click();
@@ -300,6 +307,9 @@ test('tabletten tellen: meteen na het aanwijzen met een foto, of later in Strips
   await expect(page.getByRole('checkbox', { name: 'Live tellen' })).toHaveCount(0);
   await expect(venster.getByRole('button', { name: 'Foto maken' })).toBeVisible();
   await toegankelijk(page, 'telvenster');
+  await venster.getByRole('radio', { name: 'Zelf invullen' }).click();
+  await expect(venster.getByRole('button', { name: 'Foto maken' })).toHaveCount(0);
+  await expect(venster.getByText('Juiste doosje. Vervalt 01-2031.')).toBeVisible();
   await page.getByLabel('Resterend aantal').fill('12');
   await page.getByRole('button', { name: 'Eén meer' }).click();
   await page.screenshot({ path: info.outputPath('tellen.png') });
