@@ -67,6 +67,8 @@ test('filmen: terugknop, app opnieuw geopend, verder filmen en opslaan', async (
 
   // ook bij het nakijken, met wat daar is veranderd
   await page.goBack();
+  // eerst echt terug: ga je binnen één beeld heen en weer, dan is het nakijkscherm nooit weg geweest
+  await expect(page.getByRole('button', { name: 'Verder met lade A-02 linkerkolom' })).toBeVisible();
   await page.goto('#/kast/film/A-02/0');
   await page.getByRole('button', { name: 'Verder gaan' }).click();
   await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('4 vol');
