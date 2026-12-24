@@ -1013,6 +1013,60 @@
   flex: 1;
 }
 
+/* ---- de lade die echt uit de kast schuift (LadeSchuif.tsx) ---- */
+.lade-schuif .lade-scrim {
+  background: var(--benu-scrim-dicht);
+}
+/* het masker: alles boven zijn bovenrand valt weg. Het staat om de 3D-lade heen, want overflow maakt 3D plat */
+.lade-masker {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.lade-tegen {
+  position: absolute;
+  inset: 0;
+}
+/* het perspectief zit in de beweging zelf (cameraTransform); in rust hetzelfde, met het oog midden boven de lade */
+.lade-schuif .lade-scene {
+  perspective: none;
+}
+.lade-schuif .lade-plek {
+  transform-style: flat;
+}
+.lade-schuif .lade-obj {
+  transform: translateY(-50%) perspective(var(--perspectief)) translateY(50%);
+}
+/* de achterkant van het front zie je niet: kijk je er recht overheen, dan is het weg zonder te vervagen */
+.lade-schuif .lade-front-groot {
+  backface-visibility: hidden;
+}
+.lade-slagschaduw {
+  position: fixed;
+  border-radius: var(--rond-front);
+  background: var(--benu-slagschaduw);
+  box-shadow: 0 0 16px 4px var(--benu-slagschaduw);
+  transform-origin: 50% 0;
+  opacity: 0;
+}
+.lade-randschaduw {
+  position: fixed;
+  height: 34px;
+  transform-origin: 50% 0;
+  background: linear-gradient(var(--benu-randschaduw), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.lade-plat :is(.lade-slagschaduw, .lade-randschaduw) {
+  display: none;
+}
+.lade-beweegt :is(.lade-masker, .lade-tegen) {
+  will-change: transform;
+}
+.lade-beweegt :is(.lade-slagschaduw, .lade-randschaduw) {
+  will-change: transform, opacity;
+}
+
 /* ============ Vak ============ */
 .vak {
   position: relative;

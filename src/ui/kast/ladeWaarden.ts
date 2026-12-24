@@ -59,3 +59,29 @@ export const LADE = {
   /** crossfade bij "Beweging verminderen" (ms) */
   crossfade: 150,
 };
+
+/** Waarden voor de lade die echt uit de kast schuift (LadeSchuif.tsx). Tijden in ms, `van`/`tot` als deel van de beweging (0–1). */
+export interface SchuifWaarden {
+  /** hoe lang openen en sluiten duren */
+  duurOpen: number;
+  duurDicht: number;
+  /** het rukje waarmee de lade loskomt: hoger = directer reageren op de tik (0 = heel zacht beginnen) */
+  rukje: number;
+  /** de lade is op dit punt helemaal uit de kast */
+  uitTot: number;
+  /** vanaf dit punt kantelt het beeld naar het bovenaanzicht; lager dan `uitTot` = de twee lopen in elkaar over */
+  kantelVanaf: number;
+  /** zoveel groter oogt het front als de lade helemaal uit is (1,4 = 40% dichterbij) */
+  dichterbij: number;
+  /** zoveel px zakt het front bij het uittrekken: hoger = je kijkt steiler in de bak */
+  inkijk: number;
+  /** hoe ver de kast al dimt tijdens het uittrekken (0 = niet, 1 = helemaal weg) */
+  dimUittrekken: number;
+}
+
+export const SCHUIF: Record<'A' | 'B', SchuifWaarden> = {
+  /** Realistisch: eerst bijna helemaal uit de kast, dan pas kantelen */
+  A: { duurOpen: 640, duurDicht: 600, rukje: 0.9, uitTot: 0.56, kantelVanaf: 0.4, dichterbij: 1.42, inkijk: 125, dimUittrekken: 0.1 },
+  /** Vlot: dezelfde beweging, korter en met meer overlap */
+  B: { duurOpen: 520, duurDicht: 460, rukje: 1.1, uitTot: 0.58, kantelVanaf: 0.27, dichterbij: 1.42, inkijk: 125, dimUittrekken: 0.1 },
+};

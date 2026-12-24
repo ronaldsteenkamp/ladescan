@@ -469,7 +469,7 @@ export function Lade3D(props: Lade3DProps) {
 }
 
 /** Kopie van het ladefront uit de kast, zodat begin en eind van de beweging precies op de kast passen. */
-function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte: number, sx: number, sy: number): void {
+export function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte: number, sx: number, sy: number): void {
   const k = document.createElement('div');
   k.className = [...bron.classList].filter((c) => !['front-golf', 'front-gloei', 'lade-is-uit'].includes(c)).join(' ');
   k.append(...[...bron.childNodes].map((n) => n.cloneNode(true)));
@@ -492,7 +492,7 @@ function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte:
 }
 
 /** Id van een ander ladefront onder de vinger, achter de lade die terugschuift. */
-function frontOnder(e: MouseEvent, eigen: string): string | undefined {
+export function frontOnder(e: MouseEvent, eigen: string): string | undefined {
   for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
     const id = el.closest<HTMLElement>('[data-lade]')?.dataset.lade;
     if (id && id !== eigen) return id;
