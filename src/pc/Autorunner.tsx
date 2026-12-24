@@ -31,8 +31,16 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
   }, []);
   const mis = (modus: 'proef' | 'echt') => [
     ...(heeftHost() ? [] : ['Dit werkt alleen in het programma Ladescan voor pc.']),
-    ...(fout ? [fout] : []),
-    ...bezwaren({ opdracht: o, log, modus, nu: p.nu, uren: p.uren, opiaten: p.opiaten, boekenBekend: !!profiel?.boeken.bekend }),
+    ...(fout ? [fout] : profiel ? [] : ['Even wachten: de instellingen worden gelezen.']),
+    ...bezwaren({
+      opdracht: o,
+      log,
+      modus,
+      nu: p.nu,
+      uren: p.uren,
+      opiaten: p.opiaten,
+      boeken: profiel?.boeken ?? { bekend: true, maxRegels: 1 },
+    }),
   ];
   const proefMis = mis('proef');
   const echtMis = mis('echt').filter((m) => !proefMis.includes(m));

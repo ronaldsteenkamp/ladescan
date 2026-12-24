@@ -17,7 +17,8 @@ export type Scherm =
   | { soort: 'zoeken' }
   | ({ soort: 'artikel' } & Artikel)
   | ({ soort: 'totalen'; voorraad: Voorraad; lokatie: string } & Artikel)
-  | ({ soort: 'muteren'; verp: number; totaal: number; extra: string } & Artikel)
+  /** vraag: wat er onderin staat in plaats van de keuzeregel; charge: het antwoord op "Afboeken per charge", als dat er staat */
+  | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; extra: string } & Artikel)
   | { soort: 'onbekend' };
 
 const ONBEKEND: Scherm = { soort: 'onbekend' };
@@ -29,14 +30,15 @@ export function herken(r: string[]): Scherm {
   if (/Intern nummer\s+:\*/.test(r[4])) return leeg(r, 6, 19) && r[2].trim() === '' ? { soort: 'zoeken' } : ONBEKEND;
 
   const m = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
-  if (!m || !/^Keuze :.*M:Muteren, R:Recente historie/.test(r[22])) return ONBEKEND;
+  if (!m) return ONBEKEND;
+  const keuze = /^Keuze :.*M:Muteren, R:Recente historie/.test(r[22]);
   const artikel: Artikel = { internNummer: m[1], naam: r[2].slice(18, 67).trim(), verpakking: r[2].slice(67).trim() };
   if (!artikel.verpakking || artikel.verpakking.includes(ONLEESBAAR)) return ONBEKEND;
-  // wat er onder de velden staat: een vraag of een melding
-  const extra = [...r.slice(7, 19), r[23]].map((x) => x.trim()).filter(Boolean);
-  if (leeg(r, 3, 19) && !extra.length) return { soort: 'artikel', ...artikel };
+  // wat er onder de velden staat: een melding
+  const meldingen = (van: number) => [...r.slice(van, 19), r[23]].map((x) => x.trim()).filter(Boolean);
+  if (keuze && leeg(r, 3, 19) && !meldingen(7).length) return { soort: 'artikel', ...artikel };
 
-  if (r[4].includes('** Voorraad-status **')) {
+  if (keuze && r[4].includes('** Voorraad-status **')) {
     const v = new RegExp(`^.{34}Voorraad\\s+(-?\\d+) \\(\\s*${G}\\s*\\)\\s+Recept\\s+${G}\\s*$`).exec(r[5]);
     const a = new RegExp(`^.{34}Aangebroken\\s+${G}\\s*$`).exec(r[6]);
     const l = /^Lokatie-kodes : (.{18})Besteld /.exec(r[7]);
@@ -58,8 +60,21 @@ export function herken(r: string[]): Scherm {
     r[4].startsWith('Mutatie-reden ') &&
     r[5].startsWith('Mutatie aantal hele verpakk. :') &&
     r[6].startsWith('Mutatie-hoeveelheid aangebr. :')
-  )
-    return { soort: 'muteren', ...artikel, verp: Number(t[1]), totaal: Number(t[2]), extra: extra.join(' ') };
+  ) {
+    // bij afboeken komen er drie regels bij; met iets anders dan een lege datum en groothandel is het geen gewone boeking
+    const c = /^Afboeken per charge \(J\/N\) +: ?(.*)$/.exec(r[7].trimEnd());
+    const charge =
+      c && /^Ontvangstdatum\/tijd +:[ _]*$/.test(r[8]) && /^Groothandel \(Bij retouren\) +:[ _]*$/.test(r[9]) ? c[1].trim() : undefined;
+    return {
+      soort: 'muteren',
+      ...artikel,
+      verp: Number(t[1]),
+      totaal: Number(t[2]),
+      vraag: keuze ? '' : r[22].replace(/[ _]+$/, '') || '?',
+      ...(charge === undefined ? {} : { charge }),
+      extra: meldingen(charge === undefined ? 7 : 10).join(' '),
+    };
+  }
   return ONBEKEND;
 }
 

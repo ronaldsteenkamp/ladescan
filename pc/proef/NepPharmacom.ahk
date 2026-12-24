@@ -14,7 +14,7 @@ global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
     "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
-global Soort := "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", ""]
+global Soort := "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
 
 global G := Gui("-Resize", "Nagemaakt Pharmacom")
 G.BackColor := "808080"
@@ -42,15 +42,29 @@ Regels() {
         r[8] := Format("Lokatie-kodes : {:-18}Besteld         0 (     0.0) Per.  0 (      0)", "LK")
         r[13] := Format("{:44}F6=Alle apotheken of geef 'RETURN'", "")
     } else if Soort = "muteren" {
-        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervallen" : ""
+        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervaldatum overschreden" : ""
         r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
         r[5] := Format("Mutatie-reden                : {:-35}{}", W[1] " " naam, Veld > 1 ? "Rapp.code:___" : "")
-        r[6] := Format("Mutatie aantal hele verpakk. : {:-15}{}", W[3], Veld > 2 ? "30ST" : "")
-        r[7] := Format("Mutatie-hoeveelheid aangebr. : {:-21}Bij/Af/Her: {}", W[4], W[5])
-        if Veld = 6
-            r[9] := "Akkoord (J/N) :"
+        r[6] := Format("Mutatie aantal hele verpakk. : {:-16}{}", Invulveld(3, 4), Veld > 2 ? "30ST" : "")
+        r[7] := Format("Mutatie-hoeveelheid aangebr. : {:-18}{} Bij/Af/Her  {}", Invulveld(4, 12), Veld > 3 ? "ST" : "  ", W[5])
+        if W[5] = "A" {
+            r[8] := "Afboeken per charge (J/N)    : " W[6]
+            r[9] := "Ontvangstdatum/tijd          :"
+            r[10] := "Groothandel (Bij retouren)   : " W[7]
+        }
+        if Veld = 8
+            r[23] := "Akkoord (J/N) _"
     }
     return r
+}
+
+; tijdens het typen links met streepjes erachter, na Enter rechts; een 0 wordt leeg
+Invulveld(n, breed) {
+    if Veld < n
+        return ""
+    if Veld = n
+        return SubStr(W[n] "____________", 1, breed)
+    return Format("{:" breed "}", W[n] = "0" ? "" : W[n])
 }
 
 Toets(vk, lp, msg, hwnd) {
@@ -72,7 +86,7 @@ Toets(vk, lp, msg, hwnd) {
         else if t = "ESC"
             Soort := "zoeken"
         else if t = "M"
-            Soort := "muteren", Veld := 1, W := ["", "", "", "", ""]
+            Soort := "muteren", Veld := 1, W := ["", "", "", "", "", "", ""]
     } else if Soort = "totalen" {
         if t = "ENTER" || t = "ESC"
             Soort := "artikel"
@@ -86,17 +100,21 @@ Toets(vk, lp, msg, hwnd) {
 
 Boek(t) {
     global Soort, Veld, W
-    if Veld = 6 {
+    if Veld = 8 {
         if t = "J"
             Bewaar()
         return
     }
+    if t = "J"
+        FileAppend "J op de verkeerde plek`n", MapUit "\boekingen.txt"
     if t != "ENTER"
-        W[Veld] .= t
+        W[Veld] := (Veld = 6 ? "" : W[Veld]) t
     if t = "ENTER" || (Veld = 1 && StrLen(W[1]) = 2) || Veld = 5
         Veld++
     if Veld = 5 && W[1] = "HI"
-        W[5] := "H", Veld := 6
+        W[5] := "H", Veld := 8
+    if Veld = 6 && t = "A"
+        W[6] := "N" ; dat zet het echte zelf klaar
     if Veld = 4 && Storing = "venster" && W[3] != ""
         Gui("+AlwaysOnTop", "Iets anders").Show("x200 y200 w200 h100")
 }

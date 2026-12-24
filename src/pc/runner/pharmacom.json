@@ -4,8 +4,54 @@
   "uiterlijk": 8000,
   "toetsen": { "totalen": "+{F1}", "sluiten": "{ENTER}", "terug": "{ESC}", "muteren": "M" },
   "boeken": {
-    "bekend": false,
-    "HI": { "stappen": [], "vraag": "", "opslaan": "J" },
-    "VV": { "stappen": [], "vraag": "", "opslaan": "J" }
+    "bekend": true,
+    "maxRegels": 1,
+    "HI": {
+      "stappen": [
+        { "toets": "HI", "wacht": "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:" },
+        { "toets": "{ENTER}", "wacht": "hele verpakk\\. : _* +<verpakking> *\\n" },
+        { "toets": "<verp>", "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n" },
+        {
+          "toets": "{ENTER}",
+          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
+        },
+        { "toets": "<los>", "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her" },
+        { "toets": "{ENTER}", "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n" }
+      ],
+      "klaar": [
+        "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:_* *\\n",
+        "hele verpakk\\. : *<verpna> +<verpakking> *\\n",
+        "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n"
+      ],
+      "vraag": "Akkoord \\(J/N\\)",
+      "opslaan": "J"
+    },
+    "VV": {
+      "stappen": [
+        { "toets": "VV", "wacht": "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:" },
+        { "toets": "{ENTER}", "wacht": "hele verpakk\\. : _* +<verpakking> *\\n" },
+        { "toets": "<verp>", "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n" },
+        {
+          "toets": "{ENTER}",
+          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
+        },
+        { "toets": "<los>", "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her" },
+        { "toets": "{ENTER}", "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her[ _]*\\n" },
+        { "toets": "A", "wacht": "Bij/Af/Her +A *\\nAfboeken per charge \\(J/N\\) +: N *\\n" },
+        {
+          "toets": "{ENTER}",
+          "wacht": "Afboeken per charge \\(J/N\\) +: N *\\nOntvangstdatum/tijd +:[ _]*\\nGroothandel \\(Bij retouren\\) +:[ _]*\\n"
+        },
+        { "toets": "{ENTER}", "wacht": "Groothandel \\(Bij retouren\\) +:[ _]*\\n" }
+      ],
+      "klaar": [
+        "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:_* *\\n",
+        "hele verpakk\\. : *<verpna> +<verpakking> *\\n",
+        "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +A *\\n",
+        "Afboeken per charge \\(J/N\\) +: N *\\nOntvangstdatum/tijd +:[ _]*\\nGroothandel \\(Bij retouren\\) +:[ _]*\\n"
+      ],
+      "vraag": "Akkoord \\(J/N\\)",
+      "opslaan": "J"
+    }
   }
 }

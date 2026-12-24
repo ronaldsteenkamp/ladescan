@@ -6,7 +6,7 @@ import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
 import { bewaarLog, logVan } from '../opslag';
 import { regelStand } from './logboek';
 import { Pharmacom } from './machine';
-import { NEP_PROFIEL } from './nepprofiel';
+import { STANDAARD_PROFIEL } from './profiel';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
 
@@ -28,6 +28,9 @@ function onleesbaar(scherm: string[], [b, r, , , l]: Parameters<typeof leesVak>)
     punt: rijen((i, j) => l.dekking[TEKENS.indexOf('.')][j * r.cb + i]),
   };
 }
+
+/** Dezelfde toetsen en schermen als in het echt; alleen de opdracht is groter dan nu in de apotheek mag. */
+const PROEF_PROFIEL = { ...STANDAARD_PROFIEL, boeken: { ...STANDAARD_PROFIEL.boeken, maxRegels: 3 } };
 
 export async function runnerProef(): Promise<object> {
   const nu = Date.now();
@@ -71,7 +74,7 @@ export async function runnerProef(): Promise<object> {
   };
   let scherm: string[] = [];
   let laatste: Parameters<typeof leesVak> | undefined;
-  const machine = new Pharmacom(NEP_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
+  const machine = new Pharmacom(PROEF_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
   const lees = machine.scherm.bind(machine);
   machine.scherm = async () => (scherm = await lees());
   const ronde = async (modus: 'proef' | 'echt') =>
@@ -79,7 +82,7 @@ export async function runnerProef(): Promise<object> {
       opdracht,
       modus,
       log: await logVan(opdracht.nummer),
-      profiel: NEP_PROFIEL,
+      profiel: PROEF_PROFIEL,
       machine,
       schrijf: bewaarLog,
       verzoek: () => undefined,

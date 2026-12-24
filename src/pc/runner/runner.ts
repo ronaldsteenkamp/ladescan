@@ -95,23 +95,28 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await wachtSoort('zoeken', 'het zoekscherm');
   }
 
-  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Voorraad) {
+  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Voorraad, verpakking: string) {
     const aantal = b.soort === 'HI' ? b.stand : b.aantal;
+    const na0 = (x: number) => (x ? `${x}(?:\\.0+)?` : '0?');
     const vul = (s: string) =>
       s
         .replaceAll('<verp>', String(aantal.verp))
         .replaceAll('<los>', String(aantal.los))
-        .replaceAll('<verpakking>', letterlijk(r.verpakkingTekst!));
+        .replaceAll('<verpna>', na0(aantal.verp))
+        .replaceAll('<losna>', na0(aantal.los))
+        .replaceAll('<verpakking>', letterlijk(verpakking));
     const dialoog = p.boeken[b.soort];
     const totaal = voor.verp * r.verpakking + voor.los;
     const vraag = new RegExp(`^(?:${vul(dialoog.vraag)})$`);
-    /** Alleen de velden, of de velden met precies de verwachte vraag; al het andere is een onverwachte melding. */
+    /** Precies de verwachte velden, en de vraag om op te slaan alleen als die er hoort te staan; al het andere is onverwacht. */
     const opMuteren = (wat: string, patronen: string[], metVraag = false) =>
       wachtOp(wat, (regels) => {
         const s = herken(regels);
         const tekst = regels.join('\n');
         if (s.soort !== 'muteren' || !patronen.every((x) => new RegExp(vul(x)).test(tekst))) return undefined;
-        return vraag.test(s.extra) || (!metVraag && !s.extra) ? s : undefined;
+        // een J bij "Afboeken per charge" betekent iets heel anders dan opslaan
+        if (s.extra || (s.charge !== undefined && (b.soort !== 'VV' || s.charge !== 'N'))) return undefined;
+        return (metVraag ? vraag.test(s.vraag) : !s.vraag) ? s : undefined;
       });
     const controleer = (s: Soort<'muteren'>) => {
       eigen(s, r);
@@ -120,13 +125,13 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     };
     await toets(p.toetsen.muteren);
     controleer(await opMuteren('het boekingsscherm', []));
-    for (const s of dialoog.stappen) {
+    for (const [k, s] of dialoog.stappen.entries()) {
       await toets(vul(s.toets));
-      controleer(await opMuteren(`boeking ${b.soort}, stap ${s.toets}`, [s.wacht]));
+      const laatste = k === dialoog.stappen.length - 1;
+      // na de laatste stap: alles wat is ingevuld nog een keer, met onderin de vraag om op te slaan
+      if (laatste) controleer(await opMuteren('de vraag om op te slaan', [s.wacht, ...dialoog.klaar], true));
+      else controleer(await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht]));
     }
-    // vlak voor het opslaan alle ingevulde aantallen nog een keer
-    const aantallen = dialoog.stappen.map((s) => s.wacht).filter((w) => /<(verp|los)>/.test(w));
-    controleer(await opMuteren('de vraag om op te slaan', aantallen, true));
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, boeking: n, voor });
     await toets(dialoog.opslaan);
     eigen(await wachtSoort('artikel', 'het artikelscherm na het opslaan'), r);
@@ -159,13 +164,14 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     if (voor.verp !== r.verwacht.verp || !gelijk(voor.los, r.verwacht.los) || !gelijk(voor.opRecept, r.opRecept))
       return klaar('veranderd', 'Tussendoor veranderd, opnieuw tellen.', voor);
     const aantallen = r.boekingen!.map((b) => (b.soort === 'HI' ? b.stand : b.aantal));
-    if (aantallen.some((x) => ![x.verp, x.los].every((n) => Number.isInteger(n) && n >= 0 && n < 10_000)))
+    // het veld voor hele verpakkingen heeft vier plaatsen; wat een vol veld doet is niet bekeken
+    if (aantallen.some((x) => ![x.verp, x.los].every((n) => Number.isInteger(n) && n >= 0 && n < 1000)))
       return klaar('handmatig', 'Halve stuks of een vreemd aantal: boek dit zelf.', voor);
     if (modus === 'proef') return klaar('klopt', undefined, voor);
 
     let stand = voor;
     for (const [n, b] of r.boekingen!.entries()) {
-      stand = await boek(r, b, n, stand);
+      stand = await boek(r, b, n, stand, a.verpakking);
       if (n < r.boekingen!.length - 1) {
         await log({ soort: 'bevestigd', regelnummer: r.regelnummer, boeking: n, na: stand });
         await sluitTotalen(r);
@@ -180,6 +186,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
   }
 
   if (modus === 'echt' && !p.boeken.bekend) throw new Error('Echt boeken kan nog niet.');
+  if (modus === 'echt' && opdracht.regels.length > p.boeken.maxRegels) throw new Error('Te veel regels om echt te boeken.');
   const proef = modus === 'echt' ? geslaagdeProef(i.log, opdracht.nummer) : undefined;
   if (modus === 'echt' && !proef) throw new Error('Er is geen geslaagde proefronde.');
   const regels = opdracht.regels.filter((r) => regelStand(i.log, r.regelnummer).staat === 'open' && (!proef || proef.has(r.regelnummer)));

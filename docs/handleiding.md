@@ -257,18 +257,21 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 **Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
 
-### De autorunner (proefronde)
+### De autorunner
 
-De autorunner loopt de regels van een opdracht na in **Pharmacom Classic**. Nu kan alleen de **proefronde**: die kijkt en wijzigt niets. **Start**, het echte boeken, staat dicht tot de laatste schermen van Pharmacom samen zijn bekeken.
+De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** kijkt en wijzigt niets. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met **1 regel**.
 
 1. Log in bij Pharmacom Classic, open *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
 3. Raak muis en toetsenbord niet aan. Doe je dat wel, dan stopt hij meteen. De toets **Pause** is de noodstop.
 4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad of *op recept* niet meer gelijk is aan je overzicht.
+5. Klopt alles, klik dan op **Start**. De autorunner boekt **HI** met de nieuwe stand en **VV** met het vervallen aantal, en leest daarna de voorraad terug. Bij VV laat hij *Afboeken per charge* op **N** staan en de groothandel leeg.
+
+Pharmacom vraagt aan het eind *Akkoord (J/N)*. De autorunner drukt alleen op J als die vraag onderin staat en alle ingevulde aantallen kloppen. Staat er bij een regel *Niet zeker of dit is geboekt*, zoek het artikel dan zelf op in Pharmacom. Die regel voert hij niet nog een keer uit.
 
 Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een open boeking met Esc, niet met J. De autorunner drukt na het stoppen zelf niets meer in.
 
-Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks en opiaten boek je zelf.
+Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks, 1000 of meer verpakkingen en opiaten boek je zelf.
 
 Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.
 

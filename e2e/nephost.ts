@@ -4,15 +4,18 @@ import { NepPharmacom, type NepArtikel } from '../src/pc/runner/nep';
 import { nepLetters, nepVenster } from '../src/pc/runner/nepbeeld';
 import type { Beeld } from '../src/pc/runner/schermlezer';
 
-export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepPharmacom & { fout?: string }> {
-  const nep: NepPharmacom & { fout?: string } = new NepPharmacom(artikelen);
+/** profiel: inhoud van een eigen pharmacom.json op de pc */
+type NepHost = NepPharmacom & { fout?: string; profiel?: string };
+
+export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepHost> {
+  const nep: NepHost = new NepPharmacom(artikelen);
   const beeld = (b: Beeld) => `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed},"px":"${Buffer.from(b.px).toString('base64')}"`;
   await pc.exposeFunction('nepHost', async (s: string) => {
     const [, nr, wat, rest = ''] = /^runner (\d+) (\w+) ?(.*)$/.exec(s) ?? [];
     if (!nr) return '';
     if (nep.fout && wat !== 'profiel') return `{"runner":${nr},"ok":false,"fout":"${nep.fout}"}`;
     let extra = '';
-    if (wat === 'profiel') extra = ',"profiel":""';
+    if (wat === 'profiel') extra = `,"profiel":"${Buffer.from(nep.profiel ?? '').toString('base64')}"`;
     if (wat === 'beeld') extra = beeld(nepVenster(await nep.scherm()));
     if (wat === 'letters') extra = beeld(nepLetters());
     if (wat === 'toets') await nep.toets(rest);

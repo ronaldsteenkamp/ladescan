@@ -2,7 +2,8 @@
  * Toetsen, wachttijden en de stappen van een boeking. Staan apart van de logica: in pharmacom.json, en op een pc te
  * vervangen door %LOCALAPPDATA%\Ladescan\pharmacom.json.
  *
- * `boeken.bekend` is false zolang de laatste schermen van een boeking niet samen zijn bekeken. Dan kan alleen een proefronde.
+ * De stappen van HI en VV zijn op 24-12-2026 scherm voor scherm bekeken in het echte Pharmacom. `boeken.bekend` op false zet
+ * echt boeken uit; `boeken.maxRegels` is het aantal regels waar de apotheek akkoord op gaf.
  */
 import { z } from 'zod';
 import standaard from './pharmacom.json';
@@ -18,18 +19,22 @@ const regex = z.string().refine((s) => {
     return false;
   }
 });
-/** <verp> en <los> zijn de aantallen, <verpakking> is de verpakkingstekst van de regel */
+/**
+ * <verp> en <los> zijn de aantallen zoals getypt, <verpakking> is de verpakkingstekst op het scherm. Na Enter staat een aantal
+ * er anders: 0 wordt leeg. Daarvoor zijn <verpna> en <losna>.
+ */
 const stap = z.object({ toets: z.union([toets, z.enum(['<verp>', '<los>'])]), wacht: regex.min(1) });
-const boeking = z.object({ stappen: z.array(stap), vraag: regex, opslaan: toets });
+/** klaar: alles wat er vlak voor het opslaan op het scherm moet staan; vraag: precies de tekst onderin */
+const boeking = z.object({ stappen: z.array(stap), klaar: z.array(regex.min(1)), vraag: regex, opslaan: toets });
 const schema = z
   .object({
     lettertype: z.string().regex(/^[\w ]{1,40}$/),
     peiling: z.number().min(20).max(2000),
     uiterlijk: z.number().min(500).max(60_000),
     toetsen: z.object({ totalen: toets, sluiten: toets, terug: toets, muteren: toets }),
-    boeken: z.object({ bekend: z.boolean(), HI: boeking, VV: boeking }),
+    boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1), HI: boeking, VV: boeking }),
   })
-  .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.vraag), {
+  .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.klaar.length > 0 && b.vraag), {
     message: 'boeken staat op bekend, maar de stappen zijn niet compleet',
   });
 export type Profiel = z.infer<typeof schema>;
