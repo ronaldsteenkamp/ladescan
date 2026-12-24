@@ -8,8 +8,8 @@
  *
  * Coördinaten: x en y in px vanaf het midden van de onderrand van de open lade; z naar de kijker toe.
  */
-import { klem, meng, vloeiend, type Verloop } from './ladeFysica';
-import type { SchuifWaarden } from './ladeWaarden';
+import { klem, meng, vloeiend } from './ladeFysica';
+import { LADE } from './ladeWaarden';
 
 /** hoogte van de wanden in de bak (--lade-wand-hoogte) */
 export const WAND = 46;
@@ -52,30 +52,30 @@ export interface Camera {
 }
 
 /** Deel van het kantelen (0–1) bij voortgang p. */
-export function kantel(p: number, w: SchuifWaarden): number {
-  const q = klem((p - w.kantelVanaf) / (1 - w.kantelVanaf));
+export function kantel(p: number): number {
+  const q = klem((p - LADE.kantelVanaf) / (1 - LADE.kantelVanaf));
   return q * q * (2 - q);
 }
 
-export function camera(p: number, m: Plaats, w: SchuifWaarden): Camera {
-  const a = klem(p / w.uitTot);
+export function camera(p: number, m: Plaats): Camera {
+  const a = klem(p / LADE.uitTot);
   // vlot weg en rustig tot stilstand; bij het sluiten andersom, maar daar remt de beweging zelf al af
   const u = a + 0.5 * a * (1 - a);
-  const k = kantel(p, w);
+  const k = kantel(p);
   // zolang de lade nog in de kast zit, draait hij alleen om de rand van de opening; pas daarna komt hij naar je toe
-  const naar = vloeiend(k, kantel(w.uitTot, w), 1);
+  const naar = vloeiend(k, kantel(LADE.uitTot), 1);
   const hoek = 90 * (1 - k);
   const s0 = m.frontBreedte / m.breedte;
   const dx = m.frontMidden - m.midden;
   const diepte = m.hoogte * s0;
   // onderaan het scherm minder ver laten zakken, zodat het front in beeld blijft
-  const ruimte = m.schermHoogte - 10 - m.frontBoven - m.frontHoogte * w.dichterbij;
-  const zakken = klem(Math.min(w.inkijk, diepte * 0.95), 0, Math.max(40, ruimte));
-  const ooghoogte = zakken / (w.dichterbij - 1);
+  const ruimte = m.schermHoogte - 10 - m.frontBoven - m.frontHoogte * LADE.dichterbij;
+  const zakken = klem(Math.min(LADE.inkijk, diepte * 0.95), 0, Math.max(40, ruimte));
+  const ooghoogte = zakken / (LADE.dichterbij - 1);
   const boven = m.frontBoven - m.onder;
   // steeds hetzelfde deel groter per stap: dat oogt als gelijkmatig dichterbij komen
   const schaal = s0 * Math.pow(1 / s0, naar);
-  const [oog, afstand] = [boven - ooghoogte, (diepte * w.dichterbij) / (w.dichterbij - 1)];
+  const [oog, afstand] = [boven - ooghoogte, (diepte * LADE.dichterbij) / (LADE.dichterbij - 1)];
   // de bovenrand van de bak blijft bij het draaien precies op de bovenrand van de opening
   const r = (hoek * Math.PI) / 180;
   const vast = oog + (boven - oog) * (1 - (WAND * schaal * Math.cos(r)) / afstand) + WAND * schaal * Math.sin(r);
@@ -113,32 +113,8 @@ export function projecteer(c: Camera, x: number, y: number, z: number): { x: num
 }
 
 /** Bovenrand van het masker (scherm-y): de rand van de opening. Is de lade er helemaal uit, dan gaat het masker open. */
-export function maskerBoven(c: Camera, m: Plaats, w: SchuifWaarden): number {
+export function maskerBoven(c: Camera, m: Plaats): number {
   const rand = m.onder + projecteer(c, 0, -c.uit, WAND).y;
-  const uit = kantel(w.uitTot, w);
+  const uit = kantel(LADE.uitTot);
   return Math.max(0, Math.min(m.frontBoven, rand)) * (1 - vloeiend(c.k, uit, uit + 0.2));
-}
-
-/**
- * Van `van` naar `naar` met beginsnelheid `v0` (per seconde), die aan het eind precies stilligt: zonder uitloop, stuiter of
- * sprong. Plek en snelheid zijn op elk moment bekend, dus omkeren loopt gewoon door.
- */
-export function glij(van: number, naar: number, v0: number, duur: number): Verloop {
-  const d = naar - van;
-  if (duur <= 0) return { pos: () => naar, snelheid: () => 0, duur: 0 };
-  const T = duur / 1000;
-  // harder dan dit zou hij voorbij het doel schieten
-  const V = d >= 0 ? Math.min(v0 * T, 3 * d) : Math.max(v0 * T, 3 * d);
-  const [a, b, c] = [10 * d - 6 * V, -15 * d + 8 * V, 6 * d - 3 * V];
-  return {
-    pos: (t) => {
-      const q = klem(t / duur);
-      return q >= 1 ? naar : van + q * (V + q * q * (a + q * (b + q * c)));
-    },
-    snelheid: (t) => {
-      const q = klem(t / duur);
-      return (V + q * q * (3 * a + q * (4 * b + q * 5 * c))) / T;
-    },
-    duur,
-  };
 }

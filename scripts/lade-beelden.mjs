@@ -4,7 +4,7 @@
  * screenshot. Openen en sluiten komen elk op één overzichtsplaat.
  *
  * Gebruik: start de dev-server (npm run dev -- --port 5186) en draai
- *   node scripts/lade-beelden.mjs [--lade A-01,A-14,A-28] [--variant NU|A|B] [--maat 390x844] [--stap 50] [--uit .tmp/lade]
+ *   node scripts/lade-beelden.mjs [--lade A-01,A-14,A-28] [--maat 390x844] [--stap 50] [--uit .tmp/lade]
  *                                 [--veel] [--foto] [--scroll 200] [--basis http://localhost:5186]
  */
 import { chromium } from 'playwright';
@@ -18,14 +18,12 @@ const optie = (naam, terugval) => {
 };
 const BASIS = optie('basis', 'http://localhost:5186');
 const LADES = optie('lade', 'A-14').split(',');
-const VARIANT = optie('variant', '');
 const [BREED, HOOG] = optie('maat', '390x844').split('x').map(Number);
 const STAP = Number(optie('stap', 50));
 const UIT = optie('uit', '.tmp/lade');
 const SCROLL = Number(optie('scroll', 0));
 const VEEL = process.argv.includes('--veel');
 const FOTO = process.argv.includes('--foto');
-const PAGINA = VARIANT ? `${BASIS}/lade-test.html?kaal&variant=${VARIANT}` : `${BASIS}/`;
 mkdirSync(UIT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAD || undefined });
@@ -42,13 +40,13 @@ async function maakPlaten(LADE) {
   });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('FOUT in de pagina:', e.message));
-  await page.goto(`${PAGINA}#/kast`);
+  await page.goto(`${BASIS}/#/kast`);
   await page.waitForTimeout(500);
   await vulTestdata(page, VEEL);
   if (FOTO) {
     await page.evaluate(zetFoto);
   }
-  await page.goto(`${PAGINA}#/kast`);
+  await page.goto(`${BASIS}/#/kast`);
   await page.reload();
   await page.waitForTimeout(1300);
   if (SCROLL) await page.evaluate((y) => window.scrollTo(0, y), SCROLL);
@@ -66,7 +64,7 @@ async function maakPlaten(LADE) {
         .filter((a) => a.constructor.name !== 'CSSAnimation');
       anims.forEach((a) => a.pause());
       window.__anims = anims;
-      // de hoofdbeweging zit op de lade zelf; de getallen per vak lopen langer door
+      // de hoofdbeweging zit op de lade zelf
       return anims.find((a) => a.effect.target.matches('.lade-obj')).effect.getComputedTiming().duration;
     }, start);
     const beelden = [];
@@ -88,7 +86,7 @@ async function maakPlaten(LADE) {
     const plaat = await ctx.newPage();
     await plaat.setViewportSize({ width: kolommen * 250 + 20, height: 400 });
     await plaat.setContent(
-      `<body style="margin:10px;background:#333;color:#fff;font:14px sans-serif"><h3 style="margin:4px">${naam} · ${VARIANT || 'app'} · lade ${LADE} · ${BREED}×${HOOG} · ${Math.round(duur)} ms</h3>` +
+      `<body style="margin:10px;background:#333;color:#fff;font:14px sans-serif"><h3 style="margin:4px">${naam} · lade ${LADE} · ${BREED}×${HOOG} · ${Math.round(duur)} ms</h3>` +
         `<div style="display:grid;grid-template-columns:repeat(${kolommen},240px);gap:10px">` +
         beelden
           .map(
@@ -101,7 +99,7 @@ async function maakPlaten(LADE) {
     await plaat.evaluate(() => Promise.all([...document.images].map((i) => i.decode?.() ?? new Image())));
     const pad = join(
       UIT,
-      `${[VARIANT || 'app', LADE, `${BREED}x${HOOG}`, FOTO && 'foto', VEEL && 'veel', SCROLL && 'scroll', naam].filter(Boolean).join('-')}.png`,
+      `${[LADE, `${BREED}x${HOOG}`, FOTO && 'foto', VEEL && 'veel', SCROLL && 'scroll', naam].filter(Boolean).join('-')}.png`,
     );
     await plaat.screenshot({ path: pad, fullPage: true });
     await plaat.close();

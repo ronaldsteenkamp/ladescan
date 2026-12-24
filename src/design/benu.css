@@ -28,8 +28,7 @@
   --benu-binnen-chip: #fff4c2;
   --benu-binnen-tekst: #6b5200;
   --benu-gat: #2b3127;
-  --benu-scrim: rgba(236, 241, 231, 0.96);
-  --benu-scrim-dicht: #ecf1e7; /* achter de open lade: helemaal dicht, zodat de kast niet door de kop schemert */
+  --benu-scrim: #ecf1e7; /* achter de open lade: helemaal dicht, zodat de kast niet door de kop schemert */
   --benu-slagschaduw: rgba(29, 43, 20, 0.26); /* lade op de kast */
   --benu-randschaduw: rgba(29, 43, 20, 0.82); /* rand van de opening op de lade */
   --benu-camera-scrim: rgba(18, 24, 14, 0.55);

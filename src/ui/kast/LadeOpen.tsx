@@ -8,8 +8,6 @@ import { meldFout } from '../../lib/fouten';
 import type { Lade, LadeVak } from '../../lib/types';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
-import { ladeProef } from './ladeProef';
-import { LadeSchuif } from './LadeSchuif';
 import { OpenOpnames } from './OpenOpnames';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
 import type { KastGegevens } from './useKast';
@@ -76,9 +74,8 @@ export function LadeOpen(props: {
   }, [stand, heeftIndeling, lade.nummer]);
 
   const voorstellen = stand?.voorstellen ?? [];
-  const LadeSoort = ladeProef.variant === 'NU' ? Lade3D : LadeSchuif;
   return (
-    <LadeSoort
+    <Lade3D
       ladeId={lade.id}
       nummer={lade.nummer}
       bereik={b}
@@ -130,6 +127,6 @@ export function LadeOpen(props: {
       }
     >
       {vakken}
-    </LadeSoort>
+    </Lade3D>
   );
 }

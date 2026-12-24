@@ -13,6 +13,8 @@ import { vulTestdata } from './lade-testdata.mjs';
 const BASIS = process.argv[2] ?? 'http://localhost:5186';
 /** --fps: alleen de framerate meten tijdens uitschuiven, terugvegen en terugschuiven */
 const ALLEEN_FPS = process.argv.includes('--fps');
+/** --cpu 4: de processor 4x zo traag, zoals een oudere telefoon (alleen bij --fps) */
+const CPU = process.argv.includes('--cpu') ? Number(process.argv[process.argv.indexOf('--cpu') + 1]) : 1;
 const UIT = 'docs/screenshots';
 mkdirSync(UIT, { recursive: true });
 
@@ -62,6 +64,7 @@ async function meetFps(browser) {
   await vulTestdata(page);
   await page.goto(`${BASIS}/#/kast`);
   await page.waitForTimeout(1200);
+  if (CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU });
   const meet = (naam, stap) =>
     page.evaluate(
       async ([naam, stap]) => {
