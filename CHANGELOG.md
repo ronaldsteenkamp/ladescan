@@ -21,6 +21,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Autorunner: na het interne nummer meteen **M**, zonder eerst de voorraadtotalen te openen, en redenen als **HI** en **VV** in hoofdletters.
 - Pc: de code voor Pharmacom wordt met de juiste hoofdletters ingetypt; daardoor lukte het inloggen niet.
 - Pc: de keuze *Getelde lokaties* is weg; Ladescan bepaalt dat zelf. Lokatie **OW** staat bij *Opiaten* vanzelf aan.
+- Telefoon: *Vak kiezen* opent pas als de vakken geladen zijn. Op een trage telefoon verschoof de knop *Beginnen* soms nog, of kwam het naamvoorstel door je eigen invoer heen.
 - Telefoon: na *Zelf kiezen* bij een nieuwe telling schoof het labelscherm er soms nog een keer overheen. Dat gebeurt niet meer.
 - **Ladescan opent en sluit Pharmacom Classic zelf**, als je je code bewaart bij *Instellingen*. Na je klik op Proefronde of Start logt het in, gaat naar het goede scherm en sluit Pharmacom na de ronde af. Stond het al open, dan blijft het open. De code staat versleuteld op de pc.
 - **De pc gebruikt vanzelf het assortiment dat je deelt.** Na het koppelen met de telefoon haalt de pc de gedeelde lijst zelf op en houdt hem bij. Een bestand kiezen kan nog bij *Instellingen*, voor wie zonder internet werkt.
