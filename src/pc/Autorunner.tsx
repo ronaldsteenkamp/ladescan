@@ -5,15 +5,14 @@ import { Check, CircleAlert, Info } from 'lucide-preact';
 import { I, Melding } from '../ui/ds';
 import type { Opdracht, Opiaten } from './controle';
 import { heeftHost } from './host';
-import { bezwaren, geslaagdeProef, regelStand, type LogRegel, type RegelStaat, type RegelStand } from './runner/logboek';
+import { bezwaren, geslaagdeProef, regelStand, type Hoeveelheid, type LogRegel, type RegelStaat, type RegelStand } from './runner/logboek';
 import { haalProfiel, heeftCode } from './runner/machine';
 import type { Profiel } from './runner/profiel';
 import { CODE_GEWIJZIGD } from './Inlogcode';
 import { startRonde, useRonde, vraagPauze, vraagStop } from './runner/ronde';
-import type { Voorraad } from './runner/schermen';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'medium' });
-const voorraad = (v?: Voorraad) => (v ? `${v.verp} verp.${v.los ? ` + ${getalTekst(v.los)} los` : ''}` : '–');
+const voorraad = (v?: Hoeveelheid) => (v ? `${v.verp} verp.${v.los ? ` + ${getalTekst(v.los)} los` : ''}` : '–');
 const STAAT: Record<RegelStaat, string> = {
   open: 'Nog niet verwerkt',
   verwerkt: 'Verwerkt',

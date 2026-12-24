@@ -9,7 +9,7 @@ import { z } from 'zod';
 import standaard from './pharmacom.json';
 
 /** Wat het Windows-programma hooguit mag intoetsen; dezelfde lijst staat in pc/Runner.ahk. */
-export const TOETS = /^(\+\{F[12]\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
+export const TOETS = /^(\+\{F2\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
 const toets = z.string().regex(TOETS);
 const regex = z.string().refine((s) => {
   try {
@@ -31,7 +31,7 @@ const schema = z
     lettertype: z.string().regex(/^[\w ]{1,40}$/),
     peiling: z.number().min(20).max(2000),
     uiterlijk: z.number().min(500).max(60_000),
-    toetsen: z.object({ totalen: toets, sluiten: toets, terug: toets, muteren: toets }),
+    toetsen: z.object({ terug: toets, muteren: toets }),
     /** van een dicht Pharmacom naar het zoekscherm; bekeken op 24-12-2026. Tussen inlog en menu gaat de code van de gebruiker */
     starten: z.object({
       inlog: regex.min(1),

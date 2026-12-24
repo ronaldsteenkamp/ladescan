@@ -2,7 +2,7 @@
 ; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
 ; NepPharmacom.exe <map> <goed|terug|venster|start>: schrijft elke boeking in <map>\boekingen.txt
-;   terug:   na het opslaan klopt de voorraad niet
+;   terug:   na het opslaan klopt de voorraad niet; dat blijkt bij de volgende boeking op hetzelfde artikel
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
 ;   start:   begint op het inlogscherm (code Xx, let op hoofdletters) en is met F8 en J af te sluiten
 ; =====================================================================
@@ -48,14 +48,8 @@ Regels() {
     a := Artikelen[Nr]
     r[3] := Format("Intern nr.  {} {:-49}{:10}", Nr, a.naam, "30ST")
     r[23] := "Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde"
-    if Soort = "totalen" {
-        r[5] := Format("{:29}** Voorraad-status **", "")
-        r[6] := "Minimum voorraad    1  (   100.0) Voorraad        " a.verp " (   " a.verp * 30 "  )   Recept       0"
-        r[7] := "Bestel  grootte      1 (   100.0) Aangebroken              " a.los
-        r[8] := Format("Lokatie-kodes : {:-18}Besteld         0 (     0.0) Per.  0 (      0)", "LK")
-        r[13] := Format("{:44}F6=Alle apotheken of geef 'RETURN'", "")
-    } else if Soort = "muteren" {
-        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervaldatum overschreden" : ""
+    if Soort = "muteren" {
+        naam := W[1] == "HI" ? "Herinventarisatie" : W[1] == "VV" ? "Vervaldatum overschreden" : ""
         r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
         r[5] := Format("Mutatie-reden                : {:-35}{}", W[1] " " naam, Veld > 1 ? "Rapp.code:___" : "")
         r[6] := Format("Mutatie aantal hele verpakk. : {:-16}{}", Invulveld(3, 4), Veld > 2 ? "30ST" : "")
@@ -104,15 +98,17 @@ MenuRegels(r) {
 Toets(vk, lp, msg, hwnd) {
     global Soort, Invoer, Nr, Veld, W
     shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
-    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 112 && shift ? "F11" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
         return
+    ; net als het echte: zonder Shift is het een kleine letter
+    if StrLen(t) = 1 && shift = (DllCall("GetKeyState", "int", 0x14, "short") & 1)
+        t := StrLower(t)
     if Menukaart.Has(Soort) {
-        if Menukaart[Soort].Has(t)
-            Soort := Menukaart[Soort][t]
+        if Menukaart[Soort].Has(StrUpper(t))
+            Soort := Menukaart[Soort][StrUpper(t)]
         else if Soort = "inlog" && StrLen(t) = 1 {
-            caps := DllCall("GetKeyState", "int", 0x14, "short") & 1
-            Invoer .= shift != caps ? t : StrLower(t)
+            Invoer .= t
             if StrLen(Invoer) = 2
                 Soort := Invoer == "Xx" ? "hoofd" : "inlog", Invoer := ""
         }
@@ -130,15 +126,10 @@ Toets(vk, lp, msg, hwnd) {
             Invoer := ""
         }
     } else if Soort = "artikel" {
-        if t = "F11"
-            Soort := "totalen"
-        else if t = "ESC"
+        if t = "ESC"
             Soort := "zoeken"
         else if t = "M"
             Soort := "muteren", Veld := 1, W := ["", "", "", "", "", "", ""]
-    } else if Soort = "totalen" {
-        if t = "ENTER" || t = "ESC"
-            Soort := "artikel"
     } else if t = "ESC"
         Soort := "artikel"
     else
@@ -160,7 +151,7 @@ Boek(t) {
         W[Veld] := (Veld = 6 ? "" : W[Veld]) t
     if t = "ENTER" || (Veld = 1 && StrLen(W[1]) = 2) || Veld = 5
         Veld++
-    if Veld = 5 && W[1] = "HI"
+    if Veld = 5 && W[1] == "HI"
         W[5] := "H", Veld := 8
     if Veld = 6 && t = "A"
         W[6] := "N" ; dat zet het echte zelf klaar

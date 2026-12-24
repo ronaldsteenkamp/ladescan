@@ -5,8 +5,8 @@
  * Kent geen vensters: het lezen en intoetsen zit in de Machine (pc/Runner.ahk of het nagemaakte Pharmacom in de tests).
  */
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
-import { geslaagdeProef, regelStand, type Einde, type LogRegel, type Modus } from './logboek';
-import { herken, zelfdeArtikel, type Scherm, type Voorraad } from './schermen';
+import { geslaagdeProef, regelStand, type Einde, type Hoeveelheid, type LogRegel, type Modus } from './logboek';
+import { herken, zelfdeArtikel, type Scherm } from './schermen';
 import type { Profiel } from './profiel';
 
 export interface Machine {
@@ -93,17 +93,15 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
       throw new Stop(`Er staat een ander artikel open: ${s.internNummer} in plaats van ${r.internNummer}.`);
   };
 
-  async function leesTotalen(r: OpdrachtRegel) {
-    await toets(p.toetsen.totalen);
-    const s = await wachtSoort('totalen', 'Voorraad-totalen');
+  /** Opent het boekingsscherm; daar staat ook de voorraad van nu. Er is dan nog niets ingevuld. */
+  async function openMuteren(r: OpdrachtRegel) {
+    await toets(p.toetsen.muteren);
+    const s = await wachtOp('het boekingsscherm', (regels) => {
+      const x = herken(regels);
+      return x.soort === 'muteren' && !x.vraag && !x.extra && x.charge === undefined ? x : undefined;
+    });
     eigen(s, r);
-    if (!gelijk(s.voorraad.inStuks, s.voorraad.verp * r.verpakking))
-      throw new Stop(`De voorraad van ${r.internNummer} is niet zeker te lezen.`);
     return s;
-  }
-  async function sluitTotalen(r: OpdrachtRegel) {
-    await toets(p.toetsen.sluiten);
-    eigen(await wachtSoort('artikel', 'het artikelscherm'), r);
   }
   async function naarZoeken() {
     await toets(p.toetsen.terug);
@@ -142,7 +140,8 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     throw new Stop('De vraag om af te sluiten kwam niet.');
   }
 
-  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Voorraad, verpakking: string) {
+  /** Vult het geopende boekingsscherm in en slaat op. */
+  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Hoeveelheid, verpakking: string) {
     const aantal = b.soort === 'HI' ? b.stand : b.aantal;
     const na0 = (x: number) => (x ? `${x}(?:\\.0+)?` : '0?');
     const vul = (s: string) =>
@@ -170,8 +169,6 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
       if (s.verp !== voor.verp || !gelijk(s.totaal, totaal))
         throw new Stop(`De voorraad van ${r.internNummer} veranderde tijdens het boeken.`);
     };
-    await toets(p.toetsen.muteren);
-    controleer(await opMuteren('het boekingsscherm', []));
     for (const [k, s] of dialoog.stappen.entries()) {
       await toets(vul(s.toets));
       const laatste = k === dialoog.stappen.length - 1;
@@ -182,16 +179,6 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, boeking: n, voor });
     await toets(dialoog.opslaan);
     eigen(await wachtSoort('artikel', 'het artikelscherm na het opslaan'), r);
-    // teruglezen
-    const na = (await leesTotalen(r)).voorraad;
-    const stand = na.verp * r.verpakking + na.los;
-    const goed =
-      b.soort === 'HI'
-        ? na.verp === aantal.verp && gelijk(na.los, aantal.los)
-        : gelijk(stand, totaal - aantal.verp * r.verpakking - aantal.los);
-    if (!goed || !gelijk(na.opRecept, voor.opRecept))
-      throw new Stop(`Na het boeken van ${r.internNummer} klopt de voorraad in Pharmacom niet.`);
-    return na;
   }
 
   async function doeRegel(r: OpdrachtRegel) {
@@ -199,36 +186,47 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await toets(r.internNummer);
     const a = await wachtSoort('artikel', `artikel ${r.internNummer}`);
     eigen(a, r);
-    const klaar = async (uitslag: 'klopt' | 'veranderd' | 'handmatig', tekst?: string, voor?: Voorraad) => {
+    const klaar = async (uitslag: 'klopt' | 'veranderd' | 'handmatig', tekst?: string, voor?: Hoeveelheid) => {
       await naarZoeken();
       await log({ soort: 'regel', regelnummer: r.regelnummer, uitslag, tekst, voor });
     };
     if (!zelfdeArtikel(a, r)) return klaar('handmatig', 'Naam of verpakking is in Pharmacom anders dan in het overzicht.');
-    const t = await leesTotalen(r);
-    const voor = t.voorraad;
-    await sluitTotalen(r);
-    if (t.lokatie !== r.lokatie) return klaar('handmatig', `In Pharmacom staat lokatie ${t.lokatie}, in de opdracht ${r.lokatie}.`, voor);
-    if (voor.verp !== r.verwacht.verp || !gelijk(voor.los, r.verwacht.los) || !gelijk(voor.opRecept, r.opRecept))
-      return klaar('veranderd', 'Tussendoor veranderd, opnieuw tellen.', voor);
-    const aantallen = r.boekingen!.map((b) => (b.soort === 'HI' ? b.stand : b.aantal));
+    const boekingen = r.boekingen!;
     // het veld voor hele verpakkingen heeft vier plaatsen; wat een vol veld doet is niet bekeken
-    if (aantallen.some((x) => ![x.verp, x.los].every((n) => Number.isInteger(n) && n >= 0 && n < 1000)))
-      return klaar('handmatig', 'Halve stuks of een vreemd aantal: boek dit zelf.', voor);
-    if (modus === 'proef') return klaar('klopt', undefined, voor);
-
-    let stand = voor;
-    for (const [n, b] of r.boekingen!.entries()) {
-      stand = await boek(r, b, n, stand, a.verpakking);
-      if (n < r.boekingen!.length - 1) {
-        await log({ soort: 'bevestigd', regelnummer: r.regelnummer, boeking: n, na: stand });
-        await sluitTotalen(r);
-      }
+    if (boekingen.some((b) => Object.values(b.soort === 'HI' ? b.stand : b.aantal).some((x) => !Number.isInteger(x) || x < 0 || x >= 1000)))
+      return klaar('handmatig', 'Halve stuks of een vreemd aantal: boek dit zelf.');
+    const totaal = (h: Hoeveelheid) => h.verp * r.verpakking + h.los;
+    /** de stand na elke boeking */
+    const standen: Hoeveelheid[] = [];
+    for (const b of boekingen) {
+      const rest = totaal(standen.at(-1) ?? r.verwacht) - (b.soort === 'VV' ? totaal(b.aantal) : 0);
+      standen.push(b.soort === 'HI' ? { ...b.stand } : { verp: Math.floor(rest / r.verpakking), los: rest % r.verpakking });
     }
-    const doel = r.doelstand.verp * r.verpakking + r.doelstand.los;
-    if (!gelijk(stand.verp * r.verpakking + stand.los, doel)) throw new Stop(`${r.internNummer} komt niet uit op de doelstand.`);
+    if (!gelijk(totaal(standen.at(-1)!), totaal(r.doelstand))) throw new Stop(`${r.internNummer} komt niet uit op de doelstand.`);
+
+    const s = await openMuteren(r);
+    const voor = { verp: s.verp, los: s.totaal - s.verp * r.verpakking };
+    const veranderd = voor.verp !== r.verwacht.verp || !gelijk(voor.los, r.verwacht.los);
+    if (veranderd || modus === 'proef') {
+      // er is niets ingevuld, dus Esc laat alles zoals het was
+      await toets(p.toetsen.terug);
+      eigen(await wachtSoort('artikel', 'het artikelscherm'), r);
+      return veranderd ? klaar('veranderd', 'Tussendoor veranderd, opnieuw tellen.', voor) : klaar('klopt', undefined, voor);
+    }
+
+    for (const [n, b] of boekingen.entries()) {
+      const stand = n ? standen[n - 1] : voor;
+      if (n) {
+        // het boekingsscherm laat zien of de vorige boeking goed is aangekomen
+        const nu = await openMuteren(r);
+        if (nu.verp !== stand.verp || !gelijk(nu.totaal, totaal(stand)))
+          throw new Stop(`Na het boeken van ${r.internNummer} klopt de voorraad in Pharmacom niet.`);
+        await log({ soort: 'bevestigd', regelnummer: r.regelnummer, boeking: n - 1, na: stand });
+      }
+      await boek(r, b, n, stand, a.verpakking);
+    }
     // eerst vastleggen, dan pas terug: anders lijkt een geslaagde boeking onzeker
-    await log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'verwerkt', voor, na: stand });
-    await sluitTotalen(r);
+    await log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'verwerkt', voor, na: standen.at(-1) });
     await naarZoeken();
   }
 

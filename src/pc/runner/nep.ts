@@ -7,15 +7,13 @@ export interface NepArtikel {
   verpakking: number;
   verp: number;
   los: number;
-  recept?: number;
-  lokatie?: string;
 }
 const LEEG = () => ['', '', '', '', '', '', ''];
 const VRAAG = 7;
 export class NepPharmacom implements Machine {
   artikelen: Map<string, NepArtikel>;
   open?: NepArtikel;
-  soort: 'zoeken' | 'artikel' | 'totalen' | 'muteren' = 'zoeken';
+  soort: 'zoeken' | 'artikel' | 'muteren' = 'zoeken';
   veld = 0;
   waarde = LEEG();
   /** het echte zet zelf N klaar bij "Afboeken per charge" */
@@ -77,11 +75,8 @@ export class NepPharmacom implements Machine {
       if (this.open) this.soort = 'artikel';
       else this.melding = 'Artikel onbekend';
     } else if (this.soort === 'artikel') {
-      if (t === '+{F1}') this.soort = 'totalen';
-      else if (t === '{ESC}') this.soort = 'zoeken';
+      if (t === '{ESC}') this.soort = 'zoeken';
       else if (t === 'M') [this.soort, this.veld, this.waarde] = ['muteren', 0, LEEG()];
-    } else if (this.soort === 'totalen') {
-      if (t === '{ENTER}' || t === '{ESC}') this.soort = 'artikel';
     } else if (t === '{ESC}') this.soort = 'artikel';
     else this.boeking(t);
   }
@@ -136,13 +131,6 @@ export class NepPharmacom implements Machine {
     else if (a) {
       r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(49)}${`${a.verpakking}ST`.padStart(10)}`;
       r[22] = 'Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde';
-    }
-    if (this.soort === 'totalen' && a) {
-      r[4] = `${'-'.repeat(29)}** Voorraad-status **`;
-      r[5] = `Minimum voorraad    1  (   100.0) Voorraad        ${a.verp} (   ${a.verp * a.verpakking}  )   Recept       ${a.recept ?? 0}`;
-      r[6] = `Bestel  grootte      1 (   100.0) Aangebroken              ${a.los}`;
-      r[7] = `Lokatie-kodes : ${(a.lokatie ?? 'LK').padEnd(18)}Besteld         0 (     0.0) Per.  0 (      0)`;
-      r[12] = `${' '.repeat(44)}F6=Alle apotheken of geef 'RETURN'`;
     }
     if (this.soort === 'muteren' && a) {
       const w = this.waarde;

@@ -29,7 +29,7 @@ function regel(a: NepArtikel, doel: [number, number], boekingen: Boeking[], r: P
     lokatie: 'LK',
     geteldOp: NU,
     verwacht: { verp: a.verp, los: a.los },
-    opRecept: a.recept ?? 0,
+    opRecept: 0,
     geteld: 0,
     vervallen: 0,
     verschil: 0,
@@ -50,7 +50,7 @@ const opdracht = (regels: OpdrachtRegel[]): Opdracht => ({
 
 /** Drie gewone regels: alleen HI, alleen VV, en allebei. */
 function opzet(regels?: (a: NepArtikel[]) => OpdrachtRegel[]) {
-  const a = [art('T0001', 4), art('T0002', 3, 5), art('T0003', 6, 0, { recept: 30 })];
+  const a = [art('T0001', 4), art('T0002', 3, 5), art('T0003', 6)];
   const o = opdracht(regels?.(a) ?? [regel(a[0], [2, 7], [HI(2, 7)]), regel(a[1], [2, 5], [VV(1)]), regel(a[2], [3, 0], [HI(5), VV(2)])]);
   const nep = new NepPharmacom(a.map((x) => ({ ...x })));
   const log: LogRegel[] = [];
@@ -73,15 +73,15 @@ function opzet(regels?: (a: NepArtikel[]) => OpdrachtRegel[]) {
 }
 
 describe('gewone ronde', () => {
-  it('de proefronde kijkt alleen en opent nooit het boekingsscherm', async () => {
+  it('de proefronde vult nooit iets in: M, kijken en met Esc terug', async () => {
     const t = opzet();
     expect(await t.ronde('proef')).toEqual({ einde: 'klaar' });
-    expect(new Set(t.nep.toetsen)).toEqual(new Set(['T0001', 'T0002', 'T0003', '+{F1}', '{ENTER}', '{ESC}']));
+    expect(new Set(t.nep.toetsen)).toEqual(new Set(['T0001', 'T0002', 'T0003', 'M', '{ESC}']));
     expect(t.nep.geboekt).toEqual([]);
     expect(geslaagdeProef(t.log, 'P')?.size).toBe(3);
     expect(t.staat()).toEqual(['open', 'open', 'open']);
   });
-  it('de echte ronde boekt elke regel precies één keer en leest terug', async () => {
+  it('de echte ronde boekt elke regel precies één keer', async () => {
     const t = opzet();
     await t.ronde('proef');
     expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
@@ -182,13 +182,13 @@ describe('de boekingsschermen van Pharmacom', () => {
   it('HI: precies deze toetsen, met de meegeleverde instellingen en 1 regel', async () => {
     const t = await een(art('T0001', 5), [4, 0], [HI(4)]);
     expect(await t.ronde('echt', { profiel: STANDAARD_PROFIEL })).toEqual({ einde: 'klaar' });
-    expect(t.nep.toetsen.join(' ')).toBe('T0001 +{F1} {ENTER} M HI {ENTER} 4 {ENTER} 0 {ENTER} J +{F1} {ENTER} {ESC}');
+    expect(t.nep.toetsen.join(' ')).toBe('T0001 M HI {ENTER} 4 {ENTER} 0 {ENTER} J {ESC}');
     expect(t.stand('T0001')).toEqual([4, 0]);
   });
   it('VV: N bij charge en geen groothandel, dan pas J', async () => {
     const t = await een(art('T0001', 4, 12), [3, 5], [VV(1, 7)]);
     expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
-    expect(t.nep.toetsen.join(' ')).toContain('M VV {ENTER} 1 {ENTER} 7 {ENTER} A {ENTER} {ENTER} J +{F1}');
+    expect(t.nep.toetsen.join(' ')).toContain('M VV {ENTER} 1 {ENTER} 7 {ENTER} A {ENTER} {ENTER} J {ESC}');
     expect(t.stand('T0001')).toEqual([3, 5]);
   });
   it.each<[string, [number, number], Boeking, [number, number]]>([
@@ -249,8 +249,6 @@ describe('afwijkingen: niets boeken, de rest gaat door', () => {
   it.each<[string, (n: NepPharmacom) => void, string, string]>([
     ['voorraad veranderd', (n) => void n.artikelen.get('T0001')!.verp--, 'veranderd', 'opnieuw tellen'],
     ['aangebroken veranderd', (n) => void (n.artikelen.get('T0001')!.los = 1), 'veranderd', 'opnieuw tellen'],
-    ['op recept veranderd', (n) => void (n.artikelen.get('T0001')!.recept = 30), 'veranderd', 'opnieuw tellen'],
-    ['andere lokatie', (n) => void (n.artikelen.get('T0001')!.lokatie = 'LK MG'), 'handmatig', 'LK MG'],
     ['andere naam', (n) => void (n.artikelen.get('T0001')!.naam = 'IETS ANDERS'), 'handmatig', 'Naam'],
   ])('%s', async (_n, storing, uitslag, tekst) => {
     const t = opzet();
@@ -297,22 +295,19 @@ describe('meteen stoppen', () => {
     expect(await t.ronde('proef')).toMatchObject({ einde: 'gestopt', tekst: expect.stringContaining('Onverwacht scherm') });
     expect(t.nep.toetsen).toEqual(['T0001']);
   });
-  it.each(['T0001', '+{F1}', '{ENTER}', 'M', 'HI', '2', '7'])(
-    'onverwacht venster na %s: niets meer indrukken en niets geboekt',
-    async (toets) => {
-      const t = opzet();
-      await t.ronde('proef');
-      t.nep.toetsen = [];
-      bij(t.nep, toets, 'naToets', (n) => void (n.melding = 'Printer niet gevonden'));
-      expect((await t.ronde('echt')).einde).toBe('gestopt');
-      expect(t.nep.toetsen.at(-1)).toBe(toets);
-      expect(t.nep.geboekt).toEqual([]);
-      expect(t.staat()[0]).toBe('open');
-      // eerst weer een proefronde
-      t.nep.melding = undefined;
-      await expect(t.ronde('echt')).rejects.toThrow('proefronde');
-    },
-  );
+  it.each(['T0001', '{ENTER}', 'M', 'HI', '2', '7'])('onverwacht venster na %s: niets meer indrukken en niets geboekt', async (toets) => {
+    const t = opzet();
+    await t.ronde('proef');
+    t.nep.toetsen = [];
+    bij(t.nep, toets, 'naToets', (n) => void (n.melding = 'Printer niet gevonden'));
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.toetsen.at(-1)).toBe(toets);
+    expect(t.nep.geboekt).toEqual([]);
+    expect(t.staat()[0]).toBe('open');
+    // eerst weer een proefronde
+    t.nep.melding = undefined;
+    await expect(t.ronde('echt')).rejects.toThrow('proefronde');
+  });
   it('voorraad verandert terwijl het boekingsscherm openstaat', async () => {
     const t = opzet();
     await t.ronde('proef');
@@ -327,13 +322,26 @@ describe('meteen stoppen', () => {
     expect((await t.ronde('echt')).einde).toBe('gestopt');
     expect(t.nep.toetsen).not.toContain('J');
   });
-  it('teruglezen klopt niet: de hele ronde stopt en de regel is onzeker', async () => {
+  it('eerst HI, dan VV: klopt de voorraad na HI niet, dan stopt de hele ronde en is de regel onzeker', async () => {
     const t = opzet();
     await t.ronde('proef');
-    bij(t.nep, 'J', 'naToets', (n) => void n.open!.los++);
+    bij(t.nep, 'J', 'naToets', (n) => void n.open!.los++, 3);
     expect(await t.ronde('echt')).toMatchObject({ einde: 'gestopt', tekst: expect.stringContaining('klopt de voorraad') });
+    expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'onzeker']);
+    expect(t.nep.geboekt).toEqual(['T0001 HI 2+7', 'T0002 VV 1+0', 'T0003 HI 5+0']);
+  });
+  it('na J geen artikelscherm: stoppen, en de regel is onzeker', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    bij(t.nep, 'J', 'naToets', (n) => void (n.melding = 'Bestand bezet'));
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
     expect(t.staat()).toEqual(['onzeker', 'open', 'open']);
-    expect(t.nep.geboekt).toHaveLength(1);
+    expect(t.nep.toetsen.at(-1)).toBe('J');
+  });
+  it('komt een regel niet uit op de doelstand, dan opent hij de boeking niet eens', async () => {
+    const t = opzet((a) => [regel(a[0], [2, 0], [HI(3)])]);
+    expect(await t.ronde('proef')).toMatchObject({ einde: 'gestopt', tekst: expect.stringContaining('doelstand') });
+    expect(t.nep.toetsen).toEqual(['T0001']);
   });
   it('aanraken tussen de regels is een pauze; daarna gaat hij verder zonder iets dubbel te doen', async () => {
     const t = opzet();
@@ -479,7 +487,7 @@ describe('geboekt is geboekt', () => {
   it('onzeker blijft ook na intrekken bezet; wat niet is geboekt komt dan vrij', async () => {
     const t = opzet();
     await t.ronde('proef');
-    t.nep.naToets = (x, n) => void (x === 'J' && n.open!.los++);
+    t.nep.naToets = (x, n) => void (x === 'J' && (n.melding = 'STORING'));
     await t.ronde('echt');
     expect([...bezetteArtikelen([{ ...t.o, ingetrokken: NA }], t.log, 't', NU).keys()]).toEqual(['T0001|LK']);
   });
