@@ -54,7 +54,7 @@ De tabbalk wordt Kast · Waarschuwingen · Overzicht · Instellingen. Productbes
 
 Web, dus geen Reanimated/Skia. Alles met CSS 3D en de **Web Animations API** (draait op de compositor, onderbreekbaar via `animation.currentTime`).
 
-- `Lade3D` heeft `transform-style: preserve-3d`: bodem met verzonken vakken, vier binnenwanden (`rotateX(-90deg)` / `rotateY(±90deg)`, 68px hoog) en een front. Het perspectief zit in de transform van de lade zelf (`perspective()`), want kijkafstand en verdwijnpunt veranderen mee.
+- `Lade3D` heeft `transform-style: preserve-3d`: bodem met verzonken vakken, vier binnenwanden (`rotateX(-90deg)` / `rotateY(±90deg)`, 90px hoog) en een front. Het perspectief zit in de transform van de lade zelf (`perspective()`), want kijkafstand en verdwijnpunt veranderen mee.
 - **Start/eind exact op de plek in de kast:** `getBoundingClientRect()` van het aangetikte ladefront, één keer gemeten. Zo werkt het vanuit elke rij en kolom, ook na scrollen of zoomen.
 - **Eén ruimte met één kijker** (`ladeGeometrie.ts`): eerst staat de kijker recht voor de kast met de ogen boven de lade, en schuift de lade over zijn eigen diepte naar voren; daarna buigt de kijker eroverheen (90° → 0°). De bak zit tijdens het uittrekken vast aan de rand van de opening.
 - **Masker:** `.lade-masker` (overflow hidden) zakt tot de bovenrand van de opening, `.lade-tegen` schuift even ver terug, zodat alleen de rand beweegt. Het staat om de 3D-scène heen: overflow binnen de scène maakt 3D plat.
