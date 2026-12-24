@@ -17,6 +17,16 @@ global Artikelen := Map(
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
 global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
 
+; per scherm: welke toets naar welk scherm gaat; moet er zijn voordat het venster zich tekent
+global Menukaart := Map(
+    "inlog", Map("F8", "vraag"),
+    "hoofd", Map("8", "logistiek", "F8", "inlog"),
+    "logistiek", Map("3", "bevestig", "F8", "hoofd"),
+    "bevestig", Map("ENTER", "memo"),
+    "memo", Map("ENTER", "intern"),
+    "intern", Map("F12", "zoeken"),
+    "vraag", Map("J", "dicht"))
+
 global G := Gui("-Resize", "Nagemaakt Pharmacom")
 G.BackColor := "808080"
 OnMessage 0x0F, Teken
@@ -70,15 +80,6 @@ Invulveld(n, breed) {
     return Format("{:" breed "}", W[n] = "0" ? "" : W[n])
 }
 
-; per scherm: welke toets naar welk scherm gaat
-global Menukaart := Map(
-    "inlog", Map("F8", "vraag"),
-    "hoofd", Map("8", "logistiek", "F8", "inlog"),
-    "logistiek", Map("3", "bevestig", "F8", "hoofd"),
-    "bevestig", Map("ENTER", "memo"),
-    "memo", Map("ENTER", "intern"),
-    "intern", Map("F12", "zoeken"),
-    "vraag", Map("J", "dicht"))
 MenuRegels(r) {
     kop(titel, rechts) => r[1] := Format("{:-20}{:-42}23-12-2026{}", "Pharmacom CE", titel, rechts)
     switch Soort {
