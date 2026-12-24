@@ -4,7 +4,7 @@
 ; NepPharmacom.exe <map> <goed|terug|venster|start>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
-;   start:   begint op het inlogscherm (code XX) en is met F8 en J af te sluiten
+;   start:   begint op het inlogscherm (code Xx, let op hoofdletters) en is met F8 en J af te sluiten
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Force
@@ -111,9 +111,10 @@ Toets(vk, lp, msg, hwnd) {
         if Menukaart[Soort].Has(t)
             Soort := Menukaart[Soort][t]
         else if Soort = "inlog" && StrLen(t) = 1 {
-            Invoer .= t
+            caps := DllCall("GetKeyState", "int", 0x14, "short") & 1
+            Invoer .= shift != caps ? t : StrLower(t)
             if StrLen(Invoer) = 2
-                Soort := Invoer = "XX" ? "hoofd" : "inlog", Invoer := ""
+                Soort := Invoer == "Xx" ? "hoofd" : "inlog", Invoer := ""
         }
         if Soort = "dicht"
             ExitApp

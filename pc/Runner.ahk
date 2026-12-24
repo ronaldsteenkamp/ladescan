@@ -137,7 +137,8 @@ class Runner {
         code := this.LeesCode()
         loop parse code {
             this.Controle()
-            this.Druk(Ord(A_LoopField))
+            ; Pharmacom let hier op hoofdletters, dus Shift en Caps Lock moeten precies kloppen
+            this.Druk(Ord(StrUpper(A_LoopField)), RegExMatch(A_LoopField, "[A-Z]") > 0, true)
         }
         this.Controle()
     }
@@ -152,7 +153,7 @@ class Runner {
     }
 
     static BewaarCode(code) {
-        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+        if !RegExMatch(code, "^[0-9A-Za-z]{2}$")
             throw Error("code")
         b := Buffer(2)
         StrPut(code, b, 2, "UTF-8")
@@ -165,7 +166,7 @@ class Runner {
         try code := StrGet(this.Kluis("CryptUnprotectData", FileRead(this.CodeBestand, "RAW")), 2, "UTF-8")
         catch
             throw Error("code")
-        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+        if !RegExMatch(code, "^[0-9A-Za-z]{2}$")
             throw Error("code")
         return code
     }
@@ -236,16 +237,18 @@ class Runner {
 
     ; Eén toets, alleen naar het venster van Pharmacom. Pharmacom vraagt Windows of Shift is ingedrukt; die stand geldt
     ; per programma en is alleen aan te passen zolang de twee aan elkaar gekoppeld zijn.
-    static Druk(vk, shift := false) {
+    static Druk(vk, shift := false, precies := false) {
         ik := DllCall("GetCurrentThreadId", "uint"), hun := DllCall("GetWindowThreadProcessId", "ptr", this.Vlak, "ptr", 0, "uint")
-        if shift && !DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", true)
+        stand := shift || precies, caps := 0
+        if stand && !DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", true)
             throw Error("techniek")
         try {
             if shift {
                 this.Bericht(0x10, true)
                 Sleep 30
-                this.ZetShift(true)
             }
+            if stand
+                caps := this.ZetShift(shift, precies ? 0 : -1)
             this.Bericht(vk, true)
             Sleep 60
             this.Bericht(vk, false)
@@ -254,7 +257,9 @@ class Runner {
             if shift {
                 this.Bericht(0x10, false)
                 Sleep 30
-                this.ZetShift(false)
+            }
+            if stand {
+                this.ZetShift(false, caps)
                 DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)
             }
         }
@@ -264,11 +269,16 @@ class Runner {
         if !DllCall("PostMessageW", "ptr", this.Vlak, "uint", neer ? 0x100 : 0x101, "ptr", vk, "ptr", l)
             throw Error("weg")
     }
-    static ZetShift(neer) {
+    ; caps: 0 of 1 zet Caps Lock voor Pharmacom uit of aan, -1 laat hem zo. Geeft terug hoe hij stond.
+    static ZetShift(neer, caps := -1) {
         b := Buffer(256, 0)
         DllCall("GetKeyboardState", "ptr", b)
+        was := NumGet(b, 0x14, "uchar") & 1
         NumPut("uchar", neer ? 0x80 : 0, b, 0x10), NumPut("uchar", neer ? 0x80 : 0, b, 0xA0)
+        if caps >= 0
+            NumPut("uchar", caps, b, 0x14)
         DllCall("SetKeyboardState", "ptr", b)
+        return was
     }
 }
 

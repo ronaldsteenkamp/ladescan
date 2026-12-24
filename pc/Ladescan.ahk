@@ -220,7 +220,7 @@ if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
         if A_Args.Length = 4 {
             DirCreate AppMap
             Runner.Koppelingen := [A_Args[4]]
-            Runner.BewaarCode("XX")
+            Runner.BewaarCode("Xx")
         }
     }
     Rooktest.Start(A_Args[2])

@@ -36,15 +36,12 @@ export function Inlogcode() {
           void doe(() => bewaarCode(code), 'Code bewaard', true);
         }}
       >
-        <label for="pc-code">{er ? 'Er is een code bewaard. Nieuwe code (2 tekens)' : 'Jouw code in Pharmacom (2 tekens)'}</label>
-        <input
-          id="pc-code"
-          type="password"
-          autocomplete="off"
-          maxLength={2}
-          value={code}
-          onInput={(e) => setCode(e.currentTarget.value.toUpperCase())}
-        />
+        <label for="pc-code">
+          {er
+            ? 'Er is een code bewaard. Nieuwe code (2 tekens, let op hoofdletters)'
+            : 'Jouw code in Pharmacom (2 tekens, let op hoofdletters)'}
+        </label>
+        <input id="pc-code" type="password" autocomplete="off" maxLength={2} value={code} onInput={(e) => setCode(e.currentTarget.value)} />
         <div class="knoppen">
           <button class="knop" disabled={!CODE.test(code)}>
             Code bewaren

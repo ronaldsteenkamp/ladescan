@@ -106,13 +106,10 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
 
   // tabbladen
   const tab = (naam: string) => pc.getByRole('tab', { name: new RegExp(`^${naam}`) });
-  // op twee lokaties: niet te zeggen waar het verschil zit, dus handmatig; zonder OW wel
+  // de getelde lokaties bepaalt Ladescan zelf; op twee lokaties is niet te zeggen waar het verschil zit, dus handmatig
   await expect(tab('Handmatig')).toHaveText('Handmatig bekijken1');
-  await pc
-    .getByRole('group', { name: /Getelde lokaties/ })
-    .getByRole('checkbox', { name: /^OW/ })
-    .uncheck();
-  await expect(tab('Verschillen')).toHaveText('Verschillen3');
+  await expect(pc.getByText('Getelde lokaties')).toHaveCount(0);
+  await expect(tab('Verschillen')).toHaveText('Verschillen2');
   await tab('Niet geteld').click();
   await expect(pc.getByRole('row', { name: /NERGENSOL/ })).toContainText('4 verp.');
   await expect(pc.getByText('nooit vanzelf op 0 gezet')).toBeVisible();
@@ -130,22 +127,26 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
 
   // selectie: het grote verschil vraagt een aparte bevestiging
   await pc.getByRole('checkbox', { name: 'Alles selecteren' }).check();
-  await pc.getByRole('button', { name: 'Selectie goedkeuren (3)' }).click();
+  await pc.getByRole('button', { name: 'Selectie goedkeuren (2)' }).click();
   const groot = pc.getByRole('dialog', { name: 'Groot verschil: klopt dit?' });
   await expect(groot.getByRole('listitem')).toHaveCount(1);
   await expect(groot).toContainText('Veelol');
   await groot.getByRole('button', { name: 'Klopt, goedkeuren' }).click();
-  await expect(pc.getByText('✓ Goedgekeurd')).toHaveCount(3);
+  await expect(pc.getByText('✓ Goedgekeurd')).toHaveCount(2);
 
-  // zonder opiatengegeven geen opdracht
-  await pc.getByRole('button', { name: 'Opdracht maken (3)' }).click();
+  // OW staat vanzelf aan; zonder opiatengegeven geen opdracht
+  await pc.getByText('Instellingen', { exact: true }).click();
+  const ow = pc.getByRole('group', { name: 'Lokaties met opiaten' }).getByRole('checkbox', { name: /^OW/ });
+  await expect(ow).toBeChecked();
+  await ow.click();
+  await expect(ow).not.toBeChecked();
+  await pc.getByRole('button', { name: 'Opdracht maken (2)' }).click();
   const maken = pc.getByRole('dialog', { name: 'Opdracht maken' });
   await expect(maken.getByText('welke artikelen opiaten zijn')).toBeVisible();
   await expect(maken.getByRole('button', { name: 'Vastleggen' })).toBeDisabled();
   await maken.getByRole('button', { name: 'Annuleren' }).click();
-  await pc.getByText('Instellingen', { exact: true }).click();
-  await pc.getByRole('group', { name: 'Lokaties met opiaten' }).getByRole('checkbox', { name: /^OW/ }).check();
-  await expect(pc.getByRole('row', { name: /Slaapverzin/ })).toContainText('Opiaat: zelf verwerken');
+  await ow.click();
+  await expect(ow).toBeChecked();
   await pc.getByRole('button', { name: 'Opdracht maken (2)' }).click();
   await maken.getByRole('button', { name: 'Vastleggen' }).click();
   await expect(testamol).toContainText(/in opdracht \d{8}-\d{4}-[0-9A-F]{6}/);
@@ -209,12 +210,12 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await expect(runner.getByRole('listitem').filter({ hasText: /TESTAMOL/ })).toContainText('Verwerkt');
   // eigen code bij Instellingen: het scherm krijgt hem niet terug
   await pc.getByText('Instellingen', { exact: true }).click();
-  await pc.getByLabel('Jouw code in Pharmacom').fill('xx');
+  await pc.getByLabel('Jouw code in Pharmacom').fill('Xx');
   await pc.getByRole('button', { name: 'Code bewaren' }).click();
   await expect(pc.getByLabel('Er is een code bewaard')).toHaveValue('');
-  expect(nep.code).toBe('XX');
+  expect(nep.code).toBe('Xx');
   await expect(runner).toContainText('logt in met jouw code');
-  expect(await pc.evaluate(() => JSON.stringify(localStorage))).not.toContain('XX');
+  expect(await pc.evaluate(() => JSON.stringify(localStorage))).not.toContain('Xx');
   nep.dicht = true;
   await runner.getByRole('button', { name: 'Proefronde' }).click();
   await expect(runner).toContainText('Proefronde klaar.', { timeout: 30_000 });
@@ -237,5 +238,35 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   // en in al die tijd is er geen enkel verzoek naar buiten gegaan
   expect(naarBuiten).toEqual([]);
   expect(fouten).toEqual([]);
+  await pcContext.close();
+});
+
+test('een plek die er later bij komt: met één klik ook geteld', async ({ browser }) => {
+  const { pcContext } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  await pc.goto(`${PC_HERKOMST}/`);
+  await koppelNummers(pc);
+  const overzicht = (a: typeof artikelen) =>
+    pc.getByLabel('Inventarisatie-overzicht kiezen').setInputFiles({
+      name: 'LOG123',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(inventarisatieRapport(a), 'latin1'),
+    });
+  const lk = artikelen.filter((a) => a.lokatie === 'LK');
+  await overzicht(lk);
+  await open(pc, 1, 2);
+  // goedkeuren legt de getelde lokaties vast
+  await pc
+    .getByRole('row', { name: /Testamol/ })
+    .getByRole('button', { name: /goedkeuren/ })
+    .click();
+  await expect(pc.getByText('✓ Goedgekeurd')).toBeVisible();
+  await overzicht(lk.map((a) => (a.intnr === 'T0002' ? { ...a, lokatie: 'KK' } : a)));
+  await pc.getByRole('tab', { name: /^Handmatig/ }).click();
+  await expect(pc.getByText('1 product staat in Pharmacom alleen op KK.')).toBeVisible();
+  await pc.getByRole('button', { name: 'KK is ook geteld' }).click();
+  await expect(pc.getByRole('button', { name: 'KK is ook geteld' })).toHaveCount(0);
+  await pc.getByRole('tab', { name: /^Verschillen/ }).click();
+  await expect(pc.getByRole('row', { name: /Veelol/ })).toContainText('KK');
   await pcContext.close();
 });
