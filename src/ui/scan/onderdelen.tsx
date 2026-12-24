@@ -101,7 +101,14 @@ export function ScanInfo(props: { melding: string; onSluit: () => void }) {
   );
 }
 
-export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; onZelfKiezen: () => void; onAnnuleer: () => void }) {
+export function LabelModus(props: {
+  bezig: boolean;
+  /** camera en scanner zijn er; eerder zou een tik niets doen */
+  klaar: boolean;
+  onVastleggen: () => void;
+  onZelfKiezen: () => void;
+  onAnnuleer: () => void;
+}) {
   return (
     <div class="label-modus">
       <div class="label-kader" aria-hidden>
@@ -114,7 +121,7 @@ export function LabelModus(props: { bezig: boolean; onVastleggen: () => void; on
         <strong>Fotografeer de voorkant van de lade.</strong> De letters worden de naam van de lade. Daarna maak je van elk vak één foto.
       </p>
       <div class="knoppen">
-        <button class="knop" onClick={props.onVastleggen} disabled={props.bezig}>
+        <button class="knop" onClick={props.onVastleggen} disabled={props.bezig || !props.klaar}>
           {props.bezig ? 'Label lezen…' : 'Voorkant fotograferen'}
         </button>
         <button class="knop-tweede" onClick={props.onZelfKiezen} disabled={props.bezig}>

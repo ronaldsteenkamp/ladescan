@@ -242,7 +242,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 ### Controleren en goedkeuren op de pc
 
-1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Ladescan opent de map `C:\PPCOMM`; de overzichten beginnen met `LOG`. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan.
+1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Ladescan opent de map `C:\PPCOMM`; de overzichten beginnen met `LOG`. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan als je de opdracht maakt.
 2. Het **assortiment** hoef je niet te kiezen. De pc gebruikt de lijst die je deelt: die komt binnen zodra je de telefoon koppelt en wordt bij het openen en daarna elk uur bijgewerkt. Staat op de telefoon geen toegangstoken, klik dan op **Assortiment ophalen met wachtwoord**. Werk je zonder gedeelde lijst of zonder internet, lees het assortiment dan in bij **Instellingen → Assortiment uit een bestand inlezen**. Zonder assortiment komen veel producten bij *Handmatig bekijken*.
 3. Welke lokaties je hebt geteld, bepaalt Ladescan zelf: de plekken waar de gescande producten in Pharmacom staan. Heb je er een paar van een andere plek bij geteld, zoals de koelkast, dan staan die bij *Handmatig bekijken*. Klik daar op **KK is ook geteld** als je die plek helemaal hebt geteld.
 4. Loop de tabbladen na:

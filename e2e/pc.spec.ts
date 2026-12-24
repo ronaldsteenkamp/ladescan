@@ -101,8 +101,8 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   });
   await open(pc, 1, 2);
   await expect(pc.getByRole('heading', { name: 'Proefkast · 5 doosjes' })).toBeVisible();
-  // het verzonnen overzicht is van 16-12-2026: ouder dan de telling
-  await expect(pc.getByText('Dit overzicht is gemaakt voordat de telling begon.')).toBeVisible();
+  // het verzonnen overzicht is van 16-12-2026: ouder dan de telling. Dat staat pas bij het maken van de opdracht
+  await expect(pc.getByText('Dit overzicht is gemaakt voordat de telling begon.')).toHaveCount(0);
 
   // tabbladen
   const tab = (naam: string) => pc.getByRole('tab', { name: new RegExp(`^${naam}`) });
@@ -144,6 +144,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   const maken = pc.getByRole('dialog', { name: 'Opdracht maken' });
   await expect(maken.getByText('welke artikelen opiaten zijn')).toBeVisible();
   await expect(maken.getByRole('button', { name: 'Vastleggen' })).toBeDisabled();
+  await expect(maken.getByText(/voordat de telling begon.*ouder dan 2 uur\. Maak liefst een nieuw overzicht\.$/)).toBeVisible();
   await maken.getByRole('button', { name: 'Annuleren' }).click();
   await ow.click();
   await expect(ow).toBeChecked();
