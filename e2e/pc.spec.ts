@@ -53,9 +53,9 @@ const open = (pc: Page, volgnr: number, testamol: number) =>
 /** Interne nummers aan de ZI-nummers van de telling koppelen, zoals een ingelezen assortiment doet. */
 async function koppelNummers(pc: Page): Promise<void> {
   await pc
-    .getByLabel('Assortiment kiezen')
+    .getByLabel('Assortimentbestand kiezen')
     .setInputFiles({ name: 'assortiment.txt', mimeType: 'text/plain', buffer: Buffer.from(pharmacomRapport(), 'latin1') });
-  await expect(pc.getByText(/assortiment: \d+ interne nummers/)).toBeVisible();
+  await expect(pc.getByText(/Assortiment: \d+ interne nummers/)).toBeVisible();
   await pc.evaluate(
     (paren) =>
       new Promise<void>((ok, fout) => {
@@ -90,7 +90,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.getByRole('switch', { name: 'Geen internet' }).click();
   await expect(pc.getByText('Zet de telling over met een telbestand.')).toBeVisible();
   await expect(pc.getByRole('button', { name: 'Telefoon koppelen' })).toHaveCount(0);
-  await expect(pc.getByRole('button', { name: 'Gedeeld assortiment ophalen' })).toHaveCount(0);
+  await expect(pc.getByRole('button', { name: 'Assortiment ophalen met wachtwoord' })).toHaveCount(0);
   expect(await pc.evaluate((w) => fetch(`${w}/status`).then(String, (e: Error) => e.message), WORKER)).toContain('Geen internet');
 
   await koppelNummers(pc);
@@ -176,6 +176,13 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   ]);
   await pc.reload();
   await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  // het programma laat het overzicht zelf kiezen (in C:\\PPCOMM) en geeft de inhoud door
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen.slice(0, 4)), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/4 artikelen op 1 lokaties/)).toBeVisible();
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/5 artikelen op 2 lokaties/)).toBeVisible();
   nep.fout = 'geen_venster';
   await runner.getByRole('button', { name: 'Proefronde' }).click();
   await expect(runner).toContainText('Gestopt: Pharmacom Classic is niet open.');

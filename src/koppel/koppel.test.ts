@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductInfo } from '../lib/products';
 import type { Doos, Telling, Vak } from '../lib/types';
-import { HALLO, leesTelbestand, maakStand, neemOver, telbestand, volgendNummer, type Standen } from './bericht';
+import { HALLO, leesTelbestand, maakStand, metToegang, neemOver, telbestand, volgendNummer, type Standen } from './bericht';
 import { koppelLink, leesKoppelLink, nieuweKoppelcode, ontsleutel, versleutel } from './kluis';
 import { doorgeefpunt, KoppelFout, type Doorgeefpunt, type KoppelFoutCode } from './punt';
 import { luister } from '../pc/luister';
@@ -156,6 +156,23 @@ describe('pc luistert', () => {
     expect(staten).toEqual(['wacht_op_telefoon', 'open', 'open', 'geen_internet', 'open', 'gestopt']);
     expect(aantallen).toEqual([1, 3]);
     expect(na).toEqual([0, 0, 1, 2, 2, 3, 4]);
+  });
+  it('geeft het toegangstoken apart door, zodat het niet bij de telling wordt bewaard', async () => {
+    const standen: object[] = [];
+    const tokens: string[] = [];
+    await luister(
+      { code: c, token: 't' },
+      punt([
+        pakket(1, metToegang(HALLO, 'team')),
+        pakket(2, metToegang(stand(1, 1), 'team')),
+        pakket(3, metToegang(stand(2, 1), '')),
+        fout('verlopen'),
+      ]).p,
+      new AbortController().signal,
+      { staat: () => {}, stand: (s) => standen.push(s), toegang: (t) => tokens.push(t) },
+    );
+    expect(tokens).toEqual(['team', 'team']);
+    expect(standen).toEqual([stand(1, 1), stand(2, 1)]);
   });
   it('een nooit gebruikte code verloopt', async () => {
     const staten: string[] = [];

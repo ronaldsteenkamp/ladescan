@@ -5,12 +5,13 @@ import { nepLetters, nepVenster } from '../src/pc/runner/nepbeeld';
 import type { Beeld } from '../src/pc/runner/schermlezer';
 
 /** profiel: inhoud van een eigen pharmacom.json op de pc */
-type NepHost = NepPharmacom & { fout?: string; profiel?: string };
+type NepHost = NepPharmacom & { fout?: string; profiel?: string; overzicht?: Buffer };
 
 export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepHost> {
   const nep: NepHost = new NepPharmacom(artikelen);
   const beeld = (b: Beeld) => `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed},"px":"${Buffer.from(b.px).toString('base64')}"`;
   await pc.exposeFunction('nepHost', async (s: string) => {
+    if (s === 'overzicht kiezen') return nep.overzicht ? `{"overzicht":"${nep.overzicht.toString('base64')}","naam":"LOG123"}` : '';
     const [, nr, wat, rest = ''] = /^runner (\d+) (\w+) ?(.*)$/.exec(s) ?? [];
     if (!nr) return '';
     if (nep.fout && wat !== 'profiel') return `{"runner":${nr},"ok":false,"fout":"${nep.fout}"}`;

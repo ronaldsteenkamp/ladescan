@@ -124,6 +124,8 @@ Bericht(wv, args) {
         Rooktest.Bericht(tekst)
     else if tekst = "wissen"
         Venster.Sluit(0, "wissen")
+    else if tekst = "overzicht kiezen"
+        SetTimer(KiesOverzicht, -1)
     else if tekst = "internet uit" || tekst = "internet aan" {
         if tekst = "internet uit"
             FileOpen(GeenInternetBestand, "w", "UTF-8-RAW").Write("Ladescan voor pc gebruikt geen internet.")
@@ -131,6 +133,33 @@ Bericht(wv, args) {
             FileDelete GeenInternetBestand
         Venster.Sluit(0, "opnieuw")
     }
+}
+
+; Laat het overzicht kiezen, te beginnen in de map waar Pharmacom zijn rapporten neerzet, en geeft de inhoud aan het scherm.
+; Een webpagina mag zelf geen map voorstellen.
+global RapportMap := "C:\PPCOMM"
+KiesOverzicht() {
+    static open := false
+    if open
+        return
+    open := true
+    try {
+        Venster.Gui.Opt("+OwnDialogs")
+        pad := FileSelect(3, DirExist(RapportMap) ? RapportMap : "", "Inventarisatie-overzicht kiezen", "Inventarisatie-overzicht (LOG*)")
+        if pad != "" && Venster.Wv
+            Venster.Wv.PostWebMessageAsString(LeesOverzicht(pad))
+    } finally
+        open := false
+}
+LeesOverzicht(pad) {
+    try {
+        if FileGetSize(pad) > 50 * 1024 * 1024
+            throw Error("te groot")
+        b := FileRead(pad, "RAW")
+        SplitPath pad, &naam
+        return '{"overzicht":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '","naam":"' RegExReplace(naam, '[^\w. -]', "_") '"}'
+    } catch
+        return '{"overzicht":null}'
 }
 
 ; ---------------------------------------------------------------------
