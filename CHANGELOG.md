@@ -60,6 +60,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Lang vasthouden selecteert geen tekst meer. In invoervelden en het logboek kan dat nog wel.
 - Vak-detail en nakijken tonen de datum als *Vroegste gescande datum: 03-2027*: hij geldt voor de gescande doosjes.
 - **De lade schuift echt uit de kast.** Front en bak komen samen naar voren uit een donkere opening, daarna kijk je er van boven in; sluiten is precies dezelfde weg terug. Het front is nergens meer doorzichtig, en de aantallen liggen meteen in de vakken in plaats van achteraf op te komen. Openen duurt 0,64 seconde (was 0,47), sluiten 0,6 (was 0,72). Achter de kop van een open lade schemert de kast niet meer door. Bijstellen kan in `src/ui/kast/ladeWaarden.ts`.
+- **De voorraad ligt nu echt in de lade.** De bak is dieper en elk vak heeft een verzonken bodem met tussenschotten eromheen; eerder leken de vakken bovenop de lade te liggen.
 
 ## [0.3.0] – 2026-12-21
 
