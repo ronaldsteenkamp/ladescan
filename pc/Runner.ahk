@@ -246,18 +246,18 @@ class Runner {
         try {
             if shift {
                 this.Bericht(0x10, true)
-                Sleep 30
+                Sleep 15
             }
             if stand
                 caps := this.ZetShift(shift, precies ? 0 : -1)
             this.Bericht(vk, true)
-            Sleep 60
+            Sleep 30
             this.Bericht(vk, false)
-            Sleep 60
+            Sleep 30
         } finally {
             if shift {
                 this.Bericht(0x10, false)
-                Sleep 30
+                Sleep 15
             }
             if stand {
                 this.ZetShift(false, caps)
@@ -292,8 +292,15 @@ class Beeld {
         w := NumGet(rc, 8, "int") - NumGet(rc, 0, "int"), h := NumGet(rc, 12, "int") - NumGet(rc, 4, "int")
         if w < 100 || h < 100 || w > 8000 || h > 5000
             throw Error("techniek")
-        ; 2 = ook wat de grafische kaart tekent; werkt zonder dat het venster iets merkt
-        return this.Maak(w, h, (dc) => DllCall("PrintWindow", "ptr", hwnd, "ptr", dc, "uint", 2))
+        ; Overnemen wat Windows al van het venster heeft, ook als er iets overheen ligt. Niet PrintWindow: dan tekent
+        ; Pharmacom zich elke keer opnieuw en knippert het.
+        bron := DllCall("GetWindowDC", "ptr", hwnd, "ptr")
+        if !bron
+            throw Error("beeld")
+        try
+            return this.Maak(w, h, (dc) => DllCall("BitBlt", "ptr", dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020))
+        finally
+            DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
     }
 
     ; van ! tot en met ~ naast elkaar, wit op zwart

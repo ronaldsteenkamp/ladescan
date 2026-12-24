@@ -8,7 +8,7 @@ export interface NepArtikel {
   verp: number;
   los: number;
 }
-const LEEG = () => ['', '', '', '', '', '', ''];
+const LEEG = () => Array.from({ length: 11 }, () => '');
 const VRAAG = 7;
 export class NepPharmacom implements Machine {
   artikelen: Map<string, NepArtikel>;
@@ -18,6 +18,7 @@ export class NepPharmacom implements Machine {
   waarde = LEEG();
   /** het echte zet zelf N klaar bij "Afboeken per charge" */
   charge = 'N';
+  omhoog = false;
   toetsen: string[] = [];
   /** elke keer dat er echt is opgeslagen */
   geboekt: string[] = [];
@@ -81,6 +82,7 @@ export class NepPharmacom implements Machine {
     else this.boeking(t);
   }
   // velden: reden, rapportcode, verpakkingen, los, Bij/Af/Her, per charge, groothandel; daarna de vraag
+  // 8, 9 en 10: charge-nummer, verval-datum en groothandel, alleen als HI de voorraad verhoogt
   private boeking(t: string) {
     if (this.veld === VRAAG) {
       if (t === 'J') this.opslaan();
@@ -89,7 +91,12 @@ export class NepPharmacom implements Machine {
     if (t === 'J') throw new Error('J ingetoetst terwijl er niet om akkoord wordt gevraagd');
     if (t !== '{ENTER}') this.waarde[this.veld] = (this.veld === 5 ? '' : this.waarde[this.veld]) + t;
     if (this.veld === 0 || this.veld === 4 || t === '{ENTER}') this.veld++;
-    if (this.veld === 4 && this.waarde[0] === 'HI') [this.waarde[4], this.veld] = ['H', VRAAG];
+    if (this.veld === 4 && this.waarde[0] === 'HI') {
+      const a = this.open!;
+      this.omhoog = Number(this.waarde[2]) * a.verpakking + Number(this.waarde[3]) > a.verp * a.verpakking + a.los;
+      [this.waarde[4], this.veld] = ['H', this.omhoog ? 8 : VRAAG];
+    }
+    if (this.veld === 11) this.veld = VRAAG;
     if (this.veld === 5 && t === 'A') this.waarde[5] = this.charge;
   }
   private opslaan() {
@@ -146,6 +153,11 @@ export class NepPharmacom implements Machine {
         r[7] = `Afboeken per charge (J/N)    : ${w[5]}`;
         r[8] = 'Ontvangstdatum/tijd          :';
         r[9] = `Groothandel (Bij retouren)   : ${w[6]}`;
+      }
+      if (w[4] === 'H' && this.omhoog) {
+        r[7] = `Charge-nummer                : ${w[8]}`;
+        r[8] = `Verval-datum                 : ${this.veld === 9 ? w[9].padEnd(8, '_') : w[9]}`;
+        r[9] = `Groothandel                  : ${w[10]}`;
       }
       if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
     }

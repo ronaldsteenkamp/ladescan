@@ -100,10 +100,10 @@ jobs:
           if ($p.ExitCode -ne 0 -or !(Test-Path $nep)) { Write-Host "::error::Nagemaakt Pharmacom compileren mislukt"; exit 1 }
           $mis = 0
           foreach ($s in @(
-            @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" },
-            @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "verwerkt,verwerkt,onzeker"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0" },
+            @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" },
+            @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "verwerkt,verwerkt,onzeker"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0" },
             @{ naam = "venster"; proef = "klaar"; echt = "gepauzeerd";  regels = "open,open,open"; boek = "" },
-            @{ naam = "start";   proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" })) {
+            @{ naam = "start";   proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" })) {
             $map = "$env:RUNNER_TEMP\nep-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
             $extra = ""
             if ($s.naam -eq "start") {

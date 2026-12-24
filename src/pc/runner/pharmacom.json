@@ -1,6 +1,6 @@
 {
   "lettertype": "Courier New",
-  "peiling": 150,
+  "peiling": 50,
   "uiterlijk": 8000,
   "toetsen": { "terug": "{ESC}", "muteren": "M" },
   "starten": {
@@ -39,6 +39,11 @@
         },
         { "toets": "<los>", "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her" },
         { "toets": "{ENTER}", "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n" }
+      ],
+      "herkomst": [
+        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *_{2,} *\\n" },
+        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +:[ _]*\\n" },
+        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +: *\\n" }
       ],
       "klaar": [
         "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:_* *\\n",

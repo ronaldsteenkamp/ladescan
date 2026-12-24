@@ -9,8 +9,11 @@ export interface Artikel {
 export type Scherm =
   | { soort: 'zoeken' }
   | ({ soort: 'artikel' } & Artikel)
-  /** vraag: wat er onderin staat in plaats van de keuzeregel; charge: het antwoord op "Afboeken per charge", als dat er staat */
-  | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; extra: string } & Artikel)
+  /**
+   * vraag: wat er onderin staat in plaats van de keuzeregel; charge: het antwoord op "Afboeken per charge", als dat er staat;
+   * herkomst: de lege velden charge-nummer, verval-datum en groothandel staan er (als de voorraad omhoog gaat)
+   */
+  | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; herkomst?: true; extra: string } & Artikel)
   | { soort: 'onbekend' };
 
 const ONBEKEND: Scherm = { soort: 'onbekend' };
@@ -41,6 +44,7 @@ export function herken(r: string[]): Scherm {
     const c = /^Afboeken per charge \(J\/N\) +: ?(.*)$/.exec(r[7].trimEnd());
     const charge =
       c && /^Ontvangstdatum\/tijd +:[ _]*$/.test(r[8]) && /^Groothandel \(Bij retouren\) +:[ _]*$/.test(r[9]) ? c[1].trim() : undefined;
+    const herkomst = ['Charge-nummer', 'Verval-datum', 'Groothandel'].every((x, n) => new RegExp(`^${x} +:[ _]*$`).test(r[7 + n]));
     return {
       soort: 'muteren',
       ...artikel,
@@ -48,7 +52,8 @@ export function herken(r: string[]): Scherm {
       totaal: Number(t[2]),
       vraag: keuze ? '' : r[22].replace(/[ _]+$/, '') || '?',
       ...(charge === undefined ? {} : { charge }),
-      extra: meldingen(charge === undefined ? 7 : 10).join(' '),
+      ...(herkomst ? { herkomst } : {}),
+      extra: meldingen(charge === undefined && !herkomst ? 7 : 10).join(' '),
     };
   }
   return ONBEKEND;
