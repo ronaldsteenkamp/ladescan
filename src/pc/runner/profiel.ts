@@ -25,7 +25,14 @@ const regex = z.string().refine((s) => {
  */
 const stap = z.object({ toets: z.union([toets, z.enum(['<verp>', '<los>'])]), wacht: regex.min(1) });
 /** klaar: alles wat er vlak voor het opslaan op het scherm moet staan; vraag: precies de tekst onderin */
-const boeking = z.object({ stappen: z.array(stap), klaar: z.array(regex.min(1)), vraag: regex, opslaan: toets });
+const boeking = z.object({
+  stappen: z.array(stap),
+  /** alleen als Pharmacom na de laatste stap eerst om charge-nummer, verval-datum en groothandel vraagt: die blijven leeg */
+  herkomst: z.array(stap).min(1).optional(),
+  klaar: z.array(regex.min(1)),
+  vraag: regex,
+  opslaan: toets,
+});
 const schema = z
   .object({
     lettertype: z.string().regex(/^[\w ]{1,40}$/),

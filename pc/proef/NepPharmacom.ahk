@@ -15,7 +15,9 @@ global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
     "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
-global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
+global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg()
+
+Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
 ; per scherm: welke toets naar welk scherm gaat; moet er zijn voordat het venster zich tekent
 global Menukaart := Map(
@@ -59,6 +61,11 @@ Regels() {
             r[9] := "Ontvangstdatum/tijd          :"
             r[10] := "Groothandel (Bij retouren)   : " W[7]
         }
+        if W[5] = "H" && Omhoog {
+            r[8] := "Charge-nummer                : " W[9]
+            r[9] := "Verval-datum                 : " (Veld = 10 ? SubStr(W[10] "________", 1, 8) : W[10])
+            r[10] := "Groothandel                  : " W[11]
+        }
         if Veld = 8
             r[23] := "Akkoord (J/N) _"
     }
@@ -96,7 +103,7 @@ MenuRegels(r) {
 }
 
 Toets(vk, lp, msg, hwnd) {
-    global Soort, Invoer, Nr, Veld, W
+    global Soort, Invoer, Nr, Veld, Omhoog, W
     shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
     t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
@@ -129,7 +136,7 @@ Toets(vk, lp, msg, hwnd) {
         if t = "ESC"
             Soort := "zoeken"
         else if t = "M"
-            Soort := "muteren", Veld := 1, W := ["", "", "", "", "", "", ""]
+            Soort := "muteren", Veld := 1, Omhoog := false, W := Leeg()
     } else if t = "ESC"
         Soort := "artikel"
     else
@@ -139,7 +146,7 @@ Toets(vk, lp, msg, hwnd) {
 }
 
 Boek(t) {
-    global Soort, Veld, W
+    global Soort, Veld, Omhoog, W
     if Veld = 8 {
         if t = "J"
             Bewaar()
@@ -151,8 +158,14 @@ Boek(t) {
         W[Veld] := (Veld = 6 ? "" : W[Veld]) t
     if t = "ENTER" || (Veld = 1 && StrLen(W[1]) = 2) || Veld = 5
         Veld++
-    if Veld = 5 && W[1] == "HI"
-        W[5] := "H", Veld := 8
+    if Veld = 5 && W[1] == "HI" {
+        a := Artikelen[Nr]
+        Omhoog := Integer(W[3]) * 30 + Integer(W[4]) > a.verp * 30 + a.los
+        W[5] := "H", Veld := Omhoog ? 9 : 8
+    }
+    ; 9, 10 en 11: charge-nummer, verval-datum en groothandel, alleen als de voorraad omhoog gaat
+    if Veld = 12
+        Veld := 8
     if Veld = 6 && t = "A"
         W[6] := "N" ; dat zet het echte zelf klaar
     if Veld = 4 && Storing = "venster" && W[3] != ""

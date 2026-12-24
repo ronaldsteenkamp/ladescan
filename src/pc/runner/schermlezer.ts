@@ -152,10 +152,24 @@ function haalLijnWeg(vak: Float32Array, r: Raster): boolean {
   return gevonden;
 }
 
+/** Het vorige beeld per stel letters: een vakje waarvan elk beeldpunt gelijk bleef, is hetzelfde teken. */
+const vorige = new WeakMap<Letters, { b: Beeld; r: Raster; tekst: string[] }>();
+function vakGelijk(a: Beeld, b: Beeld, r: Raster, kolom: number, regel: number): boolean {
+  const begin = (r.y + regel * r.ch) * b.breed + r.x + kolom * r.cb;
+  for (let y = 0; y < r.ch; y++) for (let i = begin + y * b.breed, x = 0; x < r.cb; x++, i++) if (a.px[i] !== b.px[i]) return false;
+  return true;
+}
+
 /** 24 regels van 80 tekens. */
 export function leesScherm(b: Beeld, r: Raster, l: Letters): string[] {
   if (l.cb !== r.cb || l.ch !== r.ch) throw new Error('De voorbeeldletters hebben een andere maat dan het scherm.');
-  return Array.from({ length: REGELS }, (_, regel) =>
-    Array.from({ length: KOLOMMEN }, (_, k) => leesVak(b, r, k, regel, l).teken).join(''),
+  const v = vorige.get(l);
+  const oud = v && v.b.breed === b.breed && v.b.hoog === b.hoog && v.r.x === r.x && v.r.y === r.y ? v : undefined;
+  const tekst = Array.from({ length: REGELS }, (_, regel) =>
+    Array.from({ length: KOLOMMEN }, (_, k) =>
+      oud && vakGelijk(oud.b, b, r, k, regel) ? oud.tekst[regel][k] : leesVak(b, r, k, regel, l).teken,
+    ).join(''),
   );
+  vorige.set(l, { b, r, tekst });
+  return tekst;
 }

@@ -191,7 +191,38 @@ describe('de boekingsschermen van Pharmacom', () => {
     expect(t.nep.toetsen.join(' ')).toContain('M VV {ENTER} 1 {ENTER} 7 {ENTER} A {ENTER} {ENTER} J {ESC}');
     expect(t.stand('T0001')).toEqual([3, 5]);
   });
+  it('HI omhoog: charge-nummer, verval-datum en groothandel blijven leeg, dan pas J', async () => {
+    const t = await een(art('T0001', 2), [5, 0], [HI(5)]);
+    expect(await t.ronde('echt', { profiel: STANDAARD_PROFIEL })).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.join(' ')).toBe('T0001 M HI {ENTER} 5 {ENTER} 0 {ENTER} {ENTER} {ENTER} {ENTER} J {ESC}');
+    expect(t.stand('T0001')).toEqual([5, 0]);
+  });
+  it.each([8, 9, 10])('HI omhoog met iets in veld %i: niet opslaan', async (veld) => {
+    for (const wanneer of [8, 9, 10, 7]) {
+      const t = await een(art('T0001', 2), [5, 0], [HI(5)]);
+      t.nep.naToets = (_x, n) => void (n.omhoog && n.veld === wanneer && (n.waarde[veld] = '12'));
+      expect((await t.ronde('echt')).einde).toBe('gestopt');
+      expect(t.nep.toetsen).not.toContain('J');
+      expect(t.staat()).toEqual(['open']);
+    }
+  });
+  it('de velden voor de herkomst op een andere plek dan na HI: niet opslaan', async () => {
+    const velden = ['Charge-nummer                :', 'Verval-datum                 :', 'Groothandel                  :'];
+    for (const [b, toets] of [
+      [HI(4), 'M'],
+      [HI(4), '4'],
+      [VV(1), '{ENTER}'],
+    ] as const) {
+      const t = await een(art('T0001', 5), [4, 0], [b]);
+      const scherm = t.nep.scherm.bind(t.nep);
+      t.nep.scherm = async () => (await scherm()).map((r, n) => (t.nep.toetsen.at(-1) === toets && n > 6 && n < 10 ? velden[n - 7] : r));
+      expect((await t.ronde('echt')).einde).toBe('gestopt');
+      expect(t.nep.toetsen).not.toContain('J');
+    }
+  });
   it.each<[string, [number, number], Boeking, [number, number]]>([
+    ['vanaf 0', [0, 0], HI(2, 7), [2, 7]],
+    ['alleen losse stuks erbij', [2, 3], HI(2, 9), [2, 9]],
     ['alles naar 0', [5, 3], HI(0), [0, 0]],
     ['alleen losse stuks', [1, 0], HI(0, 12), [0, 12]],
     ['alleen losse stuks vervallen', [2, 9], VV(0, 9), [2, 0]],

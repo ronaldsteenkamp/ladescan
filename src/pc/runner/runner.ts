@@ -98,7 +98,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await toets(p.toetsen.muteren);
     const s = await wachtOp('het boekingsscherm', (regels) => {
       const x = herken(regels);
-      return x.soort === 'muteren' && !x.vraag && !x.extra && x.charge === undefined ? x : undefined;
+      return x.soort === 'muteren' && !x.vraag && !x.extra && x.charge === undefined && !x.herkomst ? x : undefined;
     });
     eigen(s, r);
     return s;
@@ -154,27 +154,39 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     const dialoog = p.boeken[b.soort];
     const totaal = voor.verp * r.verpakking + voor.los;
     const vraag = new RegExp(`^(?:${vul(dialoog.vraag)})$`);
-    /** Precies de verwachte velden, en de vraag om op te slaan alleen als die er hoort te staan; al het andere is onverwacht. */
-    const opMuteren = (wat: string, patronen: string[], metVraag = false) =>
+    /** Precies de verwachte velden, en de vraag om op te slaan alleen waar `hoort` die goedkeurt; al het andere is onverwacht. */
+    const opMuteren = (wat: string, patronen: string[], hoort: (akkoord: boolean, herkomst: boolean) => boolean) =>
       wachtOp(wat, (regels) => {
         const s = herken(regels);
         const tekst = regels.join('\n');
         if (s.soort !== 'muteren' || !patronen.every((x) => new RegExp(vul(x)).test(tekst))) return undefined;
         // een J bij "Afboeken per charge" betekent iets heel anders dan opslaan
         if (s.extra || (s.charge !== undefined && (b.soort !== 'VV' || s.charge !== 'N'))) return undefined;
-        return (metVraag ? vraag.test(s.vraag) : !s.vraag) ? s : undefined;
+        const akkoord = vraag.test(s.vraag);
+        return (akkoord || !s.vraag) && hoort(akkoord, !!s.herkomst) ? s : undefined;
       });
     const controleer = (s: Soort<'muteren'>) => {
       eigen(s, r);
       if (s.verp !== voor.verp || !gelijk(s.totaal, totaal))
         throw new Stop(`De voorraad van ${r.internNummer} veranderde tijdens het boeken.`);
     };
-    for (const [k, s] of dialoog.stappen.entries()) {
+    const { stappen, herkomst = [], klaar } = dialoog;
+    let velden = false;
+    for (const [k, s] of stappen.entries()) {
       await toets(vul(s.toets));
-      const laatste = k === dialoog.stappen.length - 1;
-      // na de laatste stap: alles wat is ingevuld nog een keer, met onderin de vraag om op te slaan
-      if (laatste) controleer(await opMuteren('de vraag om op te slaan', [s.wacht, ...dialoog.klaar], true));
-      else controleer(await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht]));
+      const laatste = k === stappen.length - 1;
+      // na de laatste stap: alles wat is ingevuld nog een keer, met onderin de vraag om op te slaan of eerst de velden voor de herkomst
+      const m = laatste
+        ? await opMuteren('de vraag om op te slaan', [s.wacht, ...klaar], (ja, h) => ja !== h && (!h || herkomst.length > 0))
+        : await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht], (ja, h) => !ja && !h);
+      controleer(m);
+      velden = !!m.herkomst;
+    }
+    for (const [k, s] of (velden ? herkomst : []).entries()) {
+      await toets(vul(s.toets));
+      const laatste = k === herkomst.length - 1;
+      const wat = laatste ? 'de vraag om op te slaan' : `boeking ${b.soort}, leeg veld ${k + 1}`;
+      controleer(await opMuteren(wat, [s.wacht, ...klaar], (ja, h) => h && ja === laatste));
     }
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, boeking: n, voor });
     await toets(dialoog.opslaan);

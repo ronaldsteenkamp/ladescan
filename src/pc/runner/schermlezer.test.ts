@@ -43,6 +43,15 @@ describe('schermlezer', () => {
     for (let x = 20; x < 20 + 2 * CB; x++) b.px[(40 + CH + 17) * b.breed + x] = 192;
     expect(lees(b)[1].slice(0, 2)).toBe('27');
   });
+  it('na een vorig beeld precies hetzelfde als zonder: één ander beeldpunt telt al, en ook een verschoven venster', () => {
+    const beelden = [['Voorraad 4', 'HI'], ['Voorraad 5', 'HI'], ['Voorraad 5'], ['Akkoord']].map((r) => nepVenster(r));
+    const kapot = nepVenster(['Akkoord']);
+    for (let y = 42; y < 54; y++) for (let x = 20; x < 28; x++) kapot.px[y * kapot.breed + x] = (x + y) % 2 ? 192 : 0;
+    const verschoven = { ...beelden[0], px: new Uint8Array(beelden[0].px.length).fill(128) };
+    verschoven.px.set(beelden[0].px.subarray(0, -beelden[0].breed), beelden[0].breed);
+    for (const b of [...beelden, kapot, verschoven, beelden[0]])
+      expect(lees(b)).toEqual(leesScherm(b, vindRaster(b)!, leesLetters(nepLetters())));
+  });
   it('geen tekstvlak, of een maat die niet past: niets', () => {
     expect(vindRaster({ breed: 300, hoog: 200, px: new Uint8Array(60_000).fill(128) })).toBeUndefined();
     const b = nepVenster(['x']);

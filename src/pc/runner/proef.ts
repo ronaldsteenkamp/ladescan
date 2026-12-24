@@ -64,9 +64,10 @@ export async function runnerProef(): Promise<object> {
         'T0003',
         'VEELOL DRANK 8/0 B8 O0 1Il',
         [6, 0],
-        [3, 0],
+        [7, 0],
         [
-          { soort: 'HI', stand: { verp: 5, los: 0 } },
+          // omhoog: dan vraagt Pharmacom ook om de herkomst
+          { soort: 'HI', stand: { verp: 9, los: 0 } },
           { soort: 'VV', aantal: { verp: 2, los: 0 } },
         ],
       ),
