@@ -118,15 +118,13 @@ export function KastVoorbeeld(props: { rijen: number; kolommen: number; nummerin
   const { rijen, kolommen } = props;
   const [getoond, setGetoond] = useState({ rijen, kolommen });
   const vorige = useRef({ rijen, kolommen });
-  const [weg, setWeg] = useState(false);
+  /** weggehaalde laden vervagen nog; tot dan is dit het oude, grotere raster */
+  const weg = rijen < getoond.rijen || kolommen < getoond.kolommen;
   useEffect(() => {
-    const kleiner = rijen < getoond.rijen || kolommen < getoond.kolommen;
-    if (kleiner) {
-      setWeg(true);
+    if (weg) {
       const t = setTimeout(() => {
         vorige.current = { rijen, kolommen };
         setGetoond({ rijen, kolommen });
-        setWeg(false);
       }, 200);
       return () => clearTimeout(t);
     }
@@ -144,7 +142,7 @@ export function KastVoorbeeld(props: { rijen: number; kolommen: number; nummerin
         <span>Voorbeeld</span>
         <span>{rijen * kolommen} laden</span>
       </div>
-      <Schuif kolommen={k} naarEind label={`Voorbeeld: ${rijen} rijen bij ${kolommen} kolommen, ${rijen * kolommen} laden`}>
+      <Schuif kolommen={k} naarEind label={`Voorbeeld: ${r} rijen bij ${k} kolommen, ${r * k} laden`}>
         <div class="kast-raster" style={{ '--kolommen': k, '--rijen': r } as CSSProperties}>
           {plekken.map((p) => {
             const isWeg = weg && (p.rij >= rijen || p.kolom >= kolommen);

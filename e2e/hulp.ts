@@ -363,8 +363,8 @@ export async function scanLadeMetFoto(page: Page, nummer: string): Promise<void>
   else await page.locator('.scan-vak').click();
   const vak = `Lade ${nummer} – vak 1`;
   const kiezer = page.getByRole('dialog', { name: 'Vak kiezen' });
-  // eerst het naamvoorstel afwachten: komt dat tijdens het invullen binnen, dan staan beide namen achter elkaar
-  await expect(kiezer.getByLabel('Nieuw vak')).not.toHaveValue('');
+  // het venster opent pas als de vakken er zijn, dus dan staat ook de lijst er
+  await expect(kiezer.getByLabel('Nieuw vak')).toBeVisible();
   const bestaand = kiezer.getByRole('button', { name: vak, exact: true });
   if (await bestaand.count()) await bestaand.click();
   else {

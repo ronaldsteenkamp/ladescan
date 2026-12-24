@@ -14,9 +14,21 @@ export function volgendeNaam(laatste?: string): string {
   return m ? `${m[1]}${Number(m[2]) + 1}${m[3]}` : `${laatste} 2`;
 }
 
-export function VakKiezer(props: { tellingId: string; onSluit: () => void; onLabelScan?: () => void; onGekozen?: (v: Vak) => void }) {
+interface VakKiezerProps {
+  tellingId: string;
+  onSluit: () => void;
+  onLabelScan?: () => void;
+  onGekozen?: (v: Vak) => void;
+}
+
+/** Pas openen als de vakken er zijn: anders verschuift de knop onder je vinger, of komt het naamvoorstel door je eigen invoer heen. */
+export function VakKiezer(props: VakKiezerProps) {
+  const lijst = useQuery<Vak[] | undefined>(() => vakken(props.tellingId), [props.tellingId], undefined);
+  return lijst ? <Kiezer {...props} lijst={lijst} /> : null;
+}
+
+function Kiezer({ lijst, ...props }: VakKiezerProps & { lijst: Vak[] }) {
   const inst = useInstellingen();
-  const lijst = useQuery(() => vakken(props.tellingId), [props.tellingId], [] as Vak[]);
   const [naam, setNaam] = useState<string>();
   // verder nummeren vanaf het vak waar je nu bent (bijv. na een foto van de ladevoorkant)
   const huidig = lijst.find((v) => v.id === inst.actiefVakId) ?? lijst[lijst.length - 1];
