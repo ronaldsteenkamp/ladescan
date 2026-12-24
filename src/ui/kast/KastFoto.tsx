@@ -139,7 +139,7 @@ function CameraStap(props: { onBeeld: (b: ImageBitmap) => void; melding?: string
   useEffect(() => {
     let weg = false;
     if (!video.current) return;
-    startCamera(video.current)
+    startCamera(video.current, undefined, { groothoek: true })
       .then((c) => {
         if (weg) c.stop();
         else cam.current = c;
