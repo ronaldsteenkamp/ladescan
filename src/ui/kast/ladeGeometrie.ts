@@ -12,7 +12,7 @@ import { klem, meng, vloeiend } from './ladeFysica';
 import { LADE } from './ladeWaarden';
 
 /** hoogte van de wanden in de bak (--lade-wand-hoogte) */
-export const WAND = 46;
+export const WAND = 68;
 /** het front zit zoveel px vóór de voorwand */
 export const FRONT_DIKTE = 2;
 /** kijkafstand van het bovenaanzicht (--perspectief) */
