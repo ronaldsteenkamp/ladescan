@@ -21,3 +21,6 @@ dev-dist
 
 pc/dist
 pc/bouw
+
+# video van een echte lade, alleen om naar te kijken: niet in de openbare repo
+docs/referentie/video/
