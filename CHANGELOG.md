@@ -19,8 +19,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - **Autorunner op de pc: proefronde.** Loopt een opdracht na in Pharmacom Classic en vergelijkt artikel en voorraad, zonder iets te wijzigen. Werkt op de achtergrond, zodat je intussen in een ander programma kunt doorwerken. Stopt bij elk onverwacht scherm en zodra iemand Pharmacom naar voren haalt.
 - **Autorunner op de pc: echt boeken, met 1 regel per opdracht.** Boekt `HI` en `VV` zoals Pharmacom Classic het vraagt, ook met *Afboeken per charge* (N) en een lege groothandel. Slaat alleen op bij de vraag *Akkoord (J/N)* als alle ingevulde aantallen kloppen.
 - Autorunner: na het interne nummer meteen **M**, zonder eerst de voorraadtotalen te openen, en redenen als **HI** en **VV** in hoofdletters.
+- Pc: dat het overzicht te oud is, staat nu alleen nog in het venster *Opdracht maken*.
 - Pc: de code voor Pharmacom wordt met de juiste hoofdletters ingetypt; daardoor lukte het inloggen niet.
 - Pc: de keuze *Getelde lokaties* is weg; Ladescan bepaalt dat zelf. Lokatie **OW** staat bij *Opiaten* vanzelf aan.
+- Telefoon: *Voorkant fotograferen* kan pas als de camera klaar is. Tikte je eerder, dan gebeurde er niets.
 - Telefoon: *Vak kiezen* opent pas als de vakken geladen zijn. Op een trage telefoon verschoof de knop *Beginnen* soms nog, of kwam het naamvoorstel door je eigen invoer heen.
 - Telefoon: na *Zelf kiezen* bij een nieuwe telling schoof het labelscherm er soms nog een keer overheen. Dat gebeurt niet meer.
 - **Ladescan opent en sluit Pharmacom Classic zelf**, als je je code bewaart bij *Instellingen*. Na je klik op Proefronde of Start logt het in, gaat naar het goede scherm en sluit Pharmacom na de ronde af. Stond het al open, dan blijft het open. De code staat versleuteld op de pc.

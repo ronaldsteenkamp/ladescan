@@ -853,6 +853,7 @@ export function ScanScherm() {
         {labelModus && (
           <LabelModus
             bezig={labelBezig}
+            klaar={!!camera && !!cam.scanner}
             onVastleggen={legLabelVast}
             onZelfKiezen={() => {
               setLabelModus(false);

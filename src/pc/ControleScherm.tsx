@@ -147,11 +147,6 @@ function Telling(p: Props & { t: TellingRecord }) {
         </>
       }
     >
-      {waarschuwingen.map((w) => (
-        <Melding key={w} soort="binnenkort" role="status">
-          {w} Maak liefst een nieuw overzicht.
-        </Melding>
-      ))}
       <Tabs<Tab>
         label="Uitslag"
         waarde={tab}
@@ -212,7 +207,8 @@ function Telling(p: Props & { t: TellingRecord }) {
           bekend={p.opiaten.bekend}
           tijd={tijd}
           waarschuwingen={[
-            ...waarschuwingen,
+            // één melding: ze gaan over hetzelfde overzicht
+            ...(waarschuwingen.length ? [[...waarschuwingen, 'Maak liefst een nieuw overzicht.'].join(' ')] : []),
             ...(stand.telling.afgerond ? [] : ['De telling is op de telefoon nog niet afgerond. Er kunnen nog doosjes bij komen.']),
           ]}
           onSluit={() => setKlaar(false)}
