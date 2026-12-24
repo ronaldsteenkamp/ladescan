@@ -10,6 +10,7 @@ import { naarHost } from './host';
 import { leesPcInstellingen, zetPcInstellingen, type PcInstellingen } from './instellingen';
 import { geenInternet, zetGeenInternet } from './internet';
 import { leesNummers, verwijderOpiaat, voegOpiatenToe, wisDatabases, type OpiaatRecord } from './opslag';
+import { Inlogcode } from './Inlogcode';
 import { useRonde } from './runner/ronde';
 
 interface Props {
@@ -48,6 +49,7 @@ export function InstellingenPc(p: Props) {
         />
       </Sectie>
       <Opiaten {...p} />
+      <Inlogcode />
       <Sectie
         titel="Gegevens op deze pc"
         voet="Alles staat in de map van Ladescan in je eigen Windows-account. Tellingen, het overzicht en opdrachten worden na de bewaartermijn gewist; het assortiment en je opiatenlijst blijven."

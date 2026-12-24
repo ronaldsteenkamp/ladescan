@@ -261,7 +261,8 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** kijkt en wijzigt niets. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met **1 regel**.
 
-1. Log in bij Pharmacom Classic, open *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk.
+1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
+   Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
 3. Je kunt intussen in een ander programma doorwerken. Laat Pharmacom op de achtergrond openstaan: haal je het naar voren of minimaliseer je het, dan stopt de autorunner meteen. De toets **Pause** is de noodstop.
 4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad of *op recept* niet meer gelijk is aan je overzicht.

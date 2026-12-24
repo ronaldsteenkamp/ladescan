@@ -3,6 +3,28 @@
   "peiling": 150,
   "uiterlijk": 8000,
   "toetsen": { "totalen": "+{F1}", "sluiten": "{ENTER}", "terug": "{ESC}", "muteren": "M" },
+  "starten": {
+    "inlog": "^Pharmacom CE +H O O F D M E N U +[0-9-]{10}[^0-9A-OQ-Z\\n]*\\n[^\\n]*\\n(?: *\\n){18}",
+    "menu": "^Pharmacom CE +H O O F D M E N U [^\\n]*\\n[^]*\\n +8[> ] +Logistiek en voorraadbeheer ",
+    "stappen": [
+      {
+        "toets": "8",
+        "wacht": "^Pharmacom CE +Logistiek en voorraadbeheer [^\\n]*\\n[^]*\\n +3[> ] +R/M voorraad per geneesmiddel "
+      },
+      {
+        "toets": "3",
+        "wacht": "^Pharmacom CE +Logistiek en voorraadbeheer +[0-9-]{10} +[0-9A-Z]+ +[0-9A-Z]*-[0-9A-Z]+ *\\n[^]*\\n +3> +R/M voorraad per geneesmiddel "
+      },
+      { "toets": "{ENTER}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Memocode/sterkte:" },
+      { "toets": "{ENTER}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:[^*\\n]*\\n" },
+      { "toets": "+{F2}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:\\*" }
+    ]
+  },
+  "afsluiten": {
+    "toets": "{F8}",
+    "menus": ["^Pharmacom CE +Logistiek en voorraadbeheer [^\\n]*\\n[^]*\\n +3[> ] +R/M voorraad per geneesmiddel "],
+    "vraag": "^Pharmacom CE +H O O F D M E N U [^]*Afsluiten Pharmacom \\(J/N\\)"
+  },
   "boeken": {
     "bekend": true,
     "maxRegels": 1,

@@ -10,6 +10,7 @@
 ; versleutelen werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
 ; Met /wissen erachter gooit hij daarna alle gegevens weg, net als de knop Alles wissen.
 ; Met /runner erachter doet de autorunner een ronde op het nagemaakte Pharmacom (pc/proef), nooit op het echte.
+; Met daar weer achter een snelkoppeling start hij dat eerst zelf, en logt in met een verzonnen code.
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
@@ -96,15 +97,16 @@ class Venster {
     }
 }
 
-; Alles wat Ladescan heeft bewaard, staat in de map van de browser
+; Alles wat Ladescan heeft bewaard, staat in de map van de browser; alleen de code voor Pharmacom staat apart
 WisGegevens() {
+    try Runner.WisCode()
     loop 20 {
         if !DirExist(AppMap "\WebView2")
-            return true
+            break
         try DirDelete AppMap "\WebView2", true
         Sleep 250
     }
-    return !DirExist(AppMap "\WebView2")
+    return !DirExist(AppMap "\WebView2") && !FileExist(Runner.CodeBestand)
 }
 
 ; Het venster toont alleen het eigen scherm, nooit een website
@@ -212,8 +214,15 @@ class Rooktest {
 
 if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
     Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
-    if A_Args.Length = 3 && A_Args[3] = "/runner"
-        Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe"
+    if A_Args.Length >= 3 && A_Args[3] = "/runner" {
+        Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe", Runner.CodeNaam := "inlog-proef.bin"
+        Runner.WisCode()
+        if A_Args.Length = 4 {
+            DirCreate AppMap
+            Runner.Koppelingen := [A_Args[4]]
+            Runner.BewaarCode("XX")
+        }
+    }
     Rooktest.Start(A_Args[2])
 }
 try

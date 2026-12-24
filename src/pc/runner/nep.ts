@@ -31,7 +31,24 @@ export class NepPharmacom implements Machine {
   constructor(a: NepArtikel[]) {
     this.artikelen = new Map(a.map((x) => [x.nr, x]));
   }
-  begin = async () => {};
+  /** staat Pharmacom dicht, dan start hij het; daarna een van deze schermen in plaats van `soort` */
+  dicht = false;
+  ingelogd = 0;
+  sessie?: 'inlog' | 'hoofd' | 'logistiek' | 'bevestig' | 'memo' | 'intern' | 'vraag';
+  begin = async () => {
+    if (!this.dicht) return false;
+    [this.dicht, this.sessie] = [false, 'inlog'];
+    return true;
+  };
+  inlog = async () => {
+    if (this.sessie !== 'inlog') throw new Error('Code ingetoetst op het verkeerde scherm');
+    this.ingelogd++;
+    this.sessie = 'hoofd';
+  };
+  sluit = async () => {
+    if (this.sessie !== 'vraag') throw new Error('J ingetoetst zonder afsluitvraag');
+    [this.dicht, this.sessie] = [true, undefined];
+  };
   einde = async () => {};
   wacht = async () => {};
 
@@ -42,7 +59,20 @@ export class NepPharmacom implements Machine {
     this.naToets(t, this);
   }
   private verwerk(t: string) {
-    if (this.soort === 'zoeken') {
+    if (this.sessie) {
+      const naar = {
+        inlog: { '{F8}': 'vraag' },
+        hoofd: { '8': 'logistiek', '{F8}': 'inlog' },
+        logistiek: { '3': 'bevestig', '{F8}': 'hoofd' },
+        bevestig: { '{ENTER}': 'memo' },
+        memo: { '{ENTER}': 'intern' },
+        intern: { '+{F2}': undefined },
+        vraag: {},
+      }[this.sessie] as Record<string, NepPharmacom['sessie']>;
+      if (!(t in naar)) this.melding = `Toets ${t} hoort hier niet`;
+      else this.sessie = naar[t];
+    } else if (this.soort === 'zoeken' && t === '{F8}') this.sessie = 'logistiek';
+    else if (this.soort === 'zoeken') {
       this.open = this.artikelen.get(t);
       if (this.open) this.soort = 'artikel';
       else this.melding = 'Artikel onbekend';
@@ -79,6 +109,25 @@ export class NepPharmacom implements Machine {
     this.soort = 'artikel';
   }
 
+  private menu(r: string[]) {
+    const s = this.sessie!;
+    r.fill('');
+    const kop = (titel: string, rechts: string) => (r[0] = `${'Pharmacom CE'.padEnd(20)}${titel.padEnd(42)}23-12-2026${rechts}`);
+    if (s === 'memo' || s === 'intern') {
+      kop('Voorraad per geneesmiddel', '    P XX');
+      r[4] = s === 'memo' ? '  Memocode/sterkte:     _____' : '  Intern nummer   :     _____';
+      return;
+    }
+    kop(
+      s === 'logistiek' || s === 'bevestig' ? 'Logistiek en voorraadbeheer' : 'H O O F D M E N U',
+      { inlog: '    _-', vraag: '    P-', bevestig: ' XX P-XX' }[s as string] ?? '    P-XX',
+    );
+    if (s === 'hoofd')
+      [r[3], r[10]] = ['             1> Balieverwerking', '             8  Logistiek en voorraadbeheer                     >>'];
+    if (s === 'logistiek' || s === 'bevestig') r[5] = `             3${s === 'bevestig' ? '>' : ' '} R/M voorraad per geneesmiddel`;
+    if (s === 'vraag') r[2] = `${' '.repeat(42)}Afsluiten Pharmacom (J/N)`;
+  }
+
   async scherm(): Promise<string[]> {
     const r = Array.from({ length: 24 }, () => '');
     r[0] = `${'Pharmacom CE'.padEnd(20)}${'Voorraad per geneesmiddel'.padEnd(42)}23-12-2026    P XX`;
@@ -112,6 +161,7 @@ export class NepPharmacom implements Machine {
       }
       if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
     }
+    if (this.sessie) this.menu(r);
     if (this.melding) r[12] = this.melding;
     return r.map((x) => x.padEnd(80));
   }

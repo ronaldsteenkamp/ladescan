@@ -1,9 +1,10 @@
 ; =====================================================================
 ; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
-; NepPharmacom.exe <map> <goed|terug|venster>: schrijft elke boeking in <map>\boekingen.txt
+; NepPharmacom.exe <map> <goed|terug|venster|start>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
+;   start:   begint op het inlogscherm (code XX) en is met F8 en J af te sluiten
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Force
@@ -14,7 +15,7 @@ global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
     "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
-global Soort := "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
+global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
 
 global G := Gui("-Resize", "Nagemaakt Pharmacom")
 G.BackColor := "808080"
@@ -27,6 +28,8 @@ Regels() {
     r := []
     loop 24
         r.Push("")
+    if Menukaart.Has(Soort)
+        return MenuRegels(r)
     r[1] := Format("{:-20}{:-42}{}", "Pharmacom CE", "Voorraad per geneesmiddel", "23-12-2026    P XX")
     if Soort = "zoeken" {
         r[5] := "  Intern nummer   :*    " Invoer
@@ -67,12 +70,56 @@ Invulveld(n, breed) {
     return Format("{:" breed "}", W[n] = "0" ? "" : W[n])
 }
 
+; per scherm: welke toets naar welk scherm gaat
+global Menukaart := Map(
+    "inlog", Map("F8", "vraag"),
+    "hoofd", Map("8", "logistiek", "F8", "inlog"),
+    "logistiek", Map("3", "bevestig", "F8", "hoofd"),
+    "bevestig", Map("ENTER", "memo"),
+    "memo", Map("ENTER", "intern"),
+    "intern", Map("F12", "zoeken"),
+    "vraag", Map("J", "dicht"))
+MenuRegels(r) {
+    kop(titel, rechts) => r[1] := Format("{:-20}{:-42}23-12-2026{}", "Pharmacom CE", titel, rechts)
+    switch Soort {
+        case "memo", "intern":
+            kop("Voorraad per geneesmiddel", "    P XX")
+            r[5] := Soort = "memo" ? "  Memocode/sterkte:     _____" : "  Intern nummer   :     _____"
+        case "logistiek", "bevestig":
+            kop("Logistiek en voorraadbeheer", Soort = "bevestig" ? " XX P-XX" : "    P-XX")
+            r[6] := "             3" (Soort = "bevestig" ? ">" : " ") " R/M voorraad per geneesmiddel"
+        case "hoofd":
+            kop("H O O F D M E N U", "    P-XX")
+            r[4] := "             1> Balieverwerking"
+            r[11] := "             8  Logistiek en voorraadbeheer                     >>"
+        default:
+            kop("H O O F D M E N U", Format(" {:-2} _-", Invoer))
+            if Soort = "vraag"
+                r[3] := Format("{:42}Afsluiten Pharmacom (J/N)", "")
+    }
+    return r
+}
+
 Toets(vk, lp, msg, hwnd) {
     global Soort, Invoer, Nr, Veld, W
-    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 112 && DllCall("GetKeyState", "int", 0x10, "short") < 0 ? "F11" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 112 && shift ? "F11" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
         return
-    if Soort = "zoeken" {
+    if Menukaart.Has(Soort) {
+        if Menukaart[Soort].Has(t)
+            Soort := Menukaart[Soort][t]
+        else if Soort = "inlog" && StrLen(t) = 1 {
+            Invoer .= t
+            if StrLen(Invoer) = 2
+                Soort := Invoer = "XX" ? "hoofd" : "inlog", Invoer := ""
+        }
+        if Soort = "dicht"
+            ExitApp
+    } else if Soort = "zoeken" && t = "F8" {
+        if Storing = "start"
+            Soort := "logistiek"
+    } else if Soort = "zoeken" {
         if StrLen(t) = 1
             Invoer .= t
         if StrLen(Invoer) = 5 {

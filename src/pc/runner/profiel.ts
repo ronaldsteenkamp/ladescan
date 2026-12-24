@@ -9,7 +9,7 @@ import { z } from 'zod';
 import standaard from './pharmacom.json';
 
 /** Wat het Windows-programma hooguit mag intoetsen; dezelfde lijst staat in pc/Runner.ahk. */
-export const TOETS = /^(\+\{F1\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
+export const TOETS = /^(\+\{F[12]\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
 const toets = z.string().regex(TOETS);
 const regex = z.string().refine((s) => {
   try {
@@ -32,6 +32,14 @@ const schema = z
     peiling: z.number().min(20).max(2000),
     uiterlijk: z.number().min(500).max(60_000),
     toetsen: z.object({ totalen: toets, sluiten: toets, terug: toets, muteren: toets }),
+    /** van een dicht Pharmacom naar het zoekscherm; bekeken op 24-12-2026. Tussen inlog en menu gaat de code van de gebruiker */
+    starten: z.object({
+      inlog: regex.min(1),
+      menu: regex.min(1),
+      stappen: z.array(z.object({ toets, wacht: regex.min(1) })).min(1),
+    }),
+    /** menus: waar `toets` ook mag, naast het zoekscherm, het hoofdmenu en het inlogscherm */
+    afsluiten: z.object({ toets, menus: z.array(regex.min(1)), vraag: regex.min(1) }),
     boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1), HI: boeking, VV: boeking }),
   })
   .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.klaar.length > 0 && b.vraag), {

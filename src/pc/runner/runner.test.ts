@@ -109,6 +109,69 @@ describe('gewone ronde', () => {
   });
 });
 
+describe('Pharmacom zelf openen en afsluiten', () => {
+  const OPEN = ['8', '3', '{ENTER}', '{ENTER}', '+{F2}'];
+  const DICHT = ['{F8}', '{F8}', '{F8}', '{F8}'];
+  const dicht = () => {
+    const t = opzet();
+    t.nep.dicht = true;
+    return t;
+  };
+  it('dicht: starten, inloggen, naar het zoekscherm en na de ronde weer afsluiten', async () => {
+    const t = dicht();
+    expect(await t.ronde('proef')).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.slice(0, 6)).toEqual([...OPEN, 'T0001']);
+    expect(t.nep.toetsen.slice(-5)).toEqual(['{ESC}', ...DICHT]);
+    expect([t.nep.ingelogd, t.nep.dicht]).toEqual([1, true]);
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.geboekt).toHaveLength(4);
+    expect(t.nep.dicht).toBe(true);
+  });
+  it('was het al open, dan blijft het open', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    expect(t.nep.toetsen).not.toContain('{F8}');
+    expect(t.nep.ingelogd).toBe(0);
+  });
+  it.each(OPEN.map((x, n) => [n + 1, x]))('onverwacht scherm bij het openen, na toets %i (%s): niets meer indrukken', async (n) => {
+    const t = dicht();
+    t.nep.naToets = (_x, nep) => void (nep.toetsen.length === n && (nep.sessie = 'vraag'));
+    expect((await t.ronde('proef')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).toEqual(OPEN.slice(0, n));
+  });
+  it('code niet aangenomen: stoppen, niet nog een keer proberen', async () => {
+    const t = dicht();
+    t.nep.inlog = async () => void t.nep.ingelogd++;
+    expect((await t.ronde('proef')).tekst).toContain('het hoofdmenu na het inloggen');
+    expect([t.nep.ingelogd, t.nep.toetsen]).toEqual([1, []]);
+  });
+  it('gaat er in de ronde iets mis, dan laat hij Pharmacom open staan', async () => {
+    const t = dicht();
+    t.nep.voorToets = (x, nep) => void (x === 'T0002' && (nep.melding = 'STORING'));
+    expect((await t.ronde('proef')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).not.toContain('{F8}');
+    expect(t.nep.dicht).toBe(false);
+  });
+  it('lukt alleen het afsluiten niet, dan blijft het werk gewoon verwerkt', async () => {
+    const t = dicht();
+    await t.ronde('proef');
+    t.nep.naToets = (x, nep) => void (x === '{F8}' && (nep.melding = 'STORING'));
+    const uit = await t.ronde('echt');
+    expect(uit.einde).toBe('klaar');
+    expect(uit.tekst).toContain('niet vanzelf afgesloten');
+    expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
+  });
+  it('een half getekend scherm: even wachten, en pas na lang wachten stoppen', async () => {
+    const t = opzet();
+    const echt = t.nep.scherm.bind(t.nep);
+    let n = 0;
+    t.nep.scherm = async () => (n++ % 3 === 0 ? [] : echt());
+    expect((await t.ronde('proef')).einde).toBe('klaar');
+    t.nep.scherm = async () => [];
+    expect((await t.ronde('proef')).tekst).toContain('tekstvlak');
+  });
+});
+
 describe('de boekingsschermen van Pharmacom', () => {
   const een = async (a: NepArtikel, doel: [number, number], b: Boeking[]) => {
     const t = opzet((l) => [regel(Object.assign(l[0], a), doel, b)]);

@@ -5,12 +5,16 @@
 ;    dus de gebruiker kan in een ander programma doorwerken;
 ;  - komt Pharmacom naar voren (iemand gebruikt het), of Pause: er gaat geen toets meer uit tot er opnieuw op een knop
 ;    is geklikt;
-;  - alleen toetsen van de vaste lijst.
+;  - alleen toetsen van de vaste lijst;
+;  - Pharmacom starten en inloggen kan alleen als de gebruiker zijn code heeft bewaard. De code staat versleuteld door
+;    Windows (alleen voor dit Windows-account) in inlog.bin en gaat nooit terug naar het scherm.
 ; Opdrachten komen binnen als "runner <nummer> <wat> <rest>"; elk krijgt één antwoord.
 ; =====================================================================
 class Runner {
     static Exe := "Anita.exe", Hwnd := 0, Vlak := 0, Actief := false, Geraakt := false, Nood := false
     static Haak := 0, Melder := 0
+    static CodeNaam := "inlog.bin", Koppelingen := [A_Desktop "\Pharmacom Classic.lnk", A_DesktopCommon "\Pharmacom Classic.lnk"]
+    static CodeBestand => AppMap "\" this.CodeNaam
 
     static Doe(tekst) {
         d := StrSplit(tekst, " ", , 4)
@@ -31,7 +35,12 @@ class Runner {
             case "profiel":
                 b := FileExist(AppMap "\pharmacom.json") ? FileRead(AppMap "\pharmacom.json", "RAW") : Buffer(0)
                 return ',"profiel":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '"'
-            case "begin": this.Start()
+            case "begin": return ',"gestart":' (this.Start() ? "true" : "false")
+            case "inlog": this.LogIn()
+            case "sluit": this.Sluit()
+            case "codestaat": return ',"code":' (FileExist(this.CodeBestand) ? "true" : "false")
+            case "codebewaar": this.BewaarCode(rest)
+            case "codewis": this.WisCode()
             case "einde": this.Einde()
             case "wacht":
                 Sleep Min(Max(Integer(rest), 0), 5000)
@@ -49,11 +58,24 @@ class Runner {
         return ""
     }
 
-    static Start() {
+    static Vensters() {
         gevonden := []
         for h in WinGetList("ahk_exe " this.Exe)
-            if WinGetTitle(h) != "" && DllCall("IsWindowVisible", "ptr", h)
-                gevonden.Push(h)
+            try {
+                if WinGetTitle(h) != "" && DllCall("IsWindowVisible", "ptr", h)
+                    gevonden.Push(h)
+            }
+        return gevonden
+    }
+
+    ; Geeft true als Pharmacom dicht was en nu is gestart
+    static Start() {
+        gestart := false
+        gevonden := this.Vensters()
+        if !gevonden.Length && FileExist(this.CodeBestand) {
+            gevonden := this.Open()
+            gestart := true
+        }
         if gevonden.Length != 1
             throw Error(gevonden.Length ? "meer_vensters" : "geen_venster")
         this.Hwnd := gevonden[1]
@@ -79,6 +101,89 @@ class Runner {
         this.Actief := true
         this.Controle()
         Hotkey "*Pause", (*) => Runner.Nood := true, "On"
+        return gestart
+    }
+
+    ; Opent de gewone snelkoppeling en zet daarna het venster van de gebruiker weer vooraan
+    static Open() {
+        pad := ""
+        for k in this.Koppelingen
+            if pad = "" && FileExist(k) {
+                FileGetShortcut k, &doel
+                if SubStr(doel, -StrLen(this.Exe) - 1) = "\" this.Exe
+                    pad := k
+            }
+        if pad = ""
+            throw Error("geen_snelkoppeling")
+        vorig := WinExist("A")
+        Run '"' pad '"'
+        rustig := 0
+        loop 200 {
+            Sleep 100
+            gevonden := this.Vensters()
+            if !gevonden.Length
+                continue
+            if WinActive(gevonden[1])
+                try WinActivate (vorig && WinExist(vorig)) ? vorig : Venster.Gui.Hwnd
+            ; pas verder als het al even op de achtergrond staat
+            rustig := WinActive(gevonden[1]) ? 0 : rustig + 1
+            if rustig >= 20
+                return gevonden
+        }
+        throw Error("start_niet")
+    }
+
+    static LogIn() {
+        code := this.LeesCode()
+        loop parse code {
+            this.Controle()
+            this.Druk(Ord(A_LoopField))
+        }
+        this.Controle()
+    }
+
+    ; J op de vraag "Afsluiten Pharmacom (J/N)"; het scherm vraagt dit alleen als die vraag er staat
+    static Sluit() {
+        this.Controle()
+        try this.Druk(Ord("J"))
+        if !WinWaitClose(this.Hwnd, , 15)
+            throw Error("blijft_open")
+        this.Einde()
+    }
+
+    static BewaarCode(code) {
+        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+            throw Error("code")
+        b := Buffer(2)
+        StrPut(code, b, 2, "UTF-8")
+        dicht := this.Kluis("CryptProtectData", b)
+        f := FileOpen(this.CodeBestand, "w")
+        f.RawWrite(dicht)
+        f.Close()
+    }
+    static LeesCode() {
+        try code := StrGet(this.Kluis("CryptUnprotectData", FileRead(this.CodeBestand, "RAW")), 2, "UTF-8")
+        catch
+            throw Error("code")
+        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+            throw Error("code")
+        return code
+    }
+    static WisCode() {
+        if FileExist(this.CodeBestand)
+            FileDelete this.CodeBestand
+    }
+    ; Versleutelen door Windows zelf, met een sleutel die bij dit Windows-account hoort
+    static Kluis(wat, b) {
+        bron := Buffer(16, 0), uit := Buffer(16, 0)
+        NumPut("uint", b.Size, bron, 0), NumPut("ptr", b.Ptr, bron, 8)
+        if !DllCall("crypt32\" wat, "ptr", bron, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "uint", 1, "ptr", uit)
+            throw Error("code")
+        n := NumGet(uit, 0, "uint"), p := NumGet(uit, 8, "ptr")
+        k := Buffer(n)
+        DllCall("RtlMoveMemory", "ptr", k, "ptr", p, "uptr", n)
+        DllCall("LocalFree", "ptr", p)
+        return k
     }
 
     static Einde() {
@@ -111,11 +216,13 @@ class Runner {
 
     ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. W staat er niet los in: dat is Wijzigen of Website.
     static Toets(t) {
-        if !RegExMatch(t, "^(\+\{F1\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
+        if !RegExMatch(t, "^(\+\{F[12]\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
             throw Error("toets")
         this.Controle()
         switch t {
             case "+{F1}": this.Druk(0x70, true)
+            case "+{F2}": this.Druk(0x71, true)
+            case "{F8}": this.Druk(0x77)
             case "{ENTER}": this.Druk(0x0D)
             case "{ESC}": this.Druk(0x1B)
             default:

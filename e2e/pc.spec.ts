@@ -207,6 +207,22 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   expect(nep.geboekt).toEqual(['T0001 HI 2+0']);
   await runner.getByText('Uitslag per regel').click();
   await expect(runner.getByRole('listitem').filter({ hasText: /TESTAMOL/ })).toContainText('Verwerkt');
+  // eigen code bij Instellingen: het scherm krijgt hem niet terug
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await pc.getByLabel('Jouw code in Pharmacom').fill('xx');
+  await pc.getByRole('button', { name: 'Code bewaren' }).click();
+  await expect(pc.getByLabel('Er is een code bewaard')).toHaveValue('');
+  expect(nep.code).toBe('XX');
+  await expect(runner).toContainText('logt in met jouw code');
+  expect(await pc.evaluate(() => JSON.stringify(localStorage))).not.toContain('XX');
+  nep.dicht = true;
+  await runner.getByRole('button', { name: 'Proefronde' }).click();
+  await expect(runner).toContainText('Proefronde klaar.', { timeout: 30_000 });
+  expect([nep.ingelogd, nep.dicht]).toEqual([1, true]);
+  await pc.getByRole('button', { name: 'Code wissen' }).click();
+  await expect(pc.getByLabel('Jouw code in Pharmacom')).toBeVisible();
+  expect(nep.code).toBeUndefined();
+  await pc.getByText('Instellingen', { exact: true }).click();
   await pc.evaluate(() => delete (window as unknown as { chrome: { webview?: object } }).chrome.webview);
 
   // alles wissen; de stand Geen internet blijft
