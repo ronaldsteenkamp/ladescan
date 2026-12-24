@@ -5,6 +5,10 @@
  */
 import { expect, test } from '@playwright/test';
 import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+import { meet, verslag } from './meting';
+
+test.beforeEach(({ page }) => meet(page));
+test.afterEach(({ page }, info) => verslag(page, info));
 
 test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ page }) => {
   await nepCamera(page, beeld('lade'));

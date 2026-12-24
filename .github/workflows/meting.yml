@@ -19,21 +19,23 @@ jobs:
           - { deel: 6, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
           - { deel: 7, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
           - { deel: 8, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
-          - { deel: 9, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
-          - { deel: 10, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 9, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 10, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
           - { deel: 11, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
           - { deel: 12, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
           - { deel: 13, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
-          - { deel: 14, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 14, test: 'terugknop.spec.ts', g: 'filmen: terugknop', n: 8 }
           - { deel: 15, test: 'terugknop.spec.ts', g: 'filmen: terugknop', n: 8 }
           - { deel: 16, test: 'terugknop.spec.ts', g: 'filmen: terugknop', n: 8 }
+          - { deel: 17, test: 'lade.spec.ts', g: 'per vak één foto', n: 12 }
+          - { deel: 18, test: 'lade.spec.ts', g: 'per vak één foto', n: 12 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      - run: timeout 18m npx playwright test "$T" -g "$G" --project=webkit --repeat-each=$N --retries=0 --reporter=line > uit.txt 2>&1 || true
+      - run: npx playwright install --with-deps chromium webkit
+      - run: timeout 18m npx playwright test "e2e/$T" -g "$G" ${{ matrix.deel == 18 && '--project=chromium' || '--project=webkit' }} --repeat-each=$N --retries=0 --reporter=line > uit.txt 2>&1 || true
         env: { CI: 'true', METING: meting.txt, T: '${{ matrix.test }}', G: '${{ matrix.g }}', N: '${{ matrix.n }}' }
       - run: |
           tail -c 600 uit.txt | tr '\r' '\n' | grep -E "passed|failed|flaky" | tr '\n' ' ' > kop.txt || true
