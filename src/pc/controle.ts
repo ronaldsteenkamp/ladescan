@@ -164,6 +164,8 @@ export interface Controle {
   regels: ControleRegel[];
   vergelijking: Vergelijking;
   lokaties: string[];
+  /** niet meegenomen lokaties waar getelde producten uitsluitend op staan, met het aantal producten */
+  alleenOp: Map<string, number>;
 }
 
 export function controleer(i: {
@@ -217,7 +219,15 @@ export function controleer(i: {
         goedkeuringVervallen: !!g && !geldig && !nr,
       };
     });
-  return { regels, vergelijking, lokaties };
+  const alleenOp = new Map<string, number>();
+  for (const { regel } of regels) {
+    const s = regel.pharmacom;
+    if (!s || s.lokaties.length) continue;
+    const nrs = new Set(s.artikelen.map((a) => a.intnr));
+    for (const l of new Set(i.inventaris.filter((a) => nrs.has(a.intnr)).map((a) => a.lokatie)))
+      alleenOp.set(l, (alleenOp.get(l) ?? 0) + 1);
+  }
+  return { regels, vergelijking, lokaties, alleenOp };
 }
 
 export const isGoedTeKeuren = (r: ControleRegel) => r.tab === 'verschillen' && !r.opiaat && !r.inOpdracht && !r.goedgekeurd;

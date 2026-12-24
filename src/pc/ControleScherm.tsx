@@ -152,7 +152,6 @@ function Telling(p: Props & { t: TellingRecord }) {
           {w} Maak liefst een nieuw overzicht.
         </Melding>
       ))}
-      <Lokaties p={p} t={t} lokaties={c.lokaties} />
       <Tabs<Tab>
         label="Uitslag"
         waarde={tab}
@@ -175,6 +174,12 @@ function Telling(p: Props & { t: TellingRecord }) {
             Opdracht maken ({goed.length})
           </button>
         </div>
+      )}
+      {tab === 'handmatig' && (
+        <OokGeteld
+          alleenOp={c.alleenOp}
+          onKies={(l) => probeer('het kiezen van de lokatie', zetLokaties(t.id, [...c.lokaties, l].sort()))}
+        />
       )}
       {tab === 'niet_geteld' ? (
         <NietGeteldTabel regels={c.vergelijking.nietGeteld} opRecept={c.vergelijking.alleenOpRecept.length} />
@@ -223,26 +228,19 @@ function Telling(p: Props & { t: TellingRecord }) {
   );
 }
 
-function Lokaties({ p, t, lokaties }: { p: Props; t: TellingRecord; lokaties: string[] }) {
+/** Hoort een plek toch bij de telling, bijvoorbeeld een kleine koelkast? Alleen de gebruiker weet of die helemaal geteld is. */
+function OokGeteld(p: { alleenOp: Map<string, number>; onKies: (l: string) => void }) {
   return (
-    <fieldset class="pc-lokaties">
-      <legend>Getelde lokaties{t.lokaties ? '' : ' (voorstel)'}</legend>
-      {p.meta?.lokaties.map((l) => (
-        <label key={l.code}>
-          <input
-            type="checkbox"
-            checked={lokaties.includes(l.code)}
-            onChange={(e) =>
-              probeer(
-                'het kiezen van de lokatie',
-                zetLokaties(t.id, e.currentTarget.checked ? [...lokaties, l.code].sort() : lokaties.filter((x) => x !== l.code)),
-              )
-            }
-          />
-          {l.code} {l.naam !== l.code && l.naam}
-        </label>
+    <>
+      {[...p.alleenOp].sort().map(([l, n]) => (
+        <p key={l} class="pc-ook-geteld">
+          {n === 1 ? '1 product staat' : `${n} producten staan`} in Pharmacom alleen op {l}.
+          <button type="button" class="pc-klein" onClick={() => p.onKies(l)}>
+            {l} is ook geteld
+          </button>
+        </p>
       ))}
-    </fieldset>
+    </>
   );
 }
 
@@ -310,6 +308,11 @@ function Tabel(props: {
                 <td>
                   {s ? `${s.vol} verp.${s.los ? ` + ${getalTekst(s.los)} los` : ''}` : 'niet gevonden'}
                   {s && s.opRecept > 0 && <span class="hint">{getalTekst(s.opRecept)} op recept</span>}
+                  {s && s.lokaties.length > 0 && s.elders.length > 0 && (
+                    <span class="hint">
+                      ook op {s.elders.map((e) => `${e.lokatie}: ${e.vol} verp.${e.los ? ` + ${getalTekst(e.los)} los` : ''}`).join(', ')}
+                    </span>
+                  )}
                 </td>
                 <td>
                   {s ? <b class="pc-verschil">{verschilTekst(s)}</b> : '—'}
@@ -389,7 +392,7 @@ function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept:
           </table>
         </div>
       ) : (
-        <Leeg>Alles op de gekozen lokaties is geteld.</Leeg>
+        <Leeg>Alles op de getelde lokaties is gescand.</Leeg>
       )}
     </>
   );
@@ -454,7 +457,8 @@ function OpdrachtMaken(props: {
       ))}
       {!props.bekend && (
         <Melding soort="fout" role="alert">
-          Ladescan weet nog niet welke artikelen opiaten zijn. Geef dat eerst aan bij Instellingen → Opiaten.
+          Ladescan weet niet welke artikelen opiaten zijn. Staat elke lokatie die je bij Instellingen → Opiaten hebt aangewezen ook in dit
+          overzicht?
         </Melding>
       )}
       {props.tijd === undefined && (

@@ -244,7 +244,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Ladescan opent de map `C:\PPCOMM`; de overzichten beginnen met `LOG`. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan.
 2. Het **assortiment** hoef je niet te kiezen. De pc gebruikt de lijst die je deelt: die komt binnen zodra je de telefoon koppelt en wordt bij het openen en daarna elk uur bijgewerkt. Staat op de telefoon geen toegangstoken, klik dan op **Assortiment ophalen met wachtwoord**. Werk je zonder gedeelde lijst of zonder internet, lees het assortiment dan in bij **Instellingen → Assortiment uit een bestand inlezen**. Zonder assortiment komen veel producten bij *Handmatig bekijken*.
-3. Kijk bij **Getelde lokaties** of de goede lokaties aan staan.
+3. Welke lokaties je hebt geteld, bepaalt Ladescan zelf: de plekken waar de gescande producten in Pharmacom staan. Heb je er een paar van een andere plek bij geteld, zoals de koelkast, dan staan die bij *Handmatig bekijken*. Klik daar op **KK is ook geteld** als je die plek helemaal hebt geteld.
 4. Loop de tabbladen na:
    - **Verschillen**: zeker verschil, goed te keuren.
    - **Gelijk**: niets te doen.
@@ -255,13 +255,13 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
-**Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
+**Opiaten** gaan nooit mee in een opdracht. Lokatie **OW** staat bij **Instellingen → Opiaten** vanzelf aan. Staan er ook op een andere lokatie opiaten, wijs die daar dan aan of vul de interne nummers in. Staat een aangewezen lokatie niet in het overzicht, dan kun je geen opdracht maken: Ladescan raadt niet op naam.
 
 ### De autorunner
 
 De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** kijkt en wijzigt niets. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met **1 regel**.
 
-1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
+1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
    Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
 3. Je kunt intussen in een ander programma doorwerken. Laat Pharmacom op de achtergrond openstaan: haal je het naar voren of minimaliseer je het, dan stopt de autorunner meteen. De toets **Pause** is de noodstop.

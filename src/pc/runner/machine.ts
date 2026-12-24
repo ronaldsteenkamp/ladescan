@@ -71,7 +71,7 @@ export async function haalProfiel(): Promise<Profiel> {
 }
 
 /** De code blijft in het Windows-programma: hij gaat er één keer in en komt er nooit meer uit. */
-export const CODE = /^[0-9A-Z]{2}$/;
+export const CODE = /^[0-9A-Za-z]{2}$/;
 export const heeftCode = async () => heeftHost() && !!(await vraag('codestaat')).code;
 export const bewaarCode = async (code: string) => void (await vraag(`codebewaar ${code}`));
 export const wisCode = async () => void (await vraag('codewis'));

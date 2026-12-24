@@ -17,6 +17,7 @@ import {
   type Goedkeuring,
   type Opdracht,
 } from './controle';
+import { leesPcInstellingen, zetPcInstellingen } from './instellingen';
 import { installeerSlot, isEigen } from './internet';
 import {
   alleOpdrachten,
@@ -239,7 +240,30 @@ describe('overzicht en telling', () => {
   });
 });
 
+describe('lokaties', () => {
+  it('een product dat alleen op een niet-getelde plek staat, blijft handmatig tot de gebruiker die plek erbij kiest', () => {
+    const inventaris = [...INV.filter((a) => a.intnr !== 'T0001'), art('T0001', 'TESTAMOL', 1, { lokatie: 'KK' })];
+    const c = doe(undefined, {}, { inventaris });
+    expect(van(c, 'Testamol').tab).toBe('handmatig');
+    expect([...c.alleenOp]).toEqual([['KK', 1]]);
+    const met = doe(undefined, {}, { inventaris, lokaties: ['KK', 'LK'] });
+    expect(van(met, 'Testamol').tab).toBe('verschillen');
+    expect(met.alleenOp.size).toBe(0);
+  });
+});
+
 describe('opiaten', () => {
+  it('OW staat vanzelf aan, ook na een oudere versie, en blijft uit als de gebruiker dat kiest', () => {
+    const bak = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => bak.get(k) ?? null, setItem: (k: string, x: string) => void bak.set(k, x) });
+    expect(leesPcInstellingen().opiaatLokaties).toEqual(['OW']);
+    bak.set('ladescan.pc.instellingen', JSON.stringify({ grootVanaf: 5, opiaatLokaties: [] }));
+    expect(leesPcInstellingen()).toMatchObject({ grootVanaf: 5, opiaatLokaties: ['OW'] });
+    zetPcInstellingen({ opiaatLokaties: [] });
+    zetPcInstellingen({ grootVanaf: 4 });
+    expect(leesPcInstellingen().opiaatLokaties).toEqual([]);
+    vi.unstubAllGlobals();
+  });
   it('alleen bekend met een aangewezen lokatie die in het overzicht staat, of een eigen lijst; nooit op naam', () => {
     expect(opiaten([art('T0009', 'MORFINE OPIUMWET', 1)], [], [])).toEqual({ bekend: false, intnrs: new Set() });
     expect(OP).toEqual({ bekend: true, intnrs: new Set(['T0003']) });

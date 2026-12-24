@@ -142,7 +142,7 @@ function Opiaten({ inst, meta, lijst, inventaris }: Props) {
   return (
     <Sectie
       titel="Opiaten"
-      voet="Ladescan raadt niet op naam. Wijs de lokatie aan waar je opiaten in Pharmacom op staan, of vul de interne nummers in. Zonder een van beide kun je geen opdracht maken."
+      voet="Ladescan raadt niet op naam. OW, de opiumkast, staat vanzelf aan. Wijs andere lokaties aan waar opiaten op staan, of vul de interne nummers in. Zonder een van beide kun je geen opdracht maken."
     >
       <fieldset class="pc-lokaties">
         <legend>Lokaties met opiaten</legend>
