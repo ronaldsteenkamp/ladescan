@@ -263,7 +263,7 @@ De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De *
 
 1. Log in bij Pharmacom Classic, open *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
-3. Raak muis en toetsenbord niet aan. Doe je dat wel, dan stopt hij meteen. De toets **Pause** is de noodstop.
+3. Je kunt intussen in een ander programma doorwerken. Laat Pharmacom op de achtergrond openstaan: haal je het naar voren of minimaliseer je het, dan stopt de autorunner meteen. De toets **Pause** is de noodstop.
 4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad of *op recept* niet meer gelijk is aan je overzicht.
 5. Klopt alles, klik dan op **Start**. De autorunner boekt **HI** met de nieuwe stand en **VV** met het vervallen aantal, en leest daarna de voorraad terug. Bij VV laat hij *Afboeken per charge* op **N** staan en de groothandel leeg.
 

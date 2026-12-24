@@ -92,7 +92,7 @@ jobs:
           if ($gewist -ne "ja" -or (Test-Path "$map\WebView2")) { Write-Host "::error::Niet alles gewist ($gewist)"; exit 1 }
           Write-Host "::notice title=Wissen::Alle gegevens gewist"
 
-      - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, ander venster ervoor)
+      - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, Pharmacom aangeklikt)
         shell: pwsh
         run: |
           $nep = "$env:RUNNER_TEMP\NepPharmacom.exe"

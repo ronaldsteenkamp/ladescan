@@ -276,7 +276,7 @@ describe('meteen stoppen', () => {
     const t = opzet();
     await t.ronde('proef');
     bij(t.nep, 'T0002', 'voorToets', () => {
-      throw new Stop('Muis of toetsenbord gebruikt.', true);
+      throw new Stop('Pharmacom Classic is naar voren gehaald.', true);
     });
     expect((await t.ronde('echt')).einde).toBe('gepauzeerd');
     t.nep.voorToets = () => {};

@@ -55,8 +55,8 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
       {eigen?.bezig ? (
         <Melding soort="binnenkort" role="status">
           <b>{eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} bezig</b>
-          {eigen.van > 0 && ` · regel ${eigen.n} van ${eigen.van}`}. Raak muis en toetsenbord niet aan: dan stopt hij meteen. Noodstop: de
-          toets Pause.
+          {eigen.van > 0 && ` · regel ${eigen.n} van ${eigen.van}`}. Je kunt intussen in een ander programma doorwerken. Haal Pharmacom niet
+          naar voren: dan stopt hij meteen. Noodstop: de toets Pause.
         </Melding>
       ) : (
         eigen?.einde && (

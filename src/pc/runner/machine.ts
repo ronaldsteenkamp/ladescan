@@ -18,9 +18,9 @@ const FOUTEN: Record<string, string> = {
   geen_venster: 'Pharmacom Classic is niet open.',
   meer_vensters: 'Er is meer dan één Pharmacom Classic open. Laat er één openstaan.',
   geminimaliseerd: 'Pharmacom Classic is geminimaliseerd. Zet het venster open.',
-  voorgrond: 'Er kwam een ander venster voor Pharmacom.',
+  melding: 'Pharmacom Classic toont een melding. Kijk daar eerst.',
   weg: 'Het venster van Pharmacom is gesloten.',
-  aangeraakt: 'Muis of toetsenbord gebruikt.',
+  aangeraakt: 'Pharmacom Classic is naar voren gehaald.',
   noodstop: 'Gestopt met de noodstop.',
   toets: 'Deze toets mag de autorunner niet gebruiken.',
 };

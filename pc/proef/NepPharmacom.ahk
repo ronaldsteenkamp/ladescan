@@ -3,7 +3,7 @@
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
 ; NepPharmacom.exe <map> <goed|terug|venster>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet
-;   venster: tijdens het boeken springt er een ander venster voor
+;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Force
@@ -69,7 +69,7 @@ Invulveld(n, breed) {
 
 Toets(vk, lp, msg, hwnd) {
     global Soort, Invoer, Nr, Veld, W
-    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 112 && GetKeyState("Shift") ? "F11" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 112 && DllCall("GetKeyState", "int", 0x10, "short") < 0 ? "F11" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
         return
     if Soort = "zoeken" {
@@ -116,7 +116,7 @@ Boek(t) {
     if Veld = 6 && t = "A"
         W[6] := "N" ; dat zet het echte zelf klaar
     if Veld = 4 && Storing = "venster" && W[3] != ""
-        Gui("+AlwaysOnTop", "Iets anders").Show("x200 y200 w200 h100")
+        WinActivate G.Hwnd
 }
 
 Bewaar() {
