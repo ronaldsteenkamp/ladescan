@@ -10,19 +10,27 @@ import { useQuery, vandaagNaam } from '../common';
 export function useScanGegevens(tellingId: string | undefined, vakId: string | undefined, geenVak: () => void) {
   // Zorg dat er een telling en een vak is
   useEffect(() => {
+    let weg = false;
     void (async () => {
       let tid = getInstellingen().actieveTellingId;
       const alle = await tellingen();
       if (!tid || !alle.some((t) => t.id === tid)) {
         tid = alle[0]?.id ?? (await nieuweTelling(vandaagNaam())).id;
-        setInstellingen({ actieveTellingId: tid, actiefVakId: undefined });
+        // de nieuwe telling start dit effect opnieuw; hier doorgaan zou het labelscherm twee keer openen
+        return setInstellingen({ actieveTellingId: tid, actiefVakId: undefined });
       }
+      const vakVooraf = getInstellingen().actiefVakId;
       const vk = await vakken(tid);
+      // intussen weg, of zelf al een vak gekozen: dan is deze lijst verouderd
+      if (weg || getInstellingen().actiefVakId !== vakVooraf) return;
       if (!vk.some((v) => v.id === getInstellingen().actiefVakId)) {
         if (vk.length) setInstellingen({ actiefVakId: vk[vk.length - 1].id });
         else geenVak();
       }
     })();
+    return () => {
+      weg = true;
+    };
   }, [tellingId]);
 
   const tellingInfo = useQuery(
