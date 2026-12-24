@@ -1,4 +1,5 @@
 /** Ladescan voor pc zonder telefoon: telbestand, controleren, goedkeuren, opdracht, geen internet en wissen. */
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Stand } from '../src/koppel/bericht';
@@ -52,9 +53,9 @@ const open = (pc: Page, volgnr: number, testamol: number) =>
 /** Interne nummers aan de ZI-nummers van de telling koppelen, zoals een ingelezen assortiment doet. */
 async function koppelNummers(pc: Page): Promise<void> {
   await pc
-    .getByLabel('Assortiment kiezen')
+    .getByLabel('Assortimentbestand kiezen')
     .setInputFiles({ name: 'assortiment.txt', mimeType: 'text/plain', buffer: Buffer.from(pharmacomRapport(), 'latin1') });
-  await expect(pc.getByText(/assortiment: \d+ interne nummers/)).toBeVisible();
+  await expect(pc.getByText(/Assortiment: \d+ interne nummers/)).toBeVisible();
   await pc.evaluate(
     (paren) =>
       new Promise<void>((ok, fout) => {
@@ -89,7 +90,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.getByRole('switch', { name: 'Geen internet' }).click();
   await expect(pc.getByText('Zet de telling over met een telbestand.')).toBeVisible();
   await expect(pc.getByRole('button', { name: 'Telefoon koppelen' })).toHaveCount(0);
-  await expect(pc.getByRole('button', { name: 'Gedeeld assortiment ophalen' })).toHaveCount(0);
+  await expect(pc.getByRole('button', { name: 'Assortiment ophalen met wachtwoord' })).toHaveCount(0);
   expect(await pc.evaluate((w) => fetch(`${w}/status`).then(String, (e: Error) => e.message), WORKER)).toContain('Geen internet');
 
   await koppelNummers(pc);
@@ -175,6 +176,13 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   ]);
   await pc.reload();
   await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  // het programma laat het overzicht zelf kiezen (in C:\\PPCOMM) en geeft de inhoud door
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen.slice(0, 4)), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/4 artikelen op 1 lokaties/)).toBeVisible();
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/5 artikelen op 2 lokaties/)).toBeVisible();
   nep.fout = 'geen_venster';
   await runner.getByRole('button', { name: 'Proefronde' }).click();
   await expect(runner).toContainText('Gestopt: Pharmacom Classic is niet open.');
@@ -185,10 +193,36 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   expect(nep.toetsen).toEqual(['T0001', '+{F1}', '{ENTER}', '{ESC}', 'T0002', '+{F1}', '{ENTER}', '{ESC}']);
   await runner.getByText('Uitslag per regel').click();
   await expect(runner.getByRole('listitem').filter({ hasText: /VEELOL/ })).toContainText('opnieuw tellen');
-  // echt boeken staat dicht tot de laatste schermen samen zijn bekeken
+  // echt boeken mag met één regel tegelijk
   await expect(runner.getByRole('button', { name: 'Start' })).toBeDisabled();
-  await expect(runner).toContainText('Echt boeken kan nog niet');
+  await expect(runner).toContainText('Echt boeken kan nu met hooguit 1 regel per opdracht');
   await pc.screenshot({ path: test.info().outputPath('autorunner.png'), fullPage: true });
+  // met ruimte voor meer regels: alleen wat in de proefronde klopte wordt geboekt
+  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8'));
+  nep.profiel = JSON.stringify({ ...profiel, boeken: { ...profiel.boeken, maxRegels: 2 } });
+  await pc.reload();
+  await pc.locator('summary', { hasText: /^Opdracht/ }).click();
+  await runner.getByRole('button', { name: 'Start' }).click();
+  await expect(runner).toContainText('Ronde klaar.', { timeout: 30_000 });
+  expect(nep.geboekt).toEqual(['T0001 HI 2+0']);
+  await runner.getByText('Uitslag per regel').click();
+  await expect(runner.getByRole('listitem').filter({ hasText: /TESTAMOL/ })).toContainText('Verwerkt');
+  // eigen code bij Instellingen: het scherm krijgt hem niet terug
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await pc.getByLabel('Jouw code in Pharmacom').fill('xx');
+  await pc.getByRole('button', { name: 'Code bewaren' }).click();
+  await expect(pc.getByLabel('Er is een code bewaard')).toHaveValue('');
+  expect(nep.code).toBe('XX');
+  await expect(runner).toContainText('logt in met jouw code');
+  expect(await pc.evaluate(() => JSON.stringify(localStorage))).not.toContain('XX');
+  nep.dicht = true;
+  await runner.getByRole('button', { name: 'Proefronde' }).click();
+  await expect(runner).toContainText('Proefronde klaar.', { timeout: 30_000 });
+  expect([nep.ingelogd, nep.dicht]).toEqual([1, true]);
+  await pc.getByRole('button', { name: 'Code wissen' }).click();
+  await expect(pc.getByLabel('Jouw code in Pharmacom')).toBeVisible();
+  expect(nep.code).toBeUndefined();
+  await pc.getByText('Instellingen', { exact: true }).click();
   await pc.evaluate(() => delete (window as unknown as { chrome: { webview?: object } }).chrome.webview);
 
   // alles wissen; de stand Geen internet blijft

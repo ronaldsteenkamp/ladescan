@@ -1,13 +1,20 @@
 ; =====================================================================
 ; Autorunner, het deel dat Pharmacom Classic (AniTa) leest en bedient.
 ; Alle beslissingen zitten in het scherm (src/pc/runner); hier staan alleen de handen, de ogen en de sloten:
-;  - er is precies één AniTa-venster, en dat blijft vooraan;
-;  - muis of toetsenbord aangeraakt, of Pause: er gaat geen toets meer uit tot er opnieuw op een knop is geklikt;
-;  - alleen toetsen van de vaste lijst.
+;  - er is precies één AniTa-venster; het blijft op de achtergrond en de toetsen gaan rechtstreeks naar dat venster,
+;    dus de gebruiker kan in een ander programma doorwerken;
+;  - komt Pharmacom naar voren (iemand gebruikt het), of Pause: er gaat geen toets meer uit tot er opnieuw op een knop
+;    is geklikt;
+;  - alleen toetsen van de vaste lijst;
+;  - Pharmacom starten en inloggen kan alleen als de gebruiker zijn code heeft bewaard. De code staat versleuteld door
+;    Windows (alleen voor dit Windows-account) in inlog.bin en gaat nooit terug naar het scherm.
 ; Opdrachten komen binnen als "runner <nummer> <wat> <rest>"; elk krijgt één antwoord.
 ; =====================================================================
 class Runner {
-    static Exe := "Anita.exe", Hwnd := 0, Actief := false, Begin := 0, Nood := false
+    static Exe := "Anita.exe", Hwnd := 0, Vlak := 0, Actief := false, Geraakt := false, Nood := false
+    static Haak := 0, Melder := 0
+    static CodeNaam := "inlog.bin", Koppelingen := [A_Desktop "\Pharmacom Classic.lnk", A_DesktopCommon "\Pharmacom Classic.lnk"]
+    static CodeBestand => AppMap "\" this.CodeNaam
 
     static Doe(tekst) {
         d := StrSplit(tekst, " ", , 4)
@@ -28,7 +35,12 @@ class Runner {
             case "profiel":
                 b := FileExist(AppMap "\pharmacom.json") ? FileRead(AppMap "\pharmacom.json", "RAW") : Buffer(0)
                 return ',"profiel":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '"'
-            case "begin": this.Start()
+            case "begin": return ',"gestart":' (this.Start() ? "true" : "false")
+            case "inlog": this.LogIn()
+            case "sluit": this.Sluit()
+            case "codestaat": return ',"code":' (FileExist(this.CodeBestand) ? "true" : "false")
+            case "codebewaar": this.BewaarCode(rest)
+            case "codewis": this.WisCode()
             case "einde": this.Einde()
             case "wacht":
                 Sleep Min(Max(Integer(rest), 0), 5000)
@@ -46,37 +58,145 @@ class Runner {
         return ""
     }
 
-    static Start() {
+    static Vensters() {
         gevonden := []
         for h in WinGetList("ahk_exe " this.Exe)
-            if WinGetTitle(h) != "" && DllCall("IsWindowVisible", "ptr", h)
-                gevonden.Push(h)
+            try {
+                if WinGetTitle(h) != "" && DllCall("IsWindowVisible", "ptr", h)
+                    gevonden.Push(h)
+            }
+        return gevonden
+    }
+
+    ; Geeft true als Pharmacom dicht was en nu is gestart
+    static Start() {
+        gestart := false
+        gevonden := this.Vensters()
+        if !gevonden.Length && FileExist(this.CodeBestand) {
+            gevonden := this.Open()
+            gestart := true
+        }
         if gevonden.Length != 1
             throw Error(gevonden.Length ? "meer_vensters" : "geen_venster")
         this.Hwnd := gevonden[1]
-        if WinGetMinMax(this.Hwnd) = -1
-            throw Error("geminimaliseerd")
-        InstallKeybdHook true
-        InstallMouseHook true
-        WinActivate this.Hwnd
-        if !WinWaitActive(this.Hwnd, , 3)
-            throw Error("voorgrond")
-        Sleep 700 ; de klik op de knop zelf telt niet mee
+        ; de toetsen gaan naar het tekstvlak in het venster; alleen het nagemaakte Pharmacom heeft dat niet
+        this.Vlak := DllCall("FindWindowExW", "ptr", this.Hwnd, "ptr", 0, "wstr", "AniTa", "ptr", 0, "ptr")
+        if !this.Vlak {
+            if this.Exe = "Anita.exe"
+                throw Error("techniek")
+            this.Vlak := this.Hwnd
+        }
+        if WinActive(this.Hwnd)
+            WinActivate Venster.Gui.Hwnd
+        Sleep 300
         this.Nood := false
-        this.Begin := A_TickCount
+        this.Geraakt := false
+        ; EVENT_SYSTEM_FOREGROUND van alleen het proces van Pharmacom: ook als het maar heel even naar voren kwam
+        if !this.Melder
+            this.Melder := CallbackCreate((*) => Runner.Geraakt := true, , 7)
+        this.Haak := DllCall("SetWinEventHook", "uint", 3, "uint", 3, "ptr", 0, "ptr", this.Melder,
+            "uint", WinGetPID(this.Hwnd), "uint", 0, "uint", 0, "ptr")
+        if !this.Haak
+            throw Error("techniek")
         this.Actief := true
+        this.Controle()
         Hotkey "*Pause", (*) => Runner.Nood := true, "On"
+        return gestart
+    }
+
+    ; Opent de gewone snelkoppeling en zet daarna het venster van de gebruiker weer vooraan
+    static Open() {
+        pad := ""
+        for k in this.Koppelingen
+            if pad = "" && FileExist(k) {
+                FileGetShortcut k, &doel
+                if SubStr(doel, -StrLen(this.Exe) - 1) = "\" this.Exe
+                    pad := k
+            }
+        if pad = ""
+            throw Error("geen_snelkoppeling")
+        vorig := WinExist("A")
+        Run '"' pad '"'
+        rustig := 0
+        loop 200 {
+            Sleep 100
+            gevonden := this.Vensters()
+            if !gevonden.Length
+                continue
+            if WinActive(gevonden[1])
+                try WinActivate (vorig && WinExist(vorig)) ? vorig : Venster.Gui.Hwnd
+            ; pas verder als het al even op de achtergrond staat
+            rustig := WinActive(gevonden[1]) ? 0 : rustig + 1
+            if rustig >= 20
+                return gevonden
+        }
+        throw Error("start_niet")
+    }
+
+    static LogIn() {
+        code := this.LeesCode()
+        loop parse code {
+            this.Controle()
+            this.Druk(Ord(A_LoopField))
+        }
+        this.Controle()
+    }
+
+    ; J op de vraag "Afsluiten Pharmacom (J/N)"; het scherm vraagt dit alleen als die vraag er staat
+    static Sluit() {
+        this.Controle()
+        try this.Druk(Ord("J"))
+        if !WinWaitClose(this.Hwnd, , 15)
+            throw Error("blijft_open")
+        this.Einde()
+    }
+
+    static BewaarCode(code) {
+        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+            throw Error("code")
+        b := Buffer(2)
+        StrPut(code, b, 2, "UTF-8")
+        dicht := this.Kluis("CryptProtectData", b)
+        f := FileOpen(this.CodeBestand, "w")
+        f.RawWrite(dicht)
+        f.Close()
+    }
+    static LeesCode() {
+        try code := StrGet(this.Kluis("CryptUnprotectData", FileRead(this.CodeBestand, "RAW")), 2, "UTF-8")
+        catch
+            throw Error("code")
+        if !RegExMatch(code, "^[0-9A-Z]{2}$")
+            throw Error("code")
+        return code
+    }
+    static WisCode() {
+        if FileExist(this.CodeBestand)
+            FileDelete this.CodeBestand
+    }
+    ; Versleutelen door Windows zelf, met een sleutel die bij dit Windows-account hoort
+    static Kluis(wat, b) {
+        bron := Buffer(16, 0), uit := Buffer(16, 0)
+        NumPut("uint", b.Size, bron, 0), NumPut("ptr", b.Ptr, bron, 8)
+        if !DllCall("crypt32\" wat, "ptr", bron, "ptr", 0, "ptr", 0, "ptr", 0, "ptr", 0, "uint", 1, "ptr", uit)
+            throw Error("code")
+        n := NumGet(uit, 0, "uint"), p := NumGet(uit, 8, "ptr")
+        k := Buffer(n)
+        DllCall("RtlMoveMemory", "ptr", k, "ptr", p, "uptr", n)
+        DllCall("LocalFree", "ptr", p)
+        return k
     }
 
     static Einde() {
         was := this.Actief
         this.Actief := false
+        if this.Haak
+            DllCall("UnhookWinEvent", "ptr", this.Haak), this.Haak := 0
         if !was
             return
         try Hotkey "*Pause", "Off"
-        InstallKeybdHook false
-        InstallMouseHook false
-        try WinActivate Venster.Gui.Hwnd
+        ; niet naar voren springen: de gebruiker kan ergens anders aan het typen zijn
+        if !WinActive(Venster.Gui.Hwnd)
+            try Venster.Gui.Flash()
     }
 
     static Controle() {
@@ -84,25 +204,71 @@ class Runner {
             throw Error("niet_begonnen")
         if this.Nood
             throw Error("noodstop")
-        if A_TickCount - A_TimeIdlePhysical > this.Begin + 50
-            throw Error("aangeraakt")
-        if !WinExist(this.Hwnd)
+        if !WinExist(this.Hwnd) || !DllCall("IsWindow", "ptr", this.Vlak)
             throw Error("weg")
-        if WinActive("A") != this.Hwnd
-            throw Error("voorgrond")
+        if this.Geraakt || WinActive(this.Hwnd)
+            throw Error("aangeraakt")
+        if WinGetMinMax(this.Hwnd) = -1
+            throw Error("geminimaliseerd")
+        if !DllCall("IsWindowEnabled", "ptr", this.Hwnd)
+            throw Error("melding")
     }
 
     ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. W staat er niet los in: dat is Wijzigen of Website.
     static Toets(t) {
-        if !RegExMatch(t, "^(\+\{F1\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
+        if !RegExMatch(t, "^(\+\{F[12]\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
             throw Error("toets")
         this.Controle()
-        ; zolang SendEvent bezig is, wachten de toetsen van de gebruiker; ze tellen daarna als aanraken
-        BlockInput "Send"
-        SetKeyDelay 30, 30
-        SendEvent (SubStr(t, 1, 1) = "+" || SubStr(t, 1, 1) = "{") ? t : "{Raw}" t
-        BlockInput "Default"
+        switch t {
+            case "+{F1}": this.Druk(0x70, true)
+            case "+{F2}": this.Druk(0x71, true)
+            case "{F8}": this.Druk(0x77)
+            case "{ENTER}": this.Druk(0x0D)
+            case "{ESC}": this.Druk(0x1B)
+            default:
+                loop parse t {
+                    this.Controle()
+                    this.Druk(Ord(A_LoopField))
+                }
+        }
         this.Controle()
+    }
+
+    ; Eén toets, alleen naar het venster van Pharmacom. Pharmacom vraagt Windows of Shift is ingedrukt; die stand geldt
+    ; per programma en is alleen aan te passen zolang de twee aan elkaar gekoppeld zijn.
+    static Druk(vk, shift := false) {
+        ik := DllCall("GetCurrentThreadId", "uint"), hun := DllCall("GetWindowThreadProcessId", "ptr", this.Vlak, "ptr", 0, "uint")
+        if shift && !DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", true)
+            throw Error("techniek")
+        try {
+            if shift {
+                this.Bericht(0x10, true)
+                Sleep 30
+                this.ZetShift(true)
+            }
+            this.Bericht(vk, true)
+            Sleep 60
+            this.Bericht(vk, false)
+            Sleep 60
+        } finally {
+            if shift {
+                this.Bericht(0x10, false)
+                Sleep 30
+                this.ZetShift(false)
+                DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)
+            }
+        }
+    }
+    static Bericht(vk, neer) {
+        l := 1 | (DllCall("MapVirtualKeyW", "uint", vk, "uint", 0, "uint") << 16) | (neer ? 0 : 0xC0000000)
+        if !DllCall("PostMessageW", "ptr", this.Vlak, "uint", neer ? 0x100 : 0x101, "ptr", vk, "ptr", l)
+            throw Error("weg")
+    }
+    static ZetShift(neer) {
+        b := Buffer(256, 0)
+        DllCall("GetKeyboardState", "ptr", b)
+        NumPut("uchar", neer ? 0x80 : 0, b, 0x10), NumPut("uchar", neer ? 0x80 : 0, b, 0xA0)
+        DllCall("SetKeyboardState", "ptr", b)
     }
 }
 

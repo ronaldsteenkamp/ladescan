@@ -53,6 +53,7 @@ De telefoon en de pc hoeven niet op hetzelfde netwerk te zitten. Daarom loopt de
 
 - **Wat gaat er mee:** de telling waar je mee bezig bent: naam van de telling, lades en vakken, en per doosje het product (naam, ZI- en RVG-nummer, verpakking), aantal, tijdstip, vervaldatum, partij- en serienummer, en wat de app van de opdruk heeft gelezen. **Geen foto's.**
 - **Wat blijft op de pc:** het inventarisatie-overzicht, de voorraadstanden, de verschillen en je assortiment. Ladescan voor pc verstuurt daar niets van, ook niet naar de telefoon.
+- **Toegangstoken:** staat er op de telefoon een toegangstoken, dan gaat dat versleuteld mee naar de pc. De pc haalt daarmee zelf het gedeelde assortiment op. In het telbestand staat het token nooit.
 - **Versleuteling:** de telefoon versleutelt de telling en alleen jouw pc kan hem openen. De sleutel staat alleen in de QR-code op je scherm en op de twee gekoppelde apparaten. Het doorgeefpunt krijgt hem nooit. Laat de QR-code dus niet door anderen scannen of fotograferen.
 - **Wat Cloudflare wel ziet:** dat er verkeer is, wanneer, hoeveel, en vanaf welke internetadressen. Wij houden daar geen logboek van bij.
 - **Bewaren:** het doorgeefpunt houdt alleen de laatste versleutelde stand vast. Die is weg zodra je op de pc ontkoppelt, binnen een minuut na ontkoppelen op de telefoon, na vier uur zonder nieuwe telling, en hoe dan ook na twaalf uur.
@@ -62,13 +63,14 @@ Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf 
 
 ## Ladescan voor pc
 
-- **Alles staat op je eigen pc**, in `%LOCALAPPDATA%\Ladescan` van je eigen Windows-account: het inventarisatie-overzicht, het assortiment, tellingen, goedkeuringen, opdrachten, je opiatenlijst en instellingen. Een andere gewone gebruiker van dezelfde pc ziet ze niet; een beheerder van de pc kan er wel bij. De bestanden zijn niet apart versleuteld.
+- **Alles staat op je eigen pc**, in `%LOCALAPPDATA%\Ladescan` van je eigen Windows-account: het inventarisatie-overzicht, het assortiment, het toegangstoken van de telefoon, tellingen, goedkeuringen, opdrachten, je opiatenlijst en instellingen. Een andere gewone gebruiker van dezelfde pc ziet ze niet; een beheerder van de pc kan er wel bij. De bestanden zijn niet apart versleuteld.
 - **Wat er via internet gaat**, en alleen als jij het gebruikt:
   - *Telefoon koppelen*: verzoeken aan het doorgeefpunt om de versleutelde telling op te halen;
-  - *Gedeeld assortiment ophalen*: een verzoek met het wachtwoord dat je invult. Het wachtwoord wordt niet bewaard.
+  - *Gedeeld assortiment*: heeft de pc het toegangstoken van je telefoon, dan vraagt hij bij het openen en daarna elk uur of er een nieuwe lijst is. Zonder token kun je ophalen met het wachtwoord; dat wordt niet bewaard.
 - **Wat nooit via internet gaat:** het overzicht, voorraadstanden, verschillen, opdrachten en het logboek. Een automatische test speelt het hele werk na en keurt de versie af als er iets anders wordt verstuurd.
 - **De stand *Geen internet*** (Instellingen) weigert elk internetverzoek van Ladescan. Ook het browseronderdeel van Windows (Microsoft Edge WebView2) start dan zonder toegang tot internet. De telling zet je over met een telbestand. Windows zelf en andere programma's vallen hier niet onder.
-- **De autorunner leest het venster van Pharmacom Classic** en maakt daar op deze pc tekst van. Beelden worden niet bewaard en niet verstuurd. In het logboek komen alleen artikel, aantallen, tijd en uitslag. De autorunner bewaart of vraagt nooit je inlogcode.
+- **De autorunner leest het venster van Pharmacom Classic** en maakt daar op deze pc tekst van. Beelden worden niet bewaard en niet verstuurd. In het logboek komen alleen artikel, aantallen, tijd en uitslag. 
+- **Je code voor Pharmacom** bewaart Ladescan alleen als je hem zelf invult bij *Instellingen*. Hij staat in `%LOCALAPPDATA%\Ladescan\inlog.bin`, versleuteld door Windows voor jouw Windows-account. Hij gaat niet naar internet, de telefoon of het logboek, en het scherm kan hem niet teruglezen. Wie onder jouw Windows-account werkt, kan met Ladescan wel onder jouw naam inloggen en boeken. *Code wissen* en *Alles wissen* halen hem weg.
 - **Bewaren:** tellingen, het overzicht, opdrachten en het logboek worden na 30 dagen gewist. Je kunt dit instellen van 1 tot 365 dagen. Het opruimen gebeurt als het programma open is.
 - **Alles wissen** (Instellingen) verwijdert alle gegevens hierboven van de pc. De keuze *Geen internet* blijft staan. Telbestanden en rapporten in je eigen mappen, zoals Downloads, verwijder je zelf.
 - **AI-hulp:** Ladescan voor pc werkt helemaal zonder AI. Staat de AI-hulp op de *telefoon* aan, dan stuurt de telefoon wel foto's naar buiten. Zie *De AI-hulp*.

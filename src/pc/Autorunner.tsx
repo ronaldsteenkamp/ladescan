@@ -6,8 +6,9 @@ import { I, Melding } from '../ui/ds';
 import type { Opdracht, Opiaten } from './controle';
 import { heeftHost } from './host';
 import { bezwaren, geslaagdeProef, regelStand, type LogRegel, type RegelStaat, type RegelStand } from './runner/logboek';
-import { haalProfiel } from './runner/machine';
+import { haalProfiel, heeftCode } from './runner/machine';
 import type { Profiel } from './runner/profiel';
+import { CODE_GEWIJZIGD } from './Inlogcode';
 import { startRonde, useRonde, vraagPauze, vraagStop } from './runner/ronde';
 import type { Voorraad } from './runner/schermen';
 
@@ -26,13 +27,29 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
   const ronde = useRonde();
   const [profiel, setProfiel] = useState<Profiel>();
   const [fout, setFout] = useState<string>();
+  const [code, setCode] = useState(false);
+  useEffect(() => {
+    // na het bewaren van een code bij Instellingen klopt dit ook meteen
+    const f = () => void heeftCode().then(setCode, () => {});
+    f();
+    addEventListener(CODE_GEWIJZIGD, f);
+    return () => removeEventListener(CODE_GEWIJZIGD, f);
+  }, []);
   useEffect(() => {
     haalProfiel().then(setProfiel, (e: Error) => setFout(e.message));
   }, []);
   const mis = (modus: 'proef' | 'echt') => [
     ...(heeftHost() ? [] : ['Dit werkt alleen in het programma Ladescan voor pc.']),
-    ...(fout ? [fout] : []),
-    ...bezwaren({ opdracht: o, log, modus, nu: p.nu, uren: p.uren, opiaten: p.opiaten, boekenBekend: !!profiel?.boeken.bekend }),
+    ...(fout ? [fout] : profiel ? [] : ['Even wachten: de instellingen worden gelezen.']),
+    ...bezwaren({
+      opdracht: o,
+      log,
+      modus,
+      nu: p.nu,
+      uren: p.uren,
+      opiaten: p.opiaten,
+      boeken: profiel?.boeken ?? { bekend: true, maxRegels: 1 },
+    }),
   ];
   const proefMis = mis('proef');
   const echtMis = mis('echt').filter((m) => !proefMis.includes(m));
@@ -47,14 +64,14 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
       {eigen?.bezig ? (
         <Melding soort="binnenkort" role="status">
           <b>{eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} bezig</b>
-          {eigen.van > 0 && ` · regel ${eigen.n} van ${eigen.van}`}. Raak muis en toetsenbord niet aan: dan stopt hij meteen. Noodstop: de
-          toets Pause.
+          {eigen.van > 0 && ` · regel ${eigen.n} van ${eigen.van}`}. Je kunt intussen in een ander programma doorwerken. Haal Pharmacom niet
+          naar voren: dan stopt hij meteen. Noodstop: de toets Pause.
         </Melding>
       ) : (
         eigen?.einde && (
           <Melding soort={eigen.einde === 'klaar' ? 'info' : 'binnenkort'} role="status">
             {eigen.einde === 'klaar'
-              ? `${eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} klaar.`
+              ? `${eigen.modus === 'proef' ? 'Proefronde' : 'Ronde'} klaar.${eigen.tekst ? ` ${eigen.tekst}` : ''}`
               : `${eigen.einde === 'gepauzeerd' ? 'Gepauzeerd' : 'Gestopt'}: ${eigen.tekst}`}
             {eigen.einde !== 'klaar' &&
               ' Kijk welk scherm er in Pharmacom openstaat. Staat er een boeking open, sluit die dan met Esc en niet met J. Zet Pharmacom daarna terug op het zoekscherm.'}
@@ -81,7 +98,9 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
           {proefMis.length === 0 && (
             <li>
               <I als={Info} maat={16} />
-              Zet Pharmacom Classic open op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).
+              {code
+                ? 'Staat Pharmacom Classic dicht, dan opent Ladescan het, logt in met jouw code en sluit het na de ronde weer af. Staat het al open, zet het dan op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).'
+                : 'Zet Pharmacom Classic open op Voorraad per geneesmiddel, met zoeken vast op intern nummer (Shift + F2).'}
             </li>
           )}
           {[...proefMis, ...echtMis].map((m) => (

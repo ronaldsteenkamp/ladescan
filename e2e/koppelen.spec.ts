@@ -4,10 +4,23 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { INVENTARISARTIKELEN, inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
+import { INVENTARISARTIKELEN, inventarisatieRapport } from '../src/test/fixtures';
 import { Kamer, leesKoppelPad, PC_HERKOMST, verwerkKamer, type Opslag } from '../worker/src/koppel';
 import { openPcContext } from './pc';
 import { beeld, fotografeerVakEnLadeKlaar, nepCamera, productCsv, WORKER, zetCamerabeeld } from './hulp';
+
+const TEAMTOKEN = 'verzonnen-teamtoken';
+/** Het gedeelde assortiment (verzonnen), zoals de Worker het teruggeeft. */
+const TEAMLIJST = {
+  ok: true,
+  versie: 'v1',
+  pharmacom: {
+    soort: 'assortiment',
+    bestand: 'lijst.txt',
+    geplaatst: 1,
+    artikelen: [{ zi: '90000011', naam: 'TESTAMOL TABLET 500MG', intnr: 'T0001' }],
+  },
+};
 
 /** Het doorgeefpunt met de code van de Worker en opslag in het geheugen. `weg` = geen internet. */
 function doorgeefpunt() {
@@ -33,6 +46,10 @@ function doorgeefpunt() {
       const req = route.request();
       if (punt.weg) return route.abort('internetdisconnected');
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (new URL(req.url()).pathname === '/assortiment')
+        return req.headers().authorization === `Bearer ${TEAMTOKEN}`
+          ? route.fulfill({ status: 200, json: TEAMLIJST, headers: { ...cors, ETag: '"v1"' } })
+          : route.fulfill({ status: 401, json: { ok: false, fout: 'Wachtwoord klopt niet', code: 'token' }, headers: cors });
       const p = leesKoppelPad(new URL(req.url()).pathname);
       if (!p) return route.fulfill({ status: 404, headers: cors });
       const body = req.postData() ?? '';
@@ -73,7 +90,7 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   const { pcContext, naarBuiten } = await openPcContext(browser);
   await Promise.all([punt.sluitAan(context), punt.sluitAan(pcContext)]);
 
-  // pc: rapport en assortiment inlezen
+  // pc: rapport inlezen; een assortiment kies je niet, dat komt met de telefoon mee
   const pc = await pcContext.newPage();
   await pc.goto(`${PC_HERKOMST}/`);
   await pc.getByLabel('Inventarisatie-overzicht kiezen').setInputFiles({
@@ -87,10 +104,7 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
     ),
   });
   await expect(pc.getByText(/7 artikelen op 3 lokaties/)).toBeVisible();
-  await pc
-    .getByLabel('Assortiment kiezen')
-    .setInputFiles({ name: 'assortiment.txt', mimeType: 'text/plain', buffer: Buffer.from(pharmacomRapport(), 'latin1') });
-  await expect(pc.getByText(/assortiment: \d+ interne nummers/)).toBeVisible();
+  await expect(pc.getByText('komt vanzelf mee zodra je de telefoon koppelt')).toBeVisible();
 
   // telefoon: productbestand en een vak scannen, nog zonder koppeling
   await nepCamera(telefoon, beeld('vak1'));
@@ -134,13 +148,21 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   await expect(rij).toContainText('2 verp.');
 
   // beide opnieuw openen: de koppeling en de telling zijn er nog
+  // de telefoon heeft nu ook het toegangstoken: de pc haalt daarmee zelf het gedeelde assortiment op
+  await telefoon.evaluate((token) => {
+    const k = 'ladescan.instellingen';
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), token }));
+  }, TEAMTOKEN);
   await Promise.all([telefoon.reload(), pc.reload()]);
   await expect(telefoon.getByText('Gekoppeld. Wat je telt')).toBeVisible({ timeout: 30_000 });
   await expect(kop(3)).toBeVisible({ timeout: 30_000 });
 
+  await expect(pc.getByText(/Assortiment: 1 interne nummers · gedeelde lijst van/)).toBeVisible({ timeout: 30_000 });
+
   // telbestand
   const [d] = await Promise.all([telefoon.waitForEvent('download'), telefoon.getByRole('button', { name: 'Telbestand opslaan' }).click()]);
   const inhoud = readFileSync(await d.path());
+  expect(inhoud.toString()).not.toContain(TEAMTOKEN);
 
   // ontkoppelen op de telefoon stopt ook de pc
   await telefoon.getByRole('button', { name: 'Ontkoppelen' }).click();
@@ -160,9 +182,11 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   // de pc stuurt zelf niets over de telling of de voorraad: alleen lege verzoeken aan het doorgeefpunt
   expect(naarBuiten.length).toBeGreaterThan(0);
   for (const r of naarBuiten)
-    expect(r).toMatch(/^(PUT|GET|DELETE|OPTIONS) https:\/\/ladescan\.ladescan-worker\.workers\.dev\/koppel\/[\w-]{22}(\/stand)? $/);
+    expect(r).toMatch(
+      /^(PUT|GET|DELETE|OPTIONS) https:\/\/ladescan\.ladescan-worker\.workers\.dev\/(koppel\/[\w-]{22}(\/stand)?|assortiment) $/,
+    );
   // en wat de telefoon stuurt, is niet te lezen; de sleutel komt nergens voor
   expect(sleutel).toHaveLength(43);
-  for (const v of punt.verkeer) for (const geheim of [sleutel, 'Testamol', '90000011']) expect(v).not.toContain(geheim);
+  for (const v of punt.verkeer) for (const geheim of [sleutel, 'Testamol', '90000011', TEAMTOKEN]) expect(v).not.toContain(geheim);
   await pcContext.close();
 });

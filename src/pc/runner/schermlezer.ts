@@ -53,6 +53,8 @@ export function vindRaster(b: Beeld): Raster | undefined {
   const [x, w] = langste(b.breed, (i) => deel(b.hoog, (y) => donker(i, y)) > 0.3);
   const [y, h] = langste(b.hoog, (j) => deel(b.breed, (i) => donker(i, j)) > 0.02);
   const [cb, ch] = [Math.round(w / KOLOMMEN), Math.round(h / REGELS)];
+  // een half getekend venster is lager; dat past soms toevallig ook, maar dan zijn de vakjes te plat voor letters
+  if (ch < cb * 1.65) return undefined;
   if (cb < 7 || ch < 12 || Math.abs(w - cb * KOLOMMEN) > 2 || Math.abs(h - ch * REGELS) > 2) return undefined;
   return { x, y, cb, ch };
 }

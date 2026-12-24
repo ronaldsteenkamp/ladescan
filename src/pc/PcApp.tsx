@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { leesTelbestand } from '../koppel/bericht';
 import { koppelLink } from '../koppel/kluis';
 import { doorgeefpunt, KoppelFout } from '../koppel/punt';
-import { importeerRapportBestand, intnrNaarZi } from '../lib/assortiment';
+import { intnrNaarZi } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
-import { alleInventarisRegels, importeerInventarisatieBestand, laatsteInventarisatie } from '../lib/inventarisatie';
+import { alleInventarisRegels, laatsteInventarisatie } from '../lib/inventarisatie';
 import { STANDAARD_WORKER } from '../lib/settings';
-import { haalTeamAssortiment } from '../lib/teamassortiment';
 import { useQuery } from '../ui/common';
-import { Bevestiging, bevestig, Melding } from '../ui/ds';
+import { Bevestiging, Melding } from '../ui/ds';
 import { Toasts } from '../ui/Toasts';
+import { Assortiment, neemToegangOver } from './Assortiment';
 import { Controle } from './ControleScherm';
 import { opiaten } from './controle';
 import { usePcInstellingen } from './instellingen';
@@ -18,6 +18,7 @@ import { InstellingenPc } from './InstellingenPc';
 import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
+import { OverzichtKiezen } from './OverzichtKiezen';
 import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, ruimOp } from './opslag';
 import { qrPlaatje } from './qr';
 import { Stap } from './Stap';
@@ -86,6 +87,7 @@ export function PcApp() {
     sessie.current = s;
     setKop(plaatje ? { s: 'qr', plaatje } : { s: 'geen_internet' });
     void luister(s, punt, eigen.signal, {
+      toegang: neemToegangOver,
       stand: (n) => {
         void bewaarStand(n).catch((e: unknown) => meldFout('het bewaren van de telling', e, { bewaard: false }));
         setBijgewerkt(Date.now());
@@ -176,33 +178,13 @@ export function PcApp() {
         )}
         <div class="pc-vakken">
           <Stap nr={1} titel="Inventarisatie-overzicht" klaar={!!meta} voet="Blijft op deze pc.">
-            <div class="knoppen">
-              <label class={`${meta ? 'knop-tweede' : 'knop'} bestand-knop`}>
-                Overzicht kiezen
-                <input
-                  type="file"
-                  hidden
-                  aria-label="Inventarisatie-overzicht kiezen"
-                  onChange={(e) => void kies(e, importeerInventarisatieBestand, 'het lezen van het inventarisatie-overzicht')}
-                />
-              </label>
-              <label class="knop-tweede bestand-knop">
-                Assortiment kiezen
-                <input
-                  type="file"
-                  hidden
-                  aria-label="Assortiment kiezen"
-                  onChange={(e) => void kies(e, importeerRapportBestand, 'het lezen van het assortiment')}
-                />
-              </label>
-            </div>
+            <OverzichtKiezen ingelezen={!!meta} />
             <p class="hint" role="status">
               {meta
                 ? `${meta.aantal} artikelen op ${meta.lokaties.length} lokaties · stand ${meta.rapportDatum ?? 'onbekend'}`
                 : 'Nog niet ingelezen.'}
-              {!!gegevens?.assortiment.size && ` · assortiment: ${gegevens.assortiment.size} interne nummers`}
             </p>
-            {!dicht && <AssortimentOphalen />}
+            {gegevens && <Assortiment nummers={gegevens.assortiment.size} dicht={dicht} />}
           </Stap>
           <Stap
             nr={2}
@@ -304,50 +286,4 @@ function useMinuut(): number {
     return () => clearInterval(t);
   }, []);
   return nu;
-}
-
-/** Het gedeelde assortiment ophalen is een keuze: gebeurt alleen met deze knop, en het wachtwoord wordt niet bewaard. */
-function AssortimentOphalen() {
-  const [open, setOpen] = useState(false);
-  const [ww, setWw] = useState('');
-  const [bezig, setBezig] = useState(false);
-  const [fout, setFout] = useState<string>();
-  if (!open)
-    return (
-      <button type="button" class="knop-tekst" onClick={() => setOpen(true)}>
-        Gedeeld assortiment ophalen
-      </button>
-    );
-  async function haal(e: Event) {
-    e.preventDefault();
-    setBezig(true);
-    setFout(undefined);
-    const r = await haalTeamAssortiment(ww).catch(() => ({ staat: 'fout' as const, fout: 'Ophalen is niet gelukt' }));
-    setBezig(false);
-    if (r.staat === 'fout') return setFout(`${r.fout}.`);
-    if (r.staat === 'geen_opslag' || (r.staat === 'bijgewerkt' && !r.aantal)) return setFout('Er is geen gedeeld assortiment.');
-    setWw('');
-    setOpen(false);
-    bevestig('Assortiment opgehaald');
-  }
-  return (
-    <form class="pc-ophalen" onSubmit={(e) => void haal(e)}>
-      <label for="pc-ww">Wachtwoord van het assortiment</label>
-      <input id="pc-ww" type="password" autocomplete="off" value={ww} onInput={(e) => setWw(e.currentTarget.value)} />
-      <div class="knoppen">
-        <button class="knop" disabled={!ww || bezig}>
-          Ophalen
-        </button>
-        <button type="button" class="knop-tweede" onClick={() => setOpen(false)}>
-          Annuleren
-        </button>
-      </div>
-      <p class="hint">Dit haalt de lijst op via internet. Er wordt niets van deze pc verstuurd, behalve het wachtwoord.</p>
-      {fout && (
-        <Melding soort="fout" role="alert">
-          {fout}
-        </Melding>
-      )}
-    </form>
-  );
 }

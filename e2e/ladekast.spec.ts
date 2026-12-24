@@ -425,3 +425,27 @@ test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de na
   await detail.getByRole('button', { name: 'Klopt' }).click();
   await expect(page.locator('.vak').filter({ hasText: 'Verzinnol' })).toBeVisible();
 });
+
+test('nieuwe telling: na Zelf kiezen komt het labelscherm niet nog een keer terug', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  await nepWorker(page);
+  // een trage telefoon: vanaf de tweede keer duurt het lezen van de vakken anderhalve seconde
+  await page.addInitScript(() => {
+    const echt = IDBIndex.prototype.getAll;
+    let keer = 0;
+    IDBIndex.prototype.getAll = function (this: IDBIndex, ...a: Parameters<typeof echt>) {
+      const r = echt.apply(this, a);
+      if (this.objectStore.name !== 'vakken' || ++keer < 2) return r;
+      const luister = r.addEventListener.bind(r) as (s: string, f: (e: Event) => void) => void;
+      r.addEventListener = ((s: string, f: (e: Event) => void) =>
+        luister(s, s === 'success' ? (e) => void setTimeout(() => f(e), 1500) : f)) as typeof r.addEventListener;
+      return r;
+    };
+  });
+  await page.goto('#/scan');
+  const zelf = page.getByRole('button', { name: 'Zelf kiezen' });
+  await zelf.click();
+  await expect(page.getByRole('dialog', { name: 'Vak kiezen' })).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(zelf).toHaveCount(0);
+});

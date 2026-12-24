@@ -80,7 +80,17 @@ export function neemOver(standen: Standen, nieuw: Stand): Standen {
 
 /** Alleen "de telefoon is er", als er nog geen telling loopt. */
 export const HALLO = { v: 1, soort: 'hallo' } as const;
-export const BerichtSchema = z.discriminatedUnion('soort', [StandSchema, z.object({ v: z.literal(1), soort: z.literal('hallo') })]);
+/**
+ * Het toegangstoken van de telefoon, waarmee de pc het gedeelde assortiment zelf kan ophalen. Alleen in het versleutelde
+ * bericht, nooit in het telbestand. Een oudere pc-versie slaat dit veld over.
+ */
+const toegang = z.string().min(1).max(200).optional();
+export const BerichtSchema = z.discriminatedUnion('soort', [
+  StandSchema.extend({ toegang }),
+  z.object({ v: z.literal(1), soort: z.literal('hallo'), toegang }),
+]);
+export type Bericht = z.infer<typeof BerichtSchema>;
+export const metToegang = (b: Stand | typeof HALLO, token: string): Bericht => ({ ...b, toegang: token || undefined });
 
 // ---- telbestand --------------------------------------------------------------------------
 

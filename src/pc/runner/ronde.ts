@@ -47,7 +47,7 @@ export async function startRonde(opdracht: Opdracht, modus: Modus, opiaten: Opia
     const profiel = await haalProfiel();
     const log = await logVan(opdracht.nummer);
     // de knop kan een minuut oud zijn: alles nog een keer nakijken
-    const mis = bezwaren({ opdracht, log, modus, nu: Date.now(), uren, opiaten, boekenBekend: profiel.boeken.bekend });
+    const mis = bezwaren({ opdracht, log, modus, nu: Date.now(), uren, opiaten, boeken: profiel.boeken });
     if (mis.length) throw new Error(mis[0]);
     const uit = await voerUit({
       opdracht,

@@ -10,7 +10,12 @@ import { herken, zelfdeArtikel, type Scherm, type Voorraad } from './schermen';
 import type { Profiel } from './profiel';
 
 export interface Machine {
-  begin(): Promise<void>;
+  /** true: Pharmacom stond dicht en is nu gestart; het inlogscherm komt eraan */
+  begin(): Promise<boolean>;
+  /** toetst de bewaarde code in; de code zelf komt hier nooit */
+  inlog(): Promise<void>;
+  /** J op de afsluitvraag, en wachten tot het venster weg is */
+  sluit(): Promise<void>;
   einde(): Promise<void>;
   scherm(): Promise<string[]>;
   toets(t: string): Promise<void>;
@@ -39,6 +44,8 @@ export interface Ronde {
   bezig?(regelnummer: string, n: number, van: number): void;
   nu?(): number;
 }
+/** Pharmacom starten en verbinding maken duurt langer dan een gewoon scherm */
+const STARTTIJD = 30_000;
 type Soort<S extends Scherm['soort']> = Extract<Scherm, { soort: S }>;
 
 const gelijk = (a: number, b: number) => Math.abs(a - b) < 0.005;
@@ -56,18 +63,26 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await machine.toets(t);
   }
   /** Wacht tot het scherm twee keer achter elkaar goed is; anders is het een onverwacht scherm. */
-  async function wachtOp<T>(wat: string, f: (r: string[]) => T | undefined): Promise<T> {
+  async function wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk): Promise<T> {
     let vorige: string | undefined;
-    for (let t = 0; t <= p.uiterlijk; t += p.peiling) {
+    let leeg = false;
+    for (let t = 0; t <= uiterlijk; t += p.peiling) {
       if (i.verzoek() === 'stop') throw new Stop('Gestopt met de knop Stop.');
-      const v = f(await machine.scherm());
+      const regels = await machine.scherm();
+      leeg = !regels.length;
+      const v = leeg ? undefined : f(regels);
       const s = v === undefined ? undefined : JSON.stringify(v);
       if (v !== undefined && s === vorige) return v;
       vorige = s;
       await machine.wacht(p.peiling);
     }
+    if (leeg) throw new Stop('Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.');
     throw new Stop(`Onverwacht scherm: ${wat} verscheen niet.`);
   }
+  const past = (patroon: string) => {
+    const re = new RegExp(patroon);
+    return (r: string[]) => re.test(r.join('\n')) || undefined;
+  };
   const wachtSoort = <S extends Scherm['soort']>(soort: S, wat: string) =>
     wachtOp(wat, (r) => {
       const s = herken(r);
@@ -95,23 +110,60 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     await wachtSoort('zoeken', 'het zoekscherm');
   }
 
-  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Voorraad) {
+  /** Van het inlogscherm naar het zoekscherm. */
+  async function logIn() {
+    const { inlog, menu, stappen } = p.starten;
+    await wachtOp('het inlogscherm', past(inlog), Math.max(p.uiterlijk, STARTTIJD));
+    if (i.verzoek() === 'stop') throw new Stop('Gestopt met de knop Stop.');
+    await machine.inlog();
+    await wachtOp('het hoofdmenu na het inloggen', past(menu));
+    for (const [n, s] of stappen.entries()) {
+      await toets(s.toets);
+      await wachtOp(`het openen van Voorraad per geneesmiddel, stap ${n + 1}`, past(s.wacht));
+    }
+  }
+  /** Stap voor stap terug tot de vraag om af te sluiten; op elk ander scherm drukt hij niets in. */
+  async function sluitAf() {
+    const { toets: terug, menus, vraag } = p.afsluiten;
+    const bekend = [
+      past(vraag),
+      (r: string[]) => herken(r).soort === 'zoeken' || undefined,
+      ...[p.starten.menu, p.starten.inlog, ...menus].map(past),
+    ];
+    let vorige = -1;
+    for (let n = 0; n < 8; n++) {
+      vorige = await wachtOp('het volgende scherm bij het afsluiten', (r) => {
+        const k = bekend.findIndex((f) => f(r));
+        return k < 0 || k === vorige ? undefined : k;
+      });
+      if (vorige === 0) return machine.sluit();
+      await toets(terug);
+    }
+    throw new Stop('De vraag om af te sluiten kwam niet.');
+  }
+
+  async function boek(r: OpdrachtRegel, b: Boeking, n: number, voor: Voorraad, verpakking: string) {
     const aantal = b.soort === 'HI' ? b.stand : b.aantal;
+    const na0 = (x: number) => (x ? `${x}(?:\\.0+)?` : '0?');
     const vul = (s: string) =>
       s
         .replaceAll('<verp>', String(aantal.verp))
         .replaceAll('<los>', String(aantal.los))
-        .replaceAll('<verpakking>', letterlijk(r.verpakkingTekst!));
+        .replaceAll('<verpna>', na0(aantal.verp))
+        .replaceAll('<losna>', na0(aantal.los))
+        .replaceAll('<verpakking>', letterlijk(verpakking));
     const dialoog = p.boeken[b.soort];
     const totaal = voor.verp * r.verpakking + voor.los;
     const vraag = new RegExp(`^(?:${vul(dialoog.vraag)})$`);
-    /** Alleen de velden, of de velden met precies de verwachte vraag; al het andere is een onverwachte melding. */
+    /** Precies de verwachte velden, en de vraag om op te slaan alleen als die er hoort te staan; al het andere is onverwacht. */
     const opMuteren = (wat: string, patronen: string[], metVraag = false) =>
       wachtOp(wat, (regels) => {
         const s = herken(regels);
         const tekst = regels.join('\n');
         if (s.soort !== 'muteren' || !patronen.every((x) => new RegExp(vul(x)).test(tekst))) return undefined;
-        return vraag.test(s.extra) || (!metVraag && !s.extra) ? s : undefined;
+        // een J bij "Afboeken per charge" betekent iets heel anders dan opslaan
+        if (s.extra || (s.charge !== undefined && (b.soort !== 'VV' || s.charge !== 'N'))) return undefined;
+        return (metVraag ? vraag.test(s.vraag) : !s.vraag) ? s : undefined;
       });
     const controleer = (s: Soort<'muteren'>) => {
       eigen(s, r);
@@ -120,13 +172,13 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     };
     await toets(p.toetsen.muteren);
     controleer(await opMuteren('het boekingsscherm', []));
-    for (const s of dialoog.stappen) {
+    for (const [k, s] of dialoog.stappen.entries()) {
       await toets(vul(s.toets));
-      controleer(await opMuteren(`boeking ${b.soort}, stap ${s.toets}`, [s.wacht]));
+      const laatste = k === dialoog.stappen.length - 1;
+      // na de laatste stap: alles wat is ingevuld nog een keer, met onderin de vraag om op te slaan
+      if (laatste) controleer(await opMuteren('de vraag om op te slaan', [s.wacht, ...dialoog.klaar], true));
+      else controleer(await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht]));
     }
-    // vlak voor het opslaan alle ingevulde aantallen nog een keer
-    const aantallen = dialoog.stappen.map((s) => s.wacht).filter((w) => /<(verp|los)>/.test(w));
-    controleer(await opMuteren('de vraag om op te slaan', aantallen, true));
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, boeking: n, voor });
     await toets(dialoog.opslaan);
     eigen(await wachtSoort('artikel', 'het artikelscherm na het opslaan'), r);
@@ -159,13 +211,14 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     if (voor.verp !== r.verwacht.verp || !gelijk(voor.los, r.verwacht.los) || !gelijk(voor.opRecept, r.opRecept))
       return klaar('veranderd', 'Tussendoor veranderd, opnieuw tellen.', voor);
     const aantallen = r.boekingen!.map((b) => (b.soort === 'HI' ? b.stand : b.aantal));
-    if (aantallen.some((x) => ![x.verp, x.los].every((n) => Number.isInteger(n) && n >= 0 && n < 10_000)))
+    // het veld voor hele verpakkingen heeft vier plaatsen; wat een vol veld doet is niet bekeken
+    if (aantallen.some((x) => ![x.verp, x.los].every((n) => Number.isInteger(n) && n >= 0 && n < 1000)))
       return klaar('handmatig', 'Halve stuks of een vreemd aantal: boek dit zelf.', voor);
     if (modus === 'proef') return klaar('klopt', undefined, voor);
 
     let stand = voor;
     for (const [n, b] of r.boekingen!.entries()) {
-      stand = await boek(r, b, n, stand);
+      stand = await boek(r, b, n, stand, a.verpakking);
       if (n < r.boekingen!.length - 1) {
         await log({ soort: 'bevestigd', regelnummer: r.regelnummer, boeking: n, na: stand });
         await sluitTotalen(r);
@@ -180,6 +233,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
   }
 
   if (modus === 'echt' && !p.boeken.bekend) throw new Error('Echt boeken kan nog niet.');
+  if (modus === 'echt' && opdracht.regels.length > p.boeken.maxRegels) throw new Error('Te veel regels om echt te boeken.');
   const proef = modus === 'echt' ? geslaagdeProef(i.log, opdracht.nummer) : undefined;
   if (modus === 'echt' && !proef) throw new Error('Er is geen geslaagde proefronde.');
   const regels = opdracht.regels.filter((r) => regelStand(i.log, r.regelnummer).staat === 'open' && (!proef || proef.has(r.regelnummer)));
@@ -197,12 +251,18 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     },
   };
   try {
-    await machine.begin();
+    const gestart = await machine.begin();
+    if (gestart) await logIn();
     for (const [n, r] of regels.entries()) {
       if (i.verzoek()) throw new Stop(i.verzoek() === 'pauze' ? 'Gepauzeerd.' : 'Gestopt met de knop Stop.', i.verzoek() === 'pauze');
       i.bezig?.(r.regelnummer, n + 1, regels.length);
       await doeRegel(r);
     }
+    // alleen wat hij zelf heeft geopend; het werk is dan al klaar en vastgelegd
+    if (gestart)
+      await sluitAf().catch((e: unknown) => {
+        uitslag.tekst = `Pharmacom is niet vanzelf afgesloten (${(e as Error).message}) Sluit het zelf af.`;
+      });
   } catch (e) {
     // na het opslaan is een onderbreking nooit zomaar een pauze
     const pauze = e instanceof Stop && e.pauze && !opgeslagen;

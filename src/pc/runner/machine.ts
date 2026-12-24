@@ -13,20 +13,26 @@ interface Antwoord {
   hoog?: number;
   stap?: number;
   px?: string;
+  gestart?: boolean;
+  code?: boolean;
 }
 const FOUTEN: Record<string, string> = {
-  geen_venster: 'Pharmacom Classic is niet open.',
+  geen_venster: 'Pharmacom Classic is niet open. Open het zelf, of bewaar je code bij Instellingen, dan doet Ladescan het.',
   meer_vensters: 'Er is meer dan één Pharmacom Classic open. Laat er één openstaan.',
   geminimaliseerd: 'Pharmacom Classic is geminimaliseerd. Zet het venster open.',
-  voorgrond: 'Er kwam een ander venster voor Pharmacom.',
+  melding: 'Pharmacom Classic toont een melding. Kijk daar eerst.',
   weg: 'Het venster van Pharmacom is gesloten.',
-  aangeraakt: 'Muis of toetsenbord gebruikt.',
+  aangeraakt: 'Pharmacom Classic is naar voren gehaald.',
+  geen_snelkoppeling: 'De snelkoppeling Pharmacom Classic staat niet op het bureaublad. Open Pharmacom zelf.',
+  start_niet: 'Pharmacom Classic ging niet open.',
+  code: 'Je code voor Pharmacom is niet te lezen. Vul hem opnieuw in bij Instellingen.',
+  blijft_open: 'Het venster bleef open.',
   noodstop: 'Gestopt met de noodstop.',
   toets: 'Deze toets mag de autorunner niet gebruiken.',
 };
 
 let teller = 0;
-async function vraag(wat: string): Promise<Antwoord> {
+async function vraag(wat: string, wachttijd = 20_000): Promise<Antwoord> {
   const nr = ++teller;
   const a = await new Promise<Antwoord>((ok, fout) => {
     const klaar = () => {
@@ -36,7 +42,7 @@ async function vraag(wat: string): Promise<Antwoord> {
     const t = setTimeout(() => {
       klaar();
       fout(new Stop('Het Windows-programma reageert niet.'));
-    }, 20_000);
+    }, wachttijd);
     const weg = vanHost((tekst) => {
       if (!tekst.startsWith(`{"runner":${nr},`)) return;
       klaar();
@@ -64,6 +70,12 @@ export async function haalProfiel(): Promise<Profiel> {
   return profiel ? leesProfiel(new TextDecoder().decode(bytes(profiel))) : STANDAARD_PROFIEL;
 }
 
+/** De code blijft in het Windows-programma: hij gaat er één keer in en komt er nooit meer uit. */
+export const CODE = /^[0-9A-Z]{2}$/;
+export const heeftCode = async () => heeftHost() && !!(await vraag('codestaat')).code;
+export const bewaarCode = async (code: string) => void (await vraag(`codebewaar ${code}`));
+export const wisCode = async () => void (await vraag('codewis'));
+
 export class Pharmacom implements Machine {
   private letters?: Letters;
   constructor(
@@ -72,7 +84,13 @@ export class Pharmacom implements Machine {
     private readonly kijk?: (b: Beeld, r: Raster, l: Letters) => void,
   ) {}
   async begin() {
-    await vraag('begin');
+    return !!(await vraag('begin', 40_000)).gestart;
+  }
+  async inlog() {
+    await vraag('inlog');
+  }
+  async sluit() {
+    await vraag('sluit', 30_000);
   }
   async einde() {
     await vraag('einde');
@@ -86,7 +104,7 @@ export class Pharmacom implements Machine {
   async scherm() {
     const b = beeldVan(await vraag('beeld'));
     const r = vindRaster(b);
-    if (!r) throw new Stop('Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.');
+    if (!r) return []; // nog niet helemaal getekend, of te klein; de runner wacht even
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
       this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)));
     this.kijk?.(b, r, this.letters);

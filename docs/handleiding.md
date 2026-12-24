@@ -242,8 +242,8 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 ### Controleren en goedkeuren op de pc
 
-1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan.
-2. Kies ook het **assortiment**, of klik op **Gedeeld assortiment ophalen**. Zonder assortiment komen veel producten bij *Handmatig bekijken*.
+1. Klik op **Overzicht kiezen** en kies het inventarisatie-overzicht. Ladescan opent de map `C:\PPCOMM`; de overzichten beginnen met `LOG`. Maak het rapport **vlak voor je begint met tellen**. Is het ouder dan het begin van de telling, of ouder dan 2 uur, dan waarschuwt Ladescan.
+2. Het **assortiment** hoef je niet te kiezen. De pc gebruikt de lijst die je deelt: die komt binnen zodra je de telefoon koppelt en wordt bij het openen en daarna elk uur bijgewerkt. Staat op de telefoon geen toegangstoken, klik dan op **Assortiment ophalen met wachtwoord**. Werk je zonder gedeelde lijst of zonder internet, lees het assortiment dan in bij **Instellingen → Assortiment uit een bestand inlezen**. Zonder assortiment komen veel producten bij *Handmatig bekijken*.
 3. Kijk bij **Getelde lokaties** of de goede lokaties aan staan.
 4. Loop de tabbladen na:
    - **Verschillen**: zeker verschil, goed te keuren.
@@ -257,18 +257,22 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 **Opiaten** gaan nooit mee in een opdracht. Geef bij **Instellingen → Opiaten** aan op welke lokatie ze in Pharmacom staan, of vul de interne nummers in. Zonder die keuze kun je geen opdracht maken: Ladescan raadt niet op naam.
 
-### De autorunner (proefronde)
+### De autorunner
 
-De autorunner loopt de regels van een opdracht na in **Pharmacom Classic**. Nu kan alleen de **proefronde**: die kijkt en wijzigt niets. **Start**, het echte boeken, staat dicht tot de laatste schermen van Pharmacom samen zijn bekeken.
+De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** kijkt en wijzigt niets. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met **1 regel**.
 
-1. Log in bij Pharmacom Classic, open *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk.
+1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
+   Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
-3. Raak muis en toetsenbord niet aan. Doe je dat wel, dan stopt hij meteen. De toets **Pause** is de noodstop.
+3. Je kunt intussen in een ander programma doorwerken. Laat Pharmacom op de achtergrond openstaan: haal je het naar voren of minimaliseer je het, dan stopt de autorunner meteen. De toets **Pause** is de noodstop.
 4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad of *op recept* niet meer gelijk is aan je overzicht.
+5. Klopt alles, klik dan op **Start**. De autorunner boekt **HI** met de nieuwe stand en **VV** met het vervallen aantal, en leest daarna de voorraad terug. Bij VV laat hij *Afboeken per charge* op **N** staan en de groothandel leeg.
+
+Pharmacom vraagt aan het eind *Akkoord (J/N)*. De autorunner drukt alleen op J als die vraag onderin staat en alle ingevulde aantallen kloppen. Staat er bij een regel *Niet zeker of dit is geboekt*, zoek het artikel dan zelf op in Pharmacom. Die regel voert hij niet nog een keer uit.
 
 Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een open boeking met Esc, niet met J. De autorunner drukt na het stoppen zelf niets meer in.
 
-Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks en opiaten boek je zelf.
+Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks, 1000 of meer verpakkingen en opiaten boek je zelf.
 
 Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.
 

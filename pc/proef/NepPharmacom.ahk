@@ -1,9 +1,10 @@
 ; =====================================================================
 ; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
-; NepPharmacom.exe <map> <goed|terug|venster>: schrijft elke boeking in <map>\boekingen.txt
+; NepPharmacom.exe <map> <goed|terug|venster|start>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet
-;   venster: tijdens het boeken springt er een ander venster voor
+;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
+;   start:   begint op het inlogscherm (code XX) en is met F8 en J af te sluiten
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Force
@@ -14,7 +15,17 @@ global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
     "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
-global Soort := "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", ""]
+global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, W := ["", "", "", "", "", "", ""]
+
+; per scherm: welke toets naar welk scherm gaat; moet er zijn voordat het venster zich tekent
+global Menukaart := Map(
+    "inlog", Map("F8", "vraag"),
+    "hoofd", Map("8", "logistiek", "F8", "inlog"),
+    "logistiek", Map("3", "bevestig", "F8", "hoofd"),
+    "bevestig", Map("ENTER", "memo"),
+    "memo", Map("ENTER", "intern"),
+    "intern", Map("F12", "zoeken"),
+    "vraag", Map("J", "dicht"))
 
 global G := Gui("-Resize", "Nagemaakt Pharmacom")
 G.BackColor := "808080"
@@ -27,6 +38,8 @@ Regels() {
     r := []
     loop 24
         r.Push("")
+    if Menukaart.Has(Soort)
+        return MenuRegels(r)
     r[1] := Format("{:-20}{:-42}{}", "Pharmacom CE", "Voorraad per geneesmiddel", "23-12-2026    P XX")
     if Soort = "zoeken" {
         r[5] := "  Intern nummer   :*    " Invoer
@@ -42,23 +55,72 @@ Regels() {
         r[8] := Format("Lokatie-kodes : {:-18}Besteld         0 (     0.0) Per.  0 (      0)", "LK")
         r[13] := Format("{:44}F6=Alle apotheken of geef 'RETURN'", "")
     } else if Soort = "muteren" {
-        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervallen" : ""
+        naam := W[1] = "HI" ? "Herinventarisatie" : W[1] = "VV" ? "Vervaldatum overschreden" : ""
         r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
         r[5] := Format("Mutatie-reden                : {:-35}{}", W[1] " " naam, Veld > 1 ? "Rapp.code:___" : "")
-        r[6] := Format("Mutatie aantal hele verpakk. : {:-15}{}", W[3], Veld > 2 ? "30ST" : "")
-        r[7] := Format("Mutatie-hoeveelheid aangebr. : {:-21}Bij/Af/Her: {}", W[4], W[5])
-        if Veld = 6
-            r[9] := "Akkoord (J/N) :"
+        r[6] := Format("Mutatie aantal hele verpakk. : {:-16}{}", Invulveld(3, 4), Veld > 2 ? "30ST" : "")
+        r[7] := Format("Mutatie-hoeveelheid aangebr. : {:-18}{} Bij/Af/Her  {}", Invulveld(4, 12), Veld > 3 ? "ST" : "  ", W[5])
+        if W[5] = "A" {
+            r[8] := "Afboeken per charge (J/N)    : " W[6]
+            r[9] := "Ontvangstdatum/tijd          :"
+            r[10] := "Groothandel (Bij retouren)   : " W[7]
+        }
+        if Veld = 8
+            r[23] := "Akkoord (J/N) _"
+    }
+    return r
+}
+
+; tijdens het typen links met streepjes erachter, na Enter rechts; een 0 wordt leeg
+Invulveld(n, breed) {
+    if Veld < n
+        return ""
+    if Veld = n
+        return SubStr(W[n] "____________", 1, breed)
+    return Format("{:" breed "}", W[n] = "0" ? "" : W[n])
+}
+
+MenuRegels(r) {
+    kop(titel, rechts) => r[1] := Format("{:-20}{:-42}23-12-2026{}", "Pharmacom CE", titel, rechts)
+    switch Soort {
+        case "memo", "intern":
+            kop("Voorraad per geneesmiddel", "    P XX")
+            r[5] := Soort = "memo" ? "  Memocode/sterkte:     _____" : "  Intern nummer   :     _____"
+        case "logistiek", "bevestig":
+            kop("Logistiek en voorraadbeheer", Soort = "bevestig" ? " XX P-XX" : "    P-XX")
+            r[6] := "             3" (Soort = "bevestig" ? ">" : " ") " R/M voorraad per geneesmiddel"
+        case "hoofd":
+            kop("H O O F D M E N U", "    P-XX")
+            r[4] := "             1> Balieverwerking"
+            r[11] := "             8  Logistiek en voorraadbeheer                     >>"
+        default:
+            kop("H O O F D M E N U", Format(" {:-2} _-", Invoer))
+            if Soort = "vraag"
+                r[3] := Format("{:42}Afsluiten Pharmacom (J/N)", "")
     }
     return r
 }
 
 Toets(vk, lp, msg, hwnd) {
     global Soort, Invoer, Nr, Veld, W
-    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 112 && GetKeyState("Shift") ? "F11" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 112 && shift ? "F11" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
         return
-    if Soort = "zoeken" {
+    if Menukaart.Has(Soort) {
+        if Menukaart[Soort].Has(t)
+            Soort := Menukaart[Soort][t]
+        else if Soort = "inlog" && StrLen(t) = 1 {
+            Invoer .= t
+            if StrLen(Invoer) = 2
+                Soort := Invoer = "XX" ? "hoofd" : "inlog", Invoer := ""
+        }
+        if Soort = "dicht"
+            ExitApp
+    } else if Soort = "zoeken" && t = "F8" {
+        if Storing = "start"
+            Soort := "logistiek"
+    } else if Soort = "zoeken" {
         if StrLen(t) = 1
             Invoer .= t
         if StrLen(Invoer) = 5 {
@@ -72,7 +134,7 @@ Toets(vk, lp, msg, hwnd) {
         else if t = "ESC"
             Soort := "zoeken"
         else if t = "M"
-            Soort := "muteren", Veld := 1, W := ["", "", "", "", ""]
+            Soort := "muteren", Veld := 1, W := ["", "", "", "", "", "", ""]
     } else if Soort = "totalen" {
         if t = "ENTER" || t = "ESC"
             Soort := "artikel"
@@ -86,19 +148,23 @@ Toets(vk, lp, msg, hwnd) {
 
 Boek(t) {
     global Soort, Veld, W
-    if Veld = 6 {
+    if Veld = 8 {
         if t = "J"
             Bewaar()
         return
     }
+    if t = "J"
+        FileAppend "J op de verkeerde plek`n", MapUit "\boekingen.txt"
     if t != "ENTER"
-        W[Veld] .= t
+        W[Veld] := (Veld = 6 ? "" : W[Veld]) t
     if t = "ENTER" || (Veld = 1 && StrLen(W[1]) = 2) || Veld = 5
         Veld++
     if Veld = 5 && W[1] = "HI"
-        W[5] := "H", Veld := 6
+        W[5] := "H", Veld := 8
+    if Veld = 6 && t = "A"
+        W[6] := "N" ; dat zet het echte zelf klaar
     if Veld = 4 && Storing = "venster" && W[3] != ""
-        Gui("+AlwaysOnTop", "Iets anders").Show("x200 y200 w200 h100")
+        WinActivate G.Hwnd
 }
 
 Bewaar() {

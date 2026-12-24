@@ -29,7 +29,7 @@ export async function luister(
   sessie: PcSessie,
   punt: Doorgeefpunt,
   stop: AbortSignal,
-  op: { staat: (s: PcKoppelStaat) => void; stand: (s: Stand) => void },
+  op: { staat: (s: PcKoppelStaat) => void; stand: (s: Stand) => void; toegang?: (token: string) => void },
   pauzeMs = 5000,
 ): Promise<void> {
   let na = 0;
@@ -40,8 +40,10 @@ export async function luister(
       if (stop.aborted) return;
       if (r) {
         na = r.nr;
-        const b = BerichtSchema.parse(JSON.parse(await ontsleutel(sessie.code, r.pakket)));
+        // het token hoort niet bij de telling en wordt daar dus ook niet mee bewaard
+        const { toegang, ...b } = BerichtSchema.parse(JSON.parse(await ontsleutel(sessie.code, r.pakket)));
         gekoppeld = true;
+        if (toegang) op.toegang?.(toegang);
         if (b.soort === 'stand') op.stand(b);
       }
       op.staat(gekoppeld ? 'open' : 'wacht_op_telefoon');

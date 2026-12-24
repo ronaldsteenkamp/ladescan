@@ -92,7 +92,7 @@ jobs:
           if ($gewist -ne "ja" -or (Test-Path "$map\WebView2")) { Write-Host "::error::Niet alles gewist ($gewist)"; exit 1 }
           Write-Host "::notice title=Wissen::Alle gegevens gewist"
 
-      - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, ander venster ervoor)
+      - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, Pharmacom aangeklikt)
         shell: pwsh
         run: |
           $nep = "$env:RUNNER_TEMP\NepPharmacom.exe"
@@ -102,18 +102,27 @@ jobs:
           foreach ($s in @(
             @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" },
             @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "onzeker,open,open"; boek = "T0001 HI 2+7" },
-            @{ naam = "venster"; proef = "klaar"; echt = "gestopt";  regels = "open,open,open"; boek = "" })) {
+            @{ naam = "venster"; proef = "klaar"; echt = "gepauzeerd";  regels = "open,open,open"; boek = "" },
+            @{ naam = "start";   proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" })) {
             $map = "$env:RUNNER_TEMP\nep-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
-            $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3
+            $extra = ""
+            if ($s.naam -eq "start") {
+              # Ladescan opent het zelf, logt in, en sluit het na elke ronde
+              $k = (New-Object -ComObject WScript.Shell).CreateShortcut("$map\Nep.lnk")
+              $k.TargetPath = $nep; $k.Arguments = "`"$map`" start"; $k.Save()
+              $extra = " `"$map\Nep.lnk`""
+            } else { $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3 }
             $uit = "$map\uitslag.txt"
-            $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /runner" -PassThru
+            $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /runner$extra" -PassThru
             if (!$l.WaitForExit(170000)) { $l.Kill() }
-            if (!$n.HasExited) { $n.Kill() }
+            $open = @(Get-Process NepPharmacom -ErrorAction SilentlyContinue)
+            if ($s.naam -eq "start" -and $open.Count) { Write-Host "::error::Pharmacom is niet afgesloten"; $mis++ }
+            $open | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
             $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
             $boek = if (Test-Path "$map\boekingen.txt") { (Get-Content "$map\boekingen.txt") -join "|" } else { "" }
             Write-Host "::notice title=Autorunner $($s.naam)::$tekst / geboekt: $boek"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
-            if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek) {
+            if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($s.naam -eq "start" -and ($r.proef.tekst -or $r.echt.tekst)) -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek) {
               Write-Host "::error::Autorunner $($s.naam): verwacht $($s.proef)/$($s.echt), $($s.regels), $($s.boek)"; $mis++
             }
           }

@@ -1,14 +1,16 @@
 /** Instellingen van Ladescan voor pc: grenzen, opiaten, bewaren, geen internet en alles wissen. */
 import { useState } from 'preact/hooks';
 import type { MetaWaarden } from '../lib/db';
+import { importeerRapportBestand } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
 import type { InventarisRegel } from '../lib/types';
 import { Sheet } from '../ui/common';
-import { Melding, Rij, Schakelaar, Sectie } from '../ui/ds';
+import { bevestig, Melding, Rij, Schakelaar, Sectie } from '../ui/ds';
 import { naarHost } from './host';
 import { leesPcInstellingen, zetPcInstellingen, type PcInstellingen } from './instellingen';
 import { geenInternet, zetGeenInternet } from './internet';
 import { leesNummers, verwijderOpiaat, voegOpiatenToe, wisDatabases, type OpiaatRecord } from './opslag';
+import { Inlogcode } from './Inlogcode';
 import { useRonde } from './runner/ronde';
 
 interface Props {
@@ -47,6 +49,7 @@ export function InstellingenPc(p: Props) {
         />
       </Sectie>
       <Opiaten {...p} />
+      <Inlogcode />
       <Sectie
         titel="Gegevens op deze pc"
         voet="Alles staat in de map van Ladescan in je eigen Windows-account. Tellingen, het overzicht en opdrachten worden na de bewaartermijn gewist; het assortiment en je opiatenlijst blijven."
@@ -62,11 +65,28 @@ export function InstellingenPc(p: Props) {
             }}
           />
         </Rij>
+        <label class="knop-tekst bestand-knop">
+          Assortiment uit een bestand inlezen
+          <input type="file" hidden aria-label="Assortimentbestand kiezen" onChange={(e) => void leesAssortiment(e.currentTarget)} />
+        </label>
         <Rij label="Alles wissen" sub="Overzicht, assortiment, tellingen, opdrachten en instellingen" onKlik={() => setWissen(true)} />
       </Sectie>
       {wissen && <AllesWissen ontkoppel={p.ontkoppel} onSluit={() => setWissen(false)} />}
     </details>
   );
+}
+
+/** Voor wie geen gedeelde lijst heeft of zonder internet werkt. */
+async function leesAssortiment(veld: HTMLInputElement) {
+  const f = veld.files?.[0];
+  veld.value = '';
+  if (!f) return;
+  try {
+    await importeerRapportBestand(f);
+    bevestig('Assortiment ingelezen');
+  } catch (e) {
+    meldFout('het lezen van het assortiment', e, { bewaard: false });
+  }
 }
 
 function Getal(p: {

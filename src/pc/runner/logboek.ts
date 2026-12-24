@@ -95,7 +95,7 @@ export function bezwaren(i: {
   nu: number;
   uren: number;
   opiaten: { bekend: boolean; intnrs: Set<string> };
-  boekenBekend: boolean;
+  boeken: { bekend: boolean; maxRegels: number };
 }): string[] {
   const { opdracht: o, log } = i;
   const uit: string[] = [];
@@ -110,7 +110,10 @@ export function bezwaren(i: {
     uit.push('Er staat een opiaat in deze opdracht. Dat doe je zelf in Pharmacom.');
   if (o.regels.every((r) => regelStand(log, r.regelnummer).staat !== 'open')) uit.push('Er zijn geen regels meer om uit te voeren.');
   if (i.modus === 'echt') {
-    if (!i.boekenBekend) uit.push('Echt boeken kan nog niet: de laatste schermen van Pharmacom zijn nog niet samen bekeken.');
+    const { bekend, maxRegels: max } = i.boeken;
+    if (!bekend) uit.push('Echt boeken staat uit.');
+    else if (o.regels.length > max)
+      uit.push(`Echt boeken kan nu met hooguit ${max} ${max === 1 ? 'regel' : 'regels'} per opdracht. Een proefronde kan wel.`);
     if (!geslaagdeProef(log, o.nummer)) uit.push('Doe eerst een geslaagde proefronde van deze opdracht.');
   }
   return uit;

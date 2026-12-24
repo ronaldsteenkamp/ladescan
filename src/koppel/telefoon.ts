@@ -5,7 +5,7 @@ import { logRegel } from '../lib/fouten';
 import { alleProducten } from '../lib/products';
 import { getInstellingen, STANDAARD_WORKER } from '../lib/settings';
 import type { Telling } from '../lib/types';
-import { HALLO, maakStand, volgendNummer, type Stand } from './bericht';
+import { HALLO, maakStand, metToegang, volgendNummer, type Stand } from './bericht';
 import { nieuwToken, versleutel, type Koppelcode } from './kluis';
 import { doorgeefpunt, KoppelFout } from './punt';
 
@@ -80,7 +80,8 @@ function verstuur(): Promise<void> {
     let opnieuw = 0;
     try {
       const t = await actieveTelling();
-      await punt.stuur(mijn.code.kamer, mijn.token, await versleutel(mijn.code, JSON.stringify(t ? await standVan(t) : HALLO)));
+      const bericht = metToegang(t ? await standVan(t) : HALLO, getInstellingen().token);
+      await punt.stuur(mijn.code.kamer, mijn.token, await versleutel(mijn.code, JSON.stringify(bericht)));
       if (sessie === mijn) zet({ s: 'open', verstuurd: Date.now() });
     } catch (e) {
       if (sessie !== mijn) return;

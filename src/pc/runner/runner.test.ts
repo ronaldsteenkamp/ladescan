@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
 import { bezetteArtikelen, bezwaren, geslaagdeProef, regelStand, type LogRegel, type Modus } from './logboek';
 import { NepPharmacom, type NepArtikel } from './nep';
-import { NEP_PROFIEL } from './nepprofiel';
 import { leesProfiel, STANDAARD_PROFIEL } from './profiel';
 import { Stop, voerUit, type Ronde } from './runner';
+import { herken } from './schermen';
 
+/** de meegeleverde stappen; alleen mogen er in de tests meer regels mee */
+const PROFIEL = { ...STANDAARD_PROFIEL, uiterlijk: 1000, boeken: { ...STANDAARD_PROFIEL.boeken, maxRegels: 3 } };
 const NU = new Date(2026, 11, 23, 12).getTime();
 const HI = (verp: number, los = 0): Boeking => ({ soort: 'HI', stand: { verp, los } });
 const VV = (verp: number, los = 0): Boeking => ({ soort: 'VV', aantal: { verp, los } });
@@ -61,7 +63,7 @@ function opzet(regels?: (a: NepArtikel[]) => OpdrachtRegel[]) {
       machine: nep,
       verzoek: () => undefined,
       nu: () => ++klok,
-      profiel: { ...NEP_PROFIEL, uiterlijk: 1000 },
+      profiel: PROFIEL,
       schrijf: async (x) => void log.push({ ...x, id: log.length + 1 }),
       ...r,
     });
@@ -95,12 +97,151 @@ describe('gewone ronde', () => {
     await t.ronde('echt');
     expect(t.nep.geboekt).toHaveLength(4);
   });
-  it('zonder proefronde, of met onbekende boekingsschermen, start hij niet', async () => {
+  it('zonder proefronde, met boeken uit, of met te veel regels start hij niet', async () => {
     const t = opzet();
     await expect(t.ronde('echt')).rejects.toThrow('proefronde');
     await t.ronde('proef');
-    await expect(t.ronde('echt', { profiel: STANDAARD_PROFIEL })).rejects.toThrow('kan nog niet');
+    await expect(t.ronde('echt', { profiel: { ...PROFIEL, boeken: { ...PROFIEL.boeken, bekend: false } } })).rejects.toThrow(
+      'kan nog niet',
+    );
+    await expect(t.ronde('echt', { profiel: STANDAARD_PROFIEL })).rejects.toThrow('Te veel regels');
     expect(t.nep.geboekt).toEqual([]);
+  });
+});
+
+describe('Pharmacom zelf openen en afsluiten', () => {
+  const OPEN = ['8', '3', '{ENTER}', '{ENTER}', '+{F2}'];
+  const DICHT = ['{F8}', '{F8}', '{F8}', '{F8}'];
+  const dicht = () => {
+    const t = opzet();
+    t.nep.dicht = true;
+    return t;
+  };
+  it('dicht: starten, inloggen, naar het zoekscherm en na de ronde weer afsluiten', async () => {
+    const t = dicht();
+    expect(await t.ronde('proef')).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.slice(0, 6)).toEqual([...OPEN, 'T0001']);
+    expect(t.nep.toetsen.slice(-5)).toEqual(['{ESC}', ...DICHT]);
+    expect([t.nep.ingelogd, t.nep.dicht]).toEqual([1, true]);
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.geboekt).toHaveLength(4);
+    expect(t.nep.dicht).toBe(true);
+  });
+  it('was het al open, dan blijft het open', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    expect(t.nep.toetsen).not.toContain('{F8}');
+    expect(t.nep.ingelogd).toBe(0);
+  });
+  it.each(OPEN.map((x, n) => [n + 1, x]))('onverwacht scherm bij het openen, na toets %i (%s): niets meer indrukken', async (n) => {
+    const t = dicht();
+    t.nep.naToets = (_x, nep) => void (nep.toetsen.length === n && (nep.sessie = 'vraag'));
+    expect((await t.ronde('proef')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).toEqual(OPEN.slice(0, n));
+  });
+  it('code niet aangenomen: stoppen, niet nog een keer proberen', async () => {
+    const t = dicht();
+    t.nep.inlog = async () => void t.nep.ingelogd++;
+    expect((await t.ronde('proef')).tekst).toContain('het hoofdmenu na het inloggen');
+    expect([t.nep.ingelogd, t.nep.toetsen]).toEqual([1, []]);
+  });
+  it('gaat er in de ronde iets mis, dan laat hij Pharmacom open staan', async () => {
+    const t = dicht();
+    t.nep.voorToets = (x, nep) => void (x === 'T0002' && (nep.melding = 'STORING'));
+    expect((await t.ronde('proef')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).not.toContain('{F8}');
+    expect(t.nep.dicht).toBe(false);
+  });
+  it('lukt alleen het afsluiten niet, dan blijft het werk gewoon verwerkt', async () => {
+    const t = dicht();
+    await t.ronde('proef');
+    t.nep.naToets = (x, nep) => void (x === '{F8}' && (nep.melding = 'STORING'));
+    const uit = await t.ronde('echt');
+    expect(uit.einde).toBe('klaar');
+    expect(uit.tekst).toContain('niet vanzelf afgesloten');
+    expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
+  });
+  it('een half getekend scherm: even wachten, en pas na lang wachten stoppen', async () => {
+    const t = opzet();
+    const echt = t.nep.scherm.bind(t.nep);
+    let n = 0;
+    t.nep.scherm = async () => (n++ % 3 === 0 ? [] : echt());
+    expect((await t.ronde('proef')).einde).toBe('klaar');
+    t.nep.scherm = async () => [];
+    expect((await t.ronde('proef')).tekst).toContain('tekstvlak');
+  });
+});
+
+describe('de boekingsschermen van Pharmacom', () => {
+  const een = async (a: NepArtikel, doel: [number, number], b: Boeking[]) => {
+    const t = opzet((l) => [regel(Object.assign(l[0], a), doel, b)]);
+    await t.ronde('proef');
+    t.nep.toetsen = [];
+    return t;
+  };
+  it('HI: precies deze toetsen, met de meegeleverde instellingen en 1 regel', async () => {
+    const t = await een(art('T0001', 5), [4, 0], [HI(4)]);
+    expect(await t.ronde('echt', { profiel: STANDAARD_PROFIEL })).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.join(' ')).toBe('T0001 +{F1} {ENTER} M HI {ENTER} 4 {ENTER} 0 {ENTER} J +{F1} {ENTER} {ESC}');
+    expect(t.stand('T0001')).toEqual([4, 0]);
+  });
+  it('VV: N bij charge en geen groothandel, dan pas J', async () => {
+    const t = await een(art('T0001', 4, 12), [3, 5], [VV(1, 7)]);
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.join(' ')).toContain('M VV {ENTER} 1 {ENTER} 7 {ENTER} A {ENTER} {ENTER} J +{F1}');
+    expect(t.stand('T0001')).toEqual([3, 5]);
+  });
+  it.each<[string, [number, number], Boeking, [number, number]]>([
+    ['alles naar 0', [5, 3], HI(0), [0, 0]],
+    ['alleen losse stuks', [1, 0], HI(0, 12), [0, 12]],
+    ['alleen losse stuks vervallen', [2, 9], VV(0, 9), [2, 0]],
+    ['honderden', [120, 0], HI(118, 29), [118, 29]],
+  ])('aantallen: %s', async (_n, van, b, naar) => {
+    const t = await een(art('T0001', ...van), naar, [b]);
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.stand('T0001')).toEqual(naar);
+  });
+  it.each<[string, (n: NepPharmacom) => void]>([
+    ['J bij afboeken per charge', (n) => void (n.charge = 'J')],
+    ['charge niet ingevuld', (n) => void (n.charge = '')],
+    ['een groothandel ingevuld', (n) => void (n.naToets = (t) => void (t === 'A' && (n.waarde[6] = '12')))],
+    ['een rapportcode ingevuld', (n) => void (n.naToets = (t) => void (t === 'A' && (n.waarde[1] = '7')))],
+    ['Bij in plaats van Af', (n) => void (n.naToets = (t) => void (t === 'A' && (n.waarde[4] = 'B')))],
+    ['aantal verspringt vlak voor de vraag', (n) => void (n.naToets = () => void (n.veld === 7 && (n.waarde[2] = '2')))],
+  ])('%s: niet opslaan', async (_n, storing) => {
+    const t = await een(art('T0001', 4), [3, 0], [VV(1)]);
+    storing(t.nep);
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).not.toContain('J');
+    expect(t.nep.geboekt).toEqual([]);
+    expect(t.staat()).toEqual(['open']);
+  });
+  it('een andere vraag dan Akkoord onderin: niet opslaan', async () => {
+    const t = await een(art('T0001', 5), [4, 0], [HI(4)]);
+    const scherm = t.nep.scherm.bind(t.nep);
+    t.nep.scherm = async () => (await scherm()).map((r) => r.replace('Akkoord (J/N)', 'Alles wissen (J/N)'));
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.toetsen).not.toContain('J');
+  });
+  it('de vraag om akkoord komt te vroeg: meteen stoppen', async () => {
+    const t = await een(art('T0001', 5), [4, 0], [HI(4)]);
+    t.nep.naToets = (x, n) => void (x === '4' && (n.veld = 7));
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.toetsen.at(-1)).toBe('4');
+  });
+  it('meer dan 999 verpakkingen boek je zelf', async () => {
+    const t = await een(art('T0001', 1200), [1000, 0], [HI(1000)]);
+    expect(t.log.find((x) => x.soort === 'regel')?.uitslag).toBe('handmatig');
+  });
+  it('herkent de vraag en de charge apart van een melding', async () => {
+    const t = await een(art('T0001', 4), [3, 0], [VV(1)]);
+    Object.assign(t.nep, { soort: 'muteren', open: t.nep.artikelen.get('T0001'), veld: 7, waarde: ['VV', '', '1', '0', 'A', 'N', ''] });
+    const r = await t.nep.scherm();
+    expect(herken(r)).toMatchObject({ soort: 'muteren', vraag: 'Akkoord (J/N)', charge: 'N', extra: '' });
+    r[23] = 'Voorraad te laag';
+    expect(herken(r)).toMatchObject({ extra: 'Voorraad te laag' });
+    r[8] = 'Ontvangstdatum/tijd          : 01-01-2026';
+    expect(herken(r)).not.toHaveProperty('charge');
   });
 });
 
@@ -198,7 +339,7 @@ describe('meteen stoppen', () => {
     const t = opzet();
     await t.ronde('proef');
     bij(t.nep, 'T0002', 'voorToets', () => {
-      throw new Stop('Muis of toetsenbord gebruikt.', true);
+      throw new Stop('Pharmacom Classic is naar voren gehaald.', true);
     });
     expect((await t.ronde('echt')).einde).toBe('gepauzeerd');
     t.nep.voorToets = () => {};
@@ -294,7 +435,7 @@ describe('bezwaren vooraf', () => {
     nu: NU,
     uren: 2,
     opiaten: { bekend: true, intnrs: new Set<string>() },
-    boekenBekend: true,
+    boeken: PROFIEL.boeken,
   });
   it('ouder dan twee uur, opiaten, ingetrokken of een oude opdracht', () => {
     const t = opzet();
@@ -314,7 +455,9 @@ describe('bezwaren vooraf', () => {
     expect(bezwaren(b).join()).toContain('proefronde');
     await t.ronde('proef');
     expect(bezwaren({ ...b, log: t.log })).toEqual([]);
-    expect(bezwaren({ ...b, log: t.log, boekenBekend: false }).join()).toContain('Echt boeken kan nog niet');
+    expect(bezwaren({ ...b, log: t.log, boeken: { bekend: false, maxRegels: 3 } }).join()).toContain('Echt boeken staat uit');
+    expect(bezwaren({ ...b, log: t.log, boeken: STANDAARD_PROFIEL.boeken }).join()).toContain('hooguit 1 regel per opdracht');
+    expect(bezwaren({ ...b, log: t.log, modus: 'proef', boeken: STANDAARD_PROFIEL.boeken })).toEqual([]);
     await t.ronde('echt');
     expect(bezwaren({ ...b, log: t.log }).join()).toContain('geen regels meer');
   });
@@ -343,12 +486,15 @@ describe('geboekt is geboekt', () => {
 });
 
 describe('instellingenbestand', () => {
-  it('meegeleverd: echt boeken staat uit', () => expect(STANDAARD_PROFIEL.boeken.bekend).toBe(false));
+  it('meegeleverd: echt boeken kan met 1 regel; meer pas na akkoord van de apotheek', () =>
+    expect(STANDAARD_PROFIEL.boeken).toMatchObject({ bekend: true, maxRegels: 1 }));
   it('weigert andere toetsen en halve stappen', () => {
     const j = (p: object) => JSON.stringify({ ...STANDAARD_PROFIEL, ...p });
     expect(leesProfiel(j({}))).toEqual(STANDAARD_PROFIEL);
     expect(() => leesProfiel(j({ toetsen: { ...STANDAARD_PROFIEL.toetsen, terug: '!{F4}' } }))).toThrow('pharmacom.json');
-    expect(() => leesProfiel(j({ boeken: { ...STANDAARD_PROFIEL.boeken, bekend: true } }))).toThrow('pharmacom.json');
+    expect(() => leesProfiel(j({ boeken: { ...STANDAARD_PROFIEL.boeken, VV: { ...STANDAARD_PROFIEL.boeken.VV, klaar: [] } } }))).toThrow(
+      'pharmacom.json',
+    );
     expect(() => leesProfiel('{')).toThrow('pharmacom.json');
   });
 });
