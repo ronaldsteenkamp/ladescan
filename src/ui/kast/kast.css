@@ -904,7 +904,7 @@
   display: flex;
   justify-content: center;
   /* ruimte voor de wanden, die in perspectief om de bodem heen uitsteken */
-  padding: 4px 9px 18px;
+  padding: 10px 12px 27px;
 }
 .lade-obj {
   position: relative;
@@ -930,7 +930,7 @@
   background: var(--lade-bodem);
   box-shadow: var(--schaduw-bak);
   border-radius: 4px;
-  padding: 6px;
+  padding: 5px;
 }
 .lade-wand {
   position: absolute;
@@ -1028,7 +1028,7 @@
   box-shadow: var(--schaduw-vak-diep);
 }
 .lade-bodem .vak:not(.vak-leeg) .vak-bodem {
-  padding: 6px 8px 2px;
+  padding: 6px 6px 2px;
 }
 .lade-voet {
   display: flex;

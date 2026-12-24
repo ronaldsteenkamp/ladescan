@@ -37,7 +37,7 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 
 - **Ladekast:** lichtgrijs frame (`--benu-kastframe`, rond 16) met witte ladefronten van max. 64 px hoog: bovenaan nummer + groen stipje (geteld) of THT-chip, daaronder het bereik, onderaan het greepje. Op smalle fronten (< 58 px) valt het bereik weg en schuift de THT-chip onder het nummer; het nummer blijft.
 - **Lade-kop:** geen kaart; titel en subtitel los op de scrim, met witte ronde knoppen (terug = chevron omhoog, vakindeling rechts).
-- **Lade (bovenaanzicht):** bodem in de verdelerkleur, vakken verzonken: de voorraad ligt onder in het vak, met de binnenkant van de tussenschotten en hun schaduw eromheen (`--schaduw-vak-diep`), vier binnenwanden van 68 px in 3D. Altijd twee kolommen; de vakken in een kolom delen de hoogte; bij veel vakken scrolt de lade binnen het paneel.
+- **Lade (bovenaanzicht):** bodem in de verdelerkleur, vakken verzonken: de voorraad ligt onder in het vak, met de binnenkant van de tussenschotten en hun schaduw eromheen (`--schaduw-vak-diep`), vier binnenwanden van 90 px in 3D, naar de bodem toe donkerder. Altijd twee kolommen; de vakken in een kolom delen de hoogte; bij veel vakken scrolt de lade binnen het paneel.
 - **Vak:** regel 1 middel (vet) + sterkte (gedempt) + eventueel "THT"; regel 2 merk, doosblokjes (8 × 13, groen = vol, oranje = aangebroken), aantal ("3+1") en schatting ("±12"). Rand oranje bij aangebroken, geel bij THT binnen de termijn, rood bij verlopen.
 - Totalen per lade toont de app nergens.
 

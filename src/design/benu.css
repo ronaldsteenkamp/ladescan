@@ -38,11 +38,12 @@
   --lade-schot-achter: #a9b49e; /* binnenkant van de tussenschotten, van boven gezien */
   --lade-schot-zij: #bcc6b2;
   --lade-schot-voor: #cfd7c6;
-  --lade-wand-achter: #dde3d6;
-  --lade-wand-links: #d2d9ca;
-  --lade-wand-rechts: #cad2c1;
-  --lade-wand-voor: #e4e9de;
-  --lade-wand-hoogte: 68px;
+  /* wanden van de bak: van boven gezien, naar de bodem toe donkerder */
+  --lade-wand-achter: linear-gradient(#c3ccba, #dde3d6);
+  --lade-wand-links: linear-gradient(90deg, #b9c3af, #d2d9ca);
+  --lade-wand-rechts: linear-gradient(270deg, #b3bda8, #cad2c1);
+  --lade-wand-voor: linear-gradient(#e4e9de, #d0d8c8);
+  --lade-wand-hoogte: 90px;
 
   /* ---- Type ---- */
   --benu-font: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -71,7 +72,7 @@
   --schaduw-front: 0 2px 0 var(--benu-front-schaduw);
   --schaduw-vak-inset: inset 0 5px 9px rgba(29, 43, 20, 0.22);
   --schaduw-bak:
-    inset 0 5px 6px -2px rgba(29, 43, 20, 0.3), inset 4px 0 6px -4px rgba(29, 43, 20, 0.25), inset -4px 0 6px -4px rgba(29, 43, 20, 0.25);
+    inset 0 9px 10px -2px rgba(29, 43, 20, 0.42), inset 7px 0 9px -4px rgba(29, 43, 20, 0.34), inset -7px 0 9px -4px rgba(29, 43, 20, 0.34);
   /* vak in de lade: de schotten staan om de voorraad heen en werpen schaduw op de bodem */
   --schaduw-vak-diep:
     inset 0 5px 0 var(--lade-schot-achter), inset 3px 0 0 var(--lade-schot-zij), inset -3px 0 0 var(--lade-schot-zij),
