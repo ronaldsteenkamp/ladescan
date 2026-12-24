@@ -321,6 +321,14 @@ test('het front blijft ondoorzichtig en past aan begin en eind precies op het fr
       .toBeGreaterThan(0);
   const stappen = [0.1, 0.25, 0.5, 0.75, 0.9];
 
+  // een nieuwe kast komt eerst op (front-golf, vanaf schaal 0,96): pas meten als alle fronten stilstaan
+  await expect
+    .poll(() =>
+      page
+        .locator('.lade-front')
+        .evaluateAll((fronten) => fronten.flatMap((e) => e.getAnimations()).filter((a) => a.playState !== 'finished').length),
+    )
+    .toBe(0);
   await front(page, 'A-05').click();
   await loopt();
   // WebKit rondt een vlak in 3D af op hele pixels
