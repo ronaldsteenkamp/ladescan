@@ -191,7 +191,7 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await runner.getByRole('button', { name: 'Proefronde' }).click();
   await expect(runner).toContainText('Proefronde klaar.', { timeout: 30_000 });
   await expect(runner).toContainText('Proefronde geslaagd: 1 van 2 regels klopten.');
-  expect(nep.toetsen).toEqual(['T0001', '+{F1}', '{ENTER}', '{ESC}', 'T0002', '+{F1}', '{ENTER}', '{ESC}']);
+  expect(nep.toetsen).toEqual(['T0001', 'M', '{ESC}', '{ESC}', 'T0002', 'M', '{ESC}', '{ESC}']);
   await runner.getByText('Uitslag per regel').click();
   await expect(runner.getByRole('listitem').filter({ hasText: /VEELOL/ })).toContainText('opnieuw tellen');
   // echt boeken mag met één regel tegelijk

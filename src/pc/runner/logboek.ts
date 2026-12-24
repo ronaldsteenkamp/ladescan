@@ -4,8 +4,11 @@
  * boeking is gedaan (bijvoorbeeld na een stroomstoring) en wordt de regel nooit meer automatisch uitgevoerd.
  */
 import type { Opdracht } from '../controle';
-import type { Voorraad } from './schermen';
 
+export interface Hoeveelheid {
+  verp: number;
+  los: number;
+}
 export type Modus = 'proef' | 'echt';
 export type Uitslag = 'klopt' | 'verwerkt' | 'veranderd' | 'handmatig';
 export type Einde = 'klaar' | 'gepauzeerd' | 'gestopt';
@@ -22,8 +25,8 @@ export interface LogRegel {
   uitslag?: Uitslag;
   einde?: Einde;
   tekst?: string;
-  voor?: Voorraad;
-  na?: Voorraad;
+  voor?: Hoeveelheid;
+  na?: Hoeveelheid;
 }
 
 export type RegelStaat = 'open' | 'verwerkt' | 'veranderd' | 'handmatig' | 'onzeker';
@@ -31,8 +34,8 @@ export interface RegelStand {
   staat: RegelStaat;
   op?: number;
   tekst?: string;
-  voor?: Voorraad;
-  na?: Voorraad;
+  voor?: Hoeveelheid;
+  na?: Hoeveelheid;
 }
 export function regelStand(log: LogRegel[], regelnummer: string): RegelStand {
   const l = log.filter((x) => x.regelnummer === regelnummer && x.modus === 'echt');

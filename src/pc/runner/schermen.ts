@@ -1,13 +1,6 @@
 /** Herkent de schermen van Pharmacom Classic uit 24 regels tekst. Wat niet precies past, is 'onbekend'. */
 import { ONLEESBAAR } from './schermlezer';
 
-export interface Voorraad {
-  verp: number;
-  los: number;
-  opRecept: number;
-  /** verpakkingen omgerekend, zoals Pharmacom het er tussen haakjes bij zet */
-  inStuks: number;
-}
 export interface Artikel {
   internNummer: string;
   naam: string;
@@ -16,7 +9,6 @@ export interface Artikel {
 export type Scherm =
   | { soort: 'zoeken' }
   | ({ soort: 'artikel' } & Artikel)
-  | ({ soort: 'totalen'; voorraad: Voorraad; lokatie: string } & Artikel)
   /** vraag: wat er onderin staat in plaats van de keuzeregel; charge: het antwoord op "Afboeken per charge", als dat er staat */
   | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; extra: string } & Artikel)
   | { soort: 'onbekend' };
@@ -38,22 +30,6 @@ export function herken(r: string[]): Scherm {
   const meldingen = (van: number) => [...r.slice(van, 19), r[23]].map((x) => x.trim()).filter(Boolean);
   if (keuze && leeg(r, 3, 19) && !meldingen(7).length) return { soort: 'artikel', ...artikel };
 
-  if (keuze && r[4].includes('** Voorraad-status **')) {
-    const v = new RegExp(`^.{34}Voorraad\\s+(-?\\d+) \\(\\s*${G}\\s*\\)\\s+Recept\\s+${G}\\s*$`).exec(r[5]);
-    const a = new RegExp(`^.{34}Aangebroken\\s+${G}\\s*$`).exec(r[6]);
-    const l = /^Lokatie-kodes : (.{18})Besteld /.exec(r[7]);
-    // op de volgende regel staat links niets; anders zijn er misschien meer lokaties
-    const rustig = leeg(r, 3, 4) && leeg(r, 10, 12) && leeg(r, 14, 19) && leeg(r, 23, 24) && /geef 'RETURN'.{0,3}$/.test(r[12].trimEnd());
-    if (!v || !a || !l || !rustig || r[8].slice(0, 34).trim()) return ONBEKEND;
-    const lokatie = l[1].trim();
-    if (!lokatie || lokatie.includes(ONLEESBAAR)) return ONBEKEND;
-    return {
-      soort: 'totalen',
-      ...artikel,
-      lokatie,
-      voorraad: { verp: Number(v[1]), inStuks: Number(v[2]), opRecept: Number(v[3]), los: Number(a[1]) },
-    };
-  }
   const t = new RegExp(`Voorraad:\\s+(-?\\d+) \\(\\s*${G}\\)\\s*$`).exec(r[3]);
   if (
     t &&

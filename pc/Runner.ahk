@@ -217,11 +217,10 @@ class Runner {
 
     ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. W staat er niet los in: dat is Wijzigen of Website.
     static Toets(t) {
-        if !RegExMatch(t, "^(\+\{F[12]\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
+        if !RegExMatch(t, "^(\+\{F2\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
             throw Error("toets")
         this.Controle()
         switch t {
-            case "+{F1}": this.Druk(0x70, true)
             case "+{F2}": this.Druk(0x71, true)
             case "{F8}": this.Druk(0x77)
             case "{ENTER}": this.Druk(0x0D)
@@ -229,7 +228,9 @@ class Runner {
             default:
                 loop parse t {
                     this.Controle()
-                    this.Druk(Ord(A_LoopField))
+                    ; letters altijd als hoofdletter: "hi" kent Pharmacom niet
+                    letter := !IsDigit(A_LoopField)
+                    this.Druk(Ord(A_LoopField), letter, letter)
                 }
         }
         this.Controle()
