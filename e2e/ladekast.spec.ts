@@ -6,6 +6,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, scanLadeMetFoto, TOKEN, zetCamerabeeld } from './hulp';
+import { meet, verslag } from './meting';
+
+test.beforeEach(({ page }) => meet(page));
+test.afterEach(({ page }, info) => verslag(page, info));
 
 /** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
 const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });

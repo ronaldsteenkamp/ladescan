@@ -1,6 +1,10 @@
 /** Per ongeluk terug tijdens een telling: wat al geteld is, blijft bewaard, ook als de app helemaal wegvalt. */
 import { expect, test, type Page } from '@playwright/test';
 import { animatiesKlaar, beeld, cameraStand, filmNaar, nepCamera, nepWorker, productCsv } from './hulp';
+import { meet, verslag } from './meting';
+
+test.beforeEach(({ page }) => meet(page));
+test.afterEach(({ page }, info) => verslag(page, info));
 
 const vol = (page: Page) => page.locator('.film-teller-vol .rol-getal');
 

@@ -1,0 +1,45 @@
+name: Meting
+on:
+  push:
+    branches: [meting-safari]
+jobs:
+  meet:
+    name: Meting ${{ matrix.deel }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { deel: 1, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 2, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 3, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 4, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 5, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 6, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 7, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 8, test: 'ladekast.spec.ts', g: 'van lege kast', n: 8 }
+          - { deel: 9, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 10, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 11, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 12, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 13, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 14, test: 'ladekast.spec.ts', g: 'navigatie: drie tabs|lade terugschuiven', n: 8 }
+          - { deel: 15, test: 'terugknop.spec.ts', g: 'filmen: terugknop', n: 8 }
+          - { deel: 16, test: 'terugknop.spec.ts', g: 'filmen: terugknop', n: 8 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: timeout 18m npx playwright test "$T" -g "$G" --project=webkit --repeat-each=$N --retries=0 --reporter=line > uit.txt 2>&1 || true
+        env: { CI: 'true', METING: meting.txt, T: '${{ matrix.test }}', G: '${{ matrix.g }}', N: '${{ matrix.n }}' }
+      - run: |
+          tail -c 600 uit.txt | tr '\r' '\n' | grep -E "passed|failed|flaky" | tr '\n' ' ' > kop.txt || true
+          echo "::notice title=Uitslag::$(cat kop.txt)"
+          touch meting.txt
+          node -e '
+            const d=require("fs").readFileSync("meting.txt","utf8").split(/^(?==== )/m).filter(Boolean);
+            const e=s=>s.replaceAll("%","%25").replaceAll("\r","%0D").replaceAll("\n","%0A");
+            for(const s of d.slice(0,8)) console.log("::error title=Meting::"+e(s.slice(0,3900)))'
