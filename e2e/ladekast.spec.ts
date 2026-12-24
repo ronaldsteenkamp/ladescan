@@ -294,6 +294,59 @@ test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens
   await expect(front(page, 'A-05')).toBeVisible();
 });
 
+test('het front blijft ondoorzichtig en past aan begin en eind precies op het front in de kast', async ({ page }) => {
+  await maakKast(page);
+  /** zet de lopende beweging stil op deel `f` en meet het front van de lade en het front in de kast */
+  const meet = (f: number) =>
+    page.evaluate(async (f) => {
+      const laag = document.querySelector('.lade-laag')!;
+      for (const a of laag.getAnimations({ subtree: true })) {
+        a.pause();
+        a.currentTime = f * Number(a.effect!.getComputedTiming().duration);
+      }
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const groot = document.querySelector<HTMLElement>('.lade-front-groot')!;
+      let dekking = 1;
+      for (let e: Element | null = groot.firstElementChild; e; e = e.parentElement) dekking *= Number(getComputedStyle(e).opacity);
+      const vlak = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return [r.left, r.top, r.right, r.bottom];
+      };
+      const kast = vlak(document.querySelector('.lade-is-uit')!);
+      return { dekking, scheef: Math.max(...vlak(groot).map((x, i) => Math.abs(x - kast[i]))) };
+    }, f);
+  const loopt = () =>
+    expect
+      .poll(() => page.evaluate(() => document.querySelector('.lade-laag')?.getAnimations({ subtree: true }).length ?? 0))
+      .toBeGreaterThan(0);
+  const stappen = [0.1, 0.25, 0.5, 0.75, 0.9];
+
+  await front(page, 'A-05').click();
+  await loopt();
+  // WebKit rondt een vlak in 3D af op hele pixels
+  expect((await meet(0)).scheef).toBeLessThan(1);
+  for (const f of stappen) expect((await meet(f)).dekking, `openen op ${f}`).toBe(1);
+  await page.evaluate(() =>
+    document
+      .querySelector('.lade-laag')!
+      .getAnimations({ subtree: true })
+      .forEach((a) => a.play()),
+  );
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
+
+  await page.getByRole('button', { name: 'Lade terugschuiven' }).click();
+  await loopt();
+  for (const f of stappen) expect((await meet(f)).dekking, `sluiten op ${f}`).toBe(1);
+  expect((await meet(0.9999)).scheef).toBeLessThan(1);
+  await page.evaluate(() =>
+    document
+      .querySelector('.lade-laag')!
+      .getAnimations({ subtree: true })
+      .forEach((a) => a.play()),
+  );
+  await expect(page.locator('.lade-laag')).toHaveCount(0);
+});
+
 test('lade slepen: volgt de vinger 1:1, geeft mee voorbij de grens en veert terug', async ({ page }) => {
   await maakKast(page);
   await front(page, 'A-05').click();

@@ -4,11 +4,27 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ hasTouch: true });
 
 const lade = (page: Page) => page.getByRole('button', { name: /^Lade A-05,/ });
-/** onderkant van de lade; zonder lade in beeld -1 */
-const onderkant = (page: Page) =>
+/** hoe ver de sluitbeweging is (ms) en waar de onderkant van de lade dan staat; zonder lade in beeld -1 */
+const stand = (page: Page) =>
   page.evaluate(() => {
-    const r = document.querySelector('.lade-obj')?.getBoundingClientRect();
-    return r?.height ? r.bottom : -1;
+    const o = document.querySelector('.lade-obj');
+    const r = o?.getBoundingClientRect();
+    return { t: Number(o?.getAnimations()[0]?.currentTime ?? -1), onder: r?.height ? r.bottom : -1 };
+  });
+/** het sluiten zonder vinger, elke 2 ms: de onderkant zakt onderweg even (het front komt rechtop), dus alleen omhoog klopt niet */
+const zonderVinger = (page: Page) =>
+  page.evaluate(() => {
+    const o = document.querySelector('.lade-obj')!;
+    const a = o.getAnimations()[0];
+    a.pause();
+    const baan: number[] = [];
+    for (let t = 0; t <= Number(a.effect!.getComputedTiming().duration); t += 2) {
+      a.currentTime = t;
+      baan.push(o.getBoundingClientRect().bottom);
+    }
+    a.currentTime = 0;
+    a.play();
+    return baan;
   });
 
 test('na het sluiten trekt vegen de lade niet meer uit de kast', async ({ page, browserName }) => {
@@ -19,6 +35,13 @@ test('na het sluiten trekt vegen de lade niet meer uit de kast', async ({ page, 
   const cdp = await page.context().newCDPSession(page);
   const raak = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+
+  await page.waitForTimeout(500);
+  await lade(page).click();
+  await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
+  await page.getByRole('button', { name: 'Lade terugschuiven' }).click();
+  const baan = await zonderVinger(page);
+  await expect(page.locator('.lade-laag')).toHaveCount(0);
 
   for (const [dx, dy, wacht] of [
     [0, 120, 150],
@@ -32,14 +55,22 @@ test('na het sluiten trekt vegen de lade niet meer uit de kast', async ({ page, 
     await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
     await page.getByRole('button', { name: 'Lade terugschuiven' }).click();
     await page.waitForTimeout(wacht);
-    let vorige = await onderkant(page);
+    let vorige = await stand(page);
     await raak('touchStart', 200, 420);
     for (let i = 1; i <= 8; i++) {
       await raak('touchMove', 200 + (dx * i) / 8, 420 + (dy * i) / 8);
-      const nu = await onderkant(page);
-      // alleen nog verder dicht, nooit met de vinger mee
-      if (nu >= 0) expect(nu, `veeg ${dx},${dy} na ${wacht} ms`).toBeLessThanOrEqual(vorige + 1);
-      vorige = nu < 0 ? -1 : nu;
+      const nu = await stand(page);
+      if (nu.onder >= 0) {
+        // alleen nog verder dicht, en precies waar hij zonder vinger ook zou staan
+        const naam = `veeg ${dx},${dy} na ${wacht} ms`;
+        expect(vorige.onder, `${naam}: lade is terug`).toBeGreaterThanOrEqual(0);
+        expect(nu.t, naam).toBeGreaterThanOrEqual(vorige.t);
+        const i = Math.min(baan.length - 1, Math.floor(nu.t / 2));
+        const [a, b] = [baan[i], baan[Math.min(baan.length - 1, i + 1)]];
+        expect(nu.onder, naam).toBeGreaterThanOrEqual(Math.min(a, b) - 1);
+        expect(nu.onder, naam).toBeLessThanOrEqual(Math.max(a, b) + 1);
+      }
+      vorige = nu;
     }
     await raak('touchEnd');
     await expect(page.locator('.lade-laag')).toHaveCount(0);

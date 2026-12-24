@@ -816,13 +816,13 @@
 .lade-terug-in-kast {
   pointer-events: none;
 }
-.lade-beweegt .lade-obj {
+.lade-beweegt :is(.lade-obj, .lade-masker, .lade-tegen) {
   will-change: transform;
 }
-.lade-beweegt :is(.lade-scrim, .lade-gat, .lade-front-groot) {
+.lade-beweegt :is(.lade-scrim, .lade-gat, .lade-schaduw) {
   will-change: opacity;
 }
-.lade-beweegt :is(.lade-schaduw, .lade-kop, .lade-voet) {
+.lade-beweegt :is(.lade-slagschaduw, .lade-randschaduw, .lade-kop, .lade-voet) {
   will-change: transform, opacity;
 }
 .lade-gat {
@@ -831,10 +831,37 @@
   background: var(--benu-gat);
   box-shadow: var(--schaduw-gat);
 }
-.lade-plat .lade-gat,
-.lade-plat .lade-front-groot,
+/* schaduw van de lade op de kast */
+.lade-slagschaduw {
+  position: fixed;
+  border-radius: var(--rond-front);
+  background: var(--benu-slagschaduw);
+  box-shadow: 0 0 16px 4px var(--benu-slagschaduw);
+  transform-origin: 50% 0;
+  opacity: 0;
+}
+/* schaduw van de kastrand op wat er net uit komt */
+.lade-randschaduw {
+  position: fixed;
+  height: 34px;
+  transform-origin: 50% 0;
+  background: linear-gradient(var(--benu-randschaduw), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.lade-plat :is(.lade-gat, .lade-slagschaduw, .lade-randschaduw, .lade-front-groot),
 .lade-open .lade-front-groot {
   display: none;
+}
+/* het masker: alles boven zijn bovenrand valt weg. Het staat om de 3D-lade heen, want overflow maakt 3D plat */
+.lade-masker {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.lade-tegen {
+  position: absolute;
+  inset: 0;
 }
 .lade-scene {
   position: absolute;
@@ -843,7 +870,6 @@
   flex-direction: column;
   gap: var(--r-3);
   padding: calc(env(safe-area-inset-top) + var(--r-3)) var(--rand) calc(env(safe-area-inset-bottom) + var(--r-4));
-  perspective: var(--perspectief);
   touch-action: pan-x;
 }
 .lade-kop {
@@ -877,7 +903,6 @@
   min-height: 0;
   display: flex;
   justify-content: center;
-  transform-style: preserve-3d;
   padding: 0 4px;
 }
 .lade-obj {
@@ -887,8 +912,10 @@
   height: 100%;
   transform-style: preserve-3d;
   transform-origin: 50% 100%;
+  /* het perspectief zit in de beweging zelf (cameraTransform); in rust hetzelfde, met het oog midden boven de lade */
+  transform: translateY(-50%) perspective(var(--perspectief)) translateY(50%);
 }
-/* de schaduw is een eigen laag: tijdens de beweging veranderen alleen opacity en transform */
+/* de schaduw is een eigen laag: tijdens de beweging verandert alleen opacity */
 .lade-schaduw {
   position: absolute;
   inset: 0;
@@ -950,8 +977,8 @@
   bottom: 0;
   height: 200px;
   transform-origin: 50% 100%;
-  /* net vóór de voorwand: in hetzelfde vlak schemert die erdoorheen */
-  transform: rotateX(-90deg) translateZ(1px);
+  /* de plek zet Lade3D. De achterkant zie je niet: kijk je er recht overheen, dan is het front weg zonder te vervagen */
+  backface-visibility: hidden;
   pointer-events: none;
 }
 /* kopie van het front uit de kast; maat en schaal zet Lade3D */
