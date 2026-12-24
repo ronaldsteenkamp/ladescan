@@ -102,7 +102,7 @@ jobs:
           foreach ($s in @(
             @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 5+0|T0003 VV 2+0" },
             @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "onzeker,open,open"; boek = "T0001 HI 2+7" },
-            @{ naam = "venster"; proef = "klaar"; echt = "gestopt";  regels = "open,open,open"; boek = "" })) {
+            @{ naam = "venster"; proef = "klaar"; echt = "gepauzeerd";  regels = "open,open,open"; boek = "" })) {
             $map = "$env:RUNNER_TEMP\nep-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
             $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3
             $uit = "$map\uitslag.txt"
