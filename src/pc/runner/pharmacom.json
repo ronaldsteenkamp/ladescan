@@ -1,6 +1,6 @@
 {
   "lettertype": "Courier New",
-  "peiling": 150,
+  "peiling": 50,
   "uiterlijk": 8000,
   "toetsen": { "terug": "{ESC}", "muteren": "M" },
   "starten": {
