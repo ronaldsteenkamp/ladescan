@@ -54,10 +54,12 @@ De tabbalk wordt Kast · Waarschuwingen · Overzicht · Instellingen. Productbes
 
 Web, dus geen Reanimated/Skia. Alles met CSS 3D en de **Web Animations API** (draait op de compositor, onderbreekbaar via `animation.currentTime`).
 
-- Eén `perspective: 1100px` op de laag over het scherm; `Lade3D` heeft `transform-style: preserve-3d`: bodem met verzonken vakken, vier binnenwanden (`rotateX(-90deg)` / `rotateY(±90deg)`, ~46px hoog) en een groot front.
-- **Start/eind exact op de plek in de kast:** `getBoundingClientRect()` van het aangetikte ladefront → transform-origin op de voorrand van de lade, beginschaal = frontbreedte / ladebreedte (≈0.22). Zo werkt het vanuit elke rij en kolom, ook na scrollen of zoomen.
-- Beweging: een veer als formule (`ladeFysica.ts`, waarden in `ladeWaarden.ts`), vooraf uitgerekend als keyframes. rotateX 84° → 80° en iets groter en lager bij het uittrekken, daarna naar 0° en schaal 1; de fasen overlappen. Sluiten volgt een eigen pad: eerst plat (84°, diepte naar 0), dan de kast in; bij omkeren loopt het ene pad in 120 ms in het andere over. Gat in de kast (`#2B3127`, inset-schaduw) en scrim (`rgba(236,241,231,.96)`, zonder `backdrop-filter`: die werd elk frame opnieuw berekend). Geen `visibility` in keyframes: dan draait de animatie op de hoofdthread.
-- **Terug en omkeren** = een nieuwe veer vanaf de plek en snelheid van dat moment (uit de formule, zonder de layout te lezen). Geen negatieve `playbackRate`: die draaide in Chrome op de hoofdthread. **Veeg omlaag:** de lade volgt de vinger 1:1, hoogstens één keer per frame en zonder setState.
+- `Lade3D` heeft `transform-style: preserve-3d`: bodem met verzonken vakken, vier binnenwanden (`rotateX(-90deg)` / `rotateY(±90deg)`, 46px hoog) en een front. Het perspectief zit in de transform van de lade zelf (`perspective()`), want kijkafstand en verdwijnpunt veranderen mee.
+- **Start/eind exact op de plek in de kast:** `getBoundingClientRect()` van het aangetikte ladefront, één keer gemeten. Zo werkt het vanuit elke rij en kolom, ook na scrollen of zoomen.
+- **Eén ruimte met één kijker** (`ladeGeometrie.ts`): eerst staat de kijker recht voor de kast met de ogen boven de lade, en schuift de lade over zijn eigen diepte naar voren; daarna buigt de kijker eroverheen (90° → 0°). De bak zit tijdens het uittrekken vast aan de rand van de opening.
+- **Masker:** `.lade-masker` (overflow hidden) zakt tot de bovenrand van de opening, `.lade-tegen` schuift even ver terug, zodat alleen de rand beweegt. Het staat om de 3D-scène heen: overflow binnen de scène maakt 3D plat.
+- **Verloop:** één voortgang voor openen en sluiten, een vijfdegraads kromme (`glij` in `ladeFysica.ts`) die precies stil eindigt, vooraf uitgerekend als keyframes. Gat in de kast (`#2B3127`, inset-schaduw) en een dichte scrim (`#ecf1e7`), zonder `backdrop-filter`: die werd elk frame opnieuw berekend. Geen `visibility` in keyframes: dan draait de animatie op de hoofdthread.
+- **Terug en omkeren** = een nieuwe beweging vanaf de plek en snelheid van dat moment (uit de formule, zonder de layout te lezen). Geen negatieve `playbackRate`: die draaide in Chrome op de hoofdthread. **Veeg omlaag:** de lade volgt de vinger 1:1, hoogstens één keer per frame en zonder setState.
 - **Voorbereiden:** bij pointerdown op een front wordt de lade al net boven het scherm opgebouwd (`start: 'wacht'`).
 - Indrukken: `scale(.95)` met een spring-curve + `navigator.vibrate(8)` als haptiek aanstaat (iOS heeft geen vibrate; daar alleen het visuele).
 - Alleen `transform` en `opacity`. Vakken en wanden krijgen `will-change` alleen tijdens de animatie.
@@ -119,7 +121,8 @@ Bewust anders gelaten:
 | Onderdelen `LadeFront`, `Lade3D`, `VakTegel` (= Vak), `DoosBlokjes`, `Stapper`, `StatusChip`, `Pil`, `KopKaart`, `RolGetal` | `src/ui/kast/` |
 | Schermen | `KastScherm` (routes), `NieuweKast`, `KastFoto`, `LadeOpen`, `DoosDetail`, `LadeKlaar`, `IndelingEditor`, `RasterAanpassen`, `KastInstellingen` |
 | Koppeling met het scanscherm | `src/ui/kast/ScanLade.tsx` + 4 regels in `ScanScherm.tsx` |
-| Screenshots, opname en fps-meting | `scripts/benu-screenshots.mjs` → `docs/screenshots/` |
+| Screenshots, opname en fps-meting | `scripts/benu-screenshots.mjs` → `docs/screenshots/` (`--film`: alleen de opname, `--fps [--cpu 4]`: alleen meten) |
+| Lade-animatie beeld voor beeld | `scripts/lade-beelden.mjs` |
 
 ### Wijzigingen aan bestaande logica (gemeld)
 
@@ -136,7 +139,7 @@ Bewust anders gelaten:
 - **Camera-kaders in de live-scan:** de bestaande canvas-overlay is gebleven (met de groene tokens). Nieuwe chips per doos ("VOL", "±18 TABL"), pop-in per kader, low-pass-gladstrijken en de toast "Herkend: …" zijn **niet gebouwd**: dat zit diep in `ScanScherm` en `scan/overlay.ts` en raakt de herkenning. "12 van 14 dozen" werd "12 dozen · 5 van 7 vakken": een verwacht aantal dozen kent de app niet.
 - **"Stippen per strip"** in het doos-detail: de app weet niet hoeveel tabletten er in een strip zitten. Het zijn stippen per tablet in groepjes van 10.
 - **Haptiek:** `navigator.vibrate`, dus alleen Android; iPhone heeft in de browser geen haptiek.
-- **Startpositie van de lade:** de onderrand valt precies op het front in de kast; de bovenrand wijkt 2–4 px af door het perspectief bij 84° (de opdracht noemt ~84°).
+- **Startpositie van de lade:** het front valt precies op het front in de kast; de lade staat daar op 90° in plaats van de ~84° uit de opdracht.
 - **Tabbalk:** sinds 19-12 drie tabs: *Ladekast*, *Let op* (was *Waarschuwingen*) en *Telling* (was *Lades*). Scannen start vanuit de lade, Instellingen zit achter het tandwiel op de ladekast.
 - **Shared-element** vak → doos-detail via de View Transitions API (Chrome/Android, Safari 18+); waar die ontbreekt schuift de sheet gewoon omhoog.
 

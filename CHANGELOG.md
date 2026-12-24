@@ -58,8 +58,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Kolom filmen: ziet de app een schotje, dan volgt de vakindeling dat schotje, en krijgt een aangetikt doosje zonder code nooit het product van een doosje aan de andere kant. Eerste versie: werkt op een testbeeld, maar herkent de doorzichtige schotjes van echte lades nog niet.
 - Lang vasthouden selecteert geen tekst meer. In invoervelden en het logboek kan dat nog wel.
 - Vak-detail en nakijken tonen de datum als *Vroegste gescande datum: 03-2027*: hij geldt voor de gescande doosjes.
-- **Het front gaat recht de kast in, en de lade schuift rustiger terug.** Bij het sluiten helde het front op het laatst iets achterover en zag het er schuin uit; nu staat het rechtop. Terugschuiven duurt ongeveer anderhalf keer zo lang als eerst. Bijstellen: `hoekDicht` en `veerDicht` in `src/ui/kast/ladeWaarden.ts`.
-- **De lade ligt eerst plat voordat hij de kast in gaat.** Bij het sluiten kantelde de lade nog terwijl het front al naar de kast ging, en hing de bak eronder of erboven. Eerder of later plat: `platBij` in `src/ui/kast/ladeWaarden.ts`.
+- **De lade schuift echt uit de kast.** Front en bak komen samen naar voren uit een donkere opening, daarna kijk je er van boven in; sluiten is precies dezelfde weg terug. Het front is nergens meer doorzichtig, en de aantallen liggen meteen in de vakken in plaats van achteraf op te komen. Openen duurt 0,64 seconde (was 0,47), sluiten 0,6 (was 0,72). Achter de kop van een open lade schemert de kast niet meer door. Bijstellen kan in `src/ui/kast/ladeWaarden.ts`.
 
 ## [0.3.0] – 2026-12-21
 

@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { vulTestdata } from './lade-testdata.mjs';
 
-const BASIS = process.argv[2] ?? 'http://localhost:5186';
+const BASIS = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5186';
 /** --fps: alleen de framerate meten tijdens uitschuiven, terugvegen en terugschuiven */
 const ALLEEN_FPS = process.argv.includes('--fps');
 /** --cpu 4: de processor 4x zo traag, zoals een oudere telefoon (alleen bij --fps) */
@@ -110,6 +110,12 @@ if (ALLEEN_FPS) {
   await browser.close();
   process.exit(0);
 }
+/** --film: alleen de schermopname */
+if (process.argv.includes('--film')) {
+  await opname(browser, TOESTELLEN[0]);
+  await browser.close();
+  process.exit(0);
+}
 for (const t of TOESTELLEN) {
   const ctx = await browser.newContext({ viewport: t.viewport, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
@@ -135,7 +141,7 @@ for (const t of TOESTELLEN) {
     document
       .querySelector('.lade-laag')
       .getAnimations({ subtree: true })
-      .forEach((a) => (a.pause(), (a.currentTime = 400))),
+      .forEach((a) => (a.pause(), (a.currentTime = 300))),
   );
   await page.screenshot({ path: join(UIT, `${t.naam}-G2-lade-schuift-uit.png`) });
   await page.evaluate(() =>
