@@ -510,3 +510,42 @@ test('nieuwe telling: na Zelf kiezen komt het labelscherm niet nog een keer teru
   await page.waitForTimeout(2500);
   await expect(zelf).toHaveCount(0);
 });
+
+for (const lukt of [true, false])
+  test(`foto van de kast: groothoekcamera${lukt ? '' : ' start niet, dan de gewone'}`, async ({ page }) => {
+    await nepCamera(page, beeld('vak1'));
+    await page.addInitScript((lukt) => {
+      const w = window as unknown as { __gevraagd: unknown[]; __gestopt: number };
+      w.__gevraagd = [];
+      w.__gestopt = 0;
+      const md = navigator.mediaDevices;
+      const echt = md.getUserMedia.bind(md);
+      const stop = MediaStreamTrack.prototype.stop;
+      MediaStreamTrack.prototype.stop = function (this: MediaStreamTrack) {
+        w.__gestopt++;
+        stop.call(this);
+      };
+      const zet = (naam: string, value: unknown) => Object.defineProperty(md, naam, { value, configurable: true });
+      zet('getUserMedia', async (c: { video: { deviceId?: { exact: string } } }) => {
+        const id = c.video.deviceId?.exact ?? 'automatisch';
+        w.__gevraagd.push(`${id} na ${w.__gestopt} gestopt`);
+        if (id === 'wijd' && !lukt) throw new DOMException('bezet', 'NotReadableError');
+        return echt(c as MediaStreamConstraints);
+      });
+      zet('enumerateDevices', async () =>
+        [
+          ['gewoon', 'Back Camera'],
+          ['wijd', 'Back Ultra Wide Camera'],
+        ].map(([deviceId, label]) => ({ kind: 'videoinput', deviceId, label })),
+      );
+    }, lukt);
+    await page.goto('#/kast/nieuw');
+    await page.getByRole('radio', { name: 'Foto of video' }).click();
+    const gevraagd = ['automatisch na 0 gestopt', 'wijd na 1 gestopt', ...(lukt ? [] : ['automatisch na 1 gestopt'])];
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __gevraagd: string[] }).__gevraagd)).toEqual(gevraagd);
+    await expect
+      .poll(() => page.locator('.kast-camera-video').evaluate((v: HTMLVideoElement) => !v.paused && v.videoWidth))
+      .toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Foto maken' }).click();
+    await expect(page.getByText('Sleep de vier hoeken')).toBeVisible();
+  });

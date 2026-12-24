@@ -21,7 +21,17 @@ export function cameraFoutTekst(err: unknown): string {
   return `De camera start niet (${naam ?? 'onbekende fout'}). Tik op Opnieuw proberen, of sluit de app en open hem opnieuw.`;
 }
 
-export async function startCamera(video: HTMLVideoElement, opGestopt?: () => void): Promise<Camera> {
+/** De groothoeklens aan de achterkant. Een iPhone biedt die aan als aparte camera; Android zit er met uitzoomen al op. */
+export function groothoekUit(lijst: { id: string; naam: string }[]): string | undefined {
+  return lijst.find((c) => /ultra[ -]?(wide|groothoek)/i.test(c.naam) && !/front|voor(kant|zijde)/i.test(c.naam))?.id;
+}
+
+/** groothoek: neem de groothoeklens als het toestel die heeft, ook als bij Instellingen een andere camera gekozen is */
+export async function startCamera(
+  video: HTMLVideoElement,
+  opGestopt?: () => void,
+  { groothoek = false }: { groothoek?: boolean } = {},
+): Promise<Camera> {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('geen getUserMedia'), { name: 'NotFoundError' });
   // 4:3 = het hele sensorbeeld; 16:9 snijdt boven en onder af en lijkt daardoor ingezoomd
   const basis: MediaTrackConstraints = { width: { ideal: 1920 }, aspectRatio: { ideal: 4 / 3 } };
@@ -36,6 +46,16 @@ export async function startCamera(video: HTMLVideoElement, opGestopt?: () => voi
     if (!gekozen) throw e;
     // gekozen camera bestaat niet meer: terug naar automatisch
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...basis, facingMode: { ideal: 'environment' } } });
+  }
+  if (groothoek) {
+    // pas nu: zonder toestemming hebben de camera's geen naam
+    const id = groothoekUit(await cameraLijst().catch(() => []));
+    if (id && id !== stream.getVideoTracks()[0].getSettings().deviceId) {
+      const vraag = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...basis, ...video } });
+      // eerst loslaten: een iPhone geeft maar één camera tegelijk
+      stream.getTracks().forEach((t) => t.stop());
+      stream = await vraag({ deviceId: { exact: id } }).catch(() => vraag({ facingMode: { ideal: 'environment' } }));
+    }
   }
   const track = stream.getVideoTracks()[0];
   // track stopt buiten onze schuld (andere app, systeem): melden zodat het scherm "opnieuw proberen" kan tonen

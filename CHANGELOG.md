@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Foto van de ladekast met de groothoekcamera**, als de telefoon die heeft. Zo past de hele kast er van dichterbij op.
 - **Een telling blijft bewaard als je per ongeluk teruggaat.** Een gefilmde kolom staat meteen op de telefoon, ook als de app wegvalt. Daarna kies je *Verder gaan* of *Opnieuw beginnen*; op de ladekast, in de lade en bij *Telling* staat welke kolom nog niet is opgeslagen. Ingevulde aantallen blijven staan tot je ze opslaat of annuleert.
 - **Een gesloten lade blijft dicht als je veegt.** Vlak na het sluiten trok een veeg de lade weer uit de kast; nu beweegt alleen de kast.
 - **Tabletten zelf invullen of tellen met AI.** Bij elk aangebroken doosje kies je hoe je telt; de app onthoudt je laatste keuze.
