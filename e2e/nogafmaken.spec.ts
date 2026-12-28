@@ -11,6 +11,7 @@ import {
   nepWorker,
   nieuweKast,
   nogNietsAangewezen,
+  opPlek,
   pakOp,
   teller,
   zetInDb,
@@ -175,17 +176,25 @@ test('oude links en oude verwijzingen naar een vak of lade lopen niet dood', asy
   page.on('pageerror', (e) => fouten.push(e.message));
   await nieuweKast(page);
   await zetInDb(page, { tellingen: [] }, { actiefVakId: 'bestaat-niet', actieveLadeId: 'ook-niet', actieveTellingId: 'weg' });
+  // teruggaan loopt via de geschiedenis van de browser: pas verder als dat klaar is, anders haalt het de volgende link in
+  const naarInstellingen = async () => {
+    await page.goto('#/instellingen');
+    await expect(actieveTab(page)).toHaveText('Instellingen');
+    await opPlek(page);
+  };
   for (const oud of ['controleren', 'tellen']) {
     await page.goto(`#/${oud}`);
     await expect(page.getByRole('heading', { name: 'Nog afmaken' })).toBeVisible();
     await expect(actieveTab(page)).toHaveText('Telling');
-    await page.goto('#/instellingen');
+    await opPlek(page);
+    await naarInstellingen();
   }
   for (const oud of ['scan', 'kast/klaar/A-02', 'kast?gloei=weg']) {
     await page.goto(`#/${oud}`);
     await expect(page.getByRole('heading', { name: /^Ladekast/ })).toBeVisible();
     await expect(actieveTab(page)).toHaveText('Ladekast');
-    await page.goto('#/instellingen');
+    await opPlek(page);
+    await naarInstellingen();
   }
   expect(fouten).toEqual([]);
 });
