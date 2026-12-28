@@ -157,18 +157,10 @@ for (const t of TOESTELLEN) {
   await page.goto(`${BASIS}/#/kast/lade/A-13`);
   await page.waitForTimeout(600);
   await foto('lade-niet-geteld');
-  await page.goto(`${BASIS}/#/kast/klaar/A-14`);
-  await page.waitForTimeout(1300);
-  await foto('lade-klaar');
   await page.goto(`${BASIS}/#/kast/indeling/A-14`);
   await foto('vakindeling');
   await page.goto(`${BASIS}/#/instellingen`);
   await foto('instellingen');
-  await page.goto(`${BASIS}/#/kast/lade/A-14`);
-  await page.waitForTimeout(900);
-  await page.getByRole('button', { name: /Lade opnieuw scannen/ }).click();
-  await page.waitForTimeout(1500);
-  await foto('scan');
   await ctx.close();
 
   // veel vakken: 8 + 14

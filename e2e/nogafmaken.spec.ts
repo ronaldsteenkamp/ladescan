@@ -52,7 +52,9 @@ test('drie tabs: Ladekast, Telling en Instellingen', async ({ page }) => {
     await expect(page).toHaveURL(/#\/instellingen$/);
   }
 
-  await menu(page).getByRole('link', { name: /^Telling/ }).click();
+  await menu(page)
+    .getByRole('link', { name: /^Telling/ })
+    .click();
   await expect(actieveTab(page)).toHaveText('Telling');
 
   // tijdens het filmen geen tabbalk

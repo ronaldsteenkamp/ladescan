@@ -7,20 +7,25 @@ import { pharmacomRapport } from '../src/test/fixtures';
 import {
   animatiesKlaar,
   beeld,
+  filmKolom,
+  filmNaar,
   nepCamera,
   nepWorker,
+  nieuweKast,
+  nogNietsAangewezen,
+  pakOp,
   productCsv,
-  scanLadeMetFoto,
+  teller,
   TOKEN,
-  zetCamerabeeld,
-  fotografeerVakEnLadeKlaar,
 } from './hulp';
 
 const UIT = 'docs/afbeeldingen';
 const foto = (page: Page, naam: string) => page.screenshot({ path: `${UIT}/${naam}.png`, animations: 'disabled' });
 
 test('schermafbeeldingen handleiding', async ({ page }) => {
-  await nepCamera(page, beeld('vak1'));
+  test.setTimeout(120_000);
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
   await nepWorker(page);
 
   await page.goto('#/instellingen');
@@ -37,33 +42,45 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await page.locator('.import-rapport').scrollIntoViewIfNeeded();
   await foto(page, '02-productimport-rapport');
 
-  await page.goto('#/scan');
-  await expect(page.getByRole('button', { name: 'Voorkant fotograferen' })).toBeVisible();
-  await foto(page, '03-scan-start');
-  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await expect(page.getByRole('button', { name: 'Foto vak 1' })).toBeVisible();
+  // lade A-02: een kolom filmen, één aangebroken doosje later tellen
+  await nieuweKast(page);
+  await page.goto('#/kast/film/A-02/0');
+  await expect(teller(page, 'vol')).toHaveText('2', { timeout: 30_000 });
   await page.waitForTimeout(500);
-  await foto(page, '04-scan-vak');
+  await foto(page, '03-kolom-filmen');
+  await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await filmNaar(page, 1640);
+  await expect(teller(page, 'vol')).toHaveText('5');
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await nogNietsAangewezen(page);
+  const deel = await pakOp(page, 520, 'Testamol 500 mg');
+  await deel.getByRole('button', { name: 'Later tellen' }).click();
+  await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
+  await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Later tellen' }).click();
+  await expect(page.getByRole('button', { name: '1 doosje nog tellen' })).toBeVisible();
+  await animatiesKlaar(page);
+  await foto(page, '15-lade-open');
 
-  // per vak één foto, daarna Lade klaar: de hele lade wordt in één keer geanalyseerd
-  await page.getByRole('button', { name: 'Foto vak 1' }).click();
-  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 2', { timeout: 30_000 });
-  await zetCamerabeeld(page, 'vak2');
-  await page.waitForTimeout(500);
-  await page.getByRole('button', { name: 'Foto vak 2' }).click();
-  await expect(page.locator('.scan-vak-naam')).toHaveText('Lade A – vak 3', { timeout: 30_000 });
-  await page.getByRole('button', { name: /^Lade klaar/ }).click();
-  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
-  await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
-  await foto(page, '05-lade-klaar');
-  await analyse.getByRole('button', { name: 'Sluiten' }).click();
+  await page.goto('#/kast');
+  await expect(page.locator('.lade-laag')).toHaveCount(0);
+  await animatiesKlaar(page);
+  await foto(page, '14-ladekast');
 
-  await zetCamerabeeld(page, 'strips');
-  await page.goto('#/controleren');
+  await page.goto('#/overzicht');
+  await expect(page.locator('.afmaken-kaart')).toBeVisible();
+  await foto(page, '04-telling-nog-afmaken');
+
+  await page.evaluate((u) => {
+    const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
+    delete w.__kijk;
+    return w.__zetCamerabeeld(u);
+  }, beeld('strips'));
+  await page.goto('#/afmaken');
   const rij = page.locator('.lijst-rij', { hasText: 'Testamol' }).first();
   await expect(rij).toBeVisible();
-  await foto(page, '06-controleren-lijst');
+  await foto(page, '06-nog-afmaken');
   await rij.click();
   await page.getByRole('button', { name: /Foto maken/ }).click();
   await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
@@ -82,50 +99,6 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await foto(page, '10-diagnose');
 });
 
-test('schermafbeeldingen ladekast', async ({ page }) => {
-  await nepCamera(page, beeld('vak1'));
-  await nepWorker(page);
-  await page.goto('#/instellingen');
-  await page.fill('#token', TOKEN);
-  await page.goto('#/producten');
-  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
-  await page.getByRole('button', { name: 'Producten importeren' }).click();
-  await expect(page.getByText('Import klaar')).toBeVisible();
-  await page.goto('#/kast');
-  await page.getByRole('button', { name: 'Nieuwe ladekast' }).click();
-  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
-
-  // lade A-02 tellen: vak 1 met een vol en een aangebroken doosje, vak 2 met een verlopen doosje
-  const lade = page.getByRole('button', { name: /^Lade A-02,/ });
-  // pas verder als de kast er staat: na het aanmaken gaat de app zelf naar de ladekast
-  await expect(lade).toBeVisible();
-  await scanLadeMetFoto(page, 'A-02');
-  await page.getByRole('button', { name: 'Foto vak 1' }).click();
-  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
-  await zetCamerabeeld(page, 'vak2', 'foto');
-  await page.getByRole('button', { name: 'Foto vak 2' }).click();
-  await expect(page.locator('.scan-lade-strook')).toContainText('3 dozen', { timeout: 30_000 });
-
-  // halverwege terug: de ladekast met "Verder met lade A-02"
-  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
-  await expect(page.getByRole('button', { name: 'Verder met lade A-02' })).toBeVisible();
-  await foto(page, '14-ladekast');
-
-  // afronden: de app maakt de vakindeling
-  await page.getByRole('button', { name: 'Verder met lade A-02' }).click();
-  await page.getByRole('button', { name: 'Lade afronden' }).click();
-  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' }).getByRole('button', { name: 'Volgende lade' });
-  const klaar = page.getByRole('button', { name: 'Terug naar de kast' });
-  await expect(analyse.or(klaar)).toBeVisible({ timeout: 30_000 });
-  if (await analyse.isVisible()) await analyse.click();
-  await klaar.click();
-  await lade.click();
-  await animatiesKlaar(page);
-  await expect(page.getByRole('button', { name: /^Testamol 500 mg/ })).toBeVisible();
-  await animatiesKlaar(page);
-  await foto(page, '15-lade-open');
-});
-
 test.describe('eerste start', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test('schermafbeelding welkom', async ({ page }) => {
@@ -140,7 +113,7 @@ test('schermafbeeldingen assortiment', async ({ page }) => {
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
 
-  // rapport met verzonnen artikelen inlezen, zonder productlijst: de gescande doosjes zijn dan onbekend
+  // rapport met verzonnen artikelen inlezen, zonder productlijst: de gefilmde doosjes zijn dan onbekend
   await page.goto('#/producten');
   await page.getByLabel('Assortiment kiezen').setInputFiles({
     name: 'assortiment.txt',
@@ -151,11 +124,8 @@ test('schermafbeeldingen assortiment', async ({ page }) => {
   await page.getByText(/5 artikelen ingelezen/).scrollIntoViewIfNeeded();
   await foto(page, '11-assortiment-ingelezen');
 
-  await page.goto('#/scan');
-  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await fotografeerVakEnLadeKlaar(page);
-  await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
+  await nieuweKast(page);
+  await filmKolom(page, 'A-01', 0, 'vak1', 2);
 
   await page.goto('#/producten');
   const onbekend = page.locator('.sectie', { hasText: 'Onbekend in deze telling' });
