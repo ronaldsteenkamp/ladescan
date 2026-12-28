@@ -22,6 +22,7 @@ import './design/tokens.css';
 import './style.css';
 import './design/benu.css';
 import './ui/kast/kast.css';
+import './ui/kast/wens.css';
 
 installeerFoutafhandeling();
 startTerug();

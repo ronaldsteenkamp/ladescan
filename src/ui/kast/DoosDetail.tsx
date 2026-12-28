@@ -1,7 +1,7 @@
 /** Doos-detail van één vak: middel, merk, status, resterende tabletten, THT; "Aanpassen" (hier meteen), "Klopt" en "Weggegooid". Sleepbare sheet. */
 import type { CSSProperties } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Search } from 'lucide-preact';
+import { ChevronRight, Search } from 'lucide-preact';
 import { nieuweTelling, tellingen, updateDoos } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
 import { bewaarInvoer, leesInvoer } from '../../lib/invoer';
@@ -11,25 +11,38 @@ import { zetVoorraad, type OpenDoos } from '../../lib/voorraad';
 import { TweeTikKnop, vandaagNaam } from '../common';
 import { ProductFormulier } from '../product';
 import type { Lade } from '../../lib/types';
+import { wensenInVak } from '../../lib/wensartikel';
+import { wensKort } from '../../lib/wensen';
+import { I } from '../ds';
 import { EASE, haptiek, minderBeweging, naAnimaties, spring, vang } from './beweging';
 import { aantalTekst, DoosBlokjes, Pil, Stapper, StatusChip } from './onderdelen';
 import { maandJaar } from '../../lib/livekolom';
 import type { KastGegevens } from './useKast';
+import { WensPaneel } from './WensPaneel';
 
 interface Aanpassing {
   vol: number;
   open: OpenDoos[];
 }
 
-export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand; gegevens: KastGegevens }) {
+export function DoosDetail(props: { lade: Lade; vakId: string; wens?: boolean; stand?: LadeStand; gegevens: KastGegevens }) {
   const s = props.stand && [...props.stand.kolommen[0], ...props.stand.kolommen[1]].find((x) => x.vak.id === props.vakId);
   const sleutel = `vak:${getInstellingen().actieveTellingId ?? '-'}:${props.lade.id}:${props.vakId}`;
   const basis = JSON.stringify(s?.dozen.map((d) => [d.id, d.status, d.aantal]) ?? []);
   const sheet = useRef<HTMLDivElement>(null);
-  const terug = () => (location.hash = `#/kast/lade/${encodeURIComponent(props.lade.nummer)}`);
+  const ladeHash = `#/kast/lade/${encodeURIComponent(props.lade.nummer)}`;
+  const vakHash = `${ladeHash}/vak/${encodeURIComponent(props.vakId)}`;
+  const terug = () => (location.hash = ladeHash);
+  /** Escape en naast het venster tikken: eerst terug van de gewenste voorraad naar het vak */
+  const stapTerug = () => (location.hash = props.wens ? vakHash : ladeHash);
+  const stapTerugRef = useRef(stapTerug);
+  stapTerugRef.current = stapTerug;
+  /** pas na een wissel schuift het vak weer in beeld; bij het openen beweegt het hele venster al */
+  const gewisseld = useRef(false);
+  if (props.wens) gewisseld.current = true;
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && terug();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && stapTerugRef.current();
     addEventListener('keydown', esc);
     if (sheet.current && !minderBeweging())
       sheet.current.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], {
@@ -105,7 +118,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
   );
   const [bezig, setBezig] = useState(false);
   /** staat de GTIN van dit vak niet in het assortiment, dan kies je hier het product */
-  const [koppel, setKoppel] = useState(false);
+  const [koppel, setKoppel] = useState<string>();
   const onbekend = s?.vak.middel.startsWith('Onbekend') ? s.vak.gtins[0] : undefined;
 
   async function bewaar(naar: { vol: number; open: OpenDoos[] }): Promise<boolean> {
@@ -136,16 +149,17 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
 
   const aangebrokenTotaal = s?.aangebroken.reduce((t, a) => t + (a.geschatAantal ?? 0), 0) ?? 0;
   const { aantal } = s ? aantalTekst(s) : { aantal: '0' };
+  const wensen = s ? wensenInVak(s, props.gegevens.producten, props.gegevens.wensen) : [];
   const product = s?.dozen[0] && props.gegevens.productVan(s.dozen[0]);
 
   return (
-    <div class="detail-achter" onClick={(e) => e.target === e.currentTarget && terug()}>
+    <div class="detail-achter" onClick={(e) => e.target === e.currentTarget && stapTerug()}>
       <div
         ref={sheet}
         class="detail-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={s ? `${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk}` : 'Vak'}
+        aria-label={s ? `${props.wens ? 'Gewenste voorraad, ' : ''}${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk}` : 'Vak'}
         style={{ viewTransitionName: 'vak-detail' } as CSSProperties}
       >
         <div class="sheet-greep" onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} aria-hidden="true">
@@ -153,8 +167,18 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
         </div>
         {!s ? (
           <p class="benu-hint">Dit vak bestaat niet meer.</p>
+        ) : props.wens ? (
+          <div key="wens" class="detail-deel modus-wissel van-rechts">
+            <WensPaneel
+              stand={s}
+              producten={props.gegevens.producten}
+              wensen={props.gegevens.wensen}
+              onKoppel={setKoppel}
+              onKlaar={() => (location.hash = vakHash)}
+            />
+          </div>
         ) : (
-          <>
+          <div key="vak" class={`detail-deel ${gewisseld.current ? 'modus-wissel van-links' : ''}`}>
             <div class="detail-kop">
               <h2>
                 {s.vak.middel} <span class="detail-sterkte">{s.vak.sterkte}</span>
@@ -182,7 +206,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
             {onbekend && !nieuw && (
               <>
                 <p class="benu-hint">Deze GTIN staat niet in het assortiment. Kies één keer het product; de app onthoudt het.</p>
-                <Pil breed soort="zacht" icoon={Search} onClick={() => setKoppel(true)}>
+                <Pil breed soort="zacht" icoon={Search} onClick={() => setKoppel(onbekend)}>
                   Product kiezen
                 </Pil>
               </>
@@ -256,6 +280,13 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
                 onBevestig={() => void weggegooid()}
               />
             )}
+            {!nieuw && (
+              <button type="button" class="wens-knop" onClick={() => (location.hash = `${vakHash}/wens`)}>
+                <span>Gewenste voorraad</span>
+                {wensen.length > 0 && <strong>{wensen.length > 1 ? `${wensen.length} producten` : wensKort(wensen[0])}</strong>}
+                <I als={ChevronRight} />
+              </button>
+            )}
             {nieuw ? (
               <div class="benu-actie benu-actie-twee">
                 <Pil soort="zacht" onClick={() => setNieuw(undefined)}>
@@ -276,13 +307,13 @@ export function DoosDetail(props: { lade: Lade; vakId: string; stand?: LadeStand
                 <Pil onClick={() => void klopt()}>Klopt</Pil>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
-      {koppel && onbekend && (
+      {koppel && (
         <ProductFormulier
-          product={props.gegevens.producten.get(onbekend) ?? { gtin: onbekend, naam: '', onbekend: true, handmatig: false }}
-          onKlaar={() => setKoppel(false)}
+          product={props.gegevens.producten.get(koppel) ?? { gtin: koppel, naam: '', onbekend: true, handmatig: false }}
+          onKlaar={() => setKoppel(undefined)}
         />
       )}
     </div>

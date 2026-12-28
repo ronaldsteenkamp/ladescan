@@ -264,6 +264,8 @@ export interface InventarisRegel {
   minVoorraad: number;
   /** BEST WIJZE, zoals hij er staat: H = vaste hoeveelheid, A = aanvullen tot. Ontbreekt in een eerder bewaard overzicht */
   bestelwijze?: string;
+  /** het getal achter de bestelwijze, in verpakkingen: rubriek 14 (bij A aanvullen tot, bij H het aantal per bestelling) */
+  bestelhoeveelheid?: number;
 }
 
 /** Fase 2: trainingsvoorbeeld (gecorrigeerde foto met het juiste antwoord) */

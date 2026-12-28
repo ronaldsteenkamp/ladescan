@@ -6,6 +6,7 @@
  *   #/kast/raster              raster aanpassen
  *   #/kast/lade/A-14           lade uitgeschoven, bovenaanzicht (G2/G3)
  *   #/kast/lade/A-14/vak/<id>  doos-detail
+ *   #/kast/lade/A-14/vak/<id>/wens  gewenste voorraad van een product in dat vak
  *   #/kast/indeling/A-14       vakindeling bewerken
  *   #/kast/film/A-14/0         linkerkolom (0) of rechterkolom (1) live filmen
  *   #/kast/strips/A-14/0       volledige telling: tabletten in de aangebroken doosjes van die kolom
@@ -39,6 +40,7 @@ interface Route {
   kolom?: 0 | 1;
   nummer?: string;
   vakId?: string;
+  wens?: boolean;
   params: URLSearchParams;
 }
 
@@ -49,7 +51,7 @@ export function leesRoute(hash = location.hash): Route {
   if (d[1] === 'nieuw' || d[1] === 'foto' || d[1] === 'raster') return { deel: d[1], params };
   if (d[1] === 'indeling' && !d[2]) return { deel: 'indeling', params };
   if ((d[1] === 'lade' || d[1] === 'indeling') && d[2])
-    return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, params };
+    return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, wens: d[5] === 'wens', params };
   if ((d[1] === 'film' || d[1] === 'strips') && d[2]) return { deel: d[1], nummer: d[2], kolom: d[3] === '1' ? 1 : 0, params };
   return { deel: 'overzicht', params };
 }
@@ -164,7 +166,7 @@ export function KastScherm() {
         />
       )}
       {openLade && route.deel === 'lade' && route.vakId && (
-        <DoosDetail lade={openLade} vakId={route.vakId} stand={g.standen.get(openLade.id)} gegevens={g} />
+        <DoosDetail lade={openLade} vakId={route.vakId} wens={route.wens} stand={g.standen.get(openLade.id)} gegevens={g} />
       )}
     </>
   );

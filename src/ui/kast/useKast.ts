@@ -5,6 +5,7 @@ import { alleKasten, ladenVan, ladeStand, noemVakken, scanVakkenVan, type DoosPr
 import { alleProducten, type ProductInfo } from '../../lib/products';
 import { getInstellingen, useInstellingen } from '../../lib/settings';
 import type { Doos, Kast, Lade, Vak } from '../../lib/types';
+import { alleWensen, type Wens } from '../../lib/wensen';
 import { useQuery } from '../common';
 
 export interface KastGegevens {
@@ -17,6 +18,8 @@ export interface KastGegevens {
   dozenPerLade: Map<string, Doos[]>;
   productVan: (d: Doos) => DoosProduct | undefined;
   producten: Map<string, ProductInfo>;
+  /** gewenste voorraad; hoort bij een artikel, niet bij de telling */
+  wensen: Wens[];
 }
 
 interface Ruw {
@@ -45,6 +48,7 @@ export function useKast(): KastGegevens {
     { geladen: false, kasten: [], laden: [], vakken: [], dozen: [] },
   );
   const producten = useQuery(alleProducten, [], new Map<string, ProductInfo>());
+  const wensen = useQuery(alleWensen, [], []);
   const termijn = useMemo(() => ({ waarde: inst.termijnWaarde, eenheid: inst.termijnEenheid }), [inst.termijnWaarde, inst.termijnEenheid]);
 
   return useMemo(() => {
@@ -61,6 +65,6 @@ export function useKast(): KastGegevens {
       dozenPerLade.set(l.id, dz);
       standen.set(l.id, ladeStand(l, dz, productVan, termijn, sv.length > 0 && dz.length > 0, new Date(), tid));
     }
-    return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden, standen, dozenPerLade, productVan, producten };
-  }, [ruw, producten, termijn, inst.actieveKastId, tid]);
+    return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden, standen, dozenPerLade, productVan, producten, wensen };
+  }, [ruw, producten, wensen, termijn, inst.actieveKastId, tid]);
 }

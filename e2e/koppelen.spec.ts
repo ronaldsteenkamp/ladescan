@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { INVENTARISARTIKELEN, inventarisatieRapport } from '../src/test/fixtures';
 import { Kamer, leesKoppelPad, PC_HERKOMST, verwerkKamer, type Opslag } from '../worker/src/koppel';
 import { openPcContext } from './pc';
-import { beeld, filmKolom, nepCamera, nieuweKast, productCsv, WORKER, zetTelling } from './hulp';
+import { beeld, filmKolom, nepCamera, nieuweKast, productCsv, WORKER, zetInDb, zetTelling } from './hulp';
 
 const TEAMTOKEN = 'verzonnen-teamtoken';
 /** Het gedeelde assortiment (verzonnen), zoals de Worker het teruggeeft. */
@@ -191,8 +191,25 @@ test('een andere telefoon koppelen: de vorige gaat er pas af als de nieuwe er is
   const pc = await pcContext.newPage();
   await pc.goto(`${PC_HERKOMST}/`);
   await nepCamera(eerste, beeld('vak1'));
+  // er loopt nog geen telling, maar er is wel een gewenste voorraad: die gaat toch mee
+  await eerste.goto('#/kast');
+  await eerste.waitForSelector('.app');
+  const wens = { id: 'w1', zi: '90000011', minimum: 2, wijze: 'A', hoeveelheid: 5, gemaakt: 1, gewijzigd: 1 };
+  await zetInDb(eerste, { wensen: [wens] });
   await pc.getByRole('button', { name: 'Telefoon koppelen' }).click();
   await scanQr(pc, eerste);
+  const opPc = () =>
+    pc.evaluate(
+      () =>
+        new Promise<unknown[]>((ok) => {
+          const v = indexedDB.open('ladescan-pc');
+          v.onsuccess = () => {
+            const r = v.result.transaction('wensen').objectStore('wensen').getAll();
+            r.onsuccess = () => (v.result.close(), ok(r.result));
+          };
+        }),
+    );
+  await expect.poll(opPc).toEqual([{ id: 'w1', wens }]);
 
   // nieuwe code: de eerste telefoon blijft gekoppeld, ook als de pc intussen opnieuw opent
   await pc.getByRole('button', { name: 'Andere telefoon koppelen' }).click();

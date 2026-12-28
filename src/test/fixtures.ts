@@ -194,6 +194,8 @@ export interface InventarisArtikel {
   min?: number;
   /** bestelwijze; standaard H als er een minimum is */
   wijze?: string;
+  /** bestelhoeveelheid; standaard 1 */
+  hoeveelheid?: number;
 }
 
 /** Verzonnen voorraad; intnr/RVG passen bij RAPPORTARTIKELEN en TESTPRODUCTEN waar dat kan. */
@@ -250,7 +252,7 @@ export function inventarisatieRapport(artikelen = INVENTARISARTIKELEN, perBlad =
       getalKolom(a.vol, 4) +
       getalKolom(a.los, 7) +
       getalKolom(a.opRecept, 10) +
-      (a.min || a.wijze ? getalKolom(a.min, 9) + `  ${a.wijze ?? 'H'}   1` : '');
+      (a.min || a.wijze ? getalKolom(a.min, 9) + `  ${a.wijze ?? 'H'}${getalKolom(a.hoeveelheid ?? 1, 4)}` : '');
     regels.push(regel.trimEnd());
     if (a.vol || a.los)
       regels.push(`                    Charge X1234      Vervaldatum 31-12-2029 Ontvangst dd. 01-12-2026${getalKolom(a.vol, 5)}`);
