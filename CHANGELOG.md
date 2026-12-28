@@ -13,6 +13,12 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - De gewenste voorraad gaat versleuteld mee naar de pc, ook als er geen telling loopt, en komt in het telbestand en in de back-up van de telefoon, zonder artikelnamen. Oude back-ups en telbestanden blijven leesbaar. De pc bewaart de wensen al, maar laat ze nog niet zien.
 - Het inventarisatie-overzicht wordt nu met de bestelwijze en de bestelhoeveelheid ingelezen.
 
+## [0.6.1] – 2026-12-28
+
+### Gewijzigd
+
+- **Pc: Ladescan opent meteen schermvullend.** De taakbalk blijft zichtbaar, zodat je naar Pharmacom kunt wisselen.
+
 ## [0.6.0] – 2026-12-28
 
 ### Gewijzigd

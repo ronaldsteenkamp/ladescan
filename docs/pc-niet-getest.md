@@ -1,6 +1,6 @@
 # Ladescan voor pc: wat nog niet is getest
 
-_Stand 28 december 2026, versie 0.6.0. Werk deze lijst bij als iets in het echt is geprobeerd._
+_Stand 28 december 2026, versie 0.6.1. Werk deze lijst bij als iets in het echt is geprobeerd._
 
 ## In de apotheek bevestigd
 
