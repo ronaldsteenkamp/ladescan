@@ -109,6 +109,8 @@ class Nieuw {
                             break
                         Sleep 20
                     }
+                    ; daarna krijgt het tekstvlak in dat venster pas het toetsenbord; een toets die eerder komt, raakt weg
+                    Sleep 400
                     return
                 }
                 code := 259

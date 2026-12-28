@@ -46,8 +46,13 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: E2e (Chromium en WebKit) en toegankelijkheid
+    name: E2e (Chromium en WebKit) en toegankelijkheid ${{ matrix.deel }}/4
     runs-on: ubuntu-latest
+    # alle tests, verdeeld over vier computers tegelijk
+    strategy:
+      fail-fast: false
+      matrix:
+        deel: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -56,13 +61,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.deel }}/4
         env:
           CI: 'true'
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.deel }}
           path: playwright-report
           retention-days: 7
 
