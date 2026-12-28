@@ -14,7 +14,7 @@
 global CB := 11, CH := 20, MapUit := A_Args[1], Storing := A_Args[2]
 global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
-    "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
+    "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
 global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg(), Velden := 0
 
@@ -55,7 +55,7 @@ Regels() {
         return r
     }
     a := Artikelen[Nr]
-    r[3] := Format("Intern nr.  {} {:-49}{:10}", Nr, a.naam, "30ST")
+    r[3] := Format("Intern nr.  {} {:-50}{:9}", Nr, a.naam, "30ST")
     r[23] := "Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde"
     if Soort = "muteren" {
         naam := W[1] == "HI" ? "Herinventarisatie" : W[1] == "VV" ? "Vervaldatum overschreden" : ""

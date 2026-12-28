@@ -27,7 +27,8 @@ export function herken(r: string[]): Scherm {
   const m = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
   if (!m) return ONBEKEND;
   const keuze = /^Keuze :.*M:Muteren, R:Recente historie/.test(r[22]);
-  const artikel: Artikel = { internNummer: m[1], naam: r[2].slice(18, 67).trim(), verpakking: r[2].slice(67).trim() };
+  // de naam is hooguit 50 tekens en kan dus tot tegen de verpakking aan lopen
+  const artikel: Artikel = { internNummer: m[1], naam: r[2].slice(18, 68).trim(), verpakking: r[2].slice(68).trim() };
   if (!artikel.verpakking || artikel.verpakking.includes(ONLEESBAAR)) return ONBEKEND;
   // wat er onder de velden staat: een melding
   const meldingen = (van: number) => [...r.slice(van, 19), r[23]].map((x) => x.trim()).filter(Boolean);

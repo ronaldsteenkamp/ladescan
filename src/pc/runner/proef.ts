@@ -60,7 +60,7 @@ export async function runnerProef(): Promise<object> {
     tellingNaam: 'proef',
     regels: [
       regel('T0001', 'TESTAMOL TABLET 500MG', [4, 0], [2, 7], [{ soort: 'HI', stand: { verp: 2, los: 7 } }]),
-      regel('T0002', 'FICTIVA CAPSULE 20MG', [3, 5], [2, 5], [{ soort: 'VV', aantal: { verp: 1, los: 0 } }]),
+      regel('T0002', 'FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+', [3, 5], [2, 5], [{ soort: 'VV', aantal: { verp: 1, los: 0 } }]),
       regel(
         'T0003',
         'VEELOL DRANK 8/0 B8 O0 1Il',
