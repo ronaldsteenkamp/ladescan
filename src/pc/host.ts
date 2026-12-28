@@ -1,5 +1,6 @@
 /** Berichten aan en van het Windows-programma om het scherm heen (pc/Ladescan.ahk). In een gewone browser is dat er niet. */
-type Bericht = 'klaar' | 'wissen' | 'internet aan' | 'internet uit' | 'overzicht kiezen';
+type Bericht =
+  'klaar' | 'wissen' | 'internet aan' | 'internet uit' | 'overzicht kiezen' | `programma ${'staat' | 'zoek' | 'bijwerken' | 'installeer'}`;
 interface WebView {
   postMessage(s: string): void;
   addEventListener(t: 'message', f: (e: { data: unknown }) => void): void;

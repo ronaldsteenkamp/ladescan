@@ -4,7 +4,7 @@
  * dan tel je dat aangebroken doosje direct live met de camera. "Lade klaar" geeft het overzicht van de hele lade.
  */
 import { expect, test } from '@playwright/test';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld } from './hulp';
+import { beeld, nepCamera, nepWorker, productCsv, TOKEN, WORKER, zetCamerabeeld, opPlek } from './hulp';
 
 test('lade fotograferen, per vak één foto, de hele lade analyseren', async ({ page }) => {
   await nepCamera(page, beeld('lade'));
@@ -89,6 +89,7 @@ test('lade klaar zonder toegangstoken: eerst de analyse aanzetten, vakfoto blijf
   await expect(page.locator('#token')).toHaveValue('');
   // ook na het sluiten van de app is de vakfoto er nog
   await page.goto('#/scan');
+  await opPlek(page);
   await page.reload();
   await expect(page.getByRole('button', { name: /^Lade klaar/ })).toContainText('1', { timeout: 30_000 });
   await expect(page.locator('.scan-onder')).toContainText('1 vakfoto wacht nog op Lade klaar.');

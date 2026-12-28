@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Zoekt naar geheimen (API-sleutels, tokens) en taxe-/Z-Index-gegevens in:
- *   1. de build (dist/), als die er is
+ *   1. de build (dist/ en pc/dist/), als die er is
  *   2. alle bestanden die git volgt (de huidige versie)
  *   3. de hele git-historie (alle commits, alle branches)
  *
@@ -88,8 +88,8 @@ function* bestanden(map) {
   }
 }
 
-function controleerBuild() {
-  const dist = join(ROOT, 'dist');
+function controleerBuild(map) {
+  const dist = join(ROOT, map);
   if (!existsSync(dist)) return { vondsten: [], overgeslagen: true };
   const vondsten = [];
   for (const pad of bestanden(dist)) {
@@ -150,7 +150,7 @@ function rapport(titel, { vondsten, overgeslagen }) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   let totaal = 0;
-  totaal += rapport('Build (dist/)', controleerBuild());
+  for (const map of ['dist', 'pc/dist']) totaal += rapport(`Build (${map}/)`, controleerBuild(map));
   totaal += rapport('Repo (huidige bestanden)', controleerRepo());
   if (!process.argv.includes('--geen-historie')) totaal += rapport('Git-historie (alle commits)', controleerHistorie());
   if (totaal) {

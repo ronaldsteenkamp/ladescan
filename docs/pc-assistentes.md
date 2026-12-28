@@ -1,0 +1,72 @@
+# Ladescan voor pc: korte handleiding
+
+_Voor assistentes. Uitgebreide uitleg staat in de [handleiding](handleiding.md)._
+
+## 1. Installeren (eenmalig)
+
+1. Open **https://github.com/ronaldsteenkamp/ladescan/releases/latest** en download **Ladescan.exe**.
+2. Open het bestand. Waarschuwt Windows voor een onbekende uitgever, vraag dan je ICT-beheerder om het vrij te geven.
+3. Klik bovenaan op **Installeren**. Er komt een snelkoppeling **Ladescan** op het bureaublad. Gebruik voortaan die.
+4. Vul bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom.
+5. Kijk bij **Instellingen → Opiaten** of alle plekken met opiaten zijn aangevinkt. **OW** staat al aan.
+
+Is er later een nieuwe versie, dan staat dat bovenaan het scherm. Klik op **Bijwerken** als het uitkomt. Je gegevens blijven staan.
+
+## 2. Rapport maken
+
+Doe dit **vlak voor je gaat tellen**.
+
+1. Zorg dat **Pharmacom Nieuw** open en ontgrendeld is.
+2. Klik in Ladescan op **Overzicht ophalen**. Je kunt in andere programma's doorwerken; laat Pharmacom even met rust.
+3. Klaar als er *Overzicht opgehaald* staat.
+
+Lukt het niet? Maak het inventarisatie-overzicht zelf in Pharmacom en klik op **Overzicht kiezen**.
+
+## 3. Koppelen (eenmalig per telefoon)
+
+1. Klik op de pc op **Telefoon koppelen**.
+2. Op de telefoon: **Instellingen → Koppelen met de pc → QR-code op de pc scannen**.
+
+De telefoon blijft gekoppeld, ook morgen. Lukt koppelen niet, zet de telling dan over met een **telbestand**.
+
+## 4. Tellen
+
+1. Open op de telefoon de lade en film de linker- en rechterkolom.
+2. Wijs de aangebroken doosjes aan en tel de tabletten.
+3. Kijk de aantallen na en sla op. De telling staat binnen een paar seconden op de pc.
+
+Boek ondertussen geen voorraad van deze lade in Pharmacom.
+
+## 5. Goedkeuren
+
+1. Loop op de pc het tabblad **Verschillen** na en keur goed wat klopt.
+2. **Handmatig bekijken** en **Niet geteld** zoek je zelf uit. Niet gescand betekent niet nul.
+3. Klik op **Opdracht maken** en dan op **Vastleggen**. Neem hooguit **5 regels** per opdracht.
+
+Opiaten boek je altijd zelf.
+
+## 6. Proefronde
+
+1. Open de opdracht en klik op **Proefronde**. Ladescan zoekt alles op en wijzigt niets.
+2. Kijk bij **Uitslag per regel** wat niet klopte. Die regels worden straks overgeslagen.
+
+## 7. Verwerken
+
+1. Klik op **Start**. Nu wordt er echt geboekt.
+2. Laat Pharmacom Classic op de achtergrond staan. Stoppen kan altijd met de toets **Pause** of met **Stop**.
+3. Verwerkte regels verdwijnen uit *Verschillen* en staan bij **Verwerkt**.
+4. Controleer de eerste keren een paar artikelen zelf in Pharmacom.
+
+Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzicht en een nieuwe opdracht.
+
+## 8. Herstellen
+
+| Wat je ziet | Wat je doet |
+| --- | --- |
+| *Niet zeker of dit is geboekt* | Zoek het artikel op in Pharmacom en kijk of de voorraad klopt. Ladescan boekt deze regel niet nog een keer. |
+| Gestopt, en er staat een boeking open in Pharmacom | Sluit die met **Esc**, nooit met J. Doe daarna een nieuwe proefronde. |
+| Er is een verkeerd aantal geboekt | Boek het juiste aantal zelf in Pharmacom met **HI**. De oude stand staat bij **Verwerkt** in de kolom *Was*. Ladescan draait niets terug. |
+| *Tussendoor veranderd, opnieuw tellen* | De voorraad is na het overzicht veranderd. Maak een nieuw overzicht en tel het artikel opnieuw. |
+| *Pharmacom Nieuw is vergrendeld* | Ontgrendel het en klik opnieuw op **Overzicht ophalen**. |
+| Verkeerde opdracht gemaakt | Open hem en klik twee keer op **Opdracht verwijderen**. Wat al is geboekt, blijft geboekt. |
+| Stroom weg of pc uit | Start Ladescan opnieuw; je telling en opdracht staan er nog. Kijk eerst bij **Uitslag per regel**. |

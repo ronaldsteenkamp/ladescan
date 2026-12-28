@@ -328,6 +328,23 @@ describe('opdracht', () => {
     expect(van(doe(stand(DOZEN), g, { opdrachten: [o] }), 'Testamol')).toMatchObject({ inOpdracht: o.nummer, goedgekeurd: false });
     expect(van(doe(stand(DOZEN), g, { opdrachten: [{ ...o, ingetrokken: 1 }] }), 'Testamol').goedgekeurd).toBe(true);
   });
+  it('een verwerkt verschil gaat weg uit Verschillen, maar alleen zolang het precies dat verschil is', () => {
+    const o = maak();
+    const [{ regelnummer }] = o.regels;
+    const l = { op: T0 + 90_000, opdracht: o.nummer, ronde: 'r', modus: 'echt', regelnummer } as const;
+    const log = [{ ...l, soort: 'regel', uitslag: 'verwerkt' } as const];
+    const tab = (extra: Parameters<typeof doe>[2] = {}, s = stand(DOZEN)) =>
+      van(doe(s, g, { opdrachten: [o], log, rapportTijd: T0, ...extra }), 'Testamol').tab;
+    expect(tab()).toBe('verwerkt');
+    expect(tab({ opdrachten: [{ ...o, ingetrokken: 1, verwijderd: 1 }] })).toBe('verwerkt');
+    // nog niet geboekt, alleen een proefronde, of niet zeker
+    expect(tab({ log: [] })).toBe('verschillen');
+    expect(tab({ log: [{ ...l, modus: 'proef', soort: 'regel', uitslag: 'klopt' }] })).toBe('verschillen');
+    expect(tab({ log: [{ ...l, soort: 'opslaan' }] })).toBe('verschillen');
+    // daarna een doosje erbij, of een nieuw overzicht waarin nog steeds een verschil staat
+    expect(tab({}, stand([...DOZEN, doos('9', 'A')]))).toBe('verschillen');
+    expect(tab({ rapportTijd: T0 + 120_000 })).toBe('verschillen');
+  });
 });
 
 describe('opslag op de pc', () => {

@@ -373,3 +373,8 @@ export async function scanLadeMetFoto(page: Page, nummer: string): Promise<void>
   }
   await expect(page.locator('.scan-lade-strook')).toContainText(`Lade ${nummer}`);
 }
+
+/** Terug naar een eerder scherm loopt via de geschiedenis van de browser; wie meteen herlaadt, breekt dat af. */
+export async function opPlek(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!(history.state as { weg?: string[] } | null)?.weg);
+}

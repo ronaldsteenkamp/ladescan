@@ -12,6 +12,7 @@
 ; Met /runner erachter doet de autorunner een ronde op het nagemaakte Pharmacom (pc/proef), nooit op het echte.
 ; Met /overzicht haalt hij het overzicht op uit het nagemaakte Pharmacom Classic en Nieuw.
 ; Met achter /runner een snelkoppeling start hij dat eerst zelf, en logt in met een verzonnen code.
+; Met /update <adres> haalt hij een nieuwe versie van dat adres en zet hem op de vaste plek.
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
@@ -20,6 +21,7 @@
 #Include lib\WebView2\WebView2.ahk
 #Include Runner.ahk
 #Include Nieuw.ahk
+#Include Update.ahk
 ;@Ahk2Exe-SetName Ladescan voor pc
 ;@Ahk2Exe-SetDescription Ladescan voor pc
 ;@Ahk2Exe-SetMainIcon ..\public\favicon.ico
@@ -95,6 +97,12 @@ class Venster {
                 MsgBox "Niet alle gegevens konden worden gewist. Sluit Ladescan en verwijder deze map zelf:`n`n" AppMap "\WebView2",
                     "Ladescan voor pc", "Icon!"
         }
+        if daarna = "programma" {
+            ; het venster eerst weg: het nieuwe exemplaar ziet dit anders als een Ladescan die nog open is
+            this.Gui.Destroy()
+            Run '"' Update.Exe '" /restart', Update.Map
+            ExitApp code
+        }
         Reload
     }
 }
@@ -128,6 +136,8 @@ Bericht(wv, args) {
         Rooktest.Bericht(tekst)
     else if tekst = "wissen"
         Venster.Sluit(0, "wissen")
+    else if InStr(tekst, "programma ") = 1
+        SetTimer(() => Update.Doe(SubStr(tekst, 11)), -1)
     else if tekst = "overzicht kiezen"
         SetTimer(KiesOverzicht, -1)
     else if tekst = "internet uit" || tekst = "internet aan" {
@@ -168,7 +178,7 @@ LeesOverzicht(pad) {
 
 ; ---------------------------------------------------------------------
 class Rooktest {
-    static Bestand := "", Wissen := false, Runner := false, Overzicht := false
+    static Bestand := "", Wissen := false, Runner := false, Overzicht := false, Bijwerken := false
     static Js := "
     (
     (async () => {
@@ -203,7 +213,9 @@ class Rooktest {
         SetTimer () => Rooktest.Klaar("te lang gewacht", 2), this.Runner ? -150000 : -60000
     }
     static Bericht(tekst) {
-        if tekst = "klaar" && !this.Runner
+        if tekst = "klaar" && this.Bijwerken
+            SetTimer(() => this.Klaar(Update.Proef(), 0), -1)
+        else if tekst = "klaar" && !this.Runner
             Venster.Wv.ExecuteScriptAsync(this.Js)
         else if InStr(tekst, "uitslag ") = 1
             this.Klaar(SubStr(tekst, 9), 0)
@@ -216,6 +228,8 @@ class Rooktest {
 
 if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
     Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
+    if A_Args.Length = 4 && A_Args[3] = "/update"
+        Rooktest.Bijwerken := true, Update.Bron := A_Args[4]
     Rooktest.Overzicht := A_Args.Length >= 3 && A_Args[3] = "/overzicht"
     if Rooktest.Overzicht || (A_Args.Length >= 3 && A_Args[3] = "/runner") {
         Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe", Runner.CodeNaam := "inlog-proef.bin"
@@ -229,7 +243,10 @@ if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
         }
     }
     Rooktest.Start(A_Args[2])
-}
+} else
+    EenLadescan()
+; de vorige versie, na bijwerken
+try FileDelete Update.Map "\oud.exe"
 try
     Venster.Open()
 catch as fout {

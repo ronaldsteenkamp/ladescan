@@ -119,7 +119,7 @@ export function ScanScherm() {
   // terug uit "Nu tellen" met "Volgende lade": meteen de voorkant van de volgende lade
   useEffect(() => {
     if (!location.hash.includes('volgende=lade')) return;
-    history.replaceState(null, '', '#/scan');
+    history.replaceState(history.state, '', '#/scan');
     // gestart vanuit de ladekast: na het tellen naar "Lade klaar" in de kast
     if (naarLadeKlaar()) return;
     setLabelModus(true);

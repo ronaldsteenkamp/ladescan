@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, scanLadeMetFoto, TOKEN, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, scanLadeMetFoto, TOKEN, zetCamerabeeld, opPlek } from './hulp';
 
 /** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
 const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });
@@ -154,6 +154,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(lade(page, 'A-03')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
   await page.goto('#/kast');
+  await opPlek(page);
   await page.reload();
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();

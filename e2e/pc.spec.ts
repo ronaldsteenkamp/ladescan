@@ -210,6 +210,10 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await runner.getByRole('button', { name: 'Start' }).click();
   await expect(runner).toContainText('Ronde klaar.', { timeout: 30_000 });
   expect(nep.geboekt).toEqual(['T0001 HI 2+0']);
+  // verwerkt: weg uit Verschillen, en terug te vinden bij Verwerkt; wat niet is geboekt blijft staan
+  await expect(tab('Verschillen')).toHaveText('Verschillen1');
+  await expect(testamol).toHaveCount(0);
+  await expect(tab('Verwerkt')).toHaveText('Verwerkt1');
   await runner.getByText('Uitslag per regel').click();
   await expect(runner.getByRole('listitem').filter({ hasText: /TESTAMOL/ })).toContainText('Verwerkt');
   // eigen code bij Instellingen: het scherm krijgt hem niet terug
@@ -326,4 +330,48 @@ test('overzicht ophalen: Classic maakt het, Pharmacom Nieuw downloadt het', asyn
   await expect(pc.getByText(/5 artikelen op 2 lokaties/)).toBeVisible();
   expect(nep.nieuw.toetsen).toEqual(['{ENTER}', 'D', 'J', '{F8}']);
   expect(nep.sessie).toBe('hoofd');
+});
+
+test('installeren en bijwerken: alleen na een klik, en nooit in de stand Geen internet', async ({ browser }) => {
+  const { pcContext, naarBuiten } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  const nep = await zetNepHost(pc, []);
+  nep.programma = { staat: { geinstalleerd: false }, zoek: { staat: 'actueel' } };
+  await pc.goto(`${PC_HERKOMST}/`);
+
+  // los gestart: aanbieden om te installeren, en onthouden dat het niet hoeft
+  await expect(pc.getByText('nog niet op deze pc geïnstalleerd')).toBeVisible();
+  await pc.getByRole('button', { name: 'Niet installeren' }).click();
+  await pc.reload();
+  await expect(pc.getByRole('button', { name: 'Overzicht ophalen' })).toBeVisible();
+  await expect(pc.getByText('nog niet op deze pc geïnstalleerd')).toHaveCount(0);
+
+  // een nieuwe versie wordt gemeld; zonder klik gebeurt er niets
+  nep.programma = {
+    staat: { geinstalleerd: true },
+    zoek: { staat: 'nieuw', versie: '99.1.0' },
+    bijwerken: { staat: 'fout', fout: 'controlewaarde' },
+  };
+  await pc.reload();
+  const melding = pc.getByRole('status').filter({ hasText: 'staat klaar. Je hebt nu' });
+  await expect(melding).toContainText('99.1.0');
+  expect(nep.gevraagd).not.toContain('bijwerken');
+  const axe = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await pc.screenshot({ path: test.info().outputPath('bijwerken.png') });
+  await melding.getByRole('button', { name: 'Bijwerken' }).click();
+  await expect(melding).toContainText('de controlewaarde klopt niet');
+  await melding.getByRole('button', { name: 'Later' }).click();
+  await expect(melding).toHaveCount(0);
+
+  // Geen internet: ook niet zoeken naar updates
+  await pc.goto(`${PC_HERKOMST}/?geeninternet=1`);
+  nep.gevraagd.length = 0;
+  await pc.reload();
+  await pc.getByText('Instellingen', { exact: true }).click();
+  await expect(pc.getByText('In de stand Geen internet zoekt Ladescan niet naar updates.')).toBeVisible();
+  await expect(pc.getByRole('button', { name: 'Zoeken naar updates' })).toHaveCount(0);
+  expect(nep.gevraagd).toEqual(['staat']);
+  expect(naarBuiten).toEqual([]);
+  await pcContext.close();
 });

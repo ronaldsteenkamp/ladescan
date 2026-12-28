@@ -10,6 +10,8 @@ import { naarHost } from './host';
 import { leesPcInstellingen, zetPcInstellingen, type PcInstellingen } from './instellingen';
 import { geenInternet, zetGeenInternet } from './internet';
 import { leesNummers, verwijderOpiaat, voegOpiatenToe, wisDatabases, type OpiaatRecord } from './opslag';
+import type { ProgrammaStand } from './programma';
+import { ProgrammaVak } from './ProgrammaMelding';
 import { Inlogcode } from './Inlogcode';
 import { useRonde } from './runner/ronde';
 
@@ -19,6 +21,7 @@ interface Props {
   lijst: OpiaatRecord[];
   inventaris: InventarisRegel[];
   ontkoppel: () => Promise<void>;
+  programma: ProgrammaStand;
 }
 
 export function InstellingenPc(p: Props) {
@@ -71,6 +74,7 @@ export function InstellingenPc(p: Props) {
         </label>
         <Rij label="Alles wissen" sub="Overzicht, assortiment, tellingen, opdrachten en instellingen" onKlik={() => setWissen(true)} />
       </Sectie>
+      <ProgrammaVak p={p.programma} />
       {wissen && <AllesWissen ontkoppel={p.ontkoppel} onSluit={() => setWissen(false)} />}
     </details>
   );
