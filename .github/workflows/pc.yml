@@ -118,6 +118,8 @@ jobs:
           $server = Start-Process python -ArgumentList "-m http.server 8099 --bind 127.0.0.1 --directory `"$web`"" -RedirectStandardError $log -RedirectStandardOutput "$log.uit" -PassThru -NoNewWindow
           Start-Sleep 2
           $vast = "$env:LOCALAPPDATA\Ladescan\programma\Ladescan.exe"
+          # staat nog aan van de vorige stap
+          Remove-Item "$env:LOCALAPPDATA\Ladescan\geen-internet.txt" -ErrorAction SilentlyContinue
           $script:mis = 0
           function Proef($Naam, $Exe, $Tekst, $Verwacht) {
             [IO.File]::WriteAllText("$web\latest\download\versie.txt", $Tekst)
