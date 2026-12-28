@@ -45,13 +45,13 @@ class Runner {
             case "wacht":
                 Sleep Min(Max(Integer(rest), 0), 5000)
                 this.Controle()
-            case "beeld":
+            case "beeld", "beeldkleur":
                 this.Controle()
-                return Beeld.Venster(this.Hwnd)
-            case "letters":
+                return Beeld.Venster(this.Hwnd, wat = "beeldkleur")
+            case "letters", "letterskleur":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
-                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3], , , wat = "letterskleur")
             case "toets": this.Toets(rest)
             case "overzichtbegin": Nieuw.Begin()
             case "overzichtklaar": return Nieuw.Klaar()
@@ -356,7 +356,7 @@ class Beeld {
     ; van ! tot en met ~ naast elkaar op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
     ; Voor Classic vier stroken onder elkaar: wit en lichtgrijs zoals Windows het zelf doet, en wit met gewone en met
     ; ClearType-randen. Windows maakt lichtgrijs anders glad dan wit; zonder die stroken was een D of n soms onleesbaar.
-    static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
+    static Letters(cb, ch, naam, maat := 0, grondlijn := 0, inKleur := false) {
         soorten := maat ? [[4, 0xFFFFFF]] : [[0, 0xFFFFFF], [0, 0xC0C0C0], [4, 0xFFFFFF], [5, 0xFFFFFF]]
         teken(dc) {
             DllCall("SetBkMode", "ptr", dc, "int", 1)
@@ -374,10 +374,10 @@ class Beeld {
             }
             return true
         }
-        return this.Maak(cb * 94, ch * soorten.Length, teken, maat > 0)
+        return this.Maak(cb * 94, ch * soorten.Length, teken, inKleur)
     }
 
-    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw is dan niet te lezen. Met
+    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw of Stamgegevens is dan niet te lezen. Met
     ; inKleur gaat het beeld in kleur door (4 bytes per beeldpunt) en rekent het scherm het zelf om.
     static Maak(w, h, teken, inKleur := false) {
         scherm := DllCall("GetDC", "ptr", 0, "ptr")

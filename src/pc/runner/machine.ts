@@ -110,6 +110,8 @@ export class Pharmacom implements Machine {
     private readonly profiel: Profiel,
     /** alleen voor de proef op het nagemaakte Pharmacom: het beeld waar de tekst uit komt */
     private readonly kijk?: (b: Beeld, r: Raster, l: Letters) => void,
+    /** Stamgegevens heeft gekleurde vlakken; Windows' eigen grijs maakt letters daarop onleesbaar (gemeten op 28-12-2026) */
+    private readonly inKleur = false,
   ) {}
   async begin() {
     return !!(await vraag('begin', 40_000)).gestart;
@@ -130,11 +132,14 @@ export class Pharmacom implements Machine {
     await vraag(`toets ${t}`);
   }
   async scherm() {
-    const b = beeldVan(await vraag('beeld'));
+    const b = beeldVan(await vraag(this.inKleur ? 'beeldkleur' : 'beeld'));
     const r = vindRaster(b);
     if (!r) return []; // nog niet helemaal getekend, of te klein; de runner wacht even
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
-      this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)), r.ch);
+      this.letters = leesLetters(
+        beeldVan(await vraag(`letters${this.inKleur ? 'kleur' : ''} ${r.cb} ${r.ch} ${this.profiel.lettertype}`)),
+        r.ch,
+      );
     this.kijk?.(b, r, this.letters);
     return leesScherm(b, r, this.letters);
   }

@@ -23,6 +23,7 @@ export interface StamScherm {
 
 /** [schermregel, begin, tekst] die er altijd staan */
 const VAST: [number, number, string][] = [
+  [6, 33, 'ASSORTIMENT'],
   [7, 0, '10 Assortiments-indik.:'],
   [8, 0, '11 Uitvulverpakking   :'],
   [9, 0, '12 Minimum voorraad   :'],
@@ -33,14 +34,6 @@ const VAST: [number, number, string][] = [
   [11, 44, '28 '],
   [12, 0, '15 Bewaking voorraad  :'],
 ];
-/**
- * De titel staat wit op rood; daar zijn soms een paar letters niet zeker te lezen (Windows-proef, 28-12-2026). Hooguit drie, en
- * geen enkele letter mag anders zijn. De rubrieken en waarden hieronder moeten wel helemaal leesbaar zijn.
- */
-function titelKlopt(regel: string): boolean {
-  const gelezen = [...regel.slice(33, 44)];
-  return gelezen.every((c, i) => c === 'ASSORTIMENT'[i] || c === ONLEESBAAR) && gelezen.filter((c) => c === ONLEESBAAR).length <= 3;
-}
 /** rubriek 14 heet anders per bestelwijze */
 const LABEL14 = { H: '14 Bestel-hoeveelheid :', A: '14 Aanvullen tot      :' } as const;
 const kaal = (s: string) => s.replaceAll('_', ' ').trim();
@@ -57,7 +50,7 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
   const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
   if (!nr || !/^Pharmacom CE\s+Voorraad per geneesmiddel\s/.test(r[0])) return undefined;
   if (r.slice(3, 6).some((x) => x.trim()) || r.slice(7, 21).some((x) => x.includes(ONLEESBAAR))) return undefined;
-  if (!titelKlopt(r[6]) || VAST.some(([y, x, t]) => !r[y].startsWith(t, x))) return undefined;
+  if (VAST.some(([y, x, t]) => !r[y].startsWith(t, x))) return undefined;
   const wijze = r[10][24];
   if (wijze !== 'A' && wijze !== 'H') return undefined;
   if (!r[11].startsWith(LABEL14[wijze]) || !/^[JN] {5}$/.test(r[10].slice(38, 44))) return undefined;
