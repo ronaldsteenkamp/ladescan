@@ -1015,12 +1015,17 @@
   box-shadow: var(--schaduw-kaart);
   padding: var(--r-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--r-3);
+  gap: var(--r-2) var(--r-3);
   font-size: var(--t-14);
 }
+/* past de knop er niet naast, dan komt hij onder de tekst */
 .lade-voorstel p {
-  flex: 1;
+  flex: 1 1 200px;
+}
+.lade-voorstel .pil {
+  flex: 1 0 auto;
 }
 /* aangebroken doosjes in deze lade die nog wachten: opent Nog afmaken */
 .lade-tellen {

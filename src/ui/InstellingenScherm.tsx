@@ -103,11 +103,11 @@ export function InstellingenScherm() {
         </div>
       </Sectie>
 
-      <Sectie titel="Scannen">
-        <Rij label="Geluid bij scannen" sub="Kort tikje per doosje, drie tonen bij vervallen">
-          <Schakelaar label="Geluid bij scannen" aan={s.geluid} onWissel={(v) => setInstellingen({ geluid: v })} />
+      <Sectie titel="Filmen">
+        <Rij label="Geluid bij filmen" sub="Kort tikje per doosje, drie tonen bij vervallen">
+          <Schakelaar label="Geluid bij filmen" aan={s.geluid} onWissel={(v) => setInstellingen({ geluid: v })} />
         </Rij>
-        <Rij label="Haptiek" sub="Trillen bij tikken, scannen en waarschuwingen · niet op iPhone">
+        <Rij label="Haptiek" sub="Trillen bij tikken, filmen en waarschuwingen · niet op iPhone">
           <Schakelaar label="Haptiek" aan={s.trillen} onWissel={(v) => setInstellingen({ trillen: v })} />
         </Rij>
       </Sectie>
