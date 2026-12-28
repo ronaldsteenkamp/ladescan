@@ -133,11 +133,15 @@ jobs:
         run: |
           $jdk = $env:JAVA_HOME_21_X64
           & "$jdk\bin\jabswitch.exe" -enable
+          # het venster is 1045 x 779; wat buiten het scherm valt, tekent Windows niet
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host "::notice title=Overzicht scherm::$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
           $mis = 0
           foreach ($s in 'goed', 'slot') {
             $map = "$env:RUNNER_TEMP\ov-$s"; New-Item -ItemType Directory $map | Out-Null
             $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" hoofd" -PassThru
-            $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "`"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
+            $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "-Dsun.java2d.d3d=false `"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
             Start-Sleep 10
             # net als in het echt staat een ander programma vooraan, niet Pharmacom Nieuw
             $k = Start-Process notepad.exe -PassThru; Start-Sleep 3
