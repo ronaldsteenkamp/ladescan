@@ -11,6 +11,12 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 - Pc: een opdracht mag nu zoveel regels hebben als je wilt. De grens van 5 regels bij *Start* is weg; de proefronde blijft verplicht.
 
+### Opgelost
+
+- Pc: soms kon Ladescan een letter als D of n in Pharmacom Classic niet lezen, en stopte dan. Windows maakt lichtgrijze letters anders glad dan de witte voorbeelden waarmee hij vergeleek.
+
+Dit is de eerste uitgave met Ladescan voor pc als download; 0.4.0 stond alleen op de telefoon.
+
 ## [0.4.0] – 2026-12-28
 
 ### Toegevoegd

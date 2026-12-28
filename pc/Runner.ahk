@@ -335,23 +335,28 @@ class Beeld {
             DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
     }
 
-    ; van ! tot en met ~ naast elkaar, wit op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
+    ; van ! tot en met ~ naast elkaar op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
+    ; Voor Classic vier stroken onder elkaar: wit en lichtgrijs zoals Windows het zelf doet, en wit met gewone en met
+    ; ClearType-randen. Windows maakt lichtgrijs anders glad dan wit; zonder die stroken was een D of n soms onleesbaar.
     static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
+        soorten := maat ? [[4, 0xFFFFFF]] : [[0, 0xFFFFFF], [0, 0xC0C0C0], [4, 0xFFFFFF], [5, 0xFFFFFF]]
         teken(dc) {
-            f := DllCall("CreateFontW", "int", maat ? -maat : ch, "int", maat ? 0 : cb, "int", 0, "int", 0, "int", maat ? 700 : 400, "uint", 0, "uint", 0, "uint", 0,
-                "uint", 0, "uint", 0, "uint", 0, "uint", maat ? 4 : 0, "uint", 0, "wstr", naam, "ptr")
-            oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
             DllCall("SetBkMode", "ptr", dc, "int", 1)
-            DllCall("SetTextColor", "ptr", dc, "uint", 0xFFFFFF)
             if maat
                 DllCall("SetTextAlign", "ptr", dc, "uint", 24)
-            loop 94
-                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", grondlijn, "wstr", Chr(32 + A_Index), "int", 1)
-            DllCall("SelectObject", "ptr", dc, "ptr", oud, "ptr")
-            DllCall("DeleteObject", "ptr", f)
+            for n, soort in soorten {
+                f := DllCall("CreateFontW", "int", maat ? -maat : ch, "int", maat ? 0 : cb, "int", 0, "int", 0, "int", maat ? 700 : 400, "uint", 0, "uint", 0, "uint", 0,
+                    "uint", 0, "uint", 0, "uint", 0, "uint", soort[1], "uint", 0, "wstr", naam, "ptr")
+                oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
+                DllCall("SetTextColor", "ptr", dc, "uint", soort[2])
+                loop 94
+                    DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", (n - 1) * ch + grondlijn, "wstr", Chr(32 + A_Index), "int", 1)
+                DllCall("SelectObject", "ptr", dc, "ptr", oud, "ptr")
+                DllCall("DeleteObject", "ptr", f)
+            }
             return true
         }
-        return this.Maak(cb * 94, ch, teken, maat > 0)
+        return this.Maak(cb * 94, ch * soorten.Length, teken, maat > 0)
     }
 
     ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw is dan niet te lezen. Met

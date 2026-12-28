@@ -1,6 +1,6 @@
 # Ladescan voor pc: wat nog niet is getest
 
-_Stand 28 december 2026, versie 0.4.0. Werk deze lijst bij als iets in het echt is geprobeerd._
+_Stand 28 december 2026, versie 0.4.1. Werk deze lijst bij als iets in het echt is geprobeerd._
 
 ## In de apotheek bevestigd
 
@@ -21,7 +21,7 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 ## Alleen getest op een testcomputer van GitHub
 
 - **Installeren** en **bijwerken**, ook met een beschadigde download en in de stand *Geen internet*.
-- Bijwerken vanaf de echte uitgavepagina kan pas worden geprobeerd als er na 0.4.0 een nieuwe versie is.
+- Bijwerken vanaf de echte uitgavepagina kan pas worden geprobeerd als er na 0.4.1 een nieuwe versie is.
 
 ## Helemaal niet getest
 
@@ -33,7 +33,3 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 - Schermvergroting anders dan op de pc waarop het is gemaakt.
 - Wisselen naar een andere echte telefoon terwijl de oude nog is gekoppeld.
 - De groothoekcamera op verschillende telefoons.
-
-## Eén keer gezien, oorzaak onbekend
-
-- In een test op GitHub kon Ladescan eenmaal de letters op het zoekscherm niet lezen. Het stopte en boekte niets. Het is daarna niet teruggekomen.
