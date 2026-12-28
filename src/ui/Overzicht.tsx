@@ -176,7 +176,7 @@ export function Overzicht(props: {
                       ? 'Niets om handmatig te bekijken.'
                       : filter === 'aangebroken'
                         ? 'Geen aangebroken doosjes.'
-                        : 'Nog geen doosjes gescand.'}
+                        : 'Nog geen doosjes geteld.'}
         </Leeg>
       )}
       {filter === 'verschil' && ph.vergelijking && (

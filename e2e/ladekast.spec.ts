@@ -1,11 +1,10 @@
 /**
- * De ladekast: kast aanmaken → lade uitschuiven → lade scannen → Lade klaar, met vakindeling → lade schuift terug →
- * doos-detail → opnieuw scannen met THT-waarschuwing. Daarnaast de manieren om een lade
+ * De ladekast: kast aanmaken → lade uitschuiven → twee kolommen filmen, met vakindeling → doos-detail → aantallen aanpassen. Daarnaast de manieren om een lade
  * terug te schuiven, de vakindeling bewerken en het raster wijzigen.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, productCsv, scanLadeMetFoto, TOKEN, zetCamerabeeld } from './hulp';
+import { animatiesKlaar, beeld, filmKolom, leesProducten, nepCamera, nepWorker, zetInDb } from './hulp';
 
 /** Ladefront in de kast, bijv. "Lade A-02, Fic–Tes, geteld" */
 const front = (page: Page, nummer: string) => page.getByRole('button', { name: new RegExp(`^Lade ${nummer},`) });
@@ -50,81 +49,51 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   page.on('pageerror', (e) => fouten.push(e.message));
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
-  await page.goto('#/instellingen');
-  await page.fill('#token', TOKEN);
-  await page.goto('#/producten');
-  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
-  await page.getByRole('button', { name: 'Producten importeren' }).click();
-  await expect(page.getByText('Import klaar')).toBeVisible();
+  await leesProducten(page);
 
   // 1. Kast aanmaken: alle laden nog niet geteld
   await maakKast(page);
   await expect(page.getByText('0 van 6 lades geteld')).toBeVisible();
   await verwachtToegankelijk(page, 'ladekast');
 
-  // 2. Lade A-02: in de lade alleen filmen; een foto per vak begint in het scanscherm
+  // 2. Lade A-02: in de lade alleen filmen
   await front(page, 'A-02').click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await expect(lade(page, 'A-02')).toContainText('nog geen vakindeling');
   await expect(lade(page, 'A-02')).toContainText('Na het filmen maakt de app zelf de vakindeling.');
   await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Scan deze lade|opnieuw scannen/ })).toHaveCount(0);
-  await scanLadeMetFoto(page, 'A-02');
-  const vakNaam = page.locator('.scan-vak-naam');
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
-  const strook = page.locator('.scan-lade-strook');
-  await expect(strook).toContainText('Lade A-02 · 0 dozen');
+  await expect(page.getByRole('button', { name: /[Ss]can/ })).toHaveCount(0);
 
-  // 3. Vak 1: twee doosjes Testamol, waarvan één aangebroken (7 stuks); daarna terug in dezelfde lade
-  await page.getByRole('button', { name: 'Foto vak 1' }).click();
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 2', { timeout: 30_000 });
-  const kaart = page.getByRole('dialog', { name: 'Aangebroken doosje' });
-  await expect(kaart).toContainText('Vak 1: aangebroken doosje', { timeout: 30_000 });
-  await kaart.getByRole('button', { name: 'Nu tellen' }).click();
-  await zetCamerabeeld(page, 'strips');
-  await page.getByRole('button', { name: 'Foto maken' }).click();
-  await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
-  await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
-  await expect(page).toHaveURL(/#\/scan$/, { timeout: 30_000 });
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 2');
-  await expect(strook).toContainText('Lade A-02 · 2 dozen');
+  // 3. Links twee doosjes Testamol, rechts een verlopen doosje
+  await filmKolom(page, 'A-02', 0, 'vak1', 2);
+  await filmKolom(page, 'A-02', 1, 'vak2', 1);
 
-  // 4. Vak 2: een verlopen doosje; Lade afronden → overzicht van de analyse → Lade klaar
-  await zetCamerabeeld(page, 'vak2', 'foto');
-  await page.getByRole('button', { name: 'Foto vak 2' }).click();
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 3', { timeout: 30_000 });
-  await strook.getByRole('button', { name: 'Lade afronden' }).click();
-  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
-  await expect(analyse).toContainText('Lade A-02 geanalyseerd', { timeout: 60_000 });
-  await analyse.getByRole('button', { name: 'Volgende lade' }).click();
-  await expect(page).toHaveURL(/#\/kast\/klaar\/A-02$/);
-  await expect(page.getByRole('heading', { name: 'Lade A-02 klaar' })).toBeVisible();
-  await expect(page.getByText('3 dozen geteld')).toBeVisible();
-  // de vakindeling is meteen gemaakt
-  await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
-  // het verlopen doosje wordt gemeld, Testamol (06-2031) niet
-  const tht = page.locator('.klaar-tht');
-  await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
-  await expect(tht.getByRole('listitem')).toHaveCount(1);
-  await expect(tht.getByRole('listitem')).toContainText(/Fictivastatine 20 mg.*Vervallen 01-25/);
-  await expect(tht.getByRole('link', { name: 'Bekijk' })).toHaveAttribute('href', /^#\/kast\/lade\/A-02\/vak\/.+/);
-  await expect(page.getByRole('button', { name: 'Volgende lade: A-03' })).toBeVisible();
-  await verwachtToegankelijk(page, 'lade klaar');
+  // 4. Eén doosje Testamol is aangebroken, met 7 tabletten (het tellen zelf staat in filmen.spec.ts en nogafmaken.spec.ts)
+  const testamolDoos = await page.evaluate(
+    () =>
+      new Promise<object>((ok) => {
+        const v = indexedDB.open('ladescan');
+        v.onsuccess = () => {
+          const r = v.result.transaction('dozen').objectStore('dozen').getAll();
+          r.onsuccess = () => (v.result.close(), ok(r.result.find((d: { expiry?: string }) => d.expiry?.startsWith('2031'))));
+        };
+      }),
+  );
+  await zetInDb(page, { dozen: [{ ...testamolDoos, status: 'aangebroken', telStatus: 'geteld', aantal: 7 }] });
 
-  // 5. Terug naar de kast: de lade schuift dicht en staat op geteld
-  await page.getByRole('button', { name: 'Terug naar de kast' }).click();
-  await expect(page).toHaveURL(/#\/kast\?gloei=/);
+  // 5. Terug naar de kast: de lade staat op geteld
+  await page.goto('#/kast');
   await expect(lade(page, 'A-02')).toHaveCount(0);
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
 
-  // 6. De automatische vakindeling: één vak per middel, alfabetisch over twee kolommen
+  // 6. De automatische vakindeling: één vak per middel, in de kolom waar het gefilmd is
   await front(page, 'A-02').click();
   await animatiesKlaar(page);
   await expect(page.getByRole('button', { name: 'Vakindeling voorstellen' })).toHaveCount(0);
   const kolommen = page.locator('.lade-kolom');
-  const fictiva = kolommen.nth(0).getByRole('button', { name: /^Fictivastatine 20 mg/ });
-  const testamol = kolommen.nth(1).getByRole('button', { name: /^Testamol 500 mg/ });
+  const fictiva = kolommen.nth(1).getByRole('button', { name: /^Fictivastatine 20 mg/ });
+  const testamol = kolommen.nth(0).getByRole('button', { name: /^Testamol 500 mg/ });
   await expect(fictiva).toHaveAccessibleName(/vervallen: 01-25/);
   await expect(testamol).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 7 tabletten/);
   await verwachtToegankelijk(page, 'open lade', VAK_LABEL);
@@ -141,24 +110,13 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await expect(lade(page, 'A-02')).toBeVisible();
 
-  // 8. Opnieuw scannen en afronden: Lade klaar kent nu de vakken en waarschuwt voor de THT
-  await scanLadeMetFoto(page, 'A-02');
-  await expect(strook).toContainText('Lade A-02 · 3 dozen · 2 van 2 vakken');
-  await strook.getByRole('button', { name: 'Lade afronden' }).click();
-  await expect(page.getByText('2 van 2 vakken gevuld')).toBeVisible();
-  await expect(tht).toContainText('1 waarschuwing voor de vervaldatum');
-  await expect(tht).toContainText('Fictivastatine');
-
-  // 9. Door naar de volgende lade; alles staat er na herladen nog
-  await page.getByRole('button', { name: 'Volgende lade: A-03' }).click();
-  await expect(lade(page, 'A-03')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Film linkerkolom' })).toBeVisible();
+  // 8. Alles staat er na herladen nog
   await page.goto('#/kast');
   await page.reload();
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
   await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
 
-  // 10. Aantallen aanpassen in het vak zelf, zonder omweg via Telling
+  // 9. Aantallen aanpassen in het vak zelf, zonder omweg via Telling
   await front(page, 'A-02').click();
   await animatiesKlaar(page);
   await testamol.click();
@@ -174,7 +132,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await detail.getByRole('button', { name: 'Klopt' }).click();
   await expect(testamol).toHaveAccessibleName(/2 vol, 2 aangebroken, ongeveer 12 tabletten/);
 
-  // 11. Vervallen: weggegooid, voorraad 0, het vak blijft
+  // 10. Vervallen: weggegooid, voorraad 0, het vak blijft
   await fictiva.click();
   const weg = page.getByRole('dialog', { name: /^Fictivastatine 20 mg/ });
   await animatiesKlaar(page);
@@ -405,72 +363,11 @@ test('vakindeling bewerken en raster wijzigen: de indeling blijft bij de lade', 
   await expect(front(page, 'A-04')).toHaveAccessibleName('Lade A-04, nog niet geteld');
 });
 
-test('navigatie: drie tabs, tandwiel, en halverwege een lade terug en weer verder', async ({ page }) => {
-  await nepCamera(page, beeld('vak1'));
-  await nepWorker(page);
-  await page.goto('#/instellingen');
-  await page.fill('#token', TOKEN);
-  await maakKast(page);
-  const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
-  await expect(menu.locator('.tab-label')).toHaveText(['Ladekast', 'Let op', 'Telling']);
-  await expect(page.getByRole('button', { name: /^Verder met lade/ })).toHaveCount(0);
-
-  // Instellingen zit achter het tandwiel, en gaat terug naar de kast
-  await page.getByRole('link', { name: 'Instellingen', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Instellingen', exact: true })).toBeVisible();
-  await page.locator('.kop-terug').click();
-  await expect(page).toHaveURL(/#\/kast$/);
-
-  // scannen vult het scherm: geen tabbalk, wel een terugknop
-  await scanLadeMetFoto(page, 'A-02');
-  const vakNaam = page.locator('.scan-vak-naam');
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 1');
-  await expect(menu).toHaveCount(0);
-  await page.getByRole('button', { name: 'Foto vak 1' }).click();
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 2', { timeout: 30_000 });
-  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
-
-  // terug naar de kast, en verder bij het vak waar je was
-  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
-  // eerst moet de kast er staan: anders ziet animatiesKlaar nog geen animatie en meet axe de infadende laden
-  const verder = page.getByRole('button', { name: 'Verder met lade A-02' });
-  await expect(verder).toBeInViewport({ ratio: 1 });
-  await verwachtToegankelijk(page, 'ladekast met verder-knop');
-  await verder.click();
-  await expect(vakNaam).toHaveText('Lade A-02 – vak 2');
-  await expect(page.locator('.scan-lade-strook')).toContainText('Lade A-02 · 2 dozen');
-
-  // een los vak scan je vanuit Telling; dat hoort niet bij de lade
-  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
-  await menu.getByRole('link', { name: 'Telling' }).click();
-  await page
-    .getByRole('radio', { name: 'Per vak' })
-    .or(page.getByRole('button', { name: 'Per vak' }))
-    .click();
-  await page.getByRole('button', { name: 'Ander of nieuw vak scannen' }).click();
-  // eerst het naamvoorstel afwachten: komt dat tijdens het invullen binnen, dan staan beide namen achter elkaar
-  const nieuwVak = page.getByLabel('Nieuw vak');
-  await expect(nieuwVak).toHaveValue('Lade A-02 – vak 3');
-  await nieuwVak.fill('Koelkast');
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await expect(vakNaam).toHaveText('Koelkast');
-  await expect(page.locator('.scan-lade-strook')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Terug naar de telling' }).click();
-  await expect(page).toHaveURL(/#\/overzicht$/);
-});
-
 test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de naam', async ({ page }, info) => {
   await nepCamera(page, beeld('vak1'));
   await nepWorker(page);
-  await page.goto('#/instellingen');
-  await page.fill('#token', TOKEN);
   await maakKast(page);
-  await scanLadeMetFoto(page, 'A-02');
-  await page.getByRole('button', { name: 'Foto vak 1' }).click();
-  await page.getByRole('dialog', { name: 'Aangebroken doosje' }).getByRole('button', { name: 'Later' }).click({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Terug naar de ladekast' }).click();
-  await front(page, 'A-02').click();
-  await animatiesKlaar(page);
+  await filmKolom(page, 'A-02', 0, 'vak1', 2);
   await page.getByRole('button', { name: 'Vakindeling voorstellen' }).click();
   await page.locator('.vak').filter({ hasText: 'Onbekend (GTIN' }).first().click();
   await animatiesKlaar(page);
@@ -485,30 +382,6 @@ test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de na
   await expect(detail.getByRole('button', { name: 'Product kiezen' })).toHaveCount(0);
   await detail.getByRole('button', { name: 'Klopt' }).click();
   await expect(page.locator('.vak').filter({ hasText: 'Verzinnol' })).toBeVisible();
-});
-
-test('nieuwe telling: na Zelf kiezen komt het labelscherm niet nog een keer terug', async ({ page }) => {
-  await nepCamera(page, beeld('vak1'));
-  await nepWorker(page);
-  // een trage telefoon: vanaf de tweede keer duurt het lezen van de vakken anderhalve seconde
-  await page.addInitScript(() => {
-    const echt = IDBIndex.prototype.getAll;
-    let keer = 0;
-    IDBIndex.prototype.getAll = function (this: IDBIndex, ...a: Parameters<typeof echt>) {
-      const r = echt.apply(this, a);
-      if (this.objectStore.name !== 'vakken' || ++keer < 2) return r;
-      const luister = r.addEventListener.bind(r) as (s: string, f: (e: Event) => void) => void;
-      r.addEventListener = ((s: string, f: (e: Event) => void) =>
-        luister(s, s === 'success' ? (e) => void setTimeout(() => f(e), 1500) : f)) as typeof r.addEventListener;
-      return r;
-    };
-  });
-  await page.goto('#/scan');
-  const zelf = page.getByRole('button', { name: 'Zelf kiezen' });
-  await zelf.click();
-  await expect(page.getByRole('dialog', { name: 'Vak kiezen' })).toBeVisible();
-  await page.waitForTimeout(2500);
-  await expect(zelf).toHaveCount(0);
 });
 
 for (const lukt of [true, false])

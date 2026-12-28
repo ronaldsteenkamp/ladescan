@@ -2,65 +2,28 @@
  * Kolom live filmen: vinkjes tijdens het bewegen, aangebroken doosjes aanwijzen met hun code, nakijken, opslaan, opnieuw filmen
  * zonder dubbel tellen, voorste doosje optillen.
  */
-import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, cameraStand, filmNaar, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld } from './hulp';
-
-const teller = (page: Page, soort: string) => page.locator(`.film-teller-${soort} .rol-getal`);
+import {
+  animatiesKlaar,
+  beeld,
+  bovenKolom,
+  cameraStand,
+  filmNaar,
+  nepCamera,
+  nepWorker,
+  nogNietsAangewezen,
+  opgepakt,
+  pakOp,
+  productCsv,
+  teller,
+  TOKEN,
+  zetCamerabeeld,
+} from './hulp';
 
 test.afterEach(async ({ page }, info) => {
   if (info.status !== info.expectedStatus) throw new Error('Stand bij de fout:\n' + (await cameraStand(page)));
 });
-
-/**
- * Eén doosje uit het testbeeld van de kolom voor de camera, alsof het opgepakt is (`y`: bovenkant in de kolom).
- * `dichtbij`: zoveel keer groter dan bij het filmen.
- */
-async function opgepakt(page: Page, y: number, dichtbij = 1): Promise<void> {
-  const b = 1280 * dichtbij,
-    h = 340 * dichtbij;
-  const kolom = readFileSync('testbeelden/e2e/kolom.svg', 'utf8').replace(
-    'width="1280" height="2600" viewBox="0 0 1280 2600"',
-    `x="${640 - 905 * dichtbij}" y="${480 - h / 2}" width="${b}" height="${h}" viewBox="0 ${y} 1280 340"`,
-  );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#6d6a63"/>${kolom}</svg>`;
-  await page.evaluate(
-    async (u) => {
-      const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
-      await w.__zetCamerabeeld(u);
-      delete w.__kijk;
-    },
-    `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
-  );
-}
-
-/** De camera weer boven de kolom, op hoogte `y`; ook als de camera uit staat (dan valt er niets te controleren). */
-async function bovenKolom(page: Page, y: number): Promise<void> {
-  await page.evaluate(
-    async ([u, y]) => {
-      const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
-      w.__kijk = { y, naar: y };
-      await w.__zetCamerabeeld(u as string);
-    },
-    [beeld('kolom'), y] as const,
-  );
-}
-
-/** Een aangebroken doosje oppakken en de code laten zien (`y`: bovenkant in de kolom): het telvenster voor de tabletten opent. */
-async function pakOp(page: Page, y: number, naam: string) {
-  await opgepakt(page, y, 1.6);
-  const deel = page.getByRole('region', { name: `Tabletten tellen: ${naam}` });
-  await expect(deel).toBeVisible({ timeout: 15_000 });
-  return deel;
-}
-
-/** Na het filmen: de lade in beeld, wat daar ligt is niet opgepakt. */
-async function nogNietsAangewezen(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Aangebroken doosjes' })).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(teller(page, 'aangebroken')).toHaveText('0');
-}
 
 async function toegankelijk(page: Page, scherm: string): Promise<void> {
   await animatiesKlaar(page);

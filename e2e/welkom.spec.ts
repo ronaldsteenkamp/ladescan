@@ -47,7 +47,7 @@ test('eerste start: wachtwoord invullen haalt meteen het assortiment op', async 
   await page.getByLabel('Wachtwoord').fill('goed-wachtwoord');
   await ophalen.click();
   await expect(page.getByRole('status')).toContainText('2 artikelen staan klaar');
-  await expect(page.getByRole('status')).toContainText('analyse van vakfoto’s staat ook aan');
+  await expect(page.getByRole('status')).toContainText('AI-hulp staat ook aan');
   await verwachtToegankelijk(page);
   await page.getByRole('button', { name: 'Beginnen' }).click();
   await expect(page.getByRole('heading', { name: 'Nog geen ladekast' })).toBeVisible();

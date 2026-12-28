@@ -1,10 +1,10 @@
 /**
- * Hele werkdag in één test: productbestand importeren → telling → vak scannen → dubbele scan genegeerd →
- * verlopen doosje geeft waarschuwing → aangebroken doosje tellen → overzicht → CSV-export → back-up en terugzetten.
+ * Hele werkdag in één test: productbestand importeren → kolom filmen → verlopen doosje geeft waarschuwing →
+ * aangebroken doosje later tellen bij Nog afmaken → overzicht → CSV-export → back-up en terugzetten.
  */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { beeld, nepCamera, nepWorker, productCsv, TOKEN, zetCamerabeeld, fotografeerVakEnLadeKlaar } from './hulp';
+import { beeld, filmNaar, nepCamera, nepWorker, nieuweKast, nogNietsAangewezen, pakOp, productCsv, teller, TOKEN } from './hulp';
 
 // Bij een mislukte test: stand van camera en scanner in de uitvoer (diagnose in CI)
 test.afterEach(async ({ page }, info) => {
@@ -46,10 +46,11 @@ test('van productimport tot back-up', async ({ page }, info) => {
   page.on('console', (m) => {
     if (/Content.Security.Policy/i.test(m.text())) fouten.push(`CSP: ${m.text()}`);
     // waarschuwingen en fouten van de pagina in de testuitvoer, voor diagnose in CI
-    if (m.type() === 'error' || m.type() === 'warning' || /vakfoto|analyse|wachtrij/i.test(m.text()))
+    if (m.type() === 'error' || m.type() === 'warning' || /analyse/i.test(m.text()))
       console.log(`[${info.project.name}] ${m.type()}: ${m.text()}`);
   });
-  await nepCamera(page, beeld('vak1'));
+  await nepCamera(page, beeld('kolom'));
+  await page.addInitScript(() => ((window as unknown as { __kijk: unknown }).__kijk = { y: 0, naar: 0 }));
   const verzoeken = await nepWorker(page);
 
   // Worker instellen
@@ -65,45 +66,47 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await expect(page.getByText('Import klaar')).toBeVisible();
   await expect(page.locator('.import-rapport')).toContainText('3 producten ingelezen');
 
-  // 2. Telling starten en vak 1 scannen
-  await page.goto('#/scan');
-  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await fotografeerVakEnLadeKlaar(page);
-  const teller = page.locator('.scan-teller');
-  await expect(teller).toContainText('2 doosjes', { timeout: 30_000 });
-  // vakfoto → AI: nummer 1 heeft een elastiekje
-  await expect(teller).toContainText('1 aangebr', { timeout: 30_000 });
-  expect(verzoeken).toContain('vak');
+  // 2. Een kolom filmen: vijf doosjes met code, waarvan één verlopen; de telling begint vanzelf
+  await nieuweKast(page);
+  await page.goto('#/kast/film/A-01/0');
+  await expect(teller(page, 'vol')).toHaveText('2', { timeout: 30_000 });
+  await filmNaar(page, 800);
+  await expect(teller(page, 'vol')).toHaveText('3');
+  await filmNaar(page, 1640);
+  await expect(teller(page, 'vol')).toHaveText('5');
+  await expect(page.locator('.film-tht-verlopen')).toHaveText(/^Vervallen Fictivastatine 20 mg/);
 
-  // 3. Hetzelfde vak nog eens gefotografeerd: telt niet dubbel
-  await fotografeerVakEnLadeKlaar(page);
-  await expect(teller).toContainText('2 doosjes');
+  // 3. Eén aangebroken doosje aanwijzen en later tellen
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await nogNietsAangewezen(page);
+  const deel = await pakOp(page, 520, 'Testamol 500 mg');
+  await deel.getByRole('button', { name: 'Later tellen' }).click();
+  await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
+  await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
 
-  // 4. Nieuw vak met een verlopen doosje
-  await page.locator('.scan-vak').click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await zetCamerabeeld(page, 'vak2', 'foto');
-  await page.getByRole('button', { name: 'Foto vak 2' }).click();
-  await page.getByRole('button', { name: /^Lade klaar/ }).click();
-  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
-  await expect(analyse).toContainText('1 vervallen', { timeout: 60_000 });
-  await analyse.getByRole('button', { name: 'Sluiten' }).click();
-  await expect(teller).toContainText('1 doosje');
+  // 4. Telling zegt wat er nog openstaat
+  await page.goto('#/overzicht');
+  await page.getByRole('link', { name: /Nog afmaken.*1 te tellen/ }).click();
 
   // 5. Aangebroken doosje tellen (stripfoto → AI telt 7)
-  await zetCamerabeeld(page, 'strips', 'foto'); // de foto volgt op het telscherm
-  await page.goto('#/controleren');
+  await page.evaluate(() => delete (window as unknown as { __kijk?: unknown }).__kijk);
+  await page.evaluate(
+    (u) => (window as unknown as { __zetCamerabeeld: (u: string) => Promise<void> }).__zetCamerabeeld(u),
+    beeld('strips'),
+  );
   await page.locator('.lijst-rij', { hasText: 'Testamol' }).first().click();
   await page.getByRole('button', { name: /Foto maken/ }).click();
   await expect(page.locator('#tel-aantal')).toHaveValue('7', { timeout: 30_000 });
   await page.getByRole('button', { name: /Aantal opslaan|Opslaan, volgende/ }).click();
 
-  // 6. Overzicht per product: Testamol 1 vol + 7 los
+  expect(verzoeken).toContain('strips');
+
+  // 6. Overzicht per product: Testamol 2 vol + 7 los
   await page.goto('#/overzicht');
   const testamol = page.locator('.prod', { hasText: 'Testamol' }).first();
   await expect(testamol).toContainText('90000011');
-  await expect(testamol.getByRole('button', { name: /1 volle verpakkingen/ })).toBeVisible();
+  await expect(testamol.getByRole('button', { name: /2 volle verpakkingen/ })).toBeVisible();
   await expect(testamol.getByRole('button', { name: /7 losse stuks/ })).toBeVisible();
 
   // 7. CSV-export
@@ -140,7 +143,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await page.goto('#/gegevens');
   await page.getByLabel('Back-upbestand kiezen').setInputFiles(backupPad);
   await expect(page.getByText('Terugzetten?')).toBeVisible();
-  await expect(page.locator('.terugzetten')).toContainText('3 doosjes');
+  await expect(page.locator('.terugzetten')).toContainText('5 doosjes');
   await page.getByRole('button', { name: 'Overschrijven' }).click();
   await expect(page.getByText(/teruggezet/)).toBeVisible();
 

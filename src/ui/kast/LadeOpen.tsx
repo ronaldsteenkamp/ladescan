@@ -94,7 +94,7 @@ export function LadeOpen(props: {
           {!heeftIndeling && voorstellen.length > 0 && (
             <div class="lade-voorstel">
               <p>
-                {stand?.aantalDozen} doosjes gescand, van {voorstellen.length} {voorstellen.length === 1 ? 'merk' : 'merken'}.
+                {stand?.aantalDozen} doosjes geteld, van {voorstellen.length} {voorstellen.length === 1 ? 'merk' : 'merken'}.
               </p>
               <Pil soort="zacht" icoon={Sparkles} onClick={() => void stelIndelingVoor()}>
                 Vakindeling voorstellen
