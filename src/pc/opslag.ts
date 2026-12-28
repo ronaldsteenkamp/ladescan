@@ -176,8 +176,8 @@ export async function verwijderOpiaat(intnr: string): Promise<void> {
 
 /** Ook ingetrokken wensen. */
 export const alleWensRecords = async (): Promise<WensRecord[]> => (await db()).getAll('wensen');
-/** Neemt wensen over, van de telefoon of van deze pc. Per artikel wint de nieuwste; wat er verder bij een wens staat, blijft. */
-export async function neemWensenOver(binnen: Wens[]): Promise<void> {
+/** Neemt wensen over, van de telefoon of van deze pc. Per artikel wint de nieuwste; wat er verder bij een wens staat, blijft. True als er iets is veranderd. */
+export async function neemWensenOver(binnen: Wens[]): Promise<boolean> {
   const tx = (await db()).transaction('wensen', 'readwrite');
   const oud = new Map((await tx.store.getAll()).map((r) => [r.id, r]));
   const nieuw = voegWensenSamen(
@@ -187,6 +187,7 @@ export async function neemWensenOver(binnen: Wens[]): Promise<void> {
   for (const wens of nieuw) void tx.store.put({ ...oud.get(wens.id), id: wens.id, wens });
   await tx.done;
   if (nieuw.length) dataChanged();
+  return nieuw.length > 0;
 }
 
 /** Bewaartermijn: tellingen, opdrachten en het overzicht. Het assortiment, de opiatenlijst en de wensen blijven. */

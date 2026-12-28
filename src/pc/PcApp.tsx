@@ -19,7 +19,7 @@ import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
 import { OverzichtKiezen } from './OverzichtKiezen';
-import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, ruimOp } from './opslag';
+import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, neemWensenOver, ruimOp } from './opslag';
 import { useProgramma } from './programma';
 import { ProgrammaMelding } from './ProgrammaMelding';
 import { qrPlaatje } from './qr';
@@ -103,6 +103,7 @@ export function PcApp() {
     (s.gekoppeld ? gekoppeld : wachtend).current = l;
     void luister(s, punt, l.stop.signal, {
       toegang: neemToegangOver,
+      wensen: (w) => void neemWensenOver(w).catch((e: unknown) => meldFout('het bewaren van de gewenste voorraad', e, { bewaard: false })),
       stand: (n) => {
         void bewaarStand(n).catch((e: unknown) => meldFout('het bewaren van de telling', e, { bewaard: false }));
         setBijgewerkt(Date.now());
@@ -172,7 +173,10 @@ export function PcApp() {
   async function openTelbestand(f: File) {
     setBestandFout(undefined);
     try {
-      if (!(await bewaarStand(await leesTelbestand(f))))
+      const { stand, wensen } = await leesTelbestand(f);
+      // los van de telling: ook uit een ouder bestand kan nog een nieuwe wens komen
+      const nieuweWens = await neemWensenOver(wensen);
+      if (!(await bewaarStand(stand)) && !nieuweWens)
         setBestandFout('Van deze telling staat hier al een even nieuwe of nieuwere stand. Er is niets veranderd.');
     } catch (e) {
       setBestandFout((e as Error).message);

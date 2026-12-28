@@ -74,6 +74,12 @@ export function wensWaarschuwingen(w: Pick<WensWaarden, 'minimum' | 'wijze' | 'h
     : [];
 }
 
+/** Kort, voor op een vak: "2–5", "min. 2, per 3" of "min. 2" als de hoeveelheid nog open is. */
+export function wensKort(w: Pick<WensWaarden, 'minimum' | 'wijze' | 'hoeveelheid'>): string {
+  if (w.hoeveelheid === undefined) return `min. ${w.minimum}`;
+  return w.wijze === 'A' ? `${w.minimum}–${w.hoeveelheid}` : `min. ${w.minimum}, per ${w.hoeveelheid}`;
+}
+
 /** Bij A en H betekent de hoeveelheid iets anders. Daarom wordt hij bij wisselen leeg en vul je hem opnieuw in. */
 export function wisselWijze<T extends Pick<WensWaarden, 'wijze' | 'hoeveelheid'>>(w: T, wijze: Bestelwijze): T {
   return w.wijze === wijze ? w : { ...w, wijze, hoeveelheid: undefined };

@@ -2,12 +2,14 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { ChevronRight, Sparkles, Video } from 'lucide-preact';
-import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, zetKolomLeeg, type LadeStand } from '../../lib/kast';
+import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, zetKolomLeeg, type LadeStand, type VakStand } from '../../lib/kast';
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
 import { getInstellingen } from '../../lib/settings';
 import { afmakenHash, nogAfmaken } from '../../lib/nogafmaken';
 import type { Lade, LadeVak } from '../../lib/types';
+import { wensenInVak } from '../../lib/wensartikel';
+import { wensKort } from '../../lib/wensen';
 import { Elastiek, I } from '../ds';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
@@ -25,6 +27,7 @@ export function LadeOpen(props: {
   onHeropen: () => void;
 }) {
   const { lade, stand } = props;
+  const { producten, wensen } = props.gegevens;
   const heeftIndeling = lade.kolommen[0].vakken.length + lade.kolommen[1].vakken.length > 0;
   const nietGeteld = !stand || stand.status === 'nietGeteld';
   /** ook doosjes zonder bekende plek: die staan niet in Strips tellen */
@@ -67,6 +70,12 @@ export function LadeOpen(props: {
     }
   }
 
+  function tegel(s: VakStand) {
+    const w = wensenInVak(s, producten, wensen);
+    const tekst = w.length > 1 ? `${w.length} producten` : w[0] && wensKort(w[0]);
+    return <VakTegel key={s.vak.id} stand={s} wens={tekst} onClick={() => openVak(s.vak)} />;
+  }
+
   async function zetLeeg(kolom: 0 | 1, leeg: boolean) {
     const tid = getInstellingen().actieveTellingId;
     if (!tid) return;
@@ -80,13 +89,10 @@ export function LadeOpen(props: {
   // alleen opnieuw opbouwen als de telling of indeling verandert, niet bij het openen en sluiten zelf
   const vakken = useMemo(() => {
     const kolommen: [ComponentChildren[], ComponentChildren[]] = heeftIndeling
-      ? [
-          (stand?.kolommen[0] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
-          (stand?.kolommen[1] ?? []).map((s) => <VakTegel key={s.vak.id} stand={s} onClick={() => openVak(s.vak)} />),
-        ]
+      ? [(stand?.kolommen[0] ?? []).map(tegel), (stand?.kolommen[1] ?? []).map(tegel)]
       : [[0, 1, 2].map((i) => <VakTegel key={i} leeg />), [0, 1, 2].map((i) => <VakTegel key={i} leeg />)];
     return <LadeKolommen kolommen={kolommen} leeg={!heeftIndeling} />;
-  }, [stand, heeftIndeling, lade.nummer]);
+  }, [stand, heeftIndeling, lade.nummer, producten, wensen]);
 
   const voorstellen = stand?.voorstellen ?? [];
   return (

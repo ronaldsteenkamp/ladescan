@@ -139,6 +139,7 @@ De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opsla
 - **Volgende keer filmen:** alleen nieuwe middelen krijgen er een vak bij. Bestaande vakken blijven bestaan, ook als ze leeg zijn, met de namen die je zelf hebt ingevuld.
 - **Volgorde klopt niet?** Film de kolom opnieuw. De app zet de vakken dan op de plek waar de doosjes liggen, ook als je ze eerder zelf had versleept. Een vak dat niet gefilmd is, blijft achter het vak waar het al achter lag.
 - **Aantal aanpassen:** tik op een vak en dan op **Aanpassen**. Zet het aantal vol en aangebroken goed, vul zo nodig de losse tabletten in en tik op **Opslaan**.
+- **Gewenste voorraad:** leg vast hoeveel doosjes er van een middel moeten liggen, zie [Gewenste voorraad](#gewenste-voorraad).
 - **Vervallen middel weggegooid:** tik op het vak en dan twee keer op **Weggegooid**. De voorraad van dat middel in deze lade wordt 0, ook voor doosjes die nog niet vervallen zijn. Het vak blijft staan. Gooi je maar een deel weg, gebruik dan **Aanpassen**.
 - **Vak heet "Onbekend (GTIN …)"?** Tik op het vak en dan op **Product kiezen**. Dat hoeft maar één keer: het vak krijgt meteen de goede naam en de app herkent die doosjes voortaan. Sommige fabrikanten gebruiken meer dan één GTIN voor hetzelfde middel, terwijl in de lijst er maar één staat. De nul vooraan is geen fout: de app zoekt met en zonder.
 - **Onbekend doosje:** daar maakt de app geen vak voor. Koppel eerst het product. Bij de volgende keer filmen komt het vak er vanzelf bij, of je tikt in de lade op **Vak toevoegen** (of **Vakindeling voorstellen**, als de lade nog geen vakken heeft).
@@ -158,6 +159,21 @@ De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opsla
 **Tellingen van vroeger, met een foto per vak?** Die blijven gewoon staan. Je bekijkt ze bij **Telling → Per vak**: daar kun je een vak hernoemen of verwijderen en de doosjes zien.
 
 **Zie je op de ladekast "Deze vakfoto's zijn niet verwerkt. Film deze lades opnieuw"?** Dan stonden er bij het bijwerken nog foto's te wachten die de app niet meer verwerkt. De lades staan erbij. Film ze opnieuw en tik op **Begrepen, foto's verwijderen**; daarna komt de melding niet meer terug. Wat al geteld was, blijft staan.
+
+### Gewenste voorraad
+
+Is een middel vaak mis, of ligt er juist te veel? Leg dan bij de lade vast wat je wilt hebben.
+
+1. Tik in de open lade op het vak en dan op **Gewenste voorraad**. Liggen er meer producten in het vak, dan kies je eerst het product.
+2. Je ziet wat er geteld is. Heb je een inventarisatie-overzicht en het assortiment ingelezen, dan staat er ook hoe het nu in Pharmacom staat.
+3. Zet **Minimum** en **Aanvullen tot** goed, in doosjes. Zijn er minder doosjes dan het minimum, dan wordt er aangevuld. **Aanvullen tot** mag je leeg laten.
+4. Wil je steeds hetzelfde aantal bestellen? Kies onder **Meer** voor **Vaste hoeveelheid**. Daar kun je ook een reden kiezen.
+5. Tik op **Opslaan**. Op het vak staat nu bijvoorbeeld *gewenst: 2–5*.
+
+- De wens geldt voor dit merk, in alle laden. Hij verandert niets aan de telling en blijft staan bij een nieuwe telling.
+- **Wijzigen of intrekken:** open hetzelfde venster opnieuw.
+- **Onbekend product?** Kies eerst het product. Zonder product weet de app niet voor welk artikel de wens is.
+- Er verandert niets in Pharmacom. De wens gaat mee naar de pc, maar is daar in deze versie nog niet te zien.
 
 ## 4. Aangebroken doosjes
 

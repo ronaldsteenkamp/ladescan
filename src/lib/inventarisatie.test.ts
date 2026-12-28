@@ -69,16 +69,19 @@ describe('Pharmacom-inventarisatie-overzicht lezen', () => {
     expect(r?.opRecept).toBe(3.5);
     expect(r?.minVoorraad).toBe(0.5);
     expect(r?.bestelwijze).toBe('H');
+    expect(r?.bestelhoeveelheid).toBe(1);
   });
 
   it('bestelwijze: A, H, een onbekende letter zoals hij er staat, en leeg', () => {
-    const lees = (wijze?: string, min?: number) =>
-      leesInventarisatie(inventarisatieRapport([{ lokatie: 'LK', intnr: 'T0001', naam: 'TESTAMOL', verpakking: '50ST', wijze, min }]))
-        .regels[0];
-    expect(lees('A', 2)).toMatchObject({ bestelwijze: 'A', minVoorraad: 2 });
+    const lees = (wijze?: string, min?: number, hoeveelheid?: number) =>
+      leesInventarisatie(
+        inventarisatieRapport([{ lokatie: 'LK', intnr: 'T0001', naam: 'TESTAMOL', verpakking: '50ST', wijze, min, hoeveelheid }]),
+      ).regels[0];
+    expect(lees('A', 2, 15)).toMatchObject({ bestelwijze: 'A', minVoorraad: 2, bestelhoeveelheid: 15 });
     expect(lees('H', 12)).toMatchObject({ bestelwijze: 'H', minVoorraad: 12 });
     expect(lees('x')).toMatchObject({ bestelwijze: 'x', minVoorraad: 0 });
     expect(lees()).not.toHaveProperty('bestelwijze');
+    expect(lees()).not.toHaveProperty('bestelhoeveelheid');
   });
 
   it('negatieve voorraad: minteken ervoor of erachter', () => {

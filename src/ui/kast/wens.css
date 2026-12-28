@@ -1,0 +1,217 @@
+/* Gewenste voorraad: label op een vak en het invoerscherm. Animaties alleen op transform en opacity. */
+.wens-label {
+  align-self: flex-start;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--rond-pil);
+  background: var(--benu-kaart);
+  color: var(--benu-groen-tekst);
+  font-size: var(--t-11);
+  font-weight: var(--gewicht-label);
+}
+/* met een label erbij is een vak soms hoger dan het vaste minimum */
+.lade-kolom:has(.wens-label) {
+  grid-template-rows: repeat(var(--vakken), minmax(min-content, 1fr));
+}
+.lade-kolom:has(.wens-label) .vak {
+  min-height: 44px;
+}
+
+.detail-deel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-4);
+}
+.wens-knop {
+  display: flex;
+  align-items: center;
+  gap: var(--r-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--r-4);
+  border: 0;
+  border-radius: var(--rond-kaart-klein);
+  background: var(--benu-lichtgroen);
+  color: var(--benu-groen-tekst);
+  font: inherit;
+  font-size: var(--t-16);
+  font-weight: var(--gewicht-label);
+  text-align: left;
+}
+.wens-knop span:first-of-type {
+  flex: 1;
+}
+.wens-nu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-1, 4px);
+  margin: 0;
+  font-size: var(--t-14);
+}
+.wens-nu > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--r-3);
+}
+.wens-nu dt {
+  flex: none;
+  color: var(--benu-tekst-2);
+}
+.wens-nu dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+.wens-velden {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-3);
+}
+.wens-veld {
+  display: grid;
+  grid-template-columns: 1fr 60px 76px 60px;
+  align-items: center;
+  gap: var(--r-1, 4px);
+}
+.wens-veld-label {
+  font-weight: var(--gewicht-label);
+}
+.wens-veld .stapper-knop {
+  width: 60px;
+  height: 60px;
+}
+.wens-getal {
+  animation: wens-in 260ms var(--ease-benu);
+}
+@keyframes wens-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* vier klassen: anders wint de algemene opmaak van invoervelden in style.css */
+.wens-velden .wens-veld .wens-getal input[type='text'] {
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rond-kaart-klein);
+  background: none;
+  color: var(--benu-tekst);
+  font-family: var(--benu-font);
+  font-size: var(--t-40);
+  font-weight: var(--gewicht-kop);
+  text-align: center;
+}
+.wens-getal input::placeholder {
+  color: var(--benu-tekst-2);
+  opacity: 1;
+}
+/* twee regels vrijhouden: anders verspringen de knoppen onder je duim */
+.wens-uitleg {
+  min-height: 2.8em;
+  font-size: var(--t-14);
+  line-height: 1.4;
+  color: var(--benu-tekst-2);
+}
+.wens-fout {
+  color: var(--benu-tht-tekst);
+}
+.wens-let-op {
+  display: block;
+  color: var(--benu-binnen-tekst);
+  font-weight: 700;
+}
+.wens-meer summary {
+  display: flex;
+  align-items: center;
+  gap: var(--r-2);
+  min-height: var(--benu-raak);
+  color: var(--benu-groen-tekst);
+  font-weight: var(--gewicht-label);
+  list-style: none;
+}
+.wens-meer summary::-webkit-details-marker {
+  display: none;
+}
+.wens-meer summary .ic {
+  transition: transform var(--spring-snappy-duur) var(--spring-snappy);
+}
+.wens-meer[open] summary .ic {
+  transform: rotate(180deg);
+}
+.wens-meer-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-3);
+  padding-top: var(--r-2);
+  animation: wens-meer-in 260ms var(--ease-benu);
+}
+@keyframes wens-meer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.wens-tussenkop {
+  font-size: var(--t-14);
+  font-weight: var(--gewicht-label);
+}
+/* altijd in beeld, ook als "Meer" open staat */
+.wens-actie {
+  position: sticky;
+  bottom: 0;
+  padding-top: var(--r-2);
+  background: var(--benu-kaart);
+}
+.wens-ander {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--r-1, 4px);
+  min-height: var(--benu-raak);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--benu-groen-tekst);
+  font: inherit;
+  font-weight: var(--gewicht-label);
+}
+.wens-keuze {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wens-keuze button {
+  display: flex;
+  align-items: center;
+  gap: var(--r-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--r-2) var(--r-4);
+  border: 0;
+  border-radius: var(--rond-kaart-klein);
+  background: var(--benu-achtergrond);
+  color: var(--benu-tekst);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.wens-keuze button > span:first-child {
+  flex: 1;
+}
+.wens-keuze .wens-label {
+  align-self: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wens-getal,
+  .wens-meer-in {
+    animation: none;
+  }
+  .wens-meer summary .ic {
+    transition: none;
+  }
+}

@@ -9,6 +9,7 @@ import {
   trekWensIn,
   voegWensenSamen,
   wensFouten,
+  wensKort,
   WensSchema,
   wensVoor,
   wensWaarschuwingen,
@@ -28,6 +29,12 @@ const wens = (w: Partial<Wens> = {}): Wens => ({
   ...w,
 });
 const actief = (w: Wens[]) => w.filter((x) => x.ingetrokken === undefined).map((x) => x.id);
+
+it('korte tekst voor op een vak', () => {
+  expect(wensKort({ minimum: 2, wijze: 'A', hoeveelheid: 5 })).toBe('2–5');
+  expect(wensKort({ minimum: 2, wijze: 'H', hoeveelheid: 3 })).toBe('min. 2, per 3');
+  expect(wensKort({ minimum: 2, wijze: 'A' })).toBe('min. 2');
+});
 
 describe('waarden controleren', () => {
   it.each([

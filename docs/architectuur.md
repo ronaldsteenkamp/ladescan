@@ -50,6 +50,7 @@ src/
     openpunten.ts       wat er aan een productregel nog moet gebeuren
     voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam), verschil en redenen voor "Handmatig bekijken"
     wensen.ts           gewenste voorraad per artikel: controleren, samenvoegen (nieuwste wint, ingetrokken komt niet terug) en bewaren
+    wensartikel.ts      zuiver: welke artikelen in een vak een wens kunnen krijgen, en hoe ze nu in Pharmacom staan
     backup.ts           back-up maken, controleren (zod) en terugzetten
     opslag.ts           vaste opslag, gebruik, opruimen
     db.ts / migraties.ts   IndexedDB openen en migreren
@@ -107,6 +108,8 @@ De pc heeft daarnaast `ladescan-pc` (versie 3), met onder andere een eigen store
 
 - Een wens geldt per artikel (intern nummer, anders ZI, anders GTIN) en staat los van een telling. Hij heet nergens "doelstand": dat is de stand na een voorraadcorrectie.
 - Aantallen zijn hele verpakkingen. Pharmacom bestelt als de voorraad **onder** het minimum komt, voor alle lokaties samen. Bestelwijze A vult aan tot de bestelhoeveelheid; H bestelt steeds die hoeveelheid. Bij wisselen wordt de hoeveelheid leeg.
+- De telefoon stuurt altijd alle wensen mee, ook de ingetrokken, als optioneel veld `wensen` naast de stand of het `hallo`-bericht. Een oudere pc-versie slaat dat veld over. De pc voegt ze samen met `voegWensenSamen`: een ouder bericht overschrijft nooit iets nieuwers. De pc stuurt niets terug.
+- Op de telefoon kan een wens alleen bij een gekoppeld product. De huidige waarden uit Pharmacom staan er alleen als er precies één intern nummer bij het ZI-nummer hoort.
 - Pharmacom overschrijft de waarden af en toe. *Gefixeerd* houdt dat niet tegen (bevestigd op 28-12-2026) en daar blijft Ladescan dus af.
 
 ### Migraties

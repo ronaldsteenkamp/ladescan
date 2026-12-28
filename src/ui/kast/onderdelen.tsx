@@ -167,7 +167,14 @@ export function aantalTekst(s: Pick<VakStand, 'vol' | 'aangebroken'>): { aantal:
 }
 
 /** Eén vak in het bovenaanzicht van de lade. */
-export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: () => void; label?: string; voorstel?: boolean }) {
+export function VakTegel(props: {
+  stand?: VakStand;
+  leeg?: boolean;
+  onClick?: () => void;
+  label?: string;
+  voorstel?: boolean;
+  wens?: string;
+}) {
   const s = props.stand;
   if (!s) {
     return (
@@ -184,6 +191,7 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
     geteld ? `${s.vol} vol` : 'nog niet geteld',
     s.aangebroken.length ? `${s.aangebroken.length} aangebroken${schatting ? `, ongeveer ${schatting.slice(1)} tabletten` : ''}` : '',
     s.thtNiveau && s.tht ? `${s.thtNiveau === 'verlopen' ? 'vervallen' : 'vervalt binnen termijn'}: ${formatTht(s.tht)}` : '',
+    props.wens ? `gewenst: ${props.wens}` : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -204,6 +212,7 @@ export function VakTegel(props: { stand?: VakStand; leeg?: boolean; onClick?: ()
             {schatting && <span class="vak-schatting">{schatting}</span>}
           </span>
         </span>
+        {props.wens && <span class="wens-label">gewenst: {props.wens}</span>}
       </span>
     </button>
   );
