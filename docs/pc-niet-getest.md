@@ -1,6 +1,6 @@
 # Ladescan voor pc: wat nog niet is getest
 
-_Stand 28 december 2026, versie 0.5.1. Werk deze lijst bij als iets in het echt is geprobeerd._
+_Stand 28 december 2026, versie 0.6.0. Werk deze lijst bij als iets in het echt is geprobeerd._
 
 ## In de apotheek bevestigd
 
@@ -21,7 +21,7 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 ## Alleen getest op een testcomputer van GitHub
 
 - **Installeren** en **bijwerken**, ook met een beschadigde download en in de stand *Geen internet*.
-- Bijwerken met de knop vanaf de echte uitgavepagina. Vanaf 0.4.1 en 0.5.0 lukt dat niet (opgelost in 0.5.1); het kan pas worden geprobeerd als er na 0.5.1 een nieuwe versie is. Zoeken en ophalen zijn wel in de apotheek geprobeerd, met dezelfde Windows-onderdelen en via de proxy.
+- Bijwerken met de knop vanaf de echte uitgavepagina. Vanaf 0.4.1 en 0.5.0 lukt dat niet (opgelost in 0.5.1); het kan voor het eerst worden geprobeerd van 0.5.1 naar 0.6.0. Zoeken en ophalen zijn wel in de apotheek geprobeerd, met dezelfde Windows-onderdelen en via de proxy.
 
 ## Helemaal niet getest
 

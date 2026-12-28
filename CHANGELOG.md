@@ -12,6 +12,16 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Voorbereiding voor *Gewenste voorraad* (nog niet zichtbaar): telefoon en pc kunnen per artikel een gewenst minimum, een bestelwijze en een bestelhoeveelheid bewaren, los van een telling. Ze gaan mee in de back-up van de telefoon, zonder artikelnamen. Oude back-ups blijven leesbaar.
 - Het inventarisatie-overzicht wordt nu met de bestelwijze ingelezen.
 
+## [0.6.0] – 2026-12-28
+
+### Gewijzigd
+
+- **Een lade telt pas mee als beide kolommen geteld zijn.** Is er één geteld, dan staat de lade op *Half geteld*, met een halve stip aan de kant die klaar is. Dit geldt ook voor een telling die al loopt: lades met één gefilmde kolom gaan terug naar half. De aantallen veranderen niet.
+
+### Toegevoegd
+
+- **Een lege kolom kun je als leeg aanmerken,** in de lade of na het filmen, en ook weer terugdraaien.
+
 ## [0.5.1] – 2026-12-28
 
 ### Opgelost
