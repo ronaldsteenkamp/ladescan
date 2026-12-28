@@ -16,6 +16,12 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - De knoppen *Instellen in Pharmacom* en *Alleen controleren* staan er al, maar werken nog niet. Pas een wens tot die tijd zelf aan in Pharmacom en klik op *Zelf aangepast*.
 - Het inventarisatie-overzicht wordt nu met de bestelwijze en de bestelhoeveelheid ingelezen.
 
+## [0.6.1] – 2026-12-28
+
+### Gewijzigd
+
+- **Pc: Ladescan opent meteen schermvullend.** De taakbalk blijft zichtbaar, zodat je naar Pharmacom kunt wisselen.
+
 ## [0.6.0] – 2026-12-28
 
 ### Gewijzigd
