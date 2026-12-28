@@ -131,6 +131,8 @@ export class Pharmacom implements Machine {
 /** De Print- en filemanager van Pharmacom Nieuw. */
 export class PharmacomNieuw implements Nieuw {
   private letters?: Letters;
+  /** voor de proef: het laatste beeld */
+  beeld?: Beeld;
   constructor(private readonly profiel: Profiel) {}
   async begin() {
     await vraag('overzichtbegin');
@@ -149,7 +151,7 @@ export class PharmacomNieuw implements Nieuw {
   }
   async scherm() {
     const { naam, maat, grondlijn, vakje } = this.profiel.overzicht.nieuw.letter;
-    const b = beeldVan(await vraag('nieuwbeeld'));
+    const b = (this.beeld = beeldVan(await vraag('nieuwbeeld')));
     const r = vindRasterNieuw(b, vakje);
     if (!r) return [];
     this.letters ??= leesLetters(beeldVan(await vraag(`nieuwletters ${r.cb} ${r.ch} ${maat} ${grondlijn} ${naam}`)));

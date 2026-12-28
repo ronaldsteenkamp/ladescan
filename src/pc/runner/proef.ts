@@ -119,6 +119,23 @@ export async function overzichtProef(): Promise<object> {
     const { naam, inhoud } = await haalOverzicht({ profiel: STANDAARD_PROFIEL, machine, nieuw, verzoek: () => undefined });
     return { naam, lengte: inhoud.length };
   } catch (e) {
-    return { fout: (e as Error).message, scherm: scherm.map((x) => x.trimEnd()).filter(Boolean) };
+    return { fout: (e as Error).message, scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), beeld: nieuw.beeld && maten(nieuw.beeld) };
   }
+}
+
+/** Grijswaarden langs het midden, als lengte×waarde: genoeg om te zien waar het tekstvlak begint en eindigt. */
+function maten({ breed, hoog, px }: { breed: number; hoog: number; px: Uint8Array }): string {
+  const kort = (n: number, f: (i: number) => number) => {
+    const uit: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const w = f(i);
+      const l = uit.at(-1);
+      if (l?.[1] === w) l[0]++;
+      else uit.push([1, w]);
+    }
+    const s = uit.map(([k, w]) => `${k}×${w}`);
+    return s.length > 24 ? [...s.slice(0, 12), '…', ...s.slice(-12)].join(' ') : s.join(' ');
+  };
+  // vlak onder de titelbalk en vlak naast de linkerrand staat geen tekst
+  return `${breed}x${hoog} | naast elkaar ${kort(breed, (x) => px[Math.floor(hoog * 0.97) * breed + x])} | onder elkaar ${kort(hoog, (y) => px[y * breed + 4])}`;
 }

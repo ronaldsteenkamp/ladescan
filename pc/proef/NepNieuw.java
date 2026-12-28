@@ -71,8 +71,18 @@ public class NepNieuw {
                 vlak.repaint();
             }
         });
-        d.setContentPane(vlak);
-        d.setResizable(false);
+        // zoals het echte venster: eigen titelbalk van 25 beeldpunten en een smalle rand, samen 1045 x 779
+        vlak.setBorder(null);
+        JPanel rand = new JPanel(new BorderLayout());
+        rand.setBackground(new Color(120, 120, 120));
+        rand.setBorder(BorderFactory.createEmptyBorder(0, 1, 4, 4));
+        JPanel titel = new JPanel();
+        titel.setBackground(new Color(0, 60, 160));
+        titel.setPreferredSize(new Dimension(80 * CB, 25));
+        rand.add(titel, BorderLayout.NORTH);
+        rand.add(vlak, BorderLayout.CENTER);
+        d.setUndecorated(true);
+        d.setContentPane(rand);
         d.pack();
         d.setLocation(0, 0);
         vlak.requestFocusInWindow();
