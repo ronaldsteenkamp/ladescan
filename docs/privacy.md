@@ -56,7 +56,7 @@ De telefoon en de pc hoeven niet op hetzelfde netwerk te zitten. Daarom loopt de
 - **Toegangstoken:** staat er op de telefoon een toegangstoken, dan gaat dat versleuteld mee naar de pc. De pc haalt daarmee zelf het gedeelde assortiment op. In het telbestand staat het token nooit.
 - **Versleuteling:** de telefoon versleutelt de telling en alleen jouw pc kan hem openen. De sleutel staat alleen in de QR-code op je scherm en op de twee gekoppelde apparaten. Het doorgeefpunt krijgt hem nooit. Laat de QR-code dus niet door anderen scannen of fotograferen.
 - **Wat Cloudflare wel ziet:** dat er verkeer is, wanneer, hoeveel, en vanaf welke internetadressen. Wij houden daar geen logboek van bij.
-- **Bewaren:** het doorgeefpunt houdt alleen de laatste versleutelde stand vast. Die is weg zodra je op de pc ontkoppelt, binnen een minuut na ontkoppelen op de telefoon, na vier uur zonder nieuwe telling, en hoe dan ook na twaalf uur.
+- **Bewaren:** het doorgeefpunt houdt alleen de laatste versleutelde stand vast. Die is weg zodra je op de pc ontkoppelt of een andere telefoon koppelt, binnen een minuut na ontkoppelen op de telefoon, en hoe dan ook een dag nadat de telefoon hem stuurde. De koppeling zelf blijft bestaan tot je ontkoppelt; daarvoor bewaart het doorgeefpunt alleen een kamernummer, tijdstippen en twee onomkeerbaar gemaakte codes. Na negentig dagen zonder gebruik is ook dat weg.
 - **De koppelcode** werkt voor één telefoon en geldt vijf minuten.
 
 Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf over. Dat bestand is niet versleuteld: behandel het als een intern bedrijfsdocument en gooi het weg als je klaar bent.

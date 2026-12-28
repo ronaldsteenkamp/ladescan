@@ -28,8 +28,13 @@ const APP = 'https://ronaldsteenkamp.github.io/ladescan/';
 const SLEUTEL = 'ladescan.pc.koppeling';
 const punt = doorgeefpunt(STANDAARD_WORKER);
 
-type Koppeling =
-  { s: 'los' } | { s: 'maken' } | { s: 'qr'; plaatje: string } | { s: 'fout'; tekst: string } | { s: 'open' | 'geen_internet' | 'gestopt' };
+type Koppeling = 'los' | 'open' | 'geen_internet' | 'gestopt';
+/** Een nieuwe koppelcode. Ondertussen blijft de telefoon die er al was gekoppeld. */
+type NieuweCode = { s: 'maken' } | { s: 'qr'; plaatje: string } | { s: 'fout'; tekst: string };
+interface Lopend {
+  sessie: PcSessie;
+  stop: AbortController;
+}
 
 /** Verder met de koppeling van voor het sluiten; het doorgeefpunt heeft de laatste stand nog. */
 function bewaardeSessie(): PcSessie | undefined {
@@ -43,11 +48,12 @@ function bewaardeSessie(): PcSessie | undefined {
 export function PcApp() {
   const inst = usePcInstellingen();
   const dicht = geenInternet();
-  const [kop, setKop] = useState<Koppeling>({ s: 'los' });
+  const [kop, setKop] = useState<Koppeling>('los');
+  const [code, setCode] = useState<NieuweCode>();
   const [bijgewerkt, setBijgewerkt] = useState<number>();
   const [bestandFout, setBestandFout] = useState<string>();
-  const sessie = useRef<PcSessie | undefined>(undefined);
-  const stop = useRef<AbortController | undefined>(undefined);
+  const gekoppeld = useRef<Lopend | undefined>(undefined);
+  const wachtend = useRef<Lopend | undefined>(undefined);
   const meta = useQuery(laatsteInventarisatie, [], undefined);
   // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
   const gegevens = useQuery(
@@ -81,56 +87,76 @@ export function PcApp() {
     return () => clearInterval(t);
   }, [bewaarDagen]);
 
-  function volg(s: PcSessie, plaatje?: string) {
-    const eigen = new AbortController();
-    stop.current = eigen;
-    sessie.current = s;
-    setKop(plaatje ? { s: 'qr', plaatje } : { s: 'geen_internet' });
-    void luister(s, punt, eigen.signal, {
+  /** Stopt met luisteren en ruimt de kamer op; lukt dat niet, dan doet het doorgeefpunt het later zelf. */
+  async function beeindig(ref: { current: Lopend | undefined }) {
+    const l = ref.current;
+    ref.current = undefined;
+    l?.stop.abort();
+    if (l && !dicht) await punt.stop(l.sessie.code.kamer, l.sessie.token).catch(() => {});
+  }
+
+  function volg(s: PcSessie) {
+    const l: Lopend = { sessie: s, stop: new AbortController() };
+    (s.gekoppeld ? gekoppeld : wachtend).current = l;
+    void luister(s, punt, l.stop.signal, {
       toegang: neemToegangOver,
       stand: (n) => {
         void bewaarStand(n).catch((e: unknown) => meldFout('het bewaren van de telling', e, { bewaard: false }));
         setBijgewerkt(Date.now());
       },
       staat: (staat) => {
-        if (staat === 'open' && !s.gekoppeld) {
+        if (staat === 'open' && wachtend.current === l) {
+          // pas nu de nieuwe telefoon er is, gaat de vorige eraf
+          wachtend.current = undefined;
+          void beeindig(gekoppeld);
+          gekoppeld.current = l;
           s.gekoppeld = true;
           localStorage.setItem(SLEUTEL, JSON.stringify(s));
+          setCode(undefined);
         }
-        if (staat === 'gestopt' || staat === 'verlopen') {
-          localStorage.removeItem(SLEUTEL);
-          sessie.current = undefined;
+        if (gekoppeld.current === l) {
+          if (staat === 'gestopt') {
+            localStorage.removeItem(SLEUTEL);
+            gekoppeld.current = undefined;
+          }
+          if (staat === 'open' || staat === 'geen_internet' || staat === 'gestopt') setKop(staat);
+        } else if (wachtend.current === l && staat === 'verlopen') {
+          wachtend.current = undefined;
+          setCode({ s: 'fout', tekst: 'De koppelcode is verlopen. Maak een nieuwe.' });
         }
-        if (staat === 'verlopen') setKop({ s: 'fout', tekst: 'De koppelcode is verlopen. Maak een nieuwe.' });
-        else if (staat === 'wacht_op_telefoon') setKop(plaatje ? { s: 'qr', plaatje } : { s: 'los' });
-        else setKop({ s: staat });
       },
     });
   }
 
   useEffect(() => {
     const s = bewaardeSessie();
-    if (s && !dicht) volg(s);
-    return () => stop.current?.abort();
+    if (s?.gekoppeld && !dicht) {
+      setKop('geen_internet');
+      volg(s);
+    }
+    return () => {
+      gekoppeld.current?.stop.abort();
+      wachtend.current?.stop.abort();
+    };
   }, []);
 
   async function ontkoppel() {
-    stop.current?.abort();
-    const s = sessie.current;
-    sessie.current = undefined;
+    const klaar = Promise.all([beeindig(wachtend), beeindig(gekoppeld)]);
     localStorage.removeItem(SLEUTEL);
-    setKop({ s: 'los' });
-    if (s && !dicht) await punt.stop(s.code.kamer, s.token).catch(() => {}); // anders ruimt het doorgeefpunt zelf op
+    setCode(undefined);
+    setKop('los');
+    await klaar;
   }
 
   async function koppelen() {
-    void ontkoppel();
-    setKop({ s: 'maken' });
+    void beeindig(wachtend);
+    setCode({ s: 'maken' });
     try {
       const s = await maakSessie(punt);
-      volg(s, await qrPlaatje(koppelLink(APP, s.code)));
+      setCode({ s: 'qr', plaatje: await qrPlaatje(koppelLink(APP, s.code)) });
+      volg(s);
     } catch (e) {
-      setKop({
+      setCode({
         s: 'fout',
         tekst:
           e instanceof KoppelFout && e.code === 'geen_internet'
@@ -157,7 +183,8 @@ export function PcApp() {
     if (f) await lees(f).catch((err: unknown) => meldFout(wat, err, { bewaard: false }));
   }
 
-  const verbonden = kop.s === 'open';
+  const verbonden = kop === 'open';
+  const heeftTelefoon = verbonden || kop === 'geen_internet';
   return (
     <>
       <header class="pc-balk">
@@ -196,39 +223,47 @@ export function PcApp() {
                 : 'De telling komt versleuteld binnen via internet; alleen deze pc kan hem lezen. Je overzicht, voorraadstanden en verschillen blijven op deze pc. Staat op de telefoon de AI-hulp aan, dan stuurt de telefoon foto’s van vakken naar de AI. Naar deze pc gaan geen foto’s.'
             }
           >
-            {kop.s === 'open' && (
+            {verbonden && (
               <Melding soort="info" role="status">
                 Gekoppeld met de telefoon.
                 {bijgewerkt && ` Bijgewerkt om ${new Date(bijgewerkt).toLocaleTimeString('nl-NL')}.`}
               </Melding>
             )}
-            {kop.s === 'geen_internet' && (
+            {kop === 'geen_internet' && (
               <Melding soort="binnenkort" role="status">
                 Even geen verbinding met internet. De telefoon telt gewoon door en de telling komt vanzelf binnen.
               </Melding>
             )}
-            {kop.s === 'gestopt' && (
+            {kop === 'gestopt' && (
               <Melding soort="binnenkort" role="status">
                 De koppeling is gestopt. Wat hieronder staat, is de laatst ontvangen telling.
               </Melding>
             )}
-            {kop.s === 'fout' && (
+            {code?.s === 'fout' && (
               <Melding soort="binnenkort" role="alert">
-                {kop.tekst}
+                {code.tekst}
               </Melding>
             )}
-            {kop.s === 'qr' && (
+            {code?.s === 'qr' && (
               <>
-                <img class="pc-qr" src={kop.plaatje} alt="QR-code om te koppelen" />
+                <img class="pc-qr" src={code.plaatje} alt="QR-code om te koppelen" />
                 <p class="hint">
                   Open Ladescan op de telefoon: Instellingen → Koppelen met de pc. De code werkt één keer en geldt 5 minuten.
+                  {heeftTelefoon && ' Tot die tijd blijft de vorige telefoon gekoppeld.'}
                 </p>
               </>
             )}
-            {(kop.s === 'open' || kop.s === 'geen_internet') && (
-              <button type="button" class="knop-tweede" onClick={() => void ontkoppel()}>
-                Ontkoppelen
-              </button>
+            {heeftTelefoon && (
+              <div class="knoppen">
+                {code?.s !== 'qr' && (
+                  <button type="button" class="knop-tweede" disabled={code?.s === 'maken'} onClick={() => void koppelen()}>
+                    Andere telefoon koppelen
+                  </button>
+                )}
+                <button type="button" class="knop-tweede" onClick={() => void ontkoppel()}>
+                  Ontkoppelen
+                </button>
+              </div>
             )}
             {bestandFout && (
               <Melding soort="binnenkort" role="alert">
@@ -236,8 +271,8 @@ export function PcApp() {
               </Melding>
             )}
             <div class="pc-telefoon">
-              {!dicht && kop.s !== 'open' && kop.s !== 'qr' && kop.s !== 'geen_internet' && (
-                <button type="button" class="knop" disabled={kop.s === 'maken'} onClick={() => void koppelen()}>
+              {!dicht && !heeftTelefoon && code?.s !== 'qr' && (
+                <button type="button" class="knop" disabled={code?.s === 'maken'} onClick={() => void koppelen()}>
                   Telefoon koppelen
                 </button>
               )}

@@ -12,10 +12,10 @@
  * nodig, zodat ook een andere apotheek zonder ons wachtwoord kan koppelen. Er wordt niets gelogd.
  */
 export const CODE_MS = 5 * 60_000;
-/** zonder nieuwe stand wordt alles na vier uur gewist */
-export const STIL_MS = 4 * 3_600_000;
-/** en hoe dan ook na twaalf uur */
-export const MAX_MS = 12 * 3_600_000;
+/** de versleutelde telling zelf blijft hooguit een dag liggen; de koppeling blijft dan bestaan */
+export const PAKKET_MS = 24 * 3_600_000;
+/** een koppeling blijft tot iemand hem beëindigt; heeft pc noch telefoon zich zo lang gemeld, dan is hij vergeten */
+export const VERGETEN_MS = 90 * 24 * 3_600_000;
 /** na ontkoppelen krijgt de pc nog even de kans om de laatste stand op te halen */
 export const NALOOP_MS = 60_000;
 /** ruim genoeg voor duizenden doosjes (ingepakt); de opslag kan maximaal 2 MB per waarde aan */
@@ -48,6 +48,8 @@ interface Staat {
   telefoon?: string;
   /** volgnummer van de stand; 0 = nog geen */
   nr: number;
+  /** tot dan ligt de laatste stand hier; daarna is hij gewist */
+  pakketTot?: number;
   einde?: boolean;
 }
 
@@ -72,12 +74,17 @@ export class Kamer {
       await this.opslag.deleteAll();
       return undefined;
     }
+    if (s?.pakketTot && this.nu() >= s.pakketTot) {
+      const zonder = { ...s, pakketTot: undefined };
+      await this.bewaar(zonder, '');
+      return zonder;
+    }
     return s;
   }
 
   private async bewaar(s: Staat, pakket?: string): Promise<void> {
     await this.opslag.put(pakket === undefined ? { staat: s } : { staat: s, pakket });
-    await this.opslag.setAlarm(s.tot);
+    await this.opslag.setAlarm(Math.min(s.tot, s.pakketTot ?? s.tot));
   }
 
   private wek(): void {
@@ -87,7 +94,7 @@ export class Kamer {
   /** Op de ingestelde tijd: wissen, ook als er niemand meer langskomt. */
   async alarm(): Promise<void> {
     const s = await this.staat();
-    if (s) await this.opslag.setAlarm(s.tot);
+    if (s) await this.bewaar(s);
     else this.wek();
   }
 
@@ -108,18 +115,27 @@ export class Kamer {
 
     if (wat === 'PUT telefoon') {
       if (s.telefoon) return leeg(s.telefoon === wie ? 200 : 409);
-      await this.bewaar({ ...s, telefoon: wie, tot: this.nu() + STIL_MS });
+      await this.bewaar({ ...s, telefoon: wie, tot: this.nu() + VERGETEN_MS });
       return leeg(201);
     }
     if (wat === 'PUT stand') {
       if (s.telefoon !== wie) return leeg(403);
       if (s.einde) return leeg(410);
       if (!/^[\w-]{16}\.[\w-]+$/.test(req.body)) return leeg(400);
-      await this.bewaar({ ...s, nr: s.nr + 1, tot: Math.min(this.nu() + STIL_MS, s.gemaakt + MAX_MS) }, req.body);
+      const nu = this.nu();
+      await this.bewaar({ ...s, nr: s.nr + 1, tot: nu + VERGETEN_MS, pakketTot: nu + PAKKET_MS }, req.body);
       this.wek();
       return leeg(204);
     }
-    if (wat === 'GET stand') return s.pc === wie ? this.haal(s, req.na) : leeg(403);
+    if (wat === 'GET stand') {
+      if (s.pc !== wie) return leeg(403);
+      // ook een pc die alleen luistert houdt de koppeling in stand; één keer per dag bijwerken is genoeg
+      const tot = this.nu() + VERGETEN_MS;
+      const vers = s.telefoon && !s.einde && tot - s.tot > PAKKET_MS ? { ...s, tot } : s;
+      // zonder einddatum (van vóór deze regel) mag een oude telling niet blijven liggen
+      if (vers !== s) await this.bewaar(vers, vers.pakketTot ? undefined : '');
+      return this.haal(vers, req.na);
+    }
     if (wat === 'DELETE ') {
       if (s.pc === wie) await this.opslag.deleteAll();
       else if (s.telefoon === wie) await this.bewaar({ ...s, einde: true, tot: Math.min(s.tot, this.nu() + NALOOP_MS) });
@@ -132,7 +148,8 @@ export class Kamer {
 
   private async haal(begin: Staat, na: number): Promise<Response> {
     let s: Staat | undefined = begin;
-    if (s.nr <= na && !s.einde && this.wachters.size < 4) {
+    const niets = (x: Staat) => x.nr <= na || !x.pakketTot;
+    if (niets(s) && !s.einde && this.wachters.size < 4) {
       await new Promise<void>((klaar) => {
         const af = () => {
           clearTimeout(t);
@@ -145,7 +162,7 @@ export class Kamer {
       s = await this.staat();
     }
     if (!s) return new Response(null, { status: 410 });
-    if (s.nr <= na) return new Response(null, { status: s.einde ? 410 : 204 });
+    if (niets(s)) return new Response(null, { status: s.einde ? 410 : 204 });
     return new Response(await this.opslag.get<string>('pakket'), {
       headers: { ETag: `"${s.nr}"`, 'Content-Type': 'text/plain; charset=utf-8' },
     });

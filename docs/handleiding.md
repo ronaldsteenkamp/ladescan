@@ -236,7 +236,7 @@ Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-numme
 2. Ga op de telefoon naar **Instellingen → Koppelen met de pc** en tik op **QR-code op de pc scannen**. Gebruik niet de gewone camera-app.
 3. Tel gewoon. Binnen een paar seconden staat het op de pc.
 
-De telefoon hoeft niet op dezelfde wifi te zitten; mobiele data is genoeg. Valt het internet weg, tel dan door: de pc wordt daarna vanzelf bijgewerkt. Na het opnieuw openen van de app of het programma gaat de koppeling verder. Na vier uur zonder nieuwe telling, of na twaalf uur, koppel je opnieuw.
+De telefoon hoeft niet op dezelfde wifi te zitten; mobiele data is genoeg. Valt het internet weg, tel dan door: de pc wordt daarna vanzelf bijgewerkt. Na het opnieuw openen van de app of het programma gaat de koppeling verder. De telefoon blijft gekoppeld, ook de volgende dag, tot je **Ontkoppelen** kiest of een andere telefoon koppelt met **Andere telefoon koppelen**. De vorige gaat er pas af als de nieuwe zich heeft gemeld. Alleen na negentig dagen zonder gebruik koppel je opnieuw. Stond de pc langer dan een dag uit? Open dan Ladescan even op de telefoon; de telling komt dan alsnog.
 
 Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoorbeeld met een usb-kabel) en kies op de pc **Telbestand openen**. Wat er precies wordt verstuurd, staat in [Privacy](privacy.md).
 

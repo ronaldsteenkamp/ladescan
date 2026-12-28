@@ -190,3 +190,36 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   for (const v of punt.verkeer) for (const geheim of [sleutel, 'Testamol', '90000011', TEAMTOKEN]) expect(v).not.toContain(geheim);
   await pcContext.close();
 });
+
+test('een andere telefoon koppelen: de vorige gaat er pas af als de nieuwe er is', async ({ page: eerste, context, browser }) => {
+  const punt = doorgeefpunt();
+  const { pcContext } = await openPcContext(browser);
+  const tweedeContext = await browser.newContext({ baseURL: new URL(test.info().project.use.baseURL!).href, locale: 'nl-NL' });
+  await Promise.all([context, pcContext, tweedeContext].map((c) => punt.sluitAan(c)));
+  const pc = await pcContext.newPage();
+  await pc.goto(`${PC_HERKOMST}/`);
+  await nepCamera(eerste, beeld('vak1'));
+  await pc.getByRole('button', { name: 'Telefoon koppelen' }).click();
+  await scanQr(pc, eerste);
+
+  // nieuwe code: de eerste telefoon blijft gekoppeld, ook als de pc intussen opnieuw opent
+  await pc.getByRole('button', { name: 'Andere telefoon koppelen' }).click();
+  await expect(pc.getByAltText('QR-code om te koppelen')).toBeVisible();
+  await expect(pc.getByText('Gekoppeld met de telefoon.')).toBeVisible();
+  await pc.reload();
+  await expect(pc.getByText('Gekoppeld met de telefoon.')).toBeVisible({ timeout: 30_000 });
+
+  await pc.getByRole('button', { name: 'Andere telefoon koppelen' }).click();
+  const tweede = await tweedeContext.newPage();
+  await nepCamera(tweede, beeld('vak1'));
+  await scanQr(pc, tweede);
+  await expect(pc.getByAltText('QR-code om te koppelen')).toHaveCount(0);
+  await expect(pc.getByText('Gekoppeld met de telefoon.')).toBeVisible();
+
+  // de eerste merkt het zodra hij weer iets stuurt
+  await eerste.reload();
+  await expect(eerste.getByText('De koppeling met de pc is gestopt.')).toBeVisible({ timeout: 30_000 });
+  await tweede.reload();
+  await expect(tweede.getByText('Gekoppeld. Wat je telt')).toBeVisible({ timeout: 30_000 });
+  await Promise.all([tweedeContext.close(), pcContext.close()]);
+});
