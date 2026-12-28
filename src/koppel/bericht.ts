@@ -37,6 +37,8 @@ const ProductSchema = z.object({
   rvg: z.string().optional(),
   verpakking: z.number().optional(),
   eenheid: z.enum(['stuks', 'ml', 'g']).optional(),
+  /** om op de pc andere merken te tonen; een oudere pc-versie slaat dit over */
+  prk: z.string().optional(),
   onbekend: z.boolean(),
 });
 export const StandSchema = z.object({

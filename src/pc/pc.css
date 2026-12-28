@@ -430,3 +430,154 @@
 .pc > .melding .knoppen {
   margin: 8px 0 0;
 }
+/* onderdelen: Telling en Gewenste voorraad */
+.pc-delen {
+  display: flex;
+  gap: 8px;
+}
+.pc-delen button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--lijn);
+  border-radius: 999px;
+  background: var(--vlak);
+  color: var(--tekst);
+  font: 700 var(--t-16) var(--font);
+}
+.pc-delen button:hover {
+  border-color: var(--accent);
+}
+.pc-delen button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--op-accent);
+}
+.pc-delen .tabs-n {
+  font-size: var(--t-13);
+}
+.pc-wens-kop > div {
+  flex: 1;
+}
+.pc-wens-uit {
+  margin: 0 0 12px;
+}
+.pc-wens-regel {
+  display: block;
+  white-space: nowrap;
+}
+.pc-wissel {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--binnenkort-zacht);
+  color: var(--binnenkort);
+  font-size: var(--t-13);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pc-wens-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--vlak-2);
+  color: var(--tekst);
+  font-size: var(--t-13);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ws-goedgekeurd,
+.ws-in_opdracht,
+.ws-ingesteld {
+  background: var(--accent-zacht);
+  color: var(--accent-tekst);
+}
+.ws-overschreven,
+.ws-handmatig {
+  background: var(--binnenkort-zacht);
+  color: var(--binnenkort);
+}
+.pc-wens-knoppen {
+  text-align: right;
+  white-space: nowrap;
+}
+.pc-wens-knoppen > * + * {
+  margin-left: 8px;
+}
+.pc-wens-nu {
+  margin: 0 0 16px;
+}
+.pc-wens-form .segment {
+  margin-bottom: 16px;
+}
+.pc-wens-velden {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pc-wens-velden label,
+.pc-wens-zoek {
+  display: grid;
+  gap: 4px;
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+.pc-wens-treffers {
+  max-height: 320px;
+  margin: 12px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pc-wens-treffers button {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--lijn);
+  background: none;
+  text-align: left;
+}
+.pc-wens-treffers button:hover {
+  background: var(--accent-zacht);
+}
+.pc-wens-treffers .hint {
+  display: block;
+  margin: 0;
+}
+.pc-wens-verloop {
+  font-size: var(--t-14);
+  color: var(--tekst-2);
+}
+.pc-wens-tussen {
+  margin: 16px 0 0;
+  font-size: var(--t-16);
+}
+.pc-wens-onder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lijn);
+}
+.pc-wens-onder .knop-tekst {
+  padding: 0;
+}
+.pc-wens-form .segment button.aan {
+  background: var(--accent);
+  color: var(--op-accent);
+  font-weight: 700;
+}
+.pc-tabel .hint.pc-let-op,
+.pc-wens-form .hint.pc-let-op {
+  color: var(--binnenkort);
+}
+.pc-tabel .pc-kopieer {
+  min-height: 24px;
+  margin-top: 0;
+}

@@ -58,6 +58,8 @@ src/
     update.ts / versie.ts  updatemelding en versienummer
 src/koppel/           telefoon en pc koppelen: bericht (schema), kluis (versleutelen), punt (doorgeefpunt), telefoon
 src/pc/               scherm van Ladescan voor pc
+    wens.ts             zuiver: status van een wens, koppeling aan het Pharmacom-artikel en bewaking met een nieuw overzicht
+    Wensen.tsx          onderdeel Gewenste voorraad
     controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
     opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, wensen, opruimen, wissen
     runner/             de autorunner
@@ -110,6 +112,10 @@ De pc heeft daarnaast `ladescan-pc` (versie 3), met onder andere een eigen store
 - Aantallen zijn hele verpakkingen. Pharmacom bestelt als de voorraad **onder** het minimum komt, voor alle lokaties samen. Bestelwijze A vult aan tot de bestelhoeveelheid; H bestelt steeds die hoeveelheid. Bij wisselen wordt de hoeveelheid leeg.
 - De telefoon stuurt altijd alle wensen mee, ook de ingetrokken, als optioneel veld `wensen` naast de stand of het `hallo`-bericht. Een oudere pc-versie slaat dat veld over. De pc voegt ze samen met `voegWensenSamen`: een ouder bericht overschrijft nooit iets nieuwers. De pc stuurt niets terug.
 - Op de telefoon kan een wens alleen bij een gekoppeld product. De huidige waarden uit Pharmacom staan er alleen als er precies één intern nummer bij het ZI-nummer hoort.
+- Op de pc staat alles wat onthouden moet worden bij de wens zelf (`WensRecord`): goedkeuring, afwijzing, wat er is ingesteld (oud en nieuw) en hoe vaak het is overschreven. Opdrachten en logboek verdwijnen na de bewaartermijn, wensen niet. De status wordt steeds afgeleid (`wensRegels`), nooit bewaard.
+- Een goedkeuring hoort bij een vingerafdruk van intern nummer, waarden en wijzigingstijd. Verandert er iets, dan geldt hij niet meer.
+- Bewaking (`bewaak`) kijkt alleen naar een overzicht dat is gemaakt na het instellen en nieuwer is dan het vorige. Staat het artikel er niet in, of ontbreekt een waarde, dan volgt er geen conclusie. Regels en tijd van een overzicht worden daarom in één transactie bewaard.
+- Andere merken staan er alleen als de PRK van beide bekend is. Die komt uit de productlijst van de telefoon, met een telling mee; het Pharmacom-assortiment heeft geen PRK.
 - Pharmacom overschrijft de waarden af en toe. *Gefixeerd* houdt dat niet tegen (bevestigd op 28-12-2026) en daar blijft Ladescan dus af.
 
 ### Migraties

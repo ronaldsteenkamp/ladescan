@@ -1,9 +1,9 @@
 /** Ladescan voor pc: overzicht inlezen, telling van de telefoon ontvangen, controleren en een opdracht maken. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { leesTelbestand } from '../koppel/bericht';
 import { koppelLink } from '../koppel/kluis';
 import { doorgeefpunt, KoppelFout } from '../koppel/punt';
-import { intnrNaarZi } from '../lib/assortiment';
+import { alleArtikelen, intnrNaarZi } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
 import { alleInventarisRegels, laatsteInventarisatie } from '../lib/inventarisatie';
 import { STANDAARD_WORKER } from '../lib/settings';
@@ -19,11 +19,13 @@ import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
 import { OverzichtKiezen } from './OverzichtKiezen';
-import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, neemWensenOver, ruimOp } from './opslag';
+import { alleOpdrachten, alleOpiaten, alleTellingen, alleWensRecords, bewaarStand, heelLogboek, neemWensenOver, ruimOp } from './opslag';
 import { useProgramma } from './programma';
 import { ProgrammaMelding } from './ProgrammaMelding';
 import { qrPlaatje } from './qr';
 import { Stap } from './Stap';
+import { wensRegels, type WensGegevens } from './wens';
+import { useWensBewaking, vraagtAandacht, Wensen } from './Wensen';
 
 const APP = 'https://ronaldsteenkamp.github.io/ladescan/';
 
@@ -61,15 +63,17 @@ export function PcApp() {
   // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
   const gegevens = useQuery(
     async () => {
-      const [inventaris, assortiment, tellingen, opdrachten, lijst, log] = await Promise.all([
+      const [inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen] = await Promise.all([
         alleInventarisRegels(),
         intnrNaarZi(),
         alleTellingen(),
         alleOpdrachten(),
         alleOpiaten(),
         heelLogboek(),
+        alleWensRecords(),
+        alleArtikelen(),
       ]);
-      return { inventaris, assortiment, tellingen, opdrachten, lijst, log };
+      return { inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen };
     },
     [],
     undefined,
@@ -82,6 +86,24 @@ export function PcApp() {
       inst.opiaatLokaties,
       gegevens.lijst.map((o) => o.intnr),
     );
+  const [deel, setDeel] = useState<'telling' | 'wensen'>('telling');
+  useWensBewaking(meta?.rapportDatum, gegevens?.wensen);
+  const dag = new Date(nu).setHours(0, 0, 0, 0);
+  const wensGegevens = useMemo(
+    (): WensGegevens | undefined =>
+      gegevens && {
+        inventaris: gegevens.inventaris,
+        assortiment: gegevens.artikelen,
+        producten: gegevens.tellingen.flatMap((t) => t.stand.producten),
+        opiaten: opiaat!.intnrs,
+        nu: dag,
+      },
+    [gegevens, inst, dag],
+  );
+  const aandacht = useMemo(
+    () => (gegevens && wensGegevens ? wensRegels(gegevens.wensen, wensGegevens).filter(vraagtAandacht).length : 0),
+    [gegevens, wensGegevens],
+  );
   const { bewaarDagen } = inst;
   useEffect(() => {
     const ruim = () => void ruimOp(bewaarDagen).catch((e: unknown) => meldFout('het opruimen van oude gegevens', e, { bewaard: false }));
@@ -205,6 +227,20 @@ export function PcApp() {
         </span>
       </header>
       <main class="pc">
+        <nav class="pc-delen" aria-label="Onderdelen">
+          <button type="button" aria-current={deel === 'telling' ? 'page' : undefined} onClick={() => setDeel('telling')}>
+            Telling
+          </button>
+          <button type="button" aria-current={deel === 'wensen' ? 'page' : undefined} onClick={() => setDeel('wensen')}>
+            Gewenste voorraad
+            {aandacht > 0 && (
+              <span class="tabs-n">
+                {aandacht}
+                <span class="sr-only"> te bekijken</span>
+              </span>
+            )}
+          </button>
+        </nav>
         <ProgrammaMelding p={programma} />
         {dicht && (
           <Melding soort="info" role="status">
@@ -299,18 +335,24 @@ export function PcApp() {
         </div>
         {gegevens && (
           <>
-            <Controle
-              tellingen={gegevens.tellingen}
-              inventaris={gegevens.inventaris}
-              assortiment={gegevens.assortiment}
-              opdrachten={gegevens.opdrachten}
-              opiaten={opiaat!}
-              log={gegevens.log}
-              meta={meta}
-              inst={inst}
-              nu={nu}
-            />
-            <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
+            {deel === 'wensen' ? (
+              <Wensen records={gegevens.wensen} gegevens={wensGegevens!} rapportDatum={meta?.rapportDatum} />
+            ) : (
+              <>
+                <Controle
+                  tellingen={gegevens.tellingen}
+                  inventaris={gegevens.inventaris}
+                  assortiment={gegevens.assortiment}
+                  opdrachten={gegevens.opdrachten}
+                  opiaten={opiaat!}
+                  log={gegevens.log}
+                  meta={meta}
+                  inst={inst}
+                  nu={nu}
+                />
+                <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
+              </>
+            )}
             <InstellingenPc
               inst={inst}
               meta={meta}

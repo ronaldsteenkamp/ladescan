@@ -61,7 +61,14 @@ Opiaten boek je altijd zelf.
 
 Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzicht en een nieuwe opdracht.
 
-## 8. Herstellen
+## 8. Gewenste voorraad
+
+1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
+2. Klopt het, klik dan op **Goedkeuren**.
+3. Pas het zelf aan in Pharmacom en klik daarna twee keer op **Zelf aangepast**.
+4. Staat er later *Overschreven*, dan heeft Pharmacom het weer veranderd. Doe stap 3 opnieuw als je het nog wilt.
+
+## 9. Herstellen
 
 | Wat je ziet | Wat je doet |
 | --- | --- |

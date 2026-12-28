@@ -173,7 +173,7 @@ Is een middel vaak mis, of ligt er juist te veel? Leg dan bij de lade vast wat j
 - De wens geldt voor dit merk, in alle laden. Hij verandert niets aan de telling en blijft staan bij een nieuwe telling.
 - **Wijzigen of intrekken:** open hetzelfde venster opnieuw.
 - **Onbekend product?** Kies eerst het product. Zonder product weet de app niet voor welk artikel de wens is.
-- Er verandert niets in Pharmacom. De wens gaat mee naar de pc, maar is daar in deze versie nog niet te zien.
+- Er verandert niets in Pharmacom. De wens gaat mee naar de pc; daar [keur je hem goed](#gewenste-voorraad-op-de-pc).
 
 ## 4. Aangebroken doosjes
 
@@ -271,6 +271,30 @@ De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc]
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
 **Opiaten** gaan nooit mee in een opdracht. Lokatie **OW** staat bij **Instellingen → Opiaten** vanzelf aan. Staan er ook op een andere lokatie opiaten, wijs die daar dan aan of vul de interne nummers in. Staat een aangewezen lokatie niet in het overzicht, dan kun je geen opdracht maken: Ladescan raadt niet op naam.
+
+### Gewenste voorraad op de pc
+
+Klik bovenaan op **Gewenste voorraad**. Dat kan ook zonder telling. Lees liefst eerst een nieuw overzicht in: dan zie je hoe het nu in Pharmacom staat.
+
+1. Kijk bij **Nieuw** wat er van de telefoon is gekomen. Zelf een wens maken kan met **Wens toevoegen**: zoek het artikel op naam of intern nummer.
+2. Ontbreekt er nog een waarde, klik dan op **Aanvullen**. *Bestelwijze H → A* betekent dat ook de manier van bestellen verandert.
+3. Klik op **Goedkeuren**, of vink regels aan en klik op **Selectie goedkeuren**. Wijzigt iemand de wens daarna, dan vervalt de goedkeuring.
+4. Pas het zelf aan in Pharmacom en klik daarna twee keer op **Zelf aangepast**. Het interne nummer kopieer je met één klik. *Instellen in Pharmacom* en *Alleen controleren* werken in deze versie nog niet.
+
+| Status | Betekenis |
+| --- | --- |
+| Nieuw | Nog na te kijken. |
+| Goedgekeurd | Mag in Pharmacom worden ingesteld. |
+| In opdracht | Staat klaar voor de autorunner. Komt in een volgende versie. |
+| Ingesteld | Staat zo in Pharmacom, volgens jou of volgens het laatste overzicht. |
+| Overschreven | In een nieuwer overzicht staat iets anders. Je ziet wat, wanneer en hoe vaak. Ladescan zet het nooit vanzelf terug. |
+| Handmatig bekijken | Niet zeker om welk artikel het gaat; de reden staat erbij. Kies zo nodig het artikel zelf via **Bekijken**. |
+| Afgewezen | Doet niet mee, tot iemand de wens wijzigt of je op **Toch weer bekijken** klikt. |
+
+- Is een wens een half jaar niet gewijzigd, dan vraagt Ladescan **Nog steeds gewenst?**
+- **Opiaten** pas je altijd zelf aan in Pharmacom.
+- Wat je op de pc wijzigt of afwijst, zie je niet op de telefoon. Wijzigt iemand de wens daarna op de telefoon, dan geldt die wijziging en keur je hem opnieuw goed.
+- Een wens **intrekken** verandert niets in Pharmacom: wat daar staat, blijft staan.
 
 ### De autorunner
 
