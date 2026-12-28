@@ -47,7 +47,7 @@ class Update {
     static Zoek() {
         this.Klaar := ""
         x := this.Vraag(this.Bron "/latest/download/versie.txt", 20000)
-        if !RegExMatch(x.responseText, "^(\d{1,4}\.\d{1,4}\.\d{1,4}) ([0-9a-f]{64})\s*$", &m)
+        if !RegExMatch(x.ResponseText, "^(\d{1,4}\.\d{1,4}\.\d{1,4}) ([0-9a-f]{64})\s*$", &m)
             throw Error("internet")
         if VerCompare(m[1], AppVersie) <= 0
             return false
@@ -61,7 +61,7 @@ class Update {
             throw Error("internet")
         x := this.Vraag(this.Bron "/download/v" this.Klaar.versie "/Ladescan.exe", 300000)
         DirCreate this.Map
-        uit := this.Map "\nieuw.exe", inhoud := x.responseBody
+        uit := this.Map "\nieuw.exe", inhoud := x.ResponseBody
         psa := ComObjValue(inhoud), maat := inhoud.MaxIndex() + 1
         if DllCall("oleaut32\SafeArrayAccessData", "ptr", psa, "ptr*", &p := 0)
             throw Error("plaatsen")
@@ -99,28 +99,59 @@ class Update {
     }
 
     ; Een verzoek zonder gegevens. Loopt naast het venster, zodat dat niet vastloopt op een traag netwerk.
+    ; GitHub verwijst door naar een ander adres. WinHttp volgt dat; Msxml2.XMLHTTP weigert het (status 0).
     static Vraag(url, wacht) {
         if GeenInternet()
             throw Error("geen_internet")
         try {
-            x := ComObject("Msxml2.XMLHTTP.6.0")
-            x.open("GET", url, true)
-            ; niet uit het geheugen van Windows
-            x.setRequestHeader("If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT")
-            x.send()
+            x := ComObject("WinHttp.WinHttpRequest.5.1")
+            if p := this.Proxy(url)
+                x.SetProxy(2, p.via, p.niet)
+            x.SetTimeouts(15000, 15000, 30000, 30000)
+            x.Open("GET", url, true)
+            x.Send()
             eind := A_TickCount + wacht
-            while x.readyState != 4 {
+            while !x.WaitForResponse(0) {
                 if A_TickCount > eind {
-                    x.abort()
+                    x.Abort()
                     throw Error("internet")
                 }
                 Sleep 50
             }
-            if x.status != 200
+            if x.Status != 200
                 throw Error("internet")
             return x
         } catch
             throw Error("internet")
+    }
+
+    ; De proxy uit de instellingen van Windows; WinHttp kijkt daar zelf niet naar. Leeg = rechtstreeks.
+    static Proxy(url) {
+        ; WINHTTP_CURRENT_USER_IE_PROXY_CONFIG: zelf zoeken, adres van het script, vaste proxy, uitzonderingen
+        c := Buffer(32, 0)
+        if !DllCall("winhttp\WinHttpGetIEProxyConfigForCurrentUser", "ptr", c)
+            return ""
+        zelf := NumGet(c, 0, "int"), script := this.Tekst(c, 8), via := this.Tekst(c, 16), niet := this.Tekst(c, 24)
+        if script != "" || (zelf && via = "") {
+            ; WINHTTP_AUTOPROXY_OPTIONS: 2 = script van dit adres, 1 = zelf zoeken (via DHCP en DNS)
+            o := Buffer(32, 0), i := Buffer(24, 0)
+            NumPut("uint", script != "" ? 2 : 1, "uint", script != "" ? 0 : 3, "ptr", script != "" ? StrPtr(script) : 0, o)
+            NumPut("int", 1, o, 28)
+            if h := DllCall("winhttp\WinHttpOpen", "ptr", 0, "uint", 1, "ptr", 0, "ptr", 0, "uint", 0, "ptr") {
+                if DllCall("winhttp\WinHttpGetProxyForUrl", "ptr", h, "wstr", url, "ptr", o, "ptr", i)
+                    via := this.Tekst(i, 8), niet := this.Tekst(i, 16)
+                DllCall("winhttp\WinHttpCloseHandle", "ptr", h)
+            }
+        }
+        return via = "" ? "" : { via: via, niet: niet }
+    }
+    ; Leest een tekst waar Windows naar verwijst, en geeft het geheugen terug
+    static Tekst(b, plek) {
+        if !p := NumGet(b, plek, "ptr")
+            return ""
+        t := StrGet(p, "UTF-16")
+        DllCall("GlobalFree", "ptr", p)
+        return t
     }
 
     static Sha256(pad) {
