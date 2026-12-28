@@ -365,7 +365,10 @@ test('installeren en bijwerken: alleen na een klik, en nooit in de stand Geen in
   await expect(melding).toHaveCount(0);
 
   // Geen internet: ook niet zoeken naar updates
+  nep.gevraagd.length = 0;
   await pc.goto(`${PC_HERKOMST}/?geeninternet=1`);
+  // eerst het verzoek van deze pagina binnen, anders telt het mee bij de volgende
+  await expect.poll(() => nep.gevraagd).toEqual(['staat']);
   nep.gevraagd.length = 0;
   await pc.reload();
   await pc.getByText('Instellingen', { exact: true }).click();
