@@ -93,6 +93,7 @@ class Runner {
         }
         if WinActive(this.Hwnd)
             WinActivate Venster.Gui.Hwnd
+        this.LaatLos()
         Sleep 300
         this.Nood := false
         this.Geraakt := false
@@ -147,6 +148,20 @@ class Runner {
 
     ; Achter alle andere vensters, zonder het actief te maken, te verplaatsen of van maat te veranderen
     static NaarAchter(h) => DllCall("SetWindowPos", "ptr", h, "ptr", 1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
+
+    ; Hield Windows Pharmacom bij het starten op de achtergrond, dan denkt het zelf nog dat het vooraan staat. Bij de eerste
+    ; letter (Druk koppelt dan even) springt het alsnog naar voren. Daarom die stand eerst weghalen; wat de gebruiker vooraan
+    ; heeft, blijft vooraan.
+    static LaatLos() {
+        hun := DllCall("GetWindowThreadProcessId", "ptr", this.Hwnd, "ptr", 0, "uint"), ik := DllCall("GetCurrentThreadId", "uint")
+        b := Buffer(72, 0), NumPut("uint", 72, b)
+        if !DllCall("GetGUIThreadInfo", "uint", hun, "ptr", b) || !NumGet(b, 8, "ptr") || WinActive(this.Hwnd)
+            return
+        if !DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", true)
+            return
+        DllCall("SetActiveWindow", "ptr", Venster.Gui.Hwnd)
+        DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)
+    }
 
     static LogIn() {
         code := this.LeesCode()
@@ -256,6 +271,8 @@ class Runner {
     static Druk(vk, shift := false, precies := false) {
         ik := DllCall("GetCurrentThreadId", "uint"), hun := DllCall("GetWindowThreadProcessId", "ptr", this.Vlak, "ptr", 0, "uint")
         stand := shift || precies, caps := 0
+        if stand
+            this.LaatLos()
         if stand && !DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", true)
             throw Error("techniek")
         try {

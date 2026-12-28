@@ -109,7 +109,7 @@ class Nieuw {
                             break
                         Sleep 20
                     }
-                    ; daarna krijgt het tekstvlak in dat venster pas het toetsenbord; een toets die eerder komt, raakt weg
+                    ; voor de zekerheid: het tekstvlak in dat venster krijgt pas daarna het toetsenbord
                     Sleep 400
                     return
                 }

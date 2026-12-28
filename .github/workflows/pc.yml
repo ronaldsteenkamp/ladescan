@@ -136,6 +136,7 @@ jobs:
           # het venster is 1045 x 779; wat buiten het scherm valt, tekent Windows niet
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           Add-Type -AssemblyName System.Windows.Forms
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class Raam { [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr na, int x, int y, int b, int k, uint f); }'
           Write-Host "::notice title=Overzicht scherm::$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
           $mis = 0
           foreach ($s in 'goed', 'klein', 'slot') {
@@ -144,7 +145,10 @@ jobs:
             $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "-Dsun.java2d.d3d=false `"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
             Start-Sleep 10
             # net als in het echt staat een ander programma vooraan, niet Pharmacom Nieuw
-            $k = Start-Process notepad.exe -PassThru; Start-Sleep 3
+            # Het mag het venster van Nieuw niet bedekken: op deze testmachine leest Ladescan dan mee wat erboven ligt. Op een
+            # gewone pc niet (nagekeken op 28-12-2026, helemaal bedekt).
+            $k = Start-Process notepad.exe -PassThru; Start-Sleep 3; $k.Refresh()
+            if (![Raam]::SetWindowPos($k.MainWindowHandle, 0, 1100, 0, 780, 600, 0x14)) { Write-Host "::warning::Kladblok niet verplaatst" }
             $uit = "$map\uitslag.txt"
             $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /overzicht" -PassThru
             if (!$l.WaitForExit(170000)) { $l.Kill() }

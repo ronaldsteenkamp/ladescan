@@ -9,7 +9,8 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
-- Overzicht ophalen liep soms vast doordat de eerste toets te vroeg kwam; en bij een onbekend scherm stopt Ladescan nu op tijd.
+- Start Ladescan zelf Pharmacom Classic, dan stopte het soms vóór het invullen van de code met “Pharmacom Classic is naar voren gehaald”. Dat is opgelost.
+- Overzicht ophalen: bij een onbekend scherm stopt Ladescan nu op tijd, in plaats van minutenlang te wachten.
 - Overzicht ophalen werkt ook als Pharmacom Nieuw geminimaliseerd is, gaat sneller, en Pharmacom Classic start op de achtergrond en wordt daarna altijd weer afgesloten, ook na een fout.
 - **Pc: het inventarisatie-overzicht ophalen met één knop.** Ladescan laat Pharmacom Classic het overzicht maken, downloadt het in Pharmacom Nieuw en leest het in. Is Pharmacom Nieuw dicht of vergrendeld, dan zegt hij dat. Een ouder of onvolledig overzicht leest hij nooit in. Zelf kiezen kan nog steeds.
 - **Foto van de ladekast met de groothoekcamera**, als de telefoon die heeft. Zo past de hele kast er van dichterbij op.
