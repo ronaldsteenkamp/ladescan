@@ -2,7 +2,6 @@ import { render } from 'preact';
 import { App } from './app';
 import { MetWelkom } from './ui/Welkom';
 import { startInstalleren } from './lib/installeren';
-import { verwerkWachtrij } from './lib/aiwachtrij';
 import { vraagPersistent } from './lib/opslag';
 import { hervatKoppeling } from './koppel/telefoon';
 import { installeerFoutafhandeling, logRegel } from './lib/fouten';
@@ -34,12 +33,6 @@ houdSchermAan();
 void startUpdates().catch((e) => logRegel('waarschuwing', `Service worker: ${String(e)}`));
 // Vraag de browser de gegevens niet weg te gooien bij ruimtegebrek
 void vraagPersistent();
-
-// Vakfoto's die offline zijn gemaakt alsnog laten analyseren
-const probeer = () => void verwerkWachtrij().catch((e) => logRegel('fout', `Wachtrij: ${String(e)}`));
-addEventListener('online', probeer);
-setInterval(probeer, 60_000);
-setTimeout(probeer, 3000);
 
 // Gedeeld assortiment van de beheerder ophalen (alleen als er een nieuwere versie is)
 const haalAssortiment = () =>

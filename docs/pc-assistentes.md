@@ -70,3 +70,5 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 | *Pharmacom Nieuw is vergrendeld* | Ontgrendel het en klik opnieuw op **Overzicht ophalen**. |
 | Verkeerde opdracht gemaakt | Open hem en klik twee keer op **Opdracht verwijderen**. Wat al is geboekt, blijft geboekt. |
 | Stroom weg of pc uit | Start Ladescan opnieuw; je telling en opdracht staan er nog. Kijk eerst bij **Uitslag per regel**. |
+
+Lukt het niet, of heb je een verbeterpunt? Klik op **Instellingen**; onder **Hulp en contact** staan de contactpersoon en het e-mailadres, dat je met één klik kopieert. Stuur geen patiëntgegevens mee.

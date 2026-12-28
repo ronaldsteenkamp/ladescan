@@ -5,6 +5,7 @@ import { zetVerwerkt } from '../lib/counting';
 import { bestandsnaam, csvBestand, deel, download, kanDelen, kopieer } from '../lib/delen';
 import type { VervalStatus } from '../lib/expiry';
 import { formatExpiry } from '../lib/gs1';
+import { aantalTeControleren, afmakenHash } from '../lib/nogafmaken';
 import {
   doosjesCsv,
   KOLOMMEN,
@@ -175,7 +176,7 @@ export function Overzicht(props: {
                       ? 'Niets om handmatig te bekijken.'
                       : filter === 'aangebroken'
                         ? 'Geen aangebroken doosjes.'
-                        : 'Nog geen doosjes gescand.'}
+                        : 'Nog geen doosjes geteld.'}
         </Leeg>
       )}
       {filter === 'verschil' && ph.vergelijking && (
@@ -574,10 +575,16 @@ export function ExportSheet(props: {
               <span class="tekst-binnenkort">
                 {metOpen.length} {metOpen.length === 1 ? 'product heeft' : 'producten hebben'} nog open punten
               </span>{' '}
-              (te tellen, twijfel, zonder code). Je kunt toch exporteren; die regels zijn dan nog niet compleet.{' '}
-              <a href="#/controleren" onClick={props.onSluit}>
-                Naar Let op
-              </a>
+              (te tellen, twijfel, zonder code of zonder ZI-nummer). Je kunt toch exporteren; die regels zijn dan nog niet compleet.
+              {/* een ontbrekend ZI-nummer vul je aan bij het product, niet bij Nog afmaken */}
+              {aantalTeControleren(props.dozen) > 0 && (
+                <>
+                  {' '}
+                  <a href={afmakenHash()} onClick={props.onSluit}>
+                    Naar Nog afmaken
+                  </a>
+                </>
+              )}
             </p>
           )}
         </li>

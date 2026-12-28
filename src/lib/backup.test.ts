@@ -2,8 +2,9 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backupNodig, exporteerBackup, leesBackup, maakBackup, voorbeeld, zetBackupTerug } from './backup';
 import { getDb, resetDbForTests } from './db';
-import { dozenInTelling, nieuweTelling, nieuwVak, registreerScan, rondTellingAf, tellingen } from './counting';
+import { dozenInTelling, nieuweTelling, nieuwVak, rondTellingAf, tellingen } from './counting';
 import { bewaarProductEdit, getProduct } from './products';
+import { zetDoos } from '../test/doos';
 import { GS, parseCode } from './gs1';
 import { getInstellingen, setInstellingen } from './settings';
 
@@ -21,8 +22,8 @@ beforeEach(async () => {
 async function vulTelling() {
   const t = await nieuweTelling('Telling A');
   const v = await nieuwVak(t.id, 'Lade A – vak 1');
-  await registreerScan(data('SN1'), t.id, v.id);
-  await registreerScan(data('SN2'), t.id, v.id);
+  await zetDoos(data('SN1'), t.id, v.id);
+  await zetDoos(data('SN2'), t.id, v.id);
   await bewaarProductEdit('08712755205976', { naam: 'Zelf aangevuld', verpakking: 30 });
   return { t, v };
 }

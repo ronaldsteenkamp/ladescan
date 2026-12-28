@@ -2,16 +2,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { extraDoos, type LiveDoos, type LiveStatus } from '../herkenning/volger';
 import { TESTPRODUCTEN } from '../test/fixtures';
-import {
-  dozenInTelling,
-  heropenTelling,
-  nieuweTelling,
-  nieuwVak,
-  registreerScan,
-  rondTellingAf,
-  TellingAfgerondFout,
-  updateDoos,
-} from './counting';
+import { zetDoos } from '../test/doos';
+import { dozenInTelling, heropenTelling, nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout, updateDoos } from './counting';
 import { boxKey, type Gs1Data } from './gs1';
 import { voorstelIndeling } from './kast';
 import {
@@ -216,9 +208,8 @@ describe('kolom opslaan', () => {
   });
   it('houdt een keuze met de hand vast en verplaatst een doosje uit een andere lade', async () => {
     const elders = await nieuwVak(tid, 'Lade A-09 – vak 1');
-    const s = await registreerScan(data('1'), tid, elders.id);
-    if (s.soort !== 'nieuw') throw new Error('verwacht nieuw');
-    await updateDoos(s.doos.id, { status: 'aangebroken', handmatig: true });
+    const s = await zetDoos(data('1'), tid, elders.id);
+    await updateDoos(s.id, { status: 'aangebroken', handmatig: true });
     expect(await bewaarKolom(lade(), 0, tid, [metCode('1')])).toMatchObject({ nieuw: 0, bijgewerkt: 1, verplaatst: 1 });
     const [d] = await dozenInTelling(tid);
     expect(d.status).toBe('aangebroken');

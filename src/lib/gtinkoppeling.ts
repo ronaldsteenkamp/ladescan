@@ -13,7 +13,6 @@ import { dataChanged, getDb } from './db';
 import { bewaarProductEdit, getProduct, type ProductInfo } from './products';
 import type { AssortimentArtikel, GelezenOpdruk, GtinVoorstel, Product, ProductEdit } from './types';
 import { sterkteBotst, sterkteUit } from './middelnaam';
-import { normRvgCijfers } from './vakanalyse';
 
 const MAX_KANDIDATEN = 5;
 
@@ -26,6 +25,13 @@ function normaal(s: string): string {
 
 function getallen(s?: string): number[] {
   return [...(s ?? '').replace(/(\d),(\d)/g, '$1.$2').matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+}
+
+function normRvgCijfers(s?: string): string {
+  return (s ?? '')
+    .toUpperCase()
+    .replace(/^RVG\s*/, '')
+    .replace(/[^A-Z0-9]/g, '');
 }
 
 /** Komt het gelezen RVG/EU-nummer voor in het RVG-veld van een artikel (dat soms meerdere nummers bevat)? */

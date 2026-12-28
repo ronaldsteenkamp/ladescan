@@ -72,6 +72,6 @@ describe('AI-verbinding', () => {
     vi.stubGlobal('navigator', { onLine: false });
     expect(aiStaat()).toBe('offline');
     expect(aiStaatTekst('offline')).toContain('Geen verbinding');
-    expect(aiStaatTekst('aan')).toBe('Analyse staat aan');
+    expect(aiStaatTekst('aan')).toBe('AI-hulp staat aan');
   });
 });

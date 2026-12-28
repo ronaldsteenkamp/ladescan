@@ -99,7 +99,7 @@ export function GegevensScherm() {
         {gebruik && (
           <Rij
             label="Waarvan foto’s"
-            sub={`${gebruik.fotos.aantal} vakfoto’s en stripfoto’s${gebruik.training.aantal ? ` · ${gebruik.training.aantal} trainingsvoorbeelden` : ''} · ${gebruik.wachtrij.aantal} in wachtrij`}
+            sub={`${gebruik.fotos.aantal} vakfoto’s en stripfoto’s${gebruik.training.aantal ? ` · ${gebruik.training.aantal} trainingsvoorbeelden` : ''}${gebruik.wachtrij.aantal ? ` · ${gebruik.wachtrij.aantal} niet verwerkt` : ''}`}
           >
             <span class="mono">{mb(gebruik.fotos.bytes + gebruik.training.bytes + gebruik.wachtrij.bytes)}</span>
           </Rij>

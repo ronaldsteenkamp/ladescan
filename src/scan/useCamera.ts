@@ -1,5 +1,5 @@
 /**
- * Camera en scanner voor het scanscherm: starten, stoppen bij achtergrond/vergrendelen, opnieuw starten bij terugkomen
+ * Camera en scanner voor het filmen: starten, stoppen bij achtergrond/vergrendelen, opnieuw starten bij terugkomen
  * en een nette foutmelding met "opnieuw proberen".
  */
 import type { RefObject } from 'preact';

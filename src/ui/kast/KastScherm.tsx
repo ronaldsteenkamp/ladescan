@@ -7,37 +7,35 @@
  *   #/kast/lade/A-14           lade uitgeschoven, bovenaanzicht (G2/G3)
  *   #/kast/lade/A-14/vak/<id>  doos-detail
  *   #/kast/indeling/A-14       vakindeling bewerken
- *   #/kast/klaar/A-14          lade klaar
  *   #/kast/film/A-14/0         linkerkolom (0) of rechterkolom (1) live filmen
  *   #/kast/strips/A-14/0       volledige telling: tabletten in de aangebroken doosjes van die kolom
  */
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Ban, Clock, Plus, ScanLine, Settings } from 'lucide-preact';
+import { Ban, Clock, Plus } from 'lucide-preact';
 import { vervang } from '../../lib/terug';
 import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
-import { meldFout } from '../../lib/fouten';
-import { setInstellingen, useInstellingen } from '../../lib/settings';
+import { setInstellingen } from '../../lib/settings';
 import type { Kast, Lade } from '../../lib/types';
 import { I } from '../ds';
 import { haptiek, vang } from './beweging';
 import { DoosDetail } from './DoosDetail';
 import { FilmKolom } from './FilmKolom';
 import { IndelingEditor } from './IndelingEditor';
-import { LadeKlaar } from './LadeKlaar';
 import type { Lade3DProps } from './Lade3D';
 import { LadeOpen } from './LadeOpen';
 import { NieuweKast } from './NieuweKast';
 import { RasterAanpassen } from './RasterAanpassen';
 import { KopKaart, Pil, statusTekst } from './onderdelen';
+import { OnverwerkteFotos } from './OnverwerkteFotos';
 import { OpenOpnames } from './OpenOpnames';
 import { Schuif, schuifNaarLade } from './Schuif';
 import { StripsKolom } from './StripsKolom';
 import { tijdOfDatum } from './tekst';
-import { useKast, verderMetLade } from './useKast';
+import { useKast } from './useKast';
 
 interface Route {
-  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'klaar' | 'film' | 'strips';
+  deel: 'overzicht' | 'nieuw' | 'foto' | 'raster' | 'lade' | 'indeling' | 'film' | 'strips';
   kolom?: 0 | 1;
   nummer?: string;
   vakId?: string;
@@ -50,7 +48,7 @@ export function leesRoute(hash = location.hash): Route {
   const params = new URLSearchParams(query ?? '');
   if (d[1] === 'nieuw' || d[1] === 'foto' || d[1] === 'raster') return { deel: d[1], params };
   if (d[1] === 'indeling' && !d[2]) return { deel: 'indeling', params };
-  if ((d[1] === 'lade' || d[1] === 'indeling' || d[1] === 'klaar') && d[2])
+  if ((d[1] === 'lade' || d[1] === 'indeling') && d[2])
     return { deel: d[1], nummer: d[2], vakId: d[3] === 'vak' ? d[4] : undefined, params };
   if ((d[1] === 'film' || d[1] === 'strips') && d[2]) return { deel: d[1], nummer: d[2], kolom: d[3] === '1' ? 1 : 0, params };
   return { deel: 'overzicht', params };
@@ -83,11 +81,10 @@ export function KastScherm() {
     vorigeRoute.current = route;
     if (route.deel === 'lade' && lade) {
       if (open?.id !== lade.id || open.start === 'wacht') {
-        const terug = route.params.get('terug') === '1';
         const vanKast = vorige?.deel === 'overzicht';
         schuifNaarLade(lade.id);
         setSluiten(false);
-        setOpen({ id: lade.id, start: terug ? 'dicht-start' : vanKast ? 'open' : 'direct' });
+        setOpen({ id: lade.id, start: vanKast ? 'open' : 'direct' });
       }
     } else if (open && open.start !== 'wacht' && route.deel === 'overzicht') setSluiten(true);
     else if (open) setOpen(undefined);
@@ -105,7 +102,6 @@ export function KastScherm() {
     addEventListener('pointerup', op, { once: true });
     return () => (clearTimeout(t), removeEventListener('pointerup', op));
   }, [open?.start, open?.id]);
-  const gloei = route.params.get('gloei') ?? undefined;
   // zelfde vnode zolang de gegevens gelijk blijven: openen en sluiten rendert de kast niet opnieuw
   const overzicht = useMemo(
     () =>
@@ -115,13 +111,12 @@ export function KastScherm() {
           kasten={g.kasten}
           laden={g.laden}
           standen={g.standen}
-          gloei={gloei}
           golf={golf}
           onVinger={klaarzetten}
           onVingerWeg={vergeten}
         />
       ),
-    [g.kast, g.kasten, g.laden, g.standen, gloei, golf],
+    [g.kast, g.kasten, g.laden, g.standen, golf],
   );
 
   if (!g.geladen) return <div class="benu-scherm" aria-busy="true" />;
@@ -135,7 +130,6 @@ export function KastScherm() {
   if (route.deel === 'film' && lade)
     return <FilmKolom key={`${lade.id}:${route.kolom}`} lade={lade} kolom={route.kolom ?? 0} gegevens={g} />;
   if (route.deel === 'strips' && lade) return <StripsKolom lade={lade} kolom={route.kolom ?? 0} gegevens={g} />;
-  if (route.deel === 'klaar' && lade) return <LadeKlaar lade={lade} gegevens={g} />;
 
   const openLade = open && g.laden.find((l) => l.id === open.id);
   return (
@@ -163,11 +157,9 @@ export function KastScherm() {
               else vervang(ladeHash(volgende));
               return;
             }
-            const geteld = open.start === 'dicht-start';
             setOpen(undefined);
             setSluiten(false);
-            if (geteld) location.hash = `#/kast?gloei=${encodeURIComponent(open.id)}`;
-            else if (location.hash.startsWith('#/kast/lade')) location.hash = '#/kast';
+            if (location.hash.startsWith('#/kast/lade')) location.hash = '#/kast';
           }}
         />
       )}
@@ -182,27 +174,16 @@ function ladeHash(l: Lade): string {
   return `#/kast/lade/${encodeURIComponent(l.nummer)}`;
 }
 
-/** Tandwiel rechts in de kop: Instellingen heeft geen eigen tab. */
-function InstellingenKnop() {
-  return (
-    <a class="pil pil-zacht kop-instellingen" href="#/instellingen" aria-label="Instellingen">
-      <I als={Settings} maat={22} />
-    </a>
-  );
-}
-
 function GeenKast() {
   return (
     <div class="benu-scherm">
-      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" rechts={<InstellingenKnop />} />
+      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" />
+      <OnverwerkteFotos />
       <div class="benu-kaart geen-kast">
         <h2>Nog geen ladekast</h2>
         <p>Maak eerst de ladekast aan: met een foto, of door zelf het aantal rijen en kolommen in te vullen.</p>
         <Pil breed icoon={Plus} onClick={() => (location.hash = '#/kast/nieuw')}>
           Nieuwe ladekast
-        </Pil>
-        <Pil breed soort="zacht" icoon={ScanLine} onClick={() => (location.hash = '#/scan')}>
-          Scannen zonder ladekast
         </Pil>
       </div>
     </div>
@@ -214,15 +195,11 @@ function KastOverzicht(props: {
   kasten: Kast[];
   laden: Lade[];
   standen: Map<string, LadeStand>;
-  gloei?: string;
   golf: boolean;
   onVinger: (l: Lade) => void;
   onVingerWeg: () => void;
 }) {
   const { kast, laden, standen } = props;
-  const { actieveLadeId } = useInstellingen();
-  /** halverwege gestopt met scannen: deze lade is nog niet afgerond */
-  const bezig = laden.find((l) => l.id === actieveLadeId);
   const geteld = laden.filter((l) => standen.get(l.id)?.status !== 'nietGeteld').length;
   const pct = laden.length ? Math.round((geteld / laden.length) * 100) : 0;
   const fotoUrl = useMemo(
@@ -241,12 +218,8 @@ function KastOverzicht(props: {
 
   return (
     <div class="benu-scherm kast-overzicht">
-      <KopKaart titel={kast.naam} sub={sub} rechts={<InstellingenKnop />} />
-      {bezig && (
-        <Pil breed icoon={ScanLine} onClick={() => void verderMetLade(bezig).catch((e) => meldFout('het verder scannen van de lade', e))}>
-          Verder met lade {bezig.nummer}
-        </Pil>
-      )}
+      <KopKaart titel={kast.naam} sub={sub} />
+      <OnverwerkteFotos />
       <OpenOpnames />
       {props.kasten.length > 1 && (
         <div class="benu-chips" role="radiogroup" aria-label="Ladekast kiezen">
@@ -265,15 +238,7 @@ function KastOverzicht(props: {
         </div>
       )}
       {fotoUrl ? (
-        <FotoKast
-          url={fotoUrl}
-          laden={laden}
-          standen={standen}
-          onLade={openen}
-          onVinger={props.onVinger}
-          onVingerWeg={props.onVingerWeg}
-          gloei={props.gloei}
-        />
+        <FotoKast url={fotoUrl} laden={laden} standen={standen} onLade={openen} onVinger={props.onVinger} onVingerWeg={props.onVingerWeg} />
       ) : (
         <div class={`kast-frame ${props.golf ? '' : 'zonder-golf'}`}>
           <Schuif kolommen={kast.kolommen} kastId={kast.id} hint>
@@ -287,7 +252,6 @@ function KastOverzicht(props: {
                   onVinger={() => props.onVinger(l)}
                   onVingerWeg={props.onVingerWeg}
                   golf={l.rij + l.kolom}
-                  gloei={props.gloei === l.id}
                 />
               ))}
             </div>
@@ -342,7 +306,6 @@ export function LadeFront(props: {
   onVinger?: () => void;
   onVingerWeg?: () => void;
   golf?: number;
-  gloei?: boolean;
   opFoto?: CSSProperties;
 }) {
   const st = props.stand?.status ?? 'nietGeteld';
@@ -350,7 +313,7 @@ export function LadeFront(props: {
   return (
     <button
       type="button"
-      class={`lade-front st-${st} ${props.gloei ? 'front-gloei' : ''} ${props.opFoto ? 'front-op-foto' : 'front-golf'}`}
+      class={`lade-front st-${st} ${props.opFoto ? 'front-op-foto' : 'front-golf'}`}
       data-lade={props.lade.id}
       onPointerDown={props.onVinger}
       onPointerCancel={props.onVingerWeg}
@@ -386,7 +349,6 @@ function FotoKast(props: {
   onLade: (l: Lade) => void;
   onVinger: (l: Lade) => void;
   onVingerWeg: () => void;
-  gloei?: string;
 }) {
   const binnen = useRef<HTMLDivElement>(null);
   const st = useRef({
@@ -468,7 +430,6 @@ function FotoKast(props: {
               onOpen={() => props.onLade(l)}
               onVinger={() => props.onVinger(l)}
               onVingerWeg={props.onVingerWeg}
-              gloei={props.gloei === l.id}
               opFoto={stijl}
             />
           );

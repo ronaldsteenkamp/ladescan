@@ -14,8 +14,8 @@ export function beeld(naam: string): string {
 /**
  * Vervangt getUserMedia door een canvas-stream met een vooraf gemaakt beeld; `zetCamerabeeld` wisselt het beeld.
  *
- * Foto's: in Chromium haalt de app ze uit de video (zoals op een iPhone). In headless WebKit bleef de video van
- * het scanscherm soms seconden op een oud frame staan, waardoor de app het vorige beeld fotografeerde; daar krijgt
+ * Foto's: in Chromium haalt de app ze uit de video (zoals op een iPhone). In headless WebKit bleef de video
+ * soms seconden op een oud frame staan, waardoor de app het vorige beeld fotografeerde; daar krijgt
  * de app een nep-ImageCapture (zoals Chrome op Android heeft) die precies het ingestelde beeld als foto geeft.
  */
 export async function nepCamera(page: Page, start: string): Promise<void> {
@@ -189,8 +189,7 @@ export async function filmNaar(page: Page, naar: number): Promise<void> {
 }
 
 /**
- * Gemockte Worker: nummer 1 op een vakfoto heeft een elastiekje (aangebroken), de rest is vol;
- * een stripfoto heeft 7 gevulde kuipjes; op de ladevoorkant staat "A – C".
+ * Gemockte Worker: een stripfoto heeft 7 gevulde kuipjes. De taak 'vak' is er alleen nog voor Koppelen met foto's.
  * Met `opdruk`: bij nummers met een onbekende GTIN ("lezen") staat dit op de doos.
  */
 export async function nepWorker(
@@ -226,9 +225,6 @@ export async function nepWorker(
       };
     } else if (vraag.taak === 'strips') {
       antwoord = { strips: [{ totaal_kuipjes: 10, gevuld: 7 }], los: 0, totaal_gevuld: 7, zekerheid: 0.95, opmerking: '' };
-    } else if (vraag.taak === 'label') {
-      // foto van de ladevoorkant: letters "A – C"
-      antwoord = { lade: 'A – C', vak: '', product: '', tekst: 'A – C', zekerheid: 0.9 };
     } else {
       antwoord = { lade: '', vak: '', product: '', tekst: '', zekerheid: 0.5 };
     }
@@ -279,27 +275,6 @@ export function productCsv(): Buffer {
     `${gtin14('0871000000004')};Proefsiroop 100 ml;90000042;99004;9100004;100;ML`,
   ];
   return Buffer.from(regels.join('\r\n'), 'utf8');
-}
-
-/**
- * Werkwijze per lade: van het huidige vak één foto (de app gaat dan naar het volgende vak), daarna "Lade klaar".
- * Wacht tot de analyse klaar is en sluit het overzicht; het actieve vak is dan weer het gefotografeerde vak.
- */
-export async function fotografeerVakEnLadeKlaar(page: Page): Promise<void> {
-  const naam = page.locator('.scan-vak-naam');
-  await expect(naam).toHaveText(/vak \d+$/);
-  const voor = await naam.textContent();
-  await page.getByRole('button', { name: /^Foto vak \d+$/ }).click();
-  await expect(naam).not.toHaveText(voor ?? '', { timeout: 30_000 });
-  await page.getByRole('button', { name: /^Lade klaar/ }).click();
-  const analyse = page.getByRole('dialog', { name: 'Lade analyseren' });
-  // zonder toegangstoken vraagt de app eerst of de analyse aan moet
-  const zonder = page.getByRole('button', { name: 'Zonder analyse verder' });
-  await expect(analyse.or(zonder)).toBeVisible({ timeout: 30_000 });
-  if (await zonder.isVisible()) await zonder.click();
-  await expect(analyse).toContainText('geanalyseerd', { timeout: 60_000 });
-  await analyse.getByRole('button', { name: 'Sluiten' }).click();
-  await expect(naam).toHaveText(voor ?? '');
 }
 
 /** Bij een mislukte cameratest: wat toonden de camera, de video en de app? Als tekst voor in de foutmelding. */
@@ -353,25 +328,141 @@ export async function cameraStand(page: Page): Promise<string> {
   });
 }
 
-/** Een lade uit de ladekast scannen met een foto per vak: het vak kies je in het scanscherm. */
-export async function scanLadeMetFoto(page: Page, nummer: string): Promise<void> {
-  await page.goto('#/scan');
-  // zonder actief vak ligt het labelscherm over de vakknop heen; dat verschijnt net na het openen
-  const zelf = page.getByRole('button', { name: 'Zelf kiezen' });
-  await expect(zelf.or(page.locator('.scan-vak:not([aria-label^="Vak: geen"])')).first()).toBeVisible();
-  if (await zelf.isVisible()) await zelf.click();
-  else await page.locator('.scan-vak').click();
-  const vak = `Lade ${nummer} – vak 1`;
-  const kiezer = page.getByRole('dialog', { name: 'Vak kiezen' });
-  // het venster opent pas als de vakken er zijn, dus dan staat ook de lijst er
-  await expect(kiezer.getByLabel('Nieuw vak')).toBeVisible();
-  const bestaand = kiezer.getByRole('button', { name: vak, exact: true });
-  if (await bestaand.count()) await bestaand.click();
-  else {
-    await kiezer.getByLabel('Nieuw vak').fill(vak);
-    await kiezer.getByRole('button', { name: 'Beginnen' }).click();
-  }
-  await expect(page.locator('.scan-lade-strook')).toContainText(`Lade ${nummer}`);
+/** Teller op het filmscherm: `vol`, `aangebroken` of `twijfel`. */
+export const teller = (page: Page, soort: string) => page.locator(`.film-teller-${soort} .rol-getal`);
+
+/**
+ * Eén doosje uit het testbeeld van de kolom voor de camera, alsof het opgepakt is (`y`: bovenkant in de kolom).
+ * `dichtbij`: zoveel keer groter dan bij het filmen.
+ */
+export async function opgepakt(page: Page, y: number, dichtbij = 1): Promise<void> {
+  const b = 1280 * dichtbij,
+    h = 340 * dichtbij;
+  const kolom = readFileSync('testbeelden/e2e/kolom.svg', 'utf8').replace(
+    'width="1280" height="2600" viewBox="0 0 1280 2600"',
+    `x="${640 - 905 * dichtbij}" y="${480 - h / 2}" width="${b}" height="${h}" viewBox="0 ${y} 1280 340"`,
+  );
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#6d6a63"/>${kolom}</svg>`;
+  await page.evaluate(
+    async (u) => {
+      const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
+      await w.__zetCamerabeeld(u);
+      delete w.__kijk;
+    },
+    `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+  );
+}
+
+/** De camera weer boven de kolom, op hoogte `y`; ook als de camera uit staat (dan valt er niets te controleren). */
+export async function bovenKolom(page: Page, y: number): Promise<void> {
+  await page.evaluate(
+    async ([u, y]) => {
+      const w = window as unknown as { __kijk?: unknown; __zetCamerabeeld: (u: string) => Promise<void> };
+      w.__kijk = { y, naar: y };
+      await w.__zetCamerabeeld(u as string);
+    },
+    [beeld('kolom'), y] as const,
+  );
+}
+
+/** Een aangebroken doosje oppakken en de code laten zien (`y`: bovenkant in de kolom): het telvenster voor de tabletten opent. */
+export async function pakOp(page: Page, y: number, naam: string) {
+  await opgepakt(page, y, 1.6);
+  const deel = page.getByRole('region', { name: `Tabletten tellen: ${naam}` });
+  await expect(deel).toBeVisible({ timeout: 15_000 });
+  return deel;
+}
+
+/** Na het filmen: de lade in beeld, wat daar ligt is niet opgepakt. */
+export async function nogNietsAangewezen(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Aangebroken doosjes' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(teller(page, 'aangebroken')).toHaveText('0');
+}
+
+/** Verzonnen productbestand inlezen via Producten. */
+export async function leesProducten(page: Page): Promise<void> {
+  await page.goto('#/producten');
+  await page.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
+  await page.getByRole('button', { name: 'Producten importeren' }).click();
+  await expect(page.getByText('Import klaar')).toBeVisible();
+}
+
+/** Ladekast met de standaardindeling (A-01 t/m D-07). */
+export async function nieuweKast(page: Page): Promise<void> {
+  await page.goto('#/kast/nieuw');
+  await page.getByRole('button', { name: 'Ladekast aanmaken' }).click();
+  await expect(page).toHaveURL(/#\/kast$/);
+  await expect(page.getByRole('heading', { name: /^Ladekast/ })).toBeVisible();
+}
+
+/** Een kolom filmen waarvan alles in één beeld past, zonder aangebroken doosjes, en opslaan; eindigt in de open lade. */
+export async function filmKolom(page: Page, nummer: string, kolom: 0 | 1, naam: string, aantal: number): Promise<void> {
+  await page.evaluate((u) => (window as unknown as { __zetCamerabeeld: (u: string) => Promise<void> }).__zetCamerabeeld(u), beeld(naam));
+  await page.goto(`#/kast/film/${nummer}/${kolom}`);
+  await expect(teller(page, 'vol')).toHaveText(String(aantal), { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
+  await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/kast/lade/${nummer}$`));
+  await animatiesKlaar(page);
+}
+
+/** GTIN's uit productCsv. */
+export const TESTAMOL = '08710000000017';
+export const FICTIVASTATINE = '08710000000024';
+
+/** Rechtstreeks in de database van de app, om gegevens uit een oudere versie na te bootsen. Laadt de pagina daarna opnieuw. */
+export async function zetInDb(page: Page, regels: Record<string, object[]>, instellingen: object = {}): Promise<void> {
+  await page.evaluate(
+    async ({ regels, instellingen }) => {
+      const db = await new Promise<IDBDatabase>((ok, fout) => {
+        const v = indexedDB.open('ladescan');
+        v.onsuccess = () => ok(v.result);
+        v.onerror = () => fout(new Error('database openen mislukt'));
+      });
+      const tx = db.transaction(Object.keys(regels), 'readwrite');
+      for (const [store, lijst] of Object.entries(regels)) for (const r of lijst) tx.objectStore(store).put(r);
+      await new Promise((ok, fout) => ((tx.oncomplete = ok), (tx.onerror = fout)));
+      db.close();
+      const k = 'ladescan.instellingen';
+      localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), ...instellingen }));
+    },
+    { regels, instellingen },
+  );
+  await opPlek(page);
+  await page.reload();
+  await page.waitForSelector('.app');
+}
+
+/** Een telling uit een oudere versie: per vaknaam de doosjes, zonder plek in de lade. */
+export async function zetTelling(page: Page, vakken: Record<string, object[]>): Promise<void> {
+  const tellingId = 'oude-telling';
+  const namen = Object.keys(vakken);
+  await zetInDb(
+    page,
+    {
+      tellingen: [{ id: tellingId, naam: 'Oude telling', gemaakt: 1_760_000_000_000 }],
+      vakken: namen.map((naam, i) => ({ id: `vak${i}`, tellingId, naam, volgorde: i, gemaakt: 1_760_000_000_000 + i })),
+      dozen: namen.flatMap((naam, i) =>
+        vakken[naam].map((d, j) => ({
+          id: `doos${i}-${j}`,
+          tellingId,
+          vakId: `vak${i}`,
+          soort: 'gs1',
+          gtin: TESTAMOL,
+          serial: `OUD${i}${j}`,
+          sleutel: `${TESTAMOL}|OUD${i}${j}`,
+          expiry: '2031-06-30',
+          status: 'vol',
+          telStatus: 'niet_nodig',
+          gescand: 1_760_000_000_000 + i * 10 + j,
+          ...d,
+        })),
+      ),
+    },
+    { actieveTellingId: tellingId },
+  );
 }
 
 /** Terug naar een eerder scherm loopt via de geschiedenis van de browser; wie meteen herlaadt, breekt dat af. */

@@ -1,12 +1,11 @@
 /** Gegevens voor de ladekast-schermen: kast, laden en per lade de stand in de actieve telling. */
 import { useMemo } from 'preact/hooks';
-import { dozenInTelling, nieuweTelling, nieuwVak, tellingen, vakken } from '../../lib/counting';
+import { dozenInTelling, vakken } from '../../lib/counting';
 import { alleKasten, ladenVan, ladeStand, noemVakken, scanVakkenVan, type DoosProduct, type LadeStand } from '../../lib/kast';
 import { alleProducten, type ProductInfo } from '../../lib/products';
-import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/settings';
-import { leesVakNaam } from '../../lib/lade';
+import { getInstellingen, useInstellingen } from '../../lib/settings';
 import type { Doos, Kast, Lade, Vak } from '../../lib/types';
-import { useQuery, vandaagNaam } from '../common';
+import { useQuery } from '../common';
 
 export interface KastGegevens {
   geladen: boolean;
@@ -64,39 +63,4 @@ export function useKast(): KastGegevens {
     }
     return { geladen: ruw.geladen, kasten: ruw.kasten, kast, laden, standen, dozenPerLade, productVan, producten };
   }, [ruw, producten, termijn, inst.actieveKastId, tid]);
-}
-
-/**
- * Een lade gaan scannen: zorgt voor een actieve telling en het eerste scan-vak van deze lade
- * ("Lade A-14 – vak 1"), en opent het bestaande scanscherm. Na "Lade klaar" gaat de app terug naar de kast.
- */
-async function startLadeScan(lade: Lade): Promise<void> {
-  let tid = getInstellingen().actieveTellingId;
-  const lijst = await tellingen();
-  const t = lijst.find((x) => x.id === tid);
-  if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
-  const bestaand = scanVakkenVan(await vakken(tid!), lade.nummer);
-  const eerste = bestaand.sort((a, b) => a.volgorde - b.volgorde)[0] ?? (await nieuwVak(tid!, `Lade ${lade.nummer} – vak 1`));
-  setInstellingen({ actieveTellingId: tid, actiefVakId: eerste.id, actieveLadeId: lade.id, actieveKastId: lade.kastId });
-  location.hash = '#/scan';
-}
-
-/** "Verder met lade A-02": terug naar het vak waar je was; staat er een ander vak actief, dan vanaf het eerste vak van de lade. */
-export async function verderMetLade(lade: Lade): Promise<void> {
-  const { actieveTellingId: tid, actiefVakId } = getInstellingen();
-  const inLade = tid ? scanVakkenVan(await vakken(tid), lade.nummer) : [];
-  if (inLade.some((v) => v.id === actiefVakId)) location.hash = '#/scan';
-  else await startLadeScan(lade);
-}
-
-/**
- * Scannen vanuit Telling. Hoort het vak bij een lade van een ladekast, dan is dat de lade die je scant (met *Lade afronden*);
- * een los vak hoort bij geen lade, ook niet bij de lade waar je eerder mee bezig was.
- */
-export async function startVakScan(vak?: Vak): Promise<void> {
-  const nummer = vak && leesVakNaam(vak.naam)?.lade.toLowerCase();
-  const laden = nummer ? (await Promise.all((await alleKasten()).map((k) => ladenVan(k.id)))).flat() : [];
-  const lade = laden.find((l) => l.nummer.toLowerCase() === nummer);
-  setInstellingen({ actiefVakId: vak?.id, actieveLadeId: lade?.id, ...(lade && { actieveKastId: lade.kastId }) });
-  location.hash = '#/scan';
 }

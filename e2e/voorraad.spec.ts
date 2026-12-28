@@ -1,12 +1,12 @@
 /**
- * Telling vergelijken met de Pharmacom-voorraad: productbestand en assortiment inlezen → vak scannen →
+ * Telling vergelijken met de Pharmacom-voorraad: productbestand en assortiment inlezen → telling →
  * inventarisatie-overzicht inlezen → lokaties (voorgesteld) → verschil per product en "In Pharmacom, niet geteld".
  * Met axe op het overzicht met de vergelijking.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { INVENTARISARTIKELEN, inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
-import { animatiesKlaar, beeld, nepCamera, productCsv, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, productCsv, zetTelling } from './hulp';
 
 // Testamol met dezelfde verpakking als het productbestand (30 st), en één doosje dat klaarligt voor een recept
 const RAPPORT = inventarisatieRapport(
@@ -28,12 +28,9 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
   });
   await expect(page.getByText(/artikelen ingelezen/)).toBeVisible();
 
-  // 2. Vak scannen (zonder AI: doosjes tellen als vol)
-  await page.goto('#/scan');
-  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await fotografeerVakEnLadeKlaar(page);
-  await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
+  // 2. Een telling uit een oudere versie: twee doosjes die nog niet beoordeeld zijn
+  const onbekend = { status: 'onbekend' };
+  await zetTelling(page, { 'Lade A – vak 1': [onbekend, onbekend] });
 
   // 3. Inventarisatie-overzicht inlezen bij Lades → Per product
   await page.goto('#/overzicht');
@@ -49,7 +46,7 @@ test('telling vergelijken met het inventarisatie-overzicht', async ({ page }) =>
   await expect(page.getByRole('checkbox', { name: /KK koelkast/ })).not.toBeChecked();
   await expect(page.locator('.voorraad-samenvatting')).toHaveText('0 verschillen · 1 handmatig bekijken · 3 niet geteld');
 
-  // 5. Geteld 2 × 30, Pharmacom 1 verp., 1 op recept → gelijk, doelstand 1 (niet 2); zonder AI niet beoordeeld, dus handmatig
+  // 5. Geteld 2 × 30, Pharmacom 1 verp., 1 op recept → gelijk, doelstand 1 (niet 2); niet beoordeeld, dus handmatig
   const testamol = page.locator('.prod', { hasText: 'Testamol' });
   await expect(testamol.locator('.prod-pharmacom').first()).toHaveText('Pharmacom 1 verp. · gelijk · 1 verp. ligt klaar voor recept');
   await expect(testamol.locator('.prod-handmatig')).toHaveText('Handmatig bekijken: 2 niet beoordeeld');

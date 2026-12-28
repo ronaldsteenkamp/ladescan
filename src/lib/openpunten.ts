@@ -1,3 +1,10 @@
+import type { Doos } from './types';
+
+/** Doosje zonder leesbare code dat ook niet aan de opdruk is herkend. */
+export function moetOmdraaien(d: Pick<Doos, 'soort' | 'herkendAanOpdruk'>): boolean {
+  return d.soort === 'zonder_code' && !d.herkendAanOpdruk;
+}
+
 /** Wat er aan een getelde productregel nog moet gebeuren. */
 export interface OpenPunten {
   /** vol/aangebroken nog niet beoordeeld (geen AI of AI wacht) */

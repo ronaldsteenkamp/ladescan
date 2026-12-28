@@ -8,7 +8,7 @@ export interface Instellingen {
   /** Vervaldatumwaarschuwing */
   termijnWaarde: number;
   termijnEenheid: TermijnEenheid;
-  /** Vakfoto's lokaal bewaren */
+  /** Stripfoto's lokaal bewaren */
   fotosBewaren: boolean;
   /** Gedeeld toegangstoken van de Worker */
   token: string;
@@ -20,12 +20,10 @@ export interface Instellingen {
   exportKolommen: string[];
   /** Teller van API-verzoeken */
   apiVerzoeken: number;
-  /** Actieve telling en vak */
+  /** Actieve telling */
   actieveTellingId?: string;
-  actiefVakId?: string;
-  /** Ladekast: gekozen kast en de lade die nu gescand wordt (na Lade klaar terug naar de kast) */
+  /** Ladekast: gekozen kast */
   actieveKastId?: string;
-  actieveLadeId?: string;
   /** Filmen: hoe je de vorige keer langs de lade ging, en per kolom of voorin toen links (of boven) in beeld was */
   filmAs?: 'x' | 'y';
   filmOm?: [boolean, boolean];
@@ -48,10 +46,8 @@ export const STANDAARD: Instellingen = {
 };
 
 /** Vaste waarden: voor elk toestel gelijk, zodat elke telefoon hetzelfde oordeelt. */
-/** Zekerheidsdrempel voor AI-oordelen (0–1); daaronder komt een doosje bij Let op */
+/** Zekerheidsdrempel voor AI-oordelen (0–1); daaronder komt een doosje bij Nog afmaken */
 export const DREMPEL = 0.7;
-/** Pauze (ms) na een EAN-bevestiging voordat dezelfde EAN opnieuw "+1?" vraagt */
-export const EAN_WACHT_MS = 2500;
 /** Scheidingsteken in de CSV: puntkomma past bij Nederlandse Excel */
 export const EXPORT_SCHEIDING = ';';
 /** De Worker van de apotheek. Alleen het toegangstoken vul je in de app in. */
@@ -61,6 +57,7 @@ const KEY = 'ladescan.instellingen';
 const OUDE_KOLOMMEN = 'zi,rvg,naam,vol,aangebroken,totaal,vervaldatum';
 /**
  * Instellingen die niet meer bestaan; een bewaarde waarde wordt weggegooid zodat er geen onzichtbare afwijking blijft.
+ * `actiefVakId` en `actieveLadeId`: het vak en de lade van foto per vak.
  * `beheerToken`: uit een kortlevende eerdere versie, het beheerwachtwoord wordt nooit meer bewaard.
  */
 const VERVALLEN = [
@@ -73,6 +70,8 @@ const VERVALLEN = [
   'scanner',
   'exportScheiding',
   'eanCooldownMs',
+  'actiefVakId',
+  'actieveLadeId',
 ];
 type Listener = (s: Instellingen) => void;
 const listeners = new Set<Listener>();

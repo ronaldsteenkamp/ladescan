@@ -6,7 +6,7 @@ import { bewaarProductEdit, type ProductInfo } from '../lib/products';
 import type { Doos, Eenheid } from '../lib/types';
 import { Sheet, TweeTikKnop, useQuery, useVerval } from './common';
 import { I, StatusLabel, Verval } from './ds';
-import { moetOmdraaien } from '../lib/vakanalyse';
+import { moetOmdraaien } from '../lib/openpunten';
 import { assortimentAantal, zoekAssortiment } from '../lib/assortiment';
 import type { AssortimentArtikel } from '../lib/types';
 

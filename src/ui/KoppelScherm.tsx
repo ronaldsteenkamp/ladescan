@@ -46,7 +46,7 @@ export function KoppelScherm() {
 
   return (
     <div class="page">
-      <Kop terug={{ href: '#/kast', tekst: 'Ladekast' }} titel="Koppelen met de pc" />
+      <Kop terug={{ href: '#/instellingen', tekst: 'Instellingen' }} titel="Koppelen met de pc" />
       {staat.s === 'open' && (
         <Melding soort="info" role="status">
           Gekoppeld. Wat je telt, staat binnen een paar seconden op de pc.

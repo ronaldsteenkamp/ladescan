@@ -160,7 +160,7 @@ p {
   bottom: 0;
   z-index: 20;
   display: grid;
-  /* drie tabs: Ladekast, Let op, Telling */
+  /* drie tabs: Ladekast, Telling, Instellingen */
   grid-template-columns: repeat(3, minmax(0, 1fr));
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
@@ -1342,7 +1342,7 @@ h2.sectie-kop {
   color: var(--tekst-3);
 }
 
-/* losse doosregel (scannen, per vak) */
+/* losse doosregel (per vak) */
 .doos-los {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--raak);
@@ -1441,11 +1441,6 @@ h2.sectie-kop {
   gap: var(--r-2);
   align-items: baseline;
 }
-.vak-actief {
-  font-size: var(--t-13);
-  color: var(--accent-tekst);
-  font-weight: 500;
-}
 .vak-inhoud {
   padding: 0 0 var(--r-3);
   animation: uitklap var(--duur) var(--uit);
@@ -1470,7 +1465,45 @@ h2.sectie-kop {
   font-weight: 500;
 }
 
-/* ============ Controleren ============ */
+/* ============ Nog afmaken ============ */
+/* kaart bovenaan Telling; alleen als er iets openstaat */
+.afmaken-kaart {
+  display: flex;
+  align-items: center;
+  gap: var(--r-3);
+  min-height: 64px;
+  padding: var(--r-3);
+  margin: 0 0 var(--r-4);
+  border: 1px solid var(--lijn);
+  border-radius: var(--rond);
+  background: var(--vlak);
+  color: var(--tekst);
+  text-decoration: none;
+}
+.afmaken-kaart .ic {
+  color: var(--tekst-3);
+}
+.afmaken-n {
+  flex: none;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--op-accent);
+  font: 600 var(--t-16) / 36px var(--mono);
+  text-align: center;
+}
+.afmaken-tekst {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.afmaken-tekst span {
+  color: var(--tekst-2);
+  font-size: var(--t-14);
+}
 .lijst {
   list-style: none;
   margin: 0;
@@ -1885,25 +1918,7 @@ h2.sectie-kop {
   display: inline-block;
 }
 
-/* ============ Scanscherm ============ */
-.scan {
-  position: relative;
-  height: calc(100dvh - var(--tab-h) - env(safe-area-inset-bottom));
-  background: var(--camera-zwart);
-  color: var(--op-grafiet);
-  overflow: hidden;
-}
-/* scannen vult het hele scherm: geen tabbalk, dus ook geen ruimte ervoor */
-.scherm-scan {
-  --tab-h: 0px;
-}
-.scherm-scan .inhoud {
-  background: var(--camera-zwart);
-}
-.camera-vak {
-  position: absolute;
-  inset: 0;
-}
+/* ============ Camerabeeld (filmen) ============ */
 .camera,
 .overlay {
   position: absolute;
@@ -1918,168 +1933,7 @@ h2.sectie-kop {
   pointer-events: none;
 }
 
-.scan-boven {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  pointer-events: none;
-}
-.scan-boven > * {
-  pointer-events: auto;
-}
-.scan-kop {
-  position: relative;
-  padding: calc(var(--r-1) + env(safe-area-inset-top)) var(--r-3) var(--r-2);
-  background: var(--grafiet-vol);
-  border-bottom: 1px solid var(--grafiet-rand-fijn);
-  backdrop-filter: none;
-}
-.scan-kop-rij {
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-}
-.scan-vak {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--r-1);
-  flex: 1;
-  min-width: 0;
-  min-height: var(--raak);
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: none;
-  color: var(--op-grafiet);
-  font-size: var(--t-16);
-  font-weight: 500;
-}
-.scan-netwerk {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 var(--r-2);
-  border-radius: var(--rond);
-  background: var(--grafiet);
-  color: var(--op-grafiet-2);
-  font-size: var(--t-13);
-  white-space: nowrap;
-}
-.scan-netwerk.offline {
-  color: var(--rand-binnenkort);
-}
-.scan-vak-naam {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.scan-vak .ic {
-  color: var(--op-grafiet-2);
-}
-.scan-teller {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--r-1) var(--r-4);
-  padding-top: var(--r-1);
-  font-size: var(--t-16);
-  color: var(--op-grafiet-2);
-  font-variant-numeric: tabular-nums;
-}
-.teller-hoofd strong {
-  font: 600 var(--t-28)/1 var(--mono);
-  color: var(--op-grafiet);
-  margin-right: 2px;
-}
-.teller-hoofd strong.flits {
-  animation: flits 400ms var(--uit);
-}
-@keyframes flits {
-  from {
-    color: var(--rand-ok);
-  }
-}
-.teller-st {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--op-grafiet);
-  align-self: center;
-}
-.teller-st .mono {
-  font-weight: 600;
-  font-size: var(--t-16);
-}
-.teller-aangebroken {
-  color: var(--aangebroken);
-}
-.teller-tht {
-  color: var(--rand-binnenkort);
-}
-.scan-analyse {
-  color: var(--op-grafiet);
-  align-self: center;
-}
-
-/* rand rond het camerabeeld na elke scan: ok, THT binnen termijn of verlopen */
-.scan-rand {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  border: 6px solid var(--rand-ok);
-  animation: scan-rand 600ms var(--uit) forwards;
-}
-.scan-rand-binnenkort {
-  border-color: var(--rand-binnenkort);
-}
-.scan-rand-verlopen {
-  border-color: var(--rand-verlopen);
-  border-width: 8px;
-}
-@keyframes scan-rand {
-  0%,
-  35% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.al-gescand {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 45%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  padding: var(--r-2) var(--r-4);
-  border-radius: var(--rond);
-  background: var(--grafiet);
-  color: var(--op-grafiet);
-  border: 1px solid var(--grafiet-rand);
-  font-size: var(--t-16);
-  white-space: nowrap;
-  animation: sluier var(--duur) var(--uit);
-}
-.scan-kop .voortgang {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  background-color: transparent;
-}
-
-/* zolang de camera opstart: tekst in de zoeker; kop, bediening en strip staan al op hun plek */
+/* zolang de camera opstart: tekst in de zoeker */
 .camera-start {
   position: absolute;
   left: 0;
@@ -2103,485 +1957,6 @@ h2.sectie-kop {
   background: var(--grafiet);
   border-left: 3px solid var(--rand-verlopen);
   font-size: var(--t-16);
-}
-
-.scan-onder[hidden] {
-  display: none;
-}
-.scan-onder {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 56px;
-  z-index: 4;
-  display: flex;
-  flex-direction: column;
-}
-.scan-bediening {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--r-2);
-  padding: var(--r-3) var(--r-3) var(--r-3);
-}
-
-/* waarschuwing en instructie: één kaart van onderen, het camerabeeld blijft vrij */
-.scan-kaart {
-  padding: var(--r-4) var(--rand);
-  background: var(--vlak);
-  color: var(--tekst);
-  border-top: 4px solid var(--binnenkort);
-  animation: kaart-in 200ms var(--uit);
-}
-@keyframes kaart-in {
-  from {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-}
-.kaart-verlopen {
-  border-top-color: var(--verlopen);
-}
-.kaart-omdraaien {
-  border-top-color: var(--op-grafiet-2);
-}
-.kaart-kop {
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  font-size: var(--t-16);
-  font-weight: 600;
-  color: var(--binnenkort);
-}
-.kaart-verlopen .kaart-kop {
-  color: var(--verlopen);
-}
-.kaart-omdraaien .kaart-kop {
-  color: var(--tekst);
-  font-size: var(--t-20);
-}
-.kaart-meer {
-  margin-left: auto;
-  font-size: var(--t-13);
-  color: var(--tekst-2);
-  font-weight: 500;
-}
-.kaart-naam {
-  margin: var(--r-2) 0 0;
-  font-weight: 500;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.kaart-sub {
-  font-size: var(--t-16);
-  color: var(--tekst-2);
-}
-.kaart-feiten {
-  display: flex;
-  gap: var(--r-6);
-  align-items: baseline;
-  margin: var(--r-2) 0 var(--r-3);
-}
-.kaart-lbl {
-  display: block;
-  font-size: var(--t-13);
-  color: var(--tekst-2);
-}
-.kaart-groot {
-  font-size: var(--t-28);
-  font-weight: 600;
-  line-height: 1.1;
-}
-.kaart-tijd {
-  display: block;
-  height: 3px;
-  margin-bottom: var(--r-3);
-  background: var(--binnenkort);
-  transform-origin: left;
-  animation: kaart-tijd 3s linear forwards;
-}
-@keyframes kaart-tijd {
-  to {
-    transform: scaleX(0);
-  }
-}
-.kaart-draai {
-  display: flex;
-  gap: var(--r-3);
-  align-items: center;
-}
-.draai-icoon {
-  width: 56px;
-  height: 56px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: var(--rond-l);
-  background: var(--vlak-2);
-}
-.scan-info {
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  width: 100%;
-  min-height: var(--raak);
-  padding: var(--r-2) var(--rand);
-  border: 0;
-  border-top: 1px solid var(--lijn);
-  background: var(--grafiet-vol);
-  color: var(--op-grafiet);
-  font-size: var(--t-16);
-  text-align: left;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.scan-info span {
-  flex: 1;
-  min-width: 0;
-}
-.scan-info-x {
-  color: var(--op-grafiet-2);
-}
-.scan-knop,
-.scan-knop-ruimte {
-  width: var(--knop-h);
-  height: var(--knop-h);
-  flex: none;
-}
-.scan-knop {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--grafiet-rand-zacht);
-  border-radius: var(--rond);
-  background: var(--grafiet);
-  color: var(--op-grafiet);
-}
-.scan-knop:disabled {
-  color: var(--op-grafiet-2);
-}
-.scan-knop.aan {
-  background: var(--op-grafiet);
-  color: var(--grafiet-vol);
-}
-.scan-knop.bezig {
-  color: var(--rand-ok);
-}
-.scan-knop.uit {
-  color: var(--op-grafiet-2);
-  border-style: dashed;
-}
-.scan-knop-groot {
-  width: 56px;
-  height: 56px;
-}
-.scan-klaar-groep {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-.scan-lade-klaar {
-  flex: 0 0 auto;
-  width: auto;
-  min-height: 56px;
-  padding-inline: 12px;
-  white-space: nowrap;
-}
-.scan-klaar {
-  flex: 1;
-  min-height: 56px;
-  white-space: nowrap;
-  font-size: var(--t-16);
-  font-weight: 600;
-}
-.vakfoto-chip {
-  align-self: flex-end;
-  margin: var(--r-2) var(--r-3) 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--raak);
-  padding: 0 var(--r-3);
-  border: 1px solid var(--grafiet-rand);
-  border-radius: var(--rond);
-  background: var(--grafiet);
-  color: var(--op-grafiet);
-  font-size: var(--t-13);
-}
-
-.ean-vraag {
-  padding: var(--r-3) var(--r-3) var(--r-3);
-  background: var(--grafiet-vol);
-  border-top: 1px solid var(--lijn);
-  animation: kaart-in var(--duur) var(--uit);
-}
-.ean-tekst {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ean-titel {
-  font-size: var(--t-13);
-  color: var(--op-grafiet-2);
-}
-.ean-uitleg {
-  font-size: var(--t-13);
-  color: var(--op-grafiet-2);
-}
-.ean-vraag .knoppen {
-  margin-top: var(--r-3);
-}
-.ean-vraag .knop {
-  flex: 0 0 38%;
-}
-
-.label-modus {
-  position: absolute;
-  inset: 0;
-  z-index: 5; /* boven de bediening onderin (.scan-onder, z-index 4), anders zijn de knoppen niet aan te tikken */
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: var(--r-3) var(--r-3) calc(56px + var(--r-3));
-  background: var(--camera-sluier);
-}
-/* hoofdknop over de volle breedte, de andere knoppen eronder naast elkaar */
-.label-modus .knoppen > .knop {
-  flex-basis: 100%;
-}
-.label-modus p {
-  color: var(--op-grafiet);
-  text-align: center;
-  font-size: var(--t-16);
-  margin-bottom: var(--r-2);
-}
-/* "Lade klaar": uitkomst per vak */
-.lade-regels {
-  list-style: none;
-  margin: 0 0 var(--r-3);
-  padding: 0;
-  max-height: 50vh;
-  overflow-y: auto;
-  border-radius: 12px;
-  background: var(--grafiet-vol);
-}
-.lade-regel {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px var(--r-2);
-  padding: var(--r-2) var(--r-3);
-  color: var(--op-grafiet);
-  font-size: var(--t-16);
-}
-.lade-regel + .lade-regel {
-  border-top: 1px solid var(--lijn);
-}
-.lade-regel-stand {
-  font-variant-numeric: tabular-nums;
-}
-.lade-regel-klaar .lade-regel-stand {
-  color: var(--ok);
-  font-weight: 600;
-}
-.lade-regel-wacht .lade-regel-stand {
-  opacity: 0.6;
-}
-.lade-analyse p.lade-te-tellen {
-  margin: 0 0 var(--r-2);
-  color: var(--op-grafiet);
-  font-weight: 600;
-}
-.lade-tellen {
-  margin: 0 var(--rand) var(--r-3);
-  padding: var(--r-3);
-  border: 1px solid var(--lijn);
-  border-radius: 12px;
-}
-.lade-tellen p {
-  margin: 0 0 var(--r-2);
-}
-.lade-regel-tht {
-  flex-basis: 100%;
-  color: var(--binnenkort);
-  font-size: var(--t-13);
-  font-weight: 600;
-}
-.lade-regel-tht.lade-regel-verlopen {
-  color: var(--verlopen);
-}
-.lade-regel-melding {
-  flex-basis: 100%;
-  font-size: var(--t-13);
-  opacity: 0.8;
-}
-.scan-vakfoto {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.scan-lade-aantal {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: var(--ok);
-  color: #fff;
-  font-size: var(--t-13);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.label-kader {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 30%;
-  height: 24%;
-}
-.label-kader i {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 0 solid var(--op-grafiet);
-}
-.label-kader i:nth-child(1) {
-  left: 0;
-  top: 0;
-  border-left-width: 2px;
-  border-top-width: 2px;
-}
-.label-kader i:nth-child(2) {
-  right: 0;
-  top: 0;
-  border-right-width: 2px;
-  border-top-width: 2px;
-}
-.label-kader i:nth-child(3) {
-  right: 0;
-  bottom: 0;
-  border-right-width: 2px;
-  border-bottom-width: 2px;
-}
-.label-kader i:nth-child(4) {
-  left: 0;
-  bottom: 0;
-  border-left-width: 2px;
-  border-bottom-width: 2px;
-}
-
-/* uitschuifbaar paneel "Laatst gescand" */
-.paneel {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  max-height: 62%;
-  display: flex;
-  flex-direction: column;
-  background: var(--papier);
-  color: var(--tekst);
-  border-top: 1px solid var(--lijn);
-}
-.strip {
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  padding-right: var(--r-2);
-  min-height: 56px;
-  flex: none;
-  border-top: 1px solid var(--lijn);
-}
-.strip-knop {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  min-height: 56px;
-  padding: 0 var(--r-2) 0 var(--rand);
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  font-size: var(--t-16);
-}
-.strip-knop > .ic {
-  color: var(--tekst-2);
-  flex: none;
-}
-.strip-stip {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--ok);
-  color: var(--papier);
-}
-.strip-stip .ic {
-  stroke-width: 2.5;
-}
-.strip-binnenkort {
-  background: var(--binnenkort);
-}
-.strip-verlopen {
-  background: var(--verlopen);
-}
-.strip-naam {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-.strip-leeg {
-  color: var(--tekst-2);
-  font-weight: 400;
-}
-.strip-tht {
-  flex: none;
-  font-size: var(--t-13);
-  color: var(--tekst-2);
-}
-.strip-n {
-  flex: none;
-  font-size: var(--t-13);
-  color: var(--tekst-2);
-}
-.knop-ongedaan {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--knop-h);
-  padding: 0 var(--r-3);
-  border: 1px solid var(--lijn-sterk);
-  border-radius: var(--rond);
-  background: var(--vlak);
-  color: var(--tekst);
-  font-size: var(--t-16);
-  font-weight: 500;
-  animation: sluier var(--duur) var(--uit);
-}
-/* zolang Ongedaan er staat: ruimte voor de naam (de THT staat dan ook op de kaart of in de lijst) */
-.strip:has(.knop-ongedaan) .strip-tht {
-  display: none;
-}
-.knop-ongedaan:active {
-  background: var(--vlak-2);
-}
-.paneel-inhoud {
-  overflow: auto;
-  padding: 0 var(--rand) var(--r-3);
-  animation: uitklap var(--duur) var(--uit);
 }
 
 /* ============ Export in 3 stappen ============ */
@@ -2750,12 +2125,6 @@ h2.sectie-kop {
 }
 
 /* ============ Overig ============ */
-.nieuw-vak {
-  margin-top: var(--r-2);
-}
-.nieuw-vak .veld {
-  margin-top: var(--r-2);
-}
 .instellingen .sectie:first-of-type {
   margin-top: var(--r-2);
 }
@@ -2885,13 +2254,6 @@ label.vink-rij {
 }
 .gids-kopieer {
   margin-top: var(--r-2);
-}
-.gids-camera {
-  position: relative;
-  background: var(--gids-camera);
-  padding: 40px 0 60px;
-  border-radius: var(--rond);
-  overflow: hidden;
 }
 .gids-doos {
   border-top: 1px solid var(--lijn);

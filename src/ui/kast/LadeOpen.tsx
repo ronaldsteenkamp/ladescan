@@ -1,14 +1,16 @@
 /** Bovenaanzicht van een uitgeschoven lade (G3): de vakken in twee kolommen, legenda en de knoppen om te filmen. */
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
-import { Sparkles, Video } from 'lucide-preact';
+import { ChevronRight, Sparkles, Video } from 'lucide-preact';
 import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand } from '../../lib/kast';
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
+import { afmakenHash, nogAfmaken } from '../../lib/nogafmaken';
 import type { Lade, LadeVak } from '../../lib/types';
+import { Elastiek, I } from '../ds';
 import { minderBeweging } from './beweging';
 import { Lade3D, LadeKolommen, type Lade3DProps } from './Lade3D';
-import { OpenOpnames } from './OpenOpnames';
+import { aantalDoosjes, OpenOpnames } from './OpenOpnames';
 import { Pil, VakLegenda, VakTegel } from './onderdelen';
 import type { KastGegevens } from './useKast';
 
@@ -24,6 +26,8 @@ export function LadeOpen(props: {
   const { lade, stand } = props;
   const heeftIndeling = lade.kolommen[0].vakken.length + lade.kolommen[1].vakken.length > 0;
   const nietGeteld = !stand || stand.status === 'nietGeteld';
+  /** ook doosjes zonder bekende plek: die staan niet in Strips tellen */
+  const teTellen = nogAfmaken(props.gegevens.dozenPerLade.get(lade.id) ?? []).tellen.length;
   const b = bereikVan(lade);
   const sub = [b || 'Bereik nog onbekend', heeftIndeling ? '1 merk per vak' : 'nog geen vakindeling'].join(' · ');
 
@@ -90,7 +94,7 @@ export function LadeOpen(props: {
           {!heeftIndeling && voorstellen.length > 0 && (
             <div class="lade-voorstel">
               <p>
-                {stand?.aantalDozen} doosjes gescand, van {voorstellen.length} {voorstellen.length === 1 ? 'merk' : 'merken'}.
+                {aantalDoosjes(stand?.aantalDozen ?? 0)} geteld, van {voorstellen.length} {voorstellen.length === 1 ? 'merk' : 'merken'}.
               </p>
               <Pil soort="zacht" icoon={Sparkles} onClick={() => void stelIndelingVoor()}>
                 Vakindeling voorstellen
@@ -109,6 +113,13 @@ export function LadeOpen(props: {
               </div>
             ))}
           <OpenOpnames ladeId={lade.id} />
+          {teTellen > 0 && (
+            <button type="button" class="lade-voorstel lade-tellen" onClick={() => (location.hash = afmakenHash(lade.nummer))}>
+              <I als={Elastiek} />
+              <span>{aantalDoosjes(teTellen)} nog tellen</span>
+              <I als={ChevronRight} />
+            </button>
+          )}
           {!nietGeteld && <VakLegenda />}
           <div class="lade-film" role="group" aria-label="Kolom live filmen">
             {([0, 1] as const).map((k) => (

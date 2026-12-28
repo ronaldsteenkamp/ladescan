@@ -6,12 +6,11 @@ import { VELDEN } from './csv';
 import { vandaagIso } from './expiry';
 import { formatExpiry } from './gs1';
 import { sterkteSleutel, sterkteUit } from './middelnaam';
-import { openTekst, type OpenPunten } from './openpunten';
+import { moetOmdraaien, openTekst, type OpenPunten } from './openpunten';
 import type { ProductInfo } from './products';
 import { getalTekst, splits, type Berekening } from './rekenregel';
 import type { Doos, Eenheid, Vak, VerwerktStand } from './types';
 import { verschilTekst, type PharmacomStand } from './voorraadvergelijking';
-import { moetOmdraaien } from './vakanalyse';
 
 export { openTekst, type OpenPunten };
 

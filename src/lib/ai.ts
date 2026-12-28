@@ -14,10 +14,10 @@ export function aiStaat(): AiStaat {
 
 export function aiStaatTekst(st: AiStaat): string {
   return st === 'geen_instelling'
-    ? 'Analyse staat uit (geen Worker of token ingesteld)'
+    ? 'AI-hulp staat uit: vul het toegangstoken in bij Instellingen.'
     : st === 'offline'
-      ? 'Geen verbinding. De analyse wordt verstuurd zodra je weer online bent.'
-      : 'Analyse staat aan';
+      ? 'Geen verbinding. Probeer het opnieuw als je weer online bent.'
+      : 'AI-hulp staat aan';
 }
 
 /** Fout waarbij het zin heeft het later opnieuw te proberen (offline, time-out, limiet). */

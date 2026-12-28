@@ -1,12 +1,12 @@
 /**
  * Onbekend doosje koppelen via het Pharmacom-assortiment (rapport zonder GTIN):
- * rapport inlezen → doosjes scannen zonder productlijst → zoeken op naam → koppeling GTIN → ZI onthouden.
+ * rapport inlezen → doosjes tellen zonder productlijst → zoeken op naam → koppeling GTIN → ZI onthouden.
  * Met axe op het productscherm en op het formulier met zoekresultaten.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { pharmacomRapport } from '../src/test/fixtures';
-import { animatiesKlaar, beeld, nepCamera, nepWorker, fotografeerVakEnLadeKlaar } from './hulp';
+import { animatiesKlaar, beeld, nepCamera, filmKolom, nepWorker, nieuweKast } from './hulp';
 
 async function geenErnstigeAxeFouten(page: Page) {
   // eerst animaties (sheet die infadet) laten uitlopen, anders meet axe halfdoorzichtige tekst
@@ -54,12 +54,9 @@ test('onbekend doosje koppelen aan het assortiment', async ({ page }) => {
   expect(gedeeld.bestand).toBe('assortiment.txt');
   expect(gedeeld.artikelen).toHaveLength(5);
 
-  // 2. Scannen zonder productlijst: de doosjes zijn onbekend
-  await page.goto('#/scan');
-  await page.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await page.getByRole('button', { name: 'Beginnen' }).click();
-  await fotografeerVakEnLadeKlaar(page);
-  await expect(page.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
+  // 2. Filmen zonder productlijst: de doosjes zijn onbekend
+  await nieuweKast(page);
+  await filmKolom(page, 'A-01', 0, 'vak1', 2);
 
   // 3. Aanvullen via zoeken in het assortiment
   await page.goto('#/producten');

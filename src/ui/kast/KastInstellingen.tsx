@@ -105,14 +105,9 @@ function Verwijderen(props: { kast: Kast; onSluit: () => void }) {
   async function verwijder() {
     setBezig(true);
     try {
-      const uit = await verwijderKast(kast.id);
-      // niet blijven wijzen naar een lade of vak dat er niet meer is
-      const s = getInstellingen();
-      setInstellingen({
-        ...(s.actieveKastId === kast.id && { actieveKastId: undefined }),
-        ...(s.actieveLadeId && uit.laden.includes(s.actieveLadeId) && { actieveLadeId: undefined }),
-        ...(s.actiefVakId && uit.vakken.includes(s.actiefVakId) && { actiefVakId: undefined }),
-      });
+      await verwijderKast(kast.id);
+      // niet blijven wijzen naar een kast die er niet meer is
+      if (getInstellingen().actieveKastId === kast.id) setInstellingen({ actieveKastId: undefined });
       toon(`${kast.naam} is verwijderd.`);
       props.onSluit();
     } catch (e) {

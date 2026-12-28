@@ -7,7 +7,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 - Ladescan telt **voorraad**: doosjes geneesmiddelen in de lades van de apotheek. De app verwerkt **geen patiëntgegevens**. Er zijn geen velden voor namen, BSN's, recepten of iets anders over patiënten.
 - Alles wat je telt, staat **op het toestel** waarop je telt (in de browser). Er is geen centrale database en geen account.
 - **Koppel je de telefoon met Ladescan voor pc**, dan gaat de telling via internet naar die pc, zo versleuteld dat niemand onderweg hem kan lezen. Zie *Koppelen met de pc*.
-- Is de **AI-hulp** ingesteld, dan gaat er een foto naar buiten: een foto van één vak of van een strip, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
+- Is de **AI-hulp** ingesteld, dan kan er een foto naar buiten gaan: een foto van strips, of een foto die je kiest bij *Koppelen met foto's*, via onze eigen doorgeefserver (de "Worker") naar Claude van Anthropic. De Worker bewaart die foto niet.
 - Bij het **live filmen van een kolom** gaan er geen beelden naar buiten: de herkenning gebeurt op het toestel en de beelden en foto's worden niet bewaard. De gelezen doosjes staan op het toestel tot je de kolom opslaat of de opname weggooit; heb je de strips al laten tellen, dan hoort die stripfoto daarbij. Bij het tellen van de tabletten in een aangebroken doosje gaat er pas een beeld naar de AI als je op *Foto maken* tikt: één foto van de strips.
 - De productlijst (taxe-export) wordt alleen op het toestel ingelezen. Hij gaat nooit naar de Worker en staat nooit in de broncode.
 
@@ -19,7 +19,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 | Pharmacom-rapporten: assortiment en inventarisatie-overzicht (artikelen, interne nummers, voorraad per lokatie) | Op het toestel | Wie het toestel gebruikt | Tot je een nieuw rapport inleest of het wist; niet in de back-up |
 | Gedeeld assortiment (Pharmacom- en Brocacef-assortiment, met GTIN's uit een lijst met GTIN, zonder voorraad) | In de Worker (Cloudflare KV) en op elk toestel waarop het is opgehaald | Ophalen, plaatsen en wissen: alleen met het wachtwoord van de beheerder (ophalen ook met het toegangstoken); het wachtwoord wordt op geen enkel toestel bewaard | Tot de beheerder een nieuwe versie plaatst of het wist |
 | Tellingen: welke doosjes in welk vak, aantallen, houdbaarheid, partijnummer | Op het toestel | Wie het toestel gebruikt | Tot je de telling verwijdert |
-| Foto's van vakken en strips | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
+| Foto's van strips (en vakfoto's uit een oudere versie) | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
 | Instellingen, waaronder het toegangstoken voor de Worker | Op het toestel (localStorage) | Wie het toestel gebruikt | Tot je ze wijzigt |
 | Logboek (scherm **Diagnose**) | Op het toestel, maximaal 500 regels | Wie het toestel gebruikt | Oudste regels vallen er vanzelf af |
 | Back-upbestand | Waar jij het opslaat (bijv. de map Downloads) | Wie het bestand heeft | Zolang jij het bewaart |
@@ -30,12 +30,12 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 
 De AI-hulp werkt pas als in **Instellingen** een Worker-adres en toegangstoken zijn ingevuld. Zonder die instelling gaat er niets naar buiten. Is hij ingesteld, dan gebeurt dit:
 
-1. De app maakt een foto van één vak of van een strip.
+1. Je tikt op *Foto maken* bij het tellen van strips, of kiest foto's bij *Koppelen met foto's*. Zonder die tik gaat er niets naar buiten.
 2. Die foto gaat over een versleutelde verbinding (HTTPS) naar de Worker. Dat is een klein programma van de apotheek zelf, bij Cloudflare.
 3. De Worker controleert het toegangstoken en stuurt de foto door naar Claude (Anthropic).
-4. Claude geeft terug welke doosjes het ziet (vaknummer, elastiekje, aantal strips). De app zet dat bij de telling.
+4. Claude geeft terug hoeveel tabletten er op de stripfoto staan, of wat er op de onbekende doosjes gedrukt staat. De app zet dat bij de telling of bij de producten.
 
-Wat er meegaat: de foto, plus voor een vakfoto de lijst met nummers en productnamen in dat vak, zodat Claude weet wat het moet zoeken. Bij doosjes die de app nog niet kent, vraagt de app Claude ook de opdruk (naam, sterkte, verpakking, RVG-nummer) te lezen; het opzoeken in het assortiment gebeurt daarna op het toestel. Bij **Koppelen met foto's** gaan de foto's die je kiest op dezelfde manier naar de Worker, maar alleen als er een onbekend doosje op staat. Fotografeer daarbij geen recepten, etiketten met patiëntnamen of andere persoonsgegevens. **Geen** ZI-nummers van de hele lijst, **geen** tellingen en **geen** gegevens over de apotheek of het toestel.
+Wat er meegaat: de foto. Bij **Koppelen met foto's** ook een lijst met nummers en productnamen van de doosjes op die foto, zodat Claude weet van welke doosjes het de opdruk (naam, sterkte, verpakking, RVG-nummer) moet lezen; het opzoeken in het assortiment gebeurt daarna op het toestel. Een foto met alleen bekende doosjes gaat niet naar de Worker. Fotografeer daarbij geen recepten, etiketten met patiëntnamen of andere persoonsgegevens. **Geen** ZI-nummers van de hele lijst, **geen** tellingen en **geen** gegevens over de apotheek of het toestel.
 
 Wat de Worker doet en niet doet:
 
@@ -45,7 +45,7 @@ Wat de Worker doet en niet doet:
 
 Anthropic verwerkt de foto om het antwoord te maken. Volgens de zakelijke voorwaarden van Anthropic worden gegevens die via de API binnenkomen niet gebruikt om modellen te trainen. Voor de actuele bewaartermijnen en voorwaarden: zie de privacyverklaring en de Commercial Terms op anthropic.com. Kijk die na voordat je de AI-hulp in gebruik neemt.
 
-**Advies:** fotografeer alleen het vak of de strip. Zit er op een doosje toch een etiket met een patiëntnaam (bijvoorbeeld een retour), maak dan geen AI-foto van dat vak en tel het met de hand.
+**Advies:** fotografeer alleen de strips of de doosjes. Zit er op een doosje toch een etiket met een patiëntnaam (bijvoorbeeld een retour), maak daar dan geen foto van en vul het aantal zelf in.
 
 ## Koppelen met de pc (optioneel)
 
@@ -78,7 +78,7 @@ Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf 
 
 ## Zonder internet
 
-De app werkt zonder internet. Vakfoto's voor de AI-hulp worden dan op het toestel bewaard (maximaal 50) en later verstuurd. In het scherm **Diagnose** kun je ze bekijken en verwijderen.
+De app werkt zonder internet; alleen de AI-hulp niet. Er worden geen foto's bewaard om later te versturen. Stonden er in een oudere versie nog vakfoto's te wachten, dan verstuurt de app die niet meer: de ladekast meldt om welke lades het gaat, en na je bevestiging worden ze gewist.
 
 ## Back-ups
 
@@ -86,7 +86,7 @@ Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eige
 
 ## Gegevens wissen
 
-- Eén telling: **Lades** → telling verwijderen.
+- Eén telling: **Telling** → *Wissen* bij die telling.
 - Foto's: **Gegevens** → **Opruimen**.
 - Alles: verwijder de app van het beginscherm en wis de websitegegevens in de browser. Daarmee is alles van het toestel weg.
 
@@ -99,4 +99,4 @@ Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eige
 
 ## Vragen
 
-Neem contact op met de beheerder van Ladescan in de apotheek. Technische details staan in `architectuur.md` en `beheer.md`.
+Neem contact op met Ronald Steenkamp, rsteenkamp@benu.nl. Het adres staat ook in de app bij *Instellingen → Hulp en contact*. De app verstuurt zelf geen e-mail: je mailt vanuit je eigen mailprogramma. Stuur geen patiëntgegevens mee. Technische details staan in `architectuur.md` en `beheer.md`.

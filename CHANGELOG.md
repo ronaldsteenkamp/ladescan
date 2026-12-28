@@ -5,6 +5,21 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.5.0] – 2026-12-28
+
+### Toegevoegd
+
+- **Telefoon en pc: *Hulp en contact* bij *Instellingen*,** met de contactpersoon voor vragen, foutmeldingen en verbeterpunten.
+
+### Gewijzigd
+
+- **Telefoon: nog maar één manier van tellen, door een kolom te filmen.** *Foto per vak* is weg, met alles wat erbij hoorde: de voorkant van de lade fotograferen, vakken live scannen, de vakkiezer en *Lade klaar*. Bestaande tellingen, vakken, doosjes en foto's blijven staan, en oude back-ups zijn nog in te lezen.
+- **Telefoon: drie tabs, *Ladekast*, *Telling* en *Instellingen*.** Het tandwiel op de ladekast is weg.
+- **Telefoon: *Let op* heet nu *Nog afmaken*** en zit onder *Telling*. Daar staat een kaart met wat er nog open is, en de tab heeft het aantal. In een lade staat *2 doosjes nog tellen*; na het tellen ben je vanzelf terug in die lade.
+- **Telefoon: melding als er nog vakfoto's lagen die niet zijn verwerkt.** De ladekast noemt één keer de lades die je opnieuw moet filmen. De foto's gaan pas weg als je dat bevestigt.
+- Telefoon: een doosje zonder leesbare code is afgemaakt zodra je zelf *Vol* of *Aangebroken* kiest; het bleef eerst in de lijst staan.
+- Telefoon: de AI-hulp telt tabletten op een stripfoto en leest de opdruk bij *Koppelen met foto's*. Zonder internet bewaart de app geen foto's meer om later te versturen.
+
 ## [0.4.1] – 2026-12-28
 
 ### Gewijzigd

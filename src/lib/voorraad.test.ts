@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TESTPRODUCTEN } from '../test/fixtures';
-import { dozenInTelling, nieuweTelling, nieuwVak, registreerScan, rondTellingAf, TellingAfgerondFout, updateDoos } from './counting';
+import { zetDoos } from '../test/doos';
+import { dozenInTelling, nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout } from './counting';
 import { resetDbForTests } from './db';
 import type { Gs1Data } from './gs1';
 import { bewaarLade, getLade, ladenVan, ladeStand, maakKast, nieuwLadeVak } from './kast';
@@ -24,10 +25,7 @@ beforeEach(async () => {
 const scan = async (serial: string, expiry: string) => {
   const sv = await nieuwVak(tid, `Lade ${lade.nummer} – vak 1`);
   const d = { type: 'gs1', gtin: T.gtin, serial, expiry, ais: {}, warnings: [], raw: serial } as unknown as Gs1Data;
-  const r = await registreerScan(d, tid, sv.id);
-  if (r.soort !== 'nieuw') throw new Error('verwacht nieuw');
-  await updateDoos(r.doos.id, { status: 'vol' });
-  return r.doos.id;
+  return (await zetDoos(d, tid, sv.id, { status: 'vol' })).id;
 };
 const zet = async (vol: number, open: { doosId?: string; aantal?: number }[] = []) =>
   zetVoorraad(lade, vak, tid, await dozenInTelling(tid), { vol, open });

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { INVENTARISARTIKELEN, inventarisatieRapport } from '../src/test/fixtures';
 import { Kamer, leesKoppelPad, PC_HERKOMST, verwerkKamer, type Opslag } from '../worker/src/koppel';
 import { openPcContext } from './pc';
-import { beeld, fotografeerVakEnLadeKlaar, nepCamera, productCsv, WORKER, zetCamerabeeld } from './hulp';
+import { beeld, filmKolom, nepCamera, nieuweKast, productCsv, WORKER, zetTelling } from './hulp';
 
 const TEAMTOKEN = 'verzonnen-teamtoken';
 /** Het gedeelde assortiment (verzonnen), zoals de Worker het teruggeeft. */
@@ -106,24 +106,22 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   await expect(pc.getByText(/7 artikelen op 3 lokaties/)).toBeVisible();
   await expect(pc.getByText('komt vanzelf mee zodra je de telefoon koppelt')).toBeVisible();
 
-  // telefoon: productbestand en een vak scannen, nog zonder koppeling
+  // telefoon: productbestand en een telling met twee doosjes, nog zonder koppeling
   await nepCamera(telefoon, beeld('vak1'));
   await telefoon.goto('#/producten');
   await telefoon.getByLabel('CSV kiezen').setInputFiles({ name: 'producten.csv', mimeType: 'text/csv', buffer: productCsv() });
   await telefoon.getByRole('button', { name: 'Producten importeren' }).click();
   await expect(telefoon.getByText('Import klaar')).toBeVisible();
-  await telefoon.goto('#/scan');
-  await telefoon.getByRole('button', { name: 'Zelf kiezen' }).click();
-  await telefoon.getByRole('button', { name: 'Beginnen' }).click();
-  await fotografeerVakEnLadeKlaar(telefoon);
-  await expect(telefoon.locator('.scan-teller')).toContainText('2 doosjes', { timeout: 30_000 });
+  await nieuweKast(telefoon);
+  const onbekend = { status: 'onbekend' };
+  await zetTelling(telefoon, { 'Lade A-01 – vak 1': [onbekend, onbekend] });
 
   // koppelen: de telling staat op de pc, met het verschil
   await pc.getByRole('button', { name: 'Telefoon koppelen' }).click();
   const sleutel = await scanQr(pc, telefoon);
   const kop = (n: number) => pc.getByRole('heading', { name: new RegExp(`· ${n} doosjes`) });
   await expect(kop(2)).toBeVisible();
-  // zonder AI-hulp is nog niet beoordeeld of de doosjes vol zijn: dan altijd handmatig bekijken
+  // er is nog niet beoordeeld of de doosjes vol zijn: dan altijd handmatig bekijken
   await pc.getByRole('tab', { name: /Handmatig bekijken/ }).click();
   const rij = pc.getByRole('row', { name: /Testamol/ });
   await expect(rij).toContainText('2 verp.');
@@ -132,13 +130,7 @@ test('koppelen via internet, live tellen, storing, opnieuw openen en telbestand'
   // geen internet: de telefoon telt door, daarna komt alles vanzelf en zonder dubbele aantallen
   punt.weg = true;
   await expect(pc.getByText('Even geen verbinding met internet.')).toBeVisible({ timeout: 30_000 });
-  await telefoon.goto('#/scan');
-  await telefoon.locator('.scan-vak').click();
-  await telefoon.getByRole('button', { name: 'Beginnen' }).click();
-  // pas verder als de app echt in het nieuwe vak staat
-  await expect(telefoon.locator('.scan-vak-naam')).toHaveText(/vak 2$/);
-  await zetCamerabeeld(telefoon, 'vak2', 'foto');
-  await fotografeerVakEnLadeKlaar(telefoon);
+  await filmKolom(telefoon, 'A-02', 0, 'vak2', 1);
   await telefoon.goto('#/koppel');
   await expect(telefoon.getByText('Even geen verbinding.')).toBeVisible({ timeout: 30_000 });
   await expect(kop(2)).toBeVisible();

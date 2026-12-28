@@ -145,12 +145,6 @@
 .pil-breed {
   width: 100%;
 }
-.kop-instellingen {
-  flex: none;
-  width: var(--benu-raak);
-  min-height: var(--benu-raak);
-  padding: 0;
-}
 .pil-klein {
   min-height: var(--benu-raak);
   padding: 0 14px;
@@ -478,26 +472,6 @@
 }
 .lade-front.lade-is-uit {
   visibility: hidden;
-}
-.front-gloei {
-  animation: front-gloei 1100ms var(--ease-benu) both;
-}
-@keyframes front-gloei {
-  0% {
-    box-shadow:
-      var(--schaduw-front),
-      0 0 0 0 rgba(88, 166, 24, 0);
-  }
-  35% {
-    box-shadow:
-      var(--schaduw-front),
-      0 0 0 8px rgba(88, 166, 24, 0.35);
-  }
-  100% {
-    box-shadow:
-      var(--schaduw-front),
-      0 0 0 14px rgba(88, 166, 24, 0);
-  }
 }
 /* live voorbeeld */
 .lade-front-mini {
@@ -1041,11 +1015,31 @@
   box-shadow: var(--schaduw-kaart);
   padding: var(--r-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--r-3);
+  gap: var(--r-2) var(--r-3);
   font-size: var(--t-14);
 }
+/* past de knop er niet naast, dan komt hij onder de tekst */
 .lade-voorstel p {
+  flex: 1 1 200px;
+}
+.lade-voorstel .pil {
+  flex: 1 0 auto;
+}
+/* aangebroken doosjes in deze lade die nog wachten: opent Nog afmaken */
+.lade-tellen {
+  width: 100%;
+  min-height: var(--benu-raak);
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-16);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.lade-tellen span {
   flex: 1;
 }
 
@@ -1390,7 +1384,7 @@
   animation-timing-function: var(--ease-benu);
 }
 
-/* ============ Lade klaar ============ */
+/* ============ Klaar (welkomstscherm) ============ */
 .klaar-kaart {
   display: flex;
   flex-direction: column;
@@ -1399,8 +1393,7 @@
   gap: var(--r-2);
   padding: var(--r-6) var(--r-4);
 }
-.klaar-kaart h2,
-.klaar-tht h2 {
+.klaar-kaart h2 {
   font-weight: var(--gewicht-kop);
   font-size: var(--t-20);
 }
@@ -1423,24 +1416,6 @@
     transform: scale(0.4);
     opacity: 0;
   }
-}
-.klaar-tht ul {
-  list-style: none;
-  padding: 0;
-  margin: var(--r-2) 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--r-2);
-}
-.klaar-tht li {
-  display: flex;
-  align-items: center;
-  gap: var(--r-2);
-  flex-wrap: wrap;
-}
-.klaar-tht li > span:first-child {
-  flex: 1;
-  min-width: 10em;
 }
 
 /* ============ Vakindeling ============ */
@@ -1529,55 +1504,10 @@
   gap: var(--r-2);
 }
 
-/* ============ Scanscherm: lade-strook en scanlijn ============ */
-.scan-lade-strook {
-  position: absolute;
-  left: var(--r-3);
-  right: var(--r-3);
-  top: calc(env(safe-area-inset-top) + 92px);
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: var(--r-3);
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--benu-tekst);
-  border-radius: var(--rond-kaart);
-  padding: var(--r-2) var(--r-2) var(--r-2) var(--r-4);
-  font-family: var(--benu-font);
-  box-shadow: var(--schaduw-kaart);
-}
-.scan-lade-strook p {
-  flex: 1;
-  font-size: var(--t-14);
-  font-weight: 700;
-}
-.scan-lade-strook strong {
-  font-weight: var(--gewicht-kop);
-}
-.scanlijn {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  top: 18%;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--benu-groen), transparent);
-  box-shadow: 0 0 12px var(--benu-groen);
-  pointer-events: none;
-  animation: scanlijn 2.4s ease-in-out infinite alternate;
-  z-index: 1;
-}
-@keyframes scanlijn {
-  to {
-    transform: translateY(44vh);
-  }
-}
-
 /* ============ Beweging verminderen ============ */
 @media (prefers-reduced-motion: reduce) {
   .front-golf,
   .front-plop,
-  .front-gloei,
   .modus-wissel,
   .rol-op,
   .rol-neer,
@@ -1586,9 +1516,6 @@
   .klaar-vink,
   .detail-achter {
     animation: none;
-  }
-  .scanlijn {
-    display: none;
   }
   .pil,
   .lade-front,
@@ -2061,4 +1988,23 @@
   margin: 0;
   font-weight: 800;
   overflow-wrap: anywhere;
+}
+
+/* ============ Onverwerkte vakfoto's uit een oudere versie ============ */
+.onverwerkt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r-3);
+  padding: var(--r-4);
+  border-left: 4px solid var(--benu-aangebroken);
+}
+.onverwerkt h2 {
+  font-weight: var(--gewicht-kop);
+  font-size: var(--t-16);
+}
+.onverwerkt ul {
+  margin: 0;
+  padding-left: 1.2em;
+  max-height: 30vh;
+  overflow-y: auto;
 }
