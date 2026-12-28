@@ -280,7 +280,7 @@ Alles staat alleen op de telefoon. Gaat de telefoon stuk of wis je de browser, d
 1. **Instellingen → Gegevens → Back-up maken.** Er wordt een bestand opgeslagen, bijvoorbeeld in Downloads. Zet het op een veilige plek van de apotheek.
 2. Terugzetten: **Gegevens → Back-up terugzetten**, kies het bestand. Je ziet eerst wat er verandert, daarna kies je **Overschrijven**.
 
-De back-up bevat de tellingen, instellingen en je eigen productaanvullingen. Er zitten **geen foto's** en **geen toegangstoken** in.
+De back-up bevat de tellingen, instellingen, je eigen productaanvullingen en de gewenste voorraad. Er zitten **geen foto's** en **geen toegangstoken** in.
 
 Op hetzelfde scherm:
 

@@ -50,6 +50,7 @@ describe('databasemigraties', () => {
       'training',
       'vakken',
       'voorraad',
+      'wensen',
     ]);
     expect([...db.transaction('fotos').store.indexNames].sort()).toEqual(['telling', 'vak']);
     expect([...db.transaction('dozen').store.indexNames].sort()).toEqual(['sleutel', 'telling', 'vak']);
@@ -137,6 +138,24 @@ describe('databasemigraties', () => {
     const foto = { vakId: 'v1', tellingId: 't1', naam: 'Lade A – vak 1', gemaakt: 1, data: new ArrayBuffer(4), type: 'image/jpeg' };
     await nu.put('ladeFotos', foto);
     expect(await nu.getAllFromIndex('ladeFotos', 'telling', 't1')).toHaveLength(1);
+    nu.close();
+  });
+
+  it('v6 → v7: gegevens blijven, ook een overzicht zonder bestelwijze; wensen-store komt erbij', async () => {
+    const naam = nieuweNaam();
+    const v6 = await openOp(naam, 6);
+    expect(v6.objectStoreNames.contains('wensen')).toBe(false);
+    await v6.put('tellingen', { id: 't1', naam: 'Telling', gemaakt: 1 });
+    const regel = { lokatie: 'LK', intnr: 'T0001', naam: 'TESTAMOL', vol: 1, los: 0, opRecept: 0, minVoorraad: 2 };
+    await v6.put('inventarisatie', regel);
+    v6.close();
+
+    const nu = await openLadescanDb(naam);
+    expect(nu.version).toBe(DB_VERSIE);
+    expect(await nu.get('tellingen', 't1')).toMatchObject({ naam: 'Telling' });
+    expect(await nu.get('inventarisatie', ['LK', 'T0001'])).toEqual(regel);
+    await nu.put('wensen', { id: 'w1', zi: '90000011', minimum: 2, wijze: 'A', gemaakt: 1, gewijzigd: 1 });
+    expect(await nu.count('wensen')).toBe(1);
     nu.close();
   });
 

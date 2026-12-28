@@ -10,6 +10,7 @@ import { DB_VERSIE } from './migraties';
 import { getInstellingen, setInstellingen, STANDAARD, type Instellingen } from './settings';
 import type { Doos, ProductEdit, Telling, Vak } from './types';
 import { APP_VERSIE } from './versie';
+import { voegWensenSamen, WensSchema, type Wens } from './wensen';
 
 export const BACKUP_FORMAAT = 'ladescan-backup';
 export const BACKUP_VERSIE = 1;
@@ -78,6 +79,8 @@ export const BackupSchema = z
     vakken: z.array(VakS),
     dozen: z.array(DoosS),
     productEdits: z.array(ProductEditS),
+    /** ontbreekt in een back-up van voor de gewenste voorraad */
+    wensen: z.array(WensSchema).optional(),
   })
   .superRefine((b, ctx) => {
     const tellingIds = new Set(b.tellingen.map((t) => t.id));
@@ -102,6 +105,8 @@ export interface Backup {
   vakken: Vak[];
   dozen: Doos[];
   productEdits: ProductEdit[];
+  /** alleen nummers, geen artikelnamen */
+  wensen?: Wens[];
 }
 
 export function veiligeInstellingen(s: Instellingen): Partial<Instellingen> {
@@ -112,12 +117,13 @@ export function veiligeInstellingen(s: Instellingen): Partial<Instellingen> {
 
 export async function maakBackup(nu = Date.now()): Promise<Backup> {
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits'], 'readonly');
-  const [tellingen, vakken, dozen, productEdits] = await Promise.all([
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'wensen'], 'readonly');
+  const [tellingen, vakken, dozen, productEdits, wensen] = await Promise.all([
     tx.objectStore('tellingen').getAll(),
     tx.objectStore('vakken').getAll(),
     tx.objectStore('dozen').getAll(),
     tx.objectStore('productEdits').getAll(),
+    tx.objectStore('wensen').getAll(),
   ]);
   // verwijzingen naar foto's gaan niet mee: de foto's zelf zitten niet in de back-up
   const dozenZonderFoto = dozen.map(({ fotoIds: _f, ...d }) => d as Doos);
@@ -132,6 +138,7 @@ export async function maakBackup(nu = Date.now()): Promise<Backup> {
     vakken,
     dozen: dozenZonderFoto,
     productEdits,
+    wensen,
   };
 }
 
@@ -195,12 +202,13 @@ export async function voorbeeld(b: Backup): Promise<BackupVoorbeeld> {
 /**
  * Zet een back-up terug. Tellingen, vakken, doosjes en handmatige aanvullingen worden vervangen (in één transactie:
  * lukt het niet, dan blijft alles zoals het was). Foto's van tellingen (en wachtende ladefoto's van vakken) die niet in de
- * back-up staan worden verwijderd.
+ * back-up staan worden verwijderd. Wensen worden samengevoegd: de nieuwste per artikel blijft, dus een wens die na de back-up is
+ * gewijzigd of ingetrokken verandert niet.
  * Het token en toestelinstellingen (camera) blijven zoals ze zijn.
  */
 export async function zetBackupTerug(b: Backup): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'fotos', 'aiWachtrij', 'ladeFotos'], 'readwrite');
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'productEdits', 'fotos', 'aiWachtrij', 'ladeFotos', 'wensen'], 'readwrite');
   const tellingIds = new Set(b.tellingen.map((t) => t.id));
   const vakIds = new Set(b.vakken.map((v) => v.id));
   for (const f of await tx.objectStore('ladeFotos').getAll()) if (!vakIds.has(f.vakId)) void tx.objectStore('ladeFotos').delete(f.vakId);
@@ -217,6 +225,7 @@ export async function zetBackupTerug(b: Backup): Promise<void> {
   for (const v of b.vakken) void tx.objectStore('vakken').put(v);
   for (const d of b.dozen) void tx.objectStore('dozen').put(d);
   for (const e of b.productEdits) void tx.objectStore('productEdits').put(e);
+  if (b.wensen) for (const w of voegWensenSamen(await tx.objectStore('wensen').getAll(), b.wensen)) void tx.objectStore('wensen').put(w);
   await tx.done;
 
   const inst = { ...STANDAARD, ...b.instellingen } as Instellingen;

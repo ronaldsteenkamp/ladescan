@@ -19,6 +19,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 | Pharmacom-rapporten: assortiment en inventarisatie-overzicht (artikelen, interne nummers, voorraad per lokatie) | Op het toestel | Wie het toestel gebruikt | Tot je een nieuw rapport inleest of het wist; niet in de back-up |
 | Gedeeld assortiment (Pharmacom- en Brocacef-assortiment, met GTIN's uit een lijst met GTIN, zonder voorraad) | In de Worker (Cloudflare KV) en op elk toestel waarop het is opgehaald | Ophalen, plaatsen en wissen: alleen met het wachtwoord van de beheerder (ophalen ook met het toegangstoken); het wachtwoord wordt op geen enkel toestel bewaard | Tot de beheerder een nieuwe versie plaatst of het wist |
 | Tellingen: welke doosjes in welk vak, aantallen, houdbaarheid, partijnummer | Op het toestel | Wie het toestel gebruikt | Tot je de telling verwijdert |
+| Gewenste voorraad: artikelnummers, gewenst minimum, bestelwijze, bestelhoeveelheid en een vaste reden uit een lijst (geen vrije tekst, geen patiëntgegevens) | Op het toestel | Wie het toestel gebruikt | Blijft staan; ook een ingetrokken wens blijft als aantekening bewaard, zodat hij niet terugkomt |
 | Foto's van strips (en vakfoto's uit een oudere versie) | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
 | Instellingen, waaronder het toegangstoken voor de Worker | Op het toestel (localStorage) | Wie het toestel gebruikt | Tot je ze wijzigt |
 | Logboek (scherm **Diagnose**) | Op het toestel, maximaal 500 regels | Wie het toestel gebruikt | Oudste regels vallen er vanzelf af |
@@ -82,7 +83,7 @@ De app werkt zonder internet; alleen de AI-hulp niet. Er worden geen foto's bewa
 
 ## Back-ups
 
-Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eigen productwijzigingen. Het bevat **niet** het toegangstoken en **geen** foto's. Het bestand staat waar jij het bewaart. Behandel het als een intern bedrijfsdocument.
+Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes, je eigen productwijzigingen en de gewenste voorraad (alleen nummers en aantallen, geen artikelnamen). Het bevat **niet** het toegangstoken en **geen** foto's. Het bestand staat waar jij het bewaart. Behandel het als een intern bedrijfsdocument.
 
 ## Gegevens wissen
 
