@@ -1,8 +1,9 @@
 /** De echte Machine: praat met het Windows-programma (pc/Runner.ahk) en maakt van beelden tekst. */
 import { heeftHost, vanHost, vraagHost } from '../host';
 import { leesProfiel, STANDAARD_PROFIEL, type Profiel } from './profiel';
-import { Stop, type Machine } from './runner';
-import { leesLetters, leesScherm, vindRaster, type Beeld, type Letters, type Raster } from './schermlezer';
+import { Stop, type Machine } from './bediening';
+import type { Bestand, Nieuw } from './overzicht';
+import { leesLetters, leesScherm, vindRaster, vindRasterNieuw, type Beeld, type Letters, type Raster } from './schermlezer';
 
 interface Antwoord {
   runner: number;
@@ -15,6 +16,8 @@ interface Antwoord {
   px?: string;
   gestart?: boolean;
   code?: boolean;
+  naam?: string;
+  inhoud?: string;
 }
 const FOUTEN: Record<string, string> = {
   geen_venster: 'Pharmacom Classic is niet open. Open het zelf, of bewaar je code bij Instellingen, dan doet Ladescan het.',
@@ -28,6 +31,17 @@ const FOUTEN: Record<string, string> = {
   code: 'Je code voor Pharmacom is niet te lezen. Vul hem opnieuw in bij Instellingen.',
   blijft_open: 'Het venster bleef open.',
   noodstop: 'Gestopt met de noodstop.',
+  nieuw_dicht: 'Pharmacom Nieuw is niet open. Open het, log in en klik opnieuw op Overzicht ophalen.',
+  nieuw_meer: 'Er is meer dan één Pharmacom Nieuw open. Laat er één openstaan.',
+  nieuw_venster: 'In Pharmacom Nieuw staat nog een venster of melding open. Sluit dat eerst.',
+  nieuw_slot: 'Pharmacom Nieuw is vergrendeld of nog niet ingelogd. Ontgrendel het en klik opnieuw op Overzicht ophalen.',
+  nieuw_koppeling:
+    'Ladescan kan Pharmacom Nieuw niet bedienen: de Java Access Bridge staat uit op deze pc. Vraag ICT om die aan te zetten.',
+  nieuw_open: 'De Print- en filemanager ging niet open. Kijk of Pharmacom Nieuw is ontgrendeld en klik opnieuw op Overzicht ophalen.',
+  nieuw_aangeraakt:
+    'De Print- en filemanager van Pharmacom Nieuw is aangeklikt. Sluit dat venster met F8 en klik opnieuw op Overzicht ophalen.',
+  nieuw_weg: 'De Print- en filemanager van Pharmacom Nieuw is gesloten.',
+  nieuw_blijft_open: 'De Print- en filemanager van Pharmacom Nieuw bleef open. Sluit dat venster met F8.',
   toets: 'Deze toets mag de autorunner niet gebruiken.',
 };
 
@@ -109,5 +123,38 @@ export class Pharmacom implements Machine {
       this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)));
     this.kijk?.(b, r, this.letters);
     return leesScherm(b, r, this.letters);
+  }
+}
+
+/** De Print- en filemanager van Pharmacom Nieuw. */
+export class PharmacomNieuw implements Nieuw {
+  private letters?: Letters;
+  constructor(private readonly profiel: Profiel) {}
+  async begin() {
+    await vraag('overzichtbegin');
+  }
+  async open() {
+    await vraag('nieuwopen', 40_000);
+  }
+  async dicht() {
+    await vraag('nieuwdicht');
+  }
+  async wacht(ms: number) {
+    await vraag(`nieuwwacht ${Math.round(ms)}`);
+  }
+  async toets(t: string) {
+    await vraag(`nieuwtoets ${t}`);
+  }
+  async scherm() {
+    const { naam, maat, grondlijn, vakje } = this.profiel.overzicht.nieuw.letter;
+    const b = beeldVan(await vraag('nieuwbeeld'));
+    const r = vindRasterNieuw(b, vakje);
+    if (!r) return [];
+    this.letters ??= leesLetters(beeldVan(await vraag(`nieuwletters ${r.cb} ${r.ch} ${maat} ${grondlijn} ${naam}`)));
+    return leesScherm(b, r, this.letters);
+  }
+  async bestand(): Promise<Bestand | undefined> {
+    const a = await vraag('overzichtklaar', 60_000);
+    return a.naam ? { naam: a.naam, inhoud: bytes(a.inhoud ?? '') } : undefined;
   }
 }

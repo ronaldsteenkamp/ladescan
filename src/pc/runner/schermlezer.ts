@@ -22,6 +22,8 @@ export interface Raster {
   y: number;
   cb: number;
   ch: number;
+  /** aantal regels, als het er geen 24 zijn */
+  regels?: number;
 }
 export interface Letters {
   cb: number;
@@ -57,6 +59,26 @@ export function vindRaster(b: Beeld): Raster | undefined {
   if (ch < cb * 1.65) return undefined;
   if (cb < 7 || ch < 12 || Math.abs(w - cb * KOLOMMEN) > 2 || Math.abs(h - ch * REGELS) > 2) return undefined;
   return { x, y, cb, ch };
+}
+
+/**
+ * Het tekstvlak van de Print- en filemanager in Pharmacom Nieuw: 25 regels, vakjes van een vaste maat, geen rand. De gekozen
+ * regel is over de volle breedte gekleurd, dus hier telt alleen waar het zwart begint en eindigt.
+ */
+export function vindRasterNieuw(b: Beeld, [cb, ch]: readonly [number, number]): Raster | undefined {
+  // de titelbalk is donkerblauw
+  const zwart = (x: number, y: number) => b.px[y * b.breed + x] < 40;
+  const uitersten = (n: number, m: number, f: (i: number, j: number) => boolean, deel: number) => {
+    const goed = Array.from({ length: n }, (_, i) => i).filter((i) => {
+      let t = 0;
+      for (let j = 0; j < m; j += 4) if (f(i, j)) t++;
+      return t * 4 > deel * m;
+    });
+    return [goed[0] ?? 0, (goed.at(-1) ?? -1) - (goed[0] ?? 0) + 1];
+  };
+  const [x, w] = uitersten(b.breed, b.hoog, zwart, 0.3);
+  const [y, h] = uitersten(b.hoog, b.breed, (j, i) => zwart(i, j), 0.3);
+  return w === cb * KOLOMMEN && h === ch * 25 ? { x, y, cb, ch, regels: 25 } : undefined;
 }
 
 /** Zwart is niet op elke pc precies 0; over een heel vakje telt zo'n verschil op en verdrinkt een klein teken als de punt. */
@@ -160,12 +182,12 @@ function vakGelijk(a: Beeld, b: Beeld, r: Raster, kolom: number, regel: number):
   return true;
 }
 
-/** 24 regels van 80 tekens. */
+/** Alle regels, elk van 80 tekens. */
 export function leesScherm(b: Beeld, r: Raster, l: Letters): string[] {
   if (l.cb !== r.cb || l.ch !== r.ch) throw new Error('De voorbeeldletters hebben een andere maat dan het scherm.');
   const v = vorige.get(l);
   const oud = v && v.b.breed === b.breed && v.b.hoog === b.hoog && v.r.x === r.x && v.r.y === r.y ? v : undefined;
-  const tekst = Array.from({ length: REGELS }, (_, regel) =>
+  const tekst = Array.from({ length: r.regels ?? REGELS }, (_, regel) =>
     Array.from({ length: KOLOMMEN }, (_, k) =>
       oud && vakGelijk(oud.b, b, r, k, regel) ? oud.tekst[regel][k] : leesVak(b, r, k, regel, l).teken,
     ).join(''),

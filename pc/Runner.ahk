@@ -53,7 +53,12 @@ class Runner {
                     throw Error("techniek")
                 return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
             case "toets": this.Toets(rest)
-            default: throw Error("techniek")
+            case "overzichtbegin": Nieuw.Begin()
+            case "overzichtklaar": return Nieuw.Klaar()
+            default:
+                if InStr(wat, "nieuw") != 1
+                    throw Error("techniek")
+                return Nieuw.Voer(wat, rest)
         }
         return ""
     }
@@ -303,16 +308,18 @@ class Beeld {
             DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
     }
 
-    ; van ! tot en met ~ naast elkaar, wit op zwart
-    static Letters(cb, ch, naam) {
+    ; van ! tot en met ~ naast elkaar, wit op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
+    static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
         teken(dc) {
-            f := DllCall("CreateFontW", "int", ch, "int", cb, "int", 0, "int", 0, "int", 400, "uint", 0, "uint", 0, "uint", 0,
-                "uint", 0, "uint", 0, "uint", 0, "uint", 0, "uint", 0, "wstr", naam, "ptr")
+            f := DllCall("CreateFontW", "int", maat ? -maat : ch, "int", maat ? 0 : cb, "int", 0, "int", 0, "int", maat ? 700 : 400, "uint", 0, "uint", 0, "uint", 0,
+                "uint", 0, "uint", 0, "uint", 0, "uint", maat ? 4 : 0, "uint", 0, "wstr", naam, "ptr")
             oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
             DllCall("SetBkMode", "ptr", dc, "int", 1)
             DllCall("SetTextColor", "ptr", dc, "uint", 0xFFFFFF)
+            if maat
+                DllCall("SetTextAlign", "ptr", dc, "uint", 24)
             loop 94
-                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", 0, "wstr", Chr(32 + A_Index), "int", 1)
+                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", grondlijn, "wstr", Chr(32 + A_Index), "int", 1)
             DllCall("SelectObject", "ptr", dc, "ptr", oud, "ptr")
             DllCall("DeleteObject", "ptr", f)
             return true

@@ -1,9 +1,10 @@
 ; =====================================================================
 ; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
-; NepPharmacom.exe <map> <goed|terug|venster|start>: schrijft elke boeking in <map>\boekingen.txt
+; NepPharmacom.exe <map> <goed|terug|venster|start|hoofd>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet; dat blijkt bij de volgende boeking op hetzelfde artikel
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
+;   hoofd:   begint op het hoofdmenu; bij 8, B, 3 en J maakt het een overzicht (<map>\gemaakt.txt)
 ;   start:   begint op het inlogscherm (code Xx, let op hoofdletters) en is met F8 en J af te sluiten
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
@@ -15,7 +16,7 @@ global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
     "T0002", { naam: "FICTIVA CAPSULE 20MG", verp: 3, los: 5 },
     "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
-global Soort := Storing = "start" ? "inlog" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg()
+global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg(), Velden := 0
 
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
@@ -23,7 +24,10 @@ Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 global Menukaart := Map(
     "inlog", Map("F8", "vraag"),
     "hoofd", Map("8", "logistiek", "F8", "inlog"),
-    "logistiek", Map("3", "bevestig", "F8", "hoofd"),
+    "logistiek", Map("3", "bevestig", "B", "management", "F8", "hoofd"),
+    "management", Map("3", "bevestig2", "F8", "logistiek"),
+    "bevestig2", Map("ENTER", "overzicht"),
+    "overzicht", Map("ENTER", "overzicht", "J", "management"),
     "bevestig", Map("ENTER", "memo"),
     "memo", Map("ENTER", "intern"),
     "intern", Map("F12", "zoeken"),
@@ -90,6 +94,26 @@ MenuRegels(r) {
         case "logistiek", "bevestig":
             kop("Logistiek en voorraadbeheer", Soort = "bevestig" ? " XX P-XX" : "    P-XX")
             r[6] := "             3" (Soort = "bevestig" ? ">" : " ") " R/M voorraad per geneesmiddel"
+            r[14] := "             B  Management informatie                           >>"
+        case "management", "bevestig2":
+            kop("Management informatie", Soort = "bevestig2" ? " XX P-XX" : "    P-XX")
+            r[6] := "             3" (Soort = "bevestig2" ? ">" : " ") " Inventarisatie overzicht"
+        case "overzicht":
+            jn(k, w := "N") => Velden >= k ? w : ""
+            kop("Inventarisatie overzicht", "    P-XX")
+            r[3] := "Memokode van " (Velden ? "Begin" : "_____") " t/m  " (Velden > 1 ? "Einde" : Velden ? "_____" : "")
+            r[10] := "Alleen eigen geneesmiddelen (J/N)     " jn(2)
+            r[12] := "Welke groep      (Return = Alle)      " (Velden = 3 ? "__" : "")
+            r[13] := "Lokaties (Max. 6, Return = Alle)      " (Velden = 4 ? "___" : "")
+            r[14] := "Alleen test op eerste lokatiekode"
+            r[15] := "Dubbele regelafstand            (J/N) " jn(5)
+            r[16] := "Afdrukken voorraad-waarde       (J/N) " jn(6) (Velden = 6 ? "     J=Artikelen afdrukken met vermel-" : "")
+            r[17] := "Welke groothandel (Return = Alle)"
+            r[18] := "Alleen aangebroken verpakkingen (J/N) " jn(8)
+            r[19] := "Alleen voorraad afdrukken       (J/N) " jn(9)
+            r[20] := "Verkort overzicht               (J/N) " jn(10, "J")
+            if Velden = 11
+                r[24] := Format("{:65}Akkoord J/N: _", "")
         case "hoofd":
             kop("H O O F D M E N U", "    P-XX")
             r[4] := "             1> Balieverwerking"
@@ -103,7 +127,7 @@ MenuRegels(r) {
 }
 
 Toets(vk, lp, msg, hwnd) {
-    global Soort, Invoer, Nr, Veld, Omhoog, W
+    global Soort, Invoer, Nr, Veld, Omhoog, W, Velden
     shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
     t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
@@ -112,8 +136,14 @@ Toets(vk, lp, msg, hwnd) {
     if StrLen(t) = 1 && shift = (DllCall("GetKeyState", "int", 0x14, "short") & 1)
         t := StrLower(t)
     if Menukaart.Has(Soort) {
-        if Menukaart[Soort].Has(StrUpper(t))
+        if Soort = "overzicht" && (t = "J") != (Velden = 11)
+            FileAppend "Toets " t " op de verkeerde plek`n", MapUit "\boekingen.txt"
+        else if Menukaart[Soort].Has(StrUpper(t)) {
+            if Soort = "overzicht" && t = "J"
+                FileAppend "x", MapUit "\gemaakt.txt"
+            Velden := Soort = "overzicht" ? Velden + 1 : 0
             Soort := Menukaart[Soort][StrUpper(t)]
+        }
         else if Soort = "inlog" && StrLen(t) = 1 {
             Invoer .= t
             if StrLen(Invoer) = 2

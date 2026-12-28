@@ -5,7 +5,8 @@
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
 import { bewaarLog, logVan } from '../opslag';
 import { regelStand } from './logboek';
-import { Pharmacom } from './machine';
+import { Pharmacom, PharmacomNieuw } from './machine';
+import { haalOverzicht } from './overzicht';
 import { STANDAARD_PROFIEL } from './profiel';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
@@ -102,5 +103,22 @@ export async function runnerProef(): Promise<object> {
     };
   } catch (e) {
     return { fout: String(e) };
+  }
+}
+
+/** Het overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw. */
+export async function overzichtProef(): Promise<object> {
+  const machine = new Pharmacom(STANDAARD_PROFIEL);
+  const nieuw = new PharmacomNieuw(STANDAARD_PROFIEL);
+  let scherm: string[] = [];
+  for (const m of [machine, nieuw]) {
+    const lees = m.scherm.bind(m);
+    m.scherm = async () => (scherm = await lees());
+  }
+  try {
+    const { naam, inhoud } = await haalOverzicht({ profiel: STANDAARD_PROFIEL, machine, nieuw, verzoek: () => undefined });
+    return { naam, lengte: inhoud.length };
+  } catch (e) {
+    return { fout: (e as Error).message, scherm: scherm.map((x) => x.trimEnd()).filter(Boolean) };
   }
 }
