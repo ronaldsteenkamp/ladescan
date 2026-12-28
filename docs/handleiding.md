@@ -266,7 +266,7 @@ De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc]
 
 ### De autorunner
 
-De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met hooguit **5 regels**. Regels die in de proefronde niet klopten, slaat hij over.
+De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Een opdracht mag zoveel regels hebben als je wilt. Regels die in de proefronde niet klopten, slaat hij over.
 
 1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Dat gebeurt op de achtergrond.
    Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
@@ -281,7 +281,7 @@ Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een 
 
 Een opdracht die je niet meer nodig hebt, open je en haal je weg met **Opdracht verwijderen** (twee keer klikken). Is er nog niets van geboekt, dan komen de artikelen weer vrij voor een nieuwe opdracht. Is er al iets geboekt, dan blijft die boeking bij **Verwerkt** staan en kan Ladescan het artikel niet per ongeluk nog een keer boeken. In Pharmacom draait verwijderen niets terug.
 
-Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks, 1000 of meer verpakkingen en opiaten boek je zelf.
+Een opdracht ouder dan 2 uur start hij niet. Een ronde die al loopt, maakt hij wel af; de voorraad van elk artikel vergelijkt hij pas vlak voor het boeken. Artikelen op meer lokaties, halve stuks, 1000 of meer verpakkingen en opiaten boek je zelf.
 
 Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.
 

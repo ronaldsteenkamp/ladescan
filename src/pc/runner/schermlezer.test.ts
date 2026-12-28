@@ -78,3 +78,22 @@ describe('schermlezer', () => {
     expect(() => maakBeeld(3, 2, 4, new Uint8Array(7))).toThrow('niet compleet');
   });
 });
+
+describe('meer tekenwijzen onder elkaar', () => {
+  // de tweede strook is dezelfde letter, maar anders gladgemaakt: overal een zachte rand rechts
+  const een = nepLetters();
+  const zacht = een.px.map((v, i) => (v ? 192 : i % een.breed && een.px[i - 1] ? 110 : 0));
+  const samen = leesLetters({ breed: een.breed, hoog: een.hoog * 2, px: Uint8Array.from([...een.px, ...zacht]) }, een.hoog);
+  it('herkent beide, en hetzelfde teken in een andere wijze telt niet als nummer twee', () => {
+    expect(samen.dekking).toHaveLength(2 * TEKENS.length);
+    for (const px of [een.px, zacht])
+      for (const [n, teken] of [...TEKENS].entries()) {
+        const vak = { breed: 11, hoog: 20, px: new Uint8Array(220) };
+        for (let i = 0; i < 220; i++) vak.px[i] = px[Math.floor(i / 11) * een.breed + n * 11 + (i % 11)];
+        expect(leesVak(vak, { x: 0, y: 0, cb: 11, ch: 20 }, 0, 0, samen).teken).toBe(teken);
+      }
+  });
+  it('een halve strook wordt geweigerd', () => {
+    expect(() => leesLetters({ ...een, px: een.px }, 15)).toThrow('voorbeeldletters');
+  });
+});

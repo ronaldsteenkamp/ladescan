@@ -133,7 +133,7 @@ export class Pharmacom implements Machine {
     const r = vindRaster(b);
     if (!r) return []; // nog niet helemaal getekend, of te klein; de runner wacht even
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
-      this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)));
+      this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)), r.ch);
     this.kijk?.(b, r, this.letters);
     return leesScherm(b, r, this.letters);
   }
