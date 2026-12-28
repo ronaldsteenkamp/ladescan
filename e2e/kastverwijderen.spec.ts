@@ -1,7 +1,7 @@
 /** Ladekast een eigen naam geven en verwijderen bij Instellingen; meerdere kasten blijven mogelijk. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { animatiesKlaar } from './hulp';
+import { animatiesKlaar, opPlek } from './hulp';
 
 test('ladekast verwijderen, met bevestiging', async ({ page }, info) => {
   for (const n of [1, 2]) {
@@ -62,6 +62,7 @@ test('naam van de ladekast aanpassen', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Balie links' })).toBeVisible();
   await page.goto('#/kast');
   await expect(page.getByRole('radio', { name: 'Balie links' })).toBeVisible();
+  await opPlek(page);
   await page.reload();
   await page.getByRole('radio', { name: 'Balie links' }).click();
   await expect(page.getByRole('heading', { name: 'Balie links' })).toBeVisible();

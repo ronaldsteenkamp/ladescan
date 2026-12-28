@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { leesKoppelLink } from '../koppel/kluis';
 import { telbestand } from '../koppel/bericht';
 import { koppel, koppelStaat, ontkoppel, opKoppelStaat, standVoorBestand } from '../koppel/telefoon';
+import { vervang } from '../lib/terug';
 import { download } from '../lib/delen';
 import { meldFout } from '../lib/fouten';
 import { cameraFoutTekst, startCamera, type Camera } from '../scan/camera';
@@ -36,7 +37,7 @@ export function KoppelScherm() {
   useEffect(() => {
     const c = leesKoppelLink(location.hash);
     if (!c) return;
-    history.replaceState(null, '', '#/koppel');
+    vervang('#/koppel');
     void koppel(c);
   }, []);
   useEffect(() => {

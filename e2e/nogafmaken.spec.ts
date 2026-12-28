@@ -113,6 +113,11 @@ test('later tellen: via de lade afmaken, daarna zijn de badge en de kaart weg', 
   await expect(page.locator('.lade-tellen')).toHaveCount(0);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 9 tabletten/);
 
+  // de terugknop gaat naar de ladekast, niet weer naar Nog afmaken
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/kast$/);
+  await expect(page.getByRole('button', { name: /^Lade A-02,/ })).toBeVisible();
+
   await page.goto('#/overzicht');
   await expect(page.locator('.prod', { hasText: 'Testamol' }).first()).toBeVisible();
   await expect(kaart(page)).toHaveCount(0);
@@ -212,7 +217,7 @@ test('onverwerkte vakfoto’s: melding met de lades, en pas weg na bevestigen', 
       }),
     tellingId,
   );
-  await page.goto('#/kast');
+  // nieuweKast eindigt al op de ladekast
   await page.reload();
   const melding = page.getByRole('status').filter({ hasText: 'Deze vakfoto’s zijn niet verwerkt. Film deze lades opnieuw.' });
   await expect(melding.getByRole('listitem')).toHaveText(['Lade A-02', 'Lade B-01']);

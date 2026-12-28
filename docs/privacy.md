@@ -64,9 +64,10 @@ Wil je dit niet, koppel dan niet. Met een **telbestand** zet je de telling zelf 
 ## Ladescan voor pc
 
 - **Alles staat op je eigen pc**, in `%LOCALAPPDATA%\Ladescan` van je eigen Windows-account: het inventarisatie-overzicht, het assortiment, het toegangstoken van de telefoon, tellingen, goedkeuringen, opdrachten, je opiatenlijst en instellingen. Een andere gewone gebruiker van dezelfde pc ziet ze niet; een beheerder van de pc kan er wel bij. De bestanden zijn niet apart versleuteld.
-- **Wat er via internet gaat**, en alleen als jij het gebruikt:
+- **Wat er via internet gaat**, verder niets:
   - *Telefoon koppelen*: verzoeken aan het doorgeefpunt om de versleutelde telling op te halen;
-  - *Gedeeld assortiment*: heeft de pc het toegangstoken van je telefoon, dan vraagt hij bij het openen en daarna elk uur of er een nieuwe lijst is. Zonder token kun je ophalen met het wachtwoord; dat wordt niet bewaard.
+  - *Gedeeld assortiment*: heeft de pc het toegangstoken van je telefoon, dan vraagt hij bij het openen en daarna elk uur of er een nieuwe lijst is. Zonder token kun je ophalen met het wachtwoord; dat wordt niet bewaard;
+  - *Updatecontrole*: bij het openen en elke vier uur vraagt Ladescan aan GitHub het nummer van de nieuwste versie. Er gaat niets van je gegevens mee; GitHub ziet wel je internetadres. Een nieuwe versie wordt pas opgehaald als je op *Bijwerken* klikt.
 - **Wat nooit via internet gaat:** het overzicht, voorraadstanden, verschillen, opdrachten en het logboek. Een automatische test speelt het hele werk na en keurt de versie af als er iets anders wordt verstuurd.
 - **De stand *Geen internet*** (Instellingen) weigert elk internetverzoek van Ladescan. Ook het browseronderdeel van Windows (Microsoft Edge WebView2) start dan zonder toegang tot internet. De telling zet je over met een telbestand. Windows zelf en andere programma's vallen hier niet onder.
 - **De autorunner leest het venster van Pharmacom Classic** en maakt daar op deze pc tekst van. Beelden worden niet bewaard en niet verstuurd. In het logboek komen alleen artikel, aantallen, tijd en uitslag. 

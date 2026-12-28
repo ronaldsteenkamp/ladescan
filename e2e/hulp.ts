@@ -430,6 +430,7 @@ export async function zetInDb(page: Page, regels: Record<string, object[]>, inst
     },
     { regels, instellingen },
   );
+  await opPlek(page);
   await page.reload();
   await page.waitForSelector('.app');
 }
@@ -462,4 +463,9 @@ export async function zetTelling(page: Page, vakken: Record<string, object[]>): 
     },
     { actieveTellingId: tellingId },
   );
+}
+
+/** Terug naar een eerder scherm loopt via de geschiedenis van de browser; wie meteen herlaadt, breekt dat af. */
+export async function opPlek(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!(history.state as { weg?: string[] } | null)?.weg);
 }

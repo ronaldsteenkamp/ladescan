@@ -8,6 +8,7 @@ import { installeerFoutafhandeling, logRegel } from './lib/fouten';
 import { onDatabaseVerouderd } from './lib/db';
 import { houdSchermAan } from './lib/schermaan';
 import { APP_VERSIE } from './lib/versie';
+import { startTerug } from './lib/terug';
 import { startUpdates } from './lib/update';
 import { haalTeamAssortiment } from './lib/teamassortiment';
 import '@fontsource/nunito-sans/latin-400.css';
@@ -23,6 +24,7 @@ import './design/benu.css';
 import './ui/kast/kast.css';
 
 installeerFoutafhandeling();
+startTerug();
 hervatKoppeling();
 logRegel('info', `App gestart, versie ${APP_VERSIE}`);
 onDatabaseVerouderd(() => location.reload());

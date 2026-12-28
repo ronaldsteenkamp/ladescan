@@ -73,7 +73,7 @@ export function NogAfmakenScherm() {
   const wasTellen = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (tellen.length) wasTellen.current = lade;
-    else if (ladeHash && wasTellen.current === lade && !open) location.replace(ladeHash);
+    else if (ladeHash && wasTellen.current === lade && !open) location.hash = ladeHash;
   }, [tellen.length, open, lade]);
   const openDoos = dozen.find((d) => d.id === open);
 

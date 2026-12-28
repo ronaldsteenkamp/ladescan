@@ -53,7 +53,7 @@ export function Assortiment({ nummers, dicht }: { nummers: number; dicht: boolea
               ? 'Nog geen assortiment. Lees het in bij Instellingen, of zet Geen internet even uit.'
               : token
                 ? 'Nog geen assortiment.'
-                : 'Het assortiment dat je deelt, komt vanzelf mee zodra je de telefoon koppelt.'}
+                : 'Het assortiment dat je deelt, komt vanzelf mee zodra je de telefoon koppelt. Deel je niets, lees dan bij Instellingen een bestand in.'}
       </p>
       {fout && !dicht && (
         <p class="hint" role="alert">

@@ -228,6 +228,8 @@ De telefoon hoeft niet op dezelfde wifi te zitten; mobiele data is genoeg. Valt 
 
 Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoorbeeld met een usb-kabel) en kies op de pc **Telbestand openen**. Wat er precies wordt verstuurd, staat in [Privacy](privacy.md).
 
+De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc](pc-assistentes.md).
+
 ### Controleren en goedkeuren op de pc
 
 1. Klik op **Overzicht ophalen**, **vlak voor je begint met tellen**. Ladescan laat Pharmacom Classic het inventarisatie-overzicht maken en downloadt het in Pharmacom Nieuw. Aan de voorraad verandert niets.
@@ -244,7 +246,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
    - **Verrekend met recept**: er ligt meer dan in Pharmacom staat, maar dat ligt klaar voor een recept.
    - **Niet geteld**: staat in Pharmacom, maar is niet gescand. Dit wordt nooit vanzelf 0.
    - **Handmatig bekijken**: Ladescan twijfelt; de reden staat erbij. Deze regels kun je niet goedkeuren.
-   - **Verwerkt**: hier komt later wat in Pharmacom is verwerkt.
+   - **Verwerkt**: wat de autorunner in Pharmacom heeft geboekt, of waarvan je het zelf moet nakijken. Een geboekte regel verdwijnt uit *Verschillen*. Scan je daarna nog een doosje, of is er na een nieuw overzicht weer een verschil, dan komt hij terug.
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
@@ -254,7 +256,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met hooguit **5 regels**. Regels die in de proefronde niet klopten, slaat hij over.
 
-1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
+1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Dat gebeurt op de achtergrond.
    Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
 2. Open in Ladescan de opdracht en klik op **Proefronde**.
 3. Je kunt intussen in een ander programma doorwerken. Laat Pharmacom op de achtergrond openstaan: haal je het naar voren of minimaliseer je het, dan stopt de autorunner meteen. De toets **Pause** is de noodstop.

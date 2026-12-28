@@ -2,6 +2,7 @@ name: Release
 
 # Na een geslaagde "CI en deploy" op main: bestaat er nog geen tag v<versie uit package.json>,
 # dan worden de tag en een GitHub-release gemaakt, met het kopje van die versie uit CHANGELOG.md als tekst.
+# Bij de release horen Ladescan.exe, de controlewaarde en versie.txt; daaraan ziet Ladescan voor pc een nieuwe versie.
 # Een versie die nog "nog niet uitgebracht" heet, wordt overgeslagen.
 on:
   workflow_run:
@@ -17,12 +18,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Tag en release
+  versie:
+    name: Nieuwe versie?
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      maken: ${{ steps.versie.outputs.maken }}
+      tag: ${{ steps.versie.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,15 +60,57 @@ jobs:
           ' CHANGELOG.md > "$RUNNER_TEMP/release.md"
           echo "maken=ja" >> "$GITHUB_OUTPUT"
 
-      - name: Tag en release maken
+      - uses: actions/upload-artifact@v7
         if: steps.versie.outputs.maken == 'ja'
+        with:
+          name: releasetekst
+          path: ${{ runner.temp }}/release.md
+
+  # opnieuw bouwen en testen, van precies deze commit
+  bouw:
+    needs: versie
+    if: needs.versie.outputs.maken == 'ja'
+    uses: ./.github/workflows/pc.yml
+    with:
+      commit: ${{ github.event.workflow_run.head_sha }}
+
+  release:
+    name: Tag en release
+    needs: [versie, bouw]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # herkomstbewijs
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: bijlagen
+
+      - name: Controlewaarde en versie nakijken
+        env:
+          TAG: ${{ needs.versie.outputs.tag }}
+        run: |
+          cd bijlagen/ladescan-voor-pc
+          echo "$(cat Ladescan.exe.sha256)  Ladescan.exe" | sha256sum --check
+          test "$(cat versie.txt)" = "${TAG#v} $(cat Ladescan.exe.sha256)"
+
+      - name: Herkomstbewijs
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: bijlagen/ladescan-voor-pc/Ladescan.exe
+
+      - name: Tag en release maken
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.versie.outputs.tag }}
+          TAG: ${{ needs.versie.outputs.tag }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           gh release create "$TAG" \
+            bijlagen/ladescan-voor-pc/Ladescan.exe \
+            bijlagen/ladescan-voor-pc/Ladescan.exe.sha256 \
+            bijlagen/ladescan-voor-pc/versie.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
             --title "Ladescan ${TAG#v}" \
-            --notes-file "$RUNNER_TEMP/release.md"
+            --notes-file bijlagen/releasetekst/release.md

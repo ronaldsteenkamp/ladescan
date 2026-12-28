@@ -1,6 +1,6 @@
 /** Per ongeluk terug tijdens een telling: wat al geteld is, blijft bewaard, ook als de app helemaal wegvalt. */
 import { expect, test, type Page } from '@playwright/test';
-import { animatiesKlaar, beeld, cameraStand, filmNaar, nepCamera, nepWorker, productCsv } from './hulp';
+import { animatiesKlaar, beeld, cameraStand, filmNaar, nepCamera, nepWorker, productCsv, nieuweKast } from './hulp';
 
 const vol = (page: Page) => page.locator('.film-teller-vol .rol-getal');
 
@@ -121,4 +121,57 @@ test('ingevulde aantallen blijven staan, en opnieuw beginnen kan ook', async ({ 
   await expect(page.getByLabel(/Tabletten in aangebroken doos/)).toHaveValue('9');
   await page.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('.detail-groot')).toHaveText('±9');
+});
+
+test('de terugknop opent niets opnieuw wat al gesloten is', async ({ page }) => {
+  test.setTimeout(120_000);
+  await begin(page);
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
+  await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+  await animatiesKlaar(page);
+
+  // twee keer een vak openen en sluiten door erboven te tikken
+  const detail = page.getByRole('dialog', { name: /Testamol/ });
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.vak').filter({ hasText: 'Testamol' }).click();
+    await expect(detail).toBeVisible();
+    await animatiesKlaar(page);
+    await page.locator('.detail-achter').click({ position: { x: 195, y: 12 } });
+    await expect(detail).toHaveCount(0);
+    await animatiesKlaar(page);
+  }
+  // terug: meteen naar de kast, niet naar het vak en ook niet naar het filmen
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/kast(\?.*)?$/);
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Lade A-02,/ })).toBeVisible();
+
+  // open is wel terug te sluiten met de terugknop; ook na instellingen en weer dicht
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: /^Lade A-02,/ }).click();
+  await animatiesKlaar(page);
+  await page.locator('.vak').filter({ hasText: 'Testamol' }).click();
+  await expect(detail).toBeVisible();
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+});
+
+test('nog eens op de tab tikken waar je al bent, brengt de terugknop niet in de war', async ({ page }) => {
+  await nieuweKast(page);
+  const tab = (naam: RegExp) => page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: naam });
+  await tab(/^Instellingen/).click();
+  await expect(page).toHaveURL(/#\/instellingen$/);
+  await tab(/^Instellingen/).click();
+  await page.getByRole('link', { name: /^Diagnose/ }).click();
+  await expect(page).toHaveURL(/#\/diagnose$/);
+  // één stap terug, niet twee
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/instellingen$/);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/#\/instellingen$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/kast$/);
 });

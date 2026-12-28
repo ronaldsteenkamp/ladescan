@@ -8,7 +8,7 @@ import type { Stand } from '../koppel/bericht';
 import { maakOverzicht, peildatum, type ProductRegel } from '../lib/overzicht';
 import type { ProductInfo } from '../lib/products';
 import { splits, type Berekening } from '../lib/rekenregel';
-import { bezetteArtikelen, type LogRegel } from './runner/logboek';
+import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 import type { InventarisRegel } from '../lib/types';
 import {
   heeftVerschil,
@@ -83,7 +83,8 @@ export interface Opdracht {
 
 export interface ControleRegel {
   regel: ProductRegel;
-  tab: Exclude<Tab, 'niet_geteld' | 'verwerkt'>;
+  /** 'verwerkt': dit verschil is al geboekt; het staat dan alleen nog bij Verwerkt */
+  tab: Exclude<Tab, 'niet_geteld'>;
   vinger: string;
   groot: boolean;
   opiaat: boolean;
@@ -160,6 +161,27 @@ function metVervallenTwijfel(r: ProductRegel): ProductRegel {
   return { ...r, pharmacom: { ...r.pharmacom, redenen } };
 }
 
+/**
+ * Is precies dit verschil al geboekt? Alleen als de aantallen nog dezelfde zijn en het overzicht van voor de boeking is.
+ * Komt er een doosje bij, of blijkt uit een nieuw overzicht weer een verschil, dan blijft de regel bij Verschillen staan.
+ */
+function isVerwerkt(r: ProductRegel, opdrachten: Opdracht[], log: LogRegel[], tellingId: string, tijd: number | undefined): boolean {
+  const s = r.pharmacom;
+  const b = s?.berekening;
+  if (!s || !b || tijd === undefined) return false;
+  const doel = splits(b.doelstand, b.verpakking);
+  return opdrachten
+    .filter((o) => o.tellingId === tellingId)
+    .flatMap((o) => o.regels)
+    .some((x) => {
+      if (!s.artikelen.some((a) => a.intnr === x.internNummer) || !s.lokaties.includes(x.lokatie)) return false;
+      if (x.geteld !== b.geteld || x.vervallen !== b.vervallen || x.doelstand.verp !== doel.verp || x.doelstand.los !== doel.los)
+        return false;
+      const stand = regelStand(log, x.regelnummer);
+      return stand.staat === 'verwerkt' && tijd <= stand.op!;
+    });
+}
+
 const artikelSleutel = (intnr: string, lokatie: string) => `${intnr}|${lokatie}`;
 
 export interface Controle {
@@ -204,7 +226,8 @@ export function controleer(i: {
     .map((regel): ControleRegel => {
       const s = regel.pharmacom;
       const b = s?.berekening;
-      const tab = isHandmatig(s) ? 'handmatig' : heeftVerschil(s) ? 'verschillen' : isVerrekend(s) ? 'verrekend' : 'gelijk';
+      const verschil = () => (isVerwerkt(regel, i.opdrachten, i.log ?? [], telling.id, i.rapportTijd) ? 'verwerkt' : 'verschillen');
+      const tab = isHandmatig(s) ? 'handmatig' : heeftVerschil(s) ? verschil() : isVerrekend(s) ? 'verrekend' : 'gelijk';
       const vinger = vingerafdruk(regel, b);
       const g = i.goedkeuringen[regel.sleutel];
       const opiaat = !!s?.artikelen.some((a) => i.opiaten.intnrs.has(a.intnr));
