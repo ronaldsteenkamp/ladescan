@@ -6,7 +6,7 @@ import { getDb } from '../lib/db';
 import { bewaarInvoer, doosInvoer, leesInvoer } from '../lib/invoer';
 import { nietTeTellen, opnieuwTellen, telStrips, zetAantal, type StripsResultaat } from '../lib/stripsfoto';
 import type { Doos } from '../lib/types';
-import { zetHandmatig } from '../lib/vakfoto';
+import { zetHandmatig } from '../lib/counting';
 import { cameraFoutTekst, startCamera, type Camera } from '../scan/camera';
 import { Sheet } from './common';
 import { I } from './ds';

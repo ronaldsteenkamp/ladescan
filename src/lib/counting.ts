@@ -115,12 +115,6 @@ export async function verwijderVak(id: string): Promise<void> {
   dataChanged();
 }
 
-export type ScanUitkomst =
-  | { soort: 'nieuw'; doos: Doos }
-  | { soort: 'al_gescand'; doos: Doos }
-  | { soort: 'ander_vak'; doos: Doos; vak?: Vak }
-  | { soort: 'bevestig_ean'; data: Gs1Data };
-
 export function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, status: DoosStatus = 'nieuw'): Doos {
   const d: Doos = {
     id: uid(),
@@ -140,55 +134,6 @@ export function nieuweDoos(data: Gs1Data, tellingId: string, vakId: string, stat
   if (data.lot) d.lot = data.lot;
   if (data.expiry) d.expiry = data.expiry;
   return d;
-}
-
-/**
- * Verwerkt een gelezen code. Een doosje (GTIN+SN) telt binnen een telling maar één keer.
- * Codes zonder serienummer vragen eerst om bevestiging ("+1?").
- *
- * Opzoeken en toevoegen gebeuren in één readwrite-transactie. IndexedDB voert overlappende
- * readwrite-transacties na elkaar uit, dus ook als de live-scanner en de vakfoto dezelfde code
- * tegelijk aanbieden, ontstaat er maar één doosje.
- */
-export async function registreerScan(
-  data: Gs1Data,
-  tellingId: string,
-  vakId: string,
-  startStatus: DoosStatus = 'nieuw',
-): Promise<ScanUitkomst> {
-  const sleutel = boxKey(data);
-  if (!sleutel) return { soort: 'bevestig_ean', data };
-  const db = await getDb();
-  const tx = db.transaction(['dozen', 'vakken', 'tellingen'], 'readwrite');
-  if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
-    tx.abort();
-    await tx.done.catch(() => {});
-    throw new TellingAfgerondFout();
-  }
-  const bestaand = await tx.objectStore('dozen').index('sleutel').get([tellingId, sleutel]);
-  let uit: ScanUitkomst;
-  if (bestaand) {
-    uit =
-      bestaand.vakId === vakId
-        ? { soort: 'al_gescand', doos: bestaand }
-        : { soort: 'ander_vak', doos: bestaand, vak: await tx.objectStore('vakken').get(bestaand.vakId) };
-  } else {
-    const doos = nieuweDoos(data, tellingId, vakId, startStatus);
-    await tx.objectStore('dozen').put(doos);
-    uit = { soort: 'nieuw', doos };
-  }
-  await tx.done;
-  if (uit.soort === 'nieuw') dataChanged();
-  return uit;
-}
-
-/** Voegt een doosje zonder serienummer toe na bevestiging. */
-export async function voegEanToe(data: Gs1Data, tellingId: string, vakId: string, startStatus: DoosStatus = 'nieuw'): Promise<Doos> {
-  await magWijzigen(tellingId);
-  const doos = nieuweDoos(data, tellingId, vakId, startStatus);
-  await (await getDb()).put('dozen', doos);
-  dataChanged();
-  return doos;
 }
 
 /**
@@ -220,10 +165,6 @@ export async function wijzigDoos(
   return nieuw;
 }
 
-export async function verplaatsDoos(doosId: string, vakId: string): Promise<void> {
-  await wijzigDoos(doosId, (d) => ({ ...d, vakId, gescand: Date.now() }), { controleerAfgerond: true });
-}
-
 export async function verwijderDoos(doosId: string): Promise<void> {
   await magDoosWijzigen(doosId);
   await (await getDb()).delete('dozen', doosId);
@@ -234,9 +175,23 @@ export async function updateDoos(doosId: string, patch: Partial<Doos>): Promise<
   await wijzigDoos(doosId, (d) => ({ ...d, ...patch }), { controleerAfgerond: true });
 }
 
-export async function dozenInVak(vakId: string): Promise<Doos[]> {
-  const all = await (await getDb()).getAllFromIndex('dozen', 'vak', vakId);
-  return all.sort((a, b) => b.gescand - a.gescand);
+/** De gebruiker kiest zelf vol of aangebroken; een aangebroken doosje wacht daarna op tellen. */
+export async function zetHandmatig(doosId: string, status: 'vol' | 'aangebroken'): Promise<void> {
+  await wijzigDoos(
+    doosId,
+    (d) => {
+      const telStatus =
+        status === 'aangebroken'
+          ? d.telStatus === 'niet_nodig'
+            ? 'wachtrij'
+            : d.telStatus
+          : d.telStatus === 'wachtrij'
+            ? 'niet_nodig'
+            : d.telStatus;
+      return { ...d, status, handmatig: true, statusZekerheid: 1, telStatus };
+    },
+    { controleerAfgerond: true },
+  );
 }
 
 export async function dozenInTelling(tellingId: string): Promise<Doos[]> {

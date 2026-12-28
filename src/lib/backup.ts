@@ -17,7 +17,7 @@ export const BACKUP_VERSIE = 1;
 /** Instellingen die nooit in een back-up mogen */
 const GEHEIM: (keyof Instellingen)[] = ['token'];
 /** Instellingen die bij dit toestel horen en niet worden teruggezet */
-const TOESTEL: (keyof Instellingen)[] = ['camera', 'actieveTellingId', 'actiefVakId', 'apiVerzoeken', 'welkomKlaar'];
+const TOESTEL: (keyof Instellingen)[] = ['camera', 'actieveTellingId', 'apiVerzoeken', 'welkomKlaar'];
 
 const getal = z.number().finite();
 const DoosStatus = z.enum(['nieuw', 'vol', 'aangebroken', 'twijfel', 'onbekend']);
@@ -228,7 +228,7 @@ export async function zetBackupTerug(b: Backup): Promise<void> {
   const actief = getInstellingen().actieveTellingId;
   setInstellingen({
     ...patch,
-    ...(actief && tellingIds.has(actief) ? {} : { actieveTellingId: b.tellingen[0]?.id, actiefVakId: undefined }),
+    ...(actief && tellingIds.has(actief) ? {} : { actieveTellingId: b.tellingen[0]?.id }),
   });
   dataChanged();
 }

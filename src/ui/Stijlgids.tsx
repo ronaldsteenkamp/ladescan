@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Archive, Ban, Clock, Download, Info, LayoutGrid, RotateCcw, Settings } from 'lucide-preact';
+import { Archive, Clock, Download, Info, LayoutGrid, Settings } from 'lucide-preact';
 import type { ProductRegel } from '../lib/overzicht';
 import type { Doos } from '../lib/types';
 import { TweeTikKnop } from './common';
@@ -224,7 +224,7 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
       </ul>
 
       <Sectie titel="Instellingen-rijen">
-        <Rij label="Geluid bij scannen" sub="Kort tikje per doosje">
+        <Rij label="Geluid bij filmen" sub="Kort tikje per doosje">
           <Schakelaar label="Geluid" aan={aan} onWissel={setAan} />
         </Rij>
         <Rij label="Waarschuwen binnen">
@@ -269,53 +269,14 @@ function Catalogus(props: { thema: 'licht' | 'donker' }) {
 
       <h2 class="sectie-kop">Meldingen</h2>
       <div class="gids-stapel">
-        <Melding soort="fout">Geen verbinding. De analyse wordt verstuurd zodra je weer online bent.</Melding>
+        <Melding soort="fout">Geen verbinding. Probeer het opnieuw als je weer online bent.</Melding>
         <Melding soort="twijfel">Strip 3 is niet goed te zien. Controleer het aantal.</Melding>
         <Melding soort="info" icoon={Info}>
           Kolommen en scheidingsteken stel je in bij Instellingen.
         </Melding>
       </div>
-      <div class="gids-camera thema-donker">
-        <div class="scan-kaart kaart-binnenkort">
-          <p class="kaart-kop">
-            <I als={Clock} />
-            Vervalt binnen 3 maanden
-          </p>
-          <p class="kaart-naam">Fexofenadine Teva 180 mg</p>
-          <div class="kaart-feiten">
-            <span>
-              <span class="kaart-lbl">Vervaldatum</span>
-              <span class="kaart-groot mono">02-2027</span>
-            </span>
-            <span>
-              <span class="kaart-lbl">Lot</span>
-              <span class="mono">T23A08</span>
-            </span>
-          </div>
-          <button class="knop">Doorgaan</button>
-        </div>
-        <div class="scan-kaart kaart-verlopen">
-          <p class="kaart-kop">
-            <I als={Ban} />
-            Vervallen
-          </p>
-          <p class="kaart-naam">Flecaïnide Sandoz 50 mg</p>
-        </div>
-        <div class="scan-kaart kaart-omdraaien">
-          <div class="kaart-draai">
-            <span class="draai-icoon">
-              <I als={RotateCcw} maat={32} />
-            </span>
-            <div>
-              <p class="kaart-kop">Draai het doosje om</p>
-              <p class="kaart-sub">Ferrofumaraat Auro 200 mg · code niet leesbaar</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <h2 class="sectie-kop">Lege staat</h2>
-      <Leeg actie={<button class="knop-tweede">Naar scannen</button>}>Nog geen doosjes gescand.</Leeg>
+      <Leeg actie={<button class="knop-tweede">Naar de ladekast</button>}>Nog niets geteld.</Leeg>
 
       <h2 class="sectie-kop">Navigatie</h2>
       <nav class="tabbalk tabbalk-voorbeeld" aria-label="Voorbeeld">

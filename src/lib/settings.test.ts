@@ -18,6 +18,8 @@ describe('instellingen laden', () => {
       scanner: 'zxing',
       exportScheiding: ',',
       eanCooldownMs: 0,
+      actiefVakId: 'vak-van-toen',
+      actieveLadeId: 'lade-van-toen',
     };
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(bewaard), setItem: () => undefined });
     vi.resetModules();

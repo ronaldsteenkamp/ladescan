@@ -60,7 +60,7 @@ function Welkom(props: { onKlaar: () => void }) {
                 {uitslag.aantal
                   ? `${uitslag.aantal.toLocaleString('nl-NL')} artikelen staan klaar.`
                   : 'Er is nog geen assortiment gedeeld. Je kunt gewoon beginnen en het later ophalen bij Instellingen → Producten.'}
-                {uitslag.analyse && ' De analyse van vakfoto’s staat ook aan.'}
+                {uitslag.analyse && ' De AI-hulp staat ook aan.'}
               </p>
               <Pil breed onClick={props.onKlaar}>
                 Beginnen

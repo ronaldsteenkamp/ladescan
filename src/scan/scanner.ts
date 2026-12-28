@@ -20,9 +20,6 @@ export interface Detectie {
 /** 'auto' = systeemscanner als die DataMatrix leest, anders zxing */
 export type ScannerKeuze = 'auto' | 'zxing';
 
-/** Formaten die op vaklabels kunnen staan */
-export const LABEL_FORMATEN = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF'];
-
 interface NativeDetector {
   detect(src: CanvasImageSource): Promise<{ rawValue: string; format: string; cornerPoints: Punt[] }[]>;
 }

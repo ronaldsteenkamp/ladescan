@@ -54,10 +54,9 @@ export interface Lade3DProps {
   children: ComponentChildren;
   voet: ComponentChildren;
   /**
-   * 'wacht': onzichtbaar klaarzetten (vinger op het front); 'open': uitschuiven; 'direct': meteen open;
-   * 'dicht-start': open tonen en meteen terugschuiven
+   * 'wacht': onzichtbaar klaarzetten (vinger op het front); 'open': uitschuiven; 'direct': meteen open
    */
-  start: 'wacht' | 'open' | 'direct' | 'dicht-start';
+  start: 'wacht' | 'open' | 'direct';
   /** zet op true om de lade terug te schuiven (bijv. na Terug in de browser) */
   sluiten: boolean;
   /** `volgende`: id van een andere lade die tijdens het terugschuiven is aangetikt */
@@ -322,9 +321,6 @@ export function Lade3D(props: Lade3DProps) {
     else {
       meet();
       rustOpen();
-      if (props.start === 'direct') return;
-      const f = requestAnimationFrame(() => void speel(0));
-      return () => cancelAnimationFrame(f);
     }
   }, [props.start]);
 
@@ -501,7 +497,7 @@ export function Lade3D(props: Lade3DProps) {
 /** Kopie van het ladefront uit de kast, zodat begin en eind van de beweging precies op de kast passen. */
 function zetKopie(doel: HTMLElement, bron: HTMLElement, breedte: number, hoogte: number, sx: number, sy: number): void {
   const k = document.createElement('div');
-  k.className = [...bron.classList].filter((c) => !['front-golf', 'front-gloei', 'lade-is-uit'].includes(c)).join(' ');
+  k.className = [...bron.classList].filter((c) => !['front-golf', 'lade-is-uit'].includes(c)).join(' ');
   k.append(...[...bron.childNodes].map((n) => n.cloneNode(true)));
   // kast met foto: het front is een doorzichtig kader, dus het stukje foto eronder gaat mee
   const foto = bron.parentElement?.querySelector<HTMLImageElement>(':scope > img');

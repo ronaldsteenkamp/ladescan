@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { nieuweTelling, nieuwVak, registreerScan } from './counting';
+import { zetDoos } from '../test/doos';
+import { nieuweTelling, nieuwVak } from './counting';
 import { resetDbForTests } from './db';
 import type { Gs1Data } from './gs1';
 import { ordenKolom, vulIndelingAan, werkIndelingBij } from './indeling';
@@ -123,8 +124,8 @@ describe('opslaan', () => {
       ({ type: 'gs1', gtin, serial, ais: {}, warnings: [], raw: serial }) as unknown as Gs1Data;
     await bewaarProductEdit('08700000000011', { naam: 'Testamol 500 mg tabletten' });
     await bewaarProductEdit('08700000000028', { naam: 'Verzinnol 10 mg tabletten' });
-    await registreerScan(code('08700000000011', '1'), tid, (await nieuwVak(tid, `Lade ${l.nummer} – vak 1`)).id);
-    await registreerScan(code('08700000000028', '2'), tid, (await nieuwVak(tid, `Lade ${ander.nummer} – vak 1`)).id);
+    await zetDoos(code('08700000000011', '1'), tid, (await nieuwVak(tid, `Lade ${l.nummer} – vak 1`)).id);
+    await zetDoos(code('08700000000028', '2'), tid, (await nieuwVak(tid, `Lade ${ander.nummer} – vak 1`)).id);
     await werkIndelingBij(l.id, tid);
     const na = (await getLade(l.id))!;
     expect(namen(na.kolommen)).toEqual([['Testamol'], []]);

@@ -2,9 +2,9 @@
  * Nog afmaken: doosjes waar een mens nog iets mee moet. Elk doosje staat in precies één groep, zodat de badge, de kaart
  * bij Telling en het scherm zelf altijd op hetzelfde aantal uitkomen.
  */
+import { moetOmdraaien } from './openpunten';
 import { telLijst } from './strips';
 import type { Doos } from './types';
-import { moetOmdraaien } from './vakanalyse';
 
 export interface NogAfmaken {
   /** aangebroken: tabletten nog tellen, daarna wat met twijfel geteld is */

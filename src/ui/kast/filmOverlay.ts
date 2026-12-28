@@ -1,8 +1,15 @@
 /** Vinkjes en markeringen over het camerabeeld tijdens het filmen van een kolom. */
-import { containTransform } from '../../scan/overlay';
 import type { LiveDoos } from '../../herkenning/volger';
 import type { VervalStatus } from '../../lib/expiry';
 import { token } from './beweging';
+
+/** Zet beeldcoördinaten om naar schermcoördinaten voor object-fit: contain (hele beeld zichtbaar). */
+function containTransform(vw: number, vh: number, cw: number, ch: number) {
+  const schaal = Math.min(cw / vw, ch / vh);
+  const dx = (cw - vw * schaal) / 2,
+    dy = (ch - vh * schaal) / 2;
+  return (p: { x: number; y: number }) => ({ x: p.x * schaal + dx, y: p.y * schaal + dy });
+}
 
 export interface FilmBeeld {
   dozen: LiveDoos[];

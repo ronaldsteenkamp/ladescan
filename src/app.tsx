@@ -3,10 +3,8 @@ import { Archive, LayoutGrid, Settings, type LucideIcon } from 'lucide-preact';
 import { KastScherm } from './ui/kast/KastScherm';
 import { InstellingenScherm } from './ui/InstellingenScherm';
 import { ProductenScherm } from './ui/ProductenScherm';
-import { ScanScherm } from './ui/ScanScherm';
 import { TellingScherm } from './ui/TellingScherm';
 import { Gs1Proef } from './ui/Gs1Proef';
-import { TestVak } from './ui/TestVak';
 import { TestStrips } from './ui/TestStrips';
 import { NogAfmakenScherm } from './ui/NogAfmaken';
 import { Stijlgids } from './ui/Stijlgids';
@@ -25,7 +23,6 @@ import { DiagnoseScherm } from './ui/DiagnoseScherm';
 
 type Scherm =
   | 'kast'
-  | 'scan'
   | 'overzicht'
   | 'afmaken'
   | 'instellingen'
@@ -35,7 +32,6 @@ type Scherm =
   | 'koppel'
   | 'stijlgids'
   | 'gs1'
-  | 'test-vak'
   | 'test-strips';
 type Tab = 'kast' | 'overzicht' | 'instellingen';
 
@@ -50,10 +46,9 @@ const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
 ];
 
 /** Oude adressen blijven werken. */
-const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'afmaken', controleren: 'afmaken' };
+const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'afmaken', controleren: 'afmaken', scan: 'kast' };
 const SCHERMEN: Scherm[] = [
   'kast',
-  'scan',
   'overzicht',
   'afmaken',
   'instellingen',
@@ -63,13 +58,11 @@ const SCHERMEN: Scherm[] = [
   'koppel',
   'stijlgids',
   'gs1',
-  'test-vak',
   'test-strips',
 ];
 
 const SCHERMNAAM: Record<Scherm, string> = {
   kast: 'Ladekast',
-  scan: 'Scannen',
   overzicht: 'Telling',
   afmaken: 'Nog afmaken',
   instellingen: 'Instellingen',
@@ -79,7 +72,6 @@ const SCHERMNAAM: Record<Scherm, string> = {
   koppel: 'Koppelen met de pc',
   stijlgids: 'Stijlgids',
   gs1: 'GS1-code',
-  'test-vak': 'Testpagina vakfoto',
   'test-strips': 'Testpagina strips',
 };
 
@@ -91,7 +83,7 @@ function uitHash(): Scherm {
 
 /** Nog afmaken hoort bij Telling; Producten, Gegevens, Diagnose, Koppelen en de testpagina's bij Instellingen. */
 function tabVan(s: Scherm): Tab {
-  if (s === 'kast' || s === 'scan') return 'kast';
+  if (s === 'kast') return 'kast';
   return s === 'overzicht' || s === 'afmaken' ? 'overzicht' : 'instellingen';
 }
 
@@ -121,11 +113,10 @@ export function App() {
     return () => removeEventListener('hashchange', f);
   }, []);
 
-  // Statusbalk: grafiet boven de camera, papier elders
+  // Statusbalk in de kleur van de bovenkant van het scherm
   useEffect(() => {
     const stijl = getComputedStyle(document.documentElement);
-    const kleur =
-      stijl.getPropertyValue(scherm === 'scan' ? '--grafiet-vol' : scherm === 'kast' ? '--benu-kaart' : '--papier').trim() || '#151514';
+    const kleur = stijl.getPropertyValue(scherm === 'kast' ? '--benu-kaart' : '--papier').trim() || '#151514';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', kleur));
   }, [scherm]);
 
@@ -136,7 +127,6 @@ export function App() {
       <main class="inhoud">
         <Foutgrens scherm={SCHERMNAAM[scherm]} key={scherm}>
           {scherm === 'kast' && <KastScherm />}
-          {scherm === 'scan' && <ScanScherm />}
           {scherm === 'overzicht' && <TellingScherm />}
           {scherm === 'afmaken' && <NogAfmakenScherm />}
           {scherm === 'instellingen' && <InstellingenScherm />}
@@ -146,12 +136,11 @@ export function App() {
           {scherm === 'koppel' && <KoppelScherm />}
           {scherm === 'stijlgids' && <Stijlgids />}
           {scherm === 'gs1' && <Gs1Proef />}
-          {scherm === 'test-vak' && <TestVak />}
           {scherm === 'test-strips' && <TestStrips />}
         </Foutgrens>
       </main>
       <Bevestiging />
-      {scherm !== 'scan' && !filmt && (
+      {!filmt && (
         <nav class="tabbalk" aria-label="Hoofdmenu">
           {TABS.map((t) => {
             const n = t.id === 'overzicht' ? teControleren : 0;
@@ -177,7 +166,7 @@ export function App() {
           })}
         </nav>
       )}
-      <UpdateMelding verbergen={scherm === 'scan' || filmt} />
+      <UpdateMelding verbergen={filmt} />
       <Toasts />
     </div>
   );

@@ -12,7 +12,7 @@ import {
 } from '../lib/gtinkoppeling';
 import { getProduct, type ProductInfo } from '../lib/products';
 import type { AssortimentArtikel, GtinVoorstel, ProductEdit } from '../lib/types';
-import { analyseerVakfoto } from '../lib/vakfoto';
+import { analyseerKoppelfoto } from '../lib/koppelfoto';
 import { Scanner } from '../scan/scanner';
 import { useQuery } from './common';
 import { Melding, Rij, Sectie } from './ds';
@@ -42,7 +42,6 @@ function gelezenTekst(g: GtinVoorstel['gelezen']): string {
 /**
  * Koppelen met foto's: veel foto's van doosjes (of lades) laten analyseren. De AI leest de opdruk van doosjes met
  * een onbekende GTIN; eenduidige treffers in het assortiment worden vanzelf gekoppeld, de rest wordt een voorstel.
- * Hetzelfde gebeurt tijdens het tellen bij elke vakfoto.
  */
 export function GtinKoppelen() {
   const assortiment = useQuery(assortimentAantal, [], 0);
@@ -85,13 +84,13 @@ export function GtinKoppelen() {
         setVoortgang({ ...v });
         try {
           const bm = await createImageBitmap(f);
-          const r = await analyseerVakfoto(bm, scanner, { koppelen: true, alleenBijOnbekend: true });
+          const r = await analyseerKoppelfoto(bm, scanner);
           bm.close();
-          v.codes += r.codes.length;
-          v.onbekend += r.codes.filter((c) => c.lezen).length;
+          v.codes += r.codes;
+          v.onbekend += r.onbekend;
           v.gekoppeld += r.koppeling?.gekoppeld ?? 0;
           v.voorstellen += r.koppeling?.voorstellen ?? 0;
-          if (r.aiStatus === 'fout' || r.aiStatus === 'wacht') v.mislukt++;
+          if (r.mislukt) v.mislukt++;
         } catch (err) {
           v.mislukt++;
           meldFout(`het analyseren van foto ${f.name}`, err);
@@ -109,7 +108,7 @@ export function GtinKoppelen() {
     <>
       <Sectie
         titel="Koppelen met foto's"
-        voet="Fotografeer doosjes of een open lade, met de DataMatrix-code én de opdruk (naam, sterkte, verpakking, RVG) in beeld. Kies daarna alle foto's tegelijk. De AI leest de opdruk van doosjes die de app nog niet kent en zoekt het middel op in het assortiment. Kloppen RVG-nummer en verpakking, dan wordt de GTIN vanzelf gekoppeld; anders komt er een voorstel. Dit gebeurt ook tijdens het tellen."
+        voet="Fotografeer doosjes of een open lade, met de DataMatrix-code én de opdruk (naam, sterkte, verpakking, RVG) in beeld. Kies daarna alle foto's tegelijk. De AI leest de opdruk van doosjes die de app nog niet kent en zoekt het middel op in het assortiment. Kloppen RVG-nummer en verpakking, dan wordt de GTIN vanzelf gekoppeld; anders komt er een voorstel."
       >
         {assortiment === 0 && (
           <Melding soort="binnenkort">

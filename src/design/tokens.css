@@ -1,7 +1,7 @@
 /*
  * Ladescan — design tokens.
  * Eén bron voor kleur, type, ruimte, afronding en beweging. Componenten gebruiken alleen deze variabelen.
- * Licht is de standaard; donker volgt het systeem, of wordt geforceerd met .thema-donker (scanscherm, stijlgids).
+ * Licht is de standaard; donker volgt het systeem, of wordt geforceerd met .thema-donker.
  */
 
 :root {
@@ -147,30 +147,18 @@
 /* Camera-interface: altijd grafiet, halfdoorzichtig over het beeld */
 :root {
   --grafiet: rgba(21, 21, 20, 0.78);
-  --grafiet-vol: #151514;
   --op-grafiet: #ecebe6;
   --op-grafiet-2: #b4b2aa;
-  /* scanrand op het camerabeeld: altijd de donkere varianten, goed zichtbaar op elk beeld */
-  --rand-ok: #6cc596;
-  --rand-binnenkort: #f2cc4a;
   --rand-verlopen: #f0857a;
-  --grafiet-lijn: #2c2b28;
-  --grafiet-rand: rgba(236, 235, 230, 0.2);
-  --grafiet-rand-zacht: rgba(255, 255, 255, 0.12);
-  --grafiet-rand-fijn: rgba(255, 255, 255, 0.06);
   --camera-zwart: #000;
-  --camera-sluier: rgba(0, 0, 0, 0.35);
   --foto-ring: rgba(0, 0, 0, 0.5);
-  --gids-camera: #3a3833;
 
-  /* kaders over het camerabeeld en op vakfoto's (ook gelezen door scan/overlay.ts) */
+  /* kaders op bewaarde foto's; de laatste ook over het camerabeeld (ui/kast/filmOverlay.ts) */
   --overlay-ok: #6cc596; /* gescand: groen, niet het teal van acties */
   --overlay-aangebroken: #93b2cc;
   --overlay-twijfel: #b4b2aa; /* neutraal, gestippeld */
   --overlay-ean: #ecebe6;
-  --overlay-genegeerd: rgba(236, 235, 230, 0.45);
   --overlay-zonder-code: #c9c6bd;
-  --overlay-verlopen: #b42318;
   --overlay-binnenkort: #f2c200;
   --overlay-label-bg: rgba(21, 21, 20, 0.86);
   --overlay-label-tekst: #ecebe6;

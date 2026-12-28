@@ -6,7 +6,6 @@ import { aantalProducten, laatsteImport } from '../lib/products';
 import { backupNodig } from '../lib/backup';
 import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/productimport';
 import { PROFIELNAMEN } from '../import/client';
-import { verwerkWachtrij, wachtrijLengte } from '../lib/aiwachtrij';
 import { useQuery } from './common';
 import { I, Kop, Rij, Schakelaar, Sectie } from './ds';
 import { Installeer } from './Installeer';
@@ -44,7 +43,6 @@ export function InstellingenScherm() {
   const s = useInstellingen();
   const cameras = useQuery(cameraLijst, [], [] as { id: string; naam: string }[]);
   const [test, setTest] = useState<string>();
-  const wachtrij = useQuery(wachtrijLengte, [], 0);
   const aantal = useQuery(aantalProducten, [], { import: 0, handmatig: 0 });
   const imp = useQuery(laatsteImport, [], undefined);
   const backup = useQuery(backupNodig, [], { nodig: false });
@@ -153,7 +151,7 @@ export function InstellingenScherm() {
 
       <Sectie titel="Gegevens">
         <Rij label="Koppelen met de pc" sub="Tellingen live naar Ladescan voor pc" href="#/koppel" />
-        <Rij label="Diagnose" sub="Versie, foutenlogboek, AI-wachtrij en testpagina’s" href="#/diagnose" />
+        <Rij label="Diagnose" sub="Versie, foutenlogboek en testpagina’s" href="#/diagnose" />
         <Rij
           label="Opslag, back-up en opruimen"
           sub={backup.nodig ? <span class="tekst-binnenkort">Maak een back-up: “{backup.telling}” is afgerond</span> : undefined}
@@ -163,28 +161,23 @@ export function InstellingenScherm() {
 
       <Sectie
         titel="AI-hulp"
-        voet="Herkent aangebroken doosjes (elastiekje) en doosjes zonder leesbare code. Zonder AI-hulp werkt scannen en tellen gewoon."
+        voet="Telt de tabletten op een foto van de strips, en leest bij Producten de opdruk van onbekende doosjes (Koppelen met foto’s). Zonder AI-hulp vul je het aantal zelf in; filmen werkt gewoon."
       >
         <Rij
           label="Status"
           sub={
             ai === 'aan'
-              ? 'Vakfoto’s worden geanalyseerd.'
+              ? 'Klaar om tabletten te tellen op een stripfoto.'
               : ai === 'offline'
-                ? 'Geen internet. Vakfoto’s wachten en gaan vanzelf mee zodra er verbinding is.'
+                ? 'Geen internet. Vul het aantal tabletten zelf in, of maak de foto later.'
                 : 'Vul hieronder het toegangstoken in.'
           }
         >
           <span class={`ai-staat ai-${ai}`}>{ai === 'aan' ? 'Aan' : ai === 'offline' ? 'Offline' : 'Niet ingesteld'}</span>
         </Rij>
         {koppelBoven && koppeling}
-        {wachtrij > 0 && (
-          <Rij label="Wachtende vakfoto's" sub="Worden verstuurd zodra er verbinding is" onKlik={() => void verwerkWachtrij()}>
-            <span class="mono">{wachtrij}</span>
-          </Rij>
-        )}
-        <Rij label="Vakfoto's bewaren" sub="Alleen op dit toestel">
-          <Schakelaar label="Vakfoto's bewaren" aan={s.fotosBewaren} onWissel={(v) => setInstellingen({ fotosBewaren: v })} />
+        <Rij label="Stripfoto's bewaren" sub="Alleen op dit toestel">
+          <Schakelaar label="Stripfoto's bewaren" aan={s.fotosBewaren} onWissel={(v) => setInstellingen({ fotosBewaren: v })} />
         </Rij>
       </Sectie>
 

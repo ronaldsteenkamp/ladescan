@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, Image, Trash2 } from 'lucide-preact';
 import { aiStaat } from '../lib/ai';
-import { dozenInTelling, vakken, verwijderDoos } from '../lib/counting';
+import { dozenInTelling, vakken, verwijderDoos, zetHandmatig } from '../lib/counting';
 import { getDb } from '../lib/db';
 import { scanVakkenVan } from '../lib/kast';
 import { aantalTeControleren, afmakenHash, afmakenTekst, nogAfmaken } from '../lib/nogafmaken';
@@ -9,7 +9,6 @@ import { alleProducten, type ProductInfo } from '../lib/products';
 import { useInstellingen } from '../lib/settings';
 import { telLijst } from '../lib/strips';
 import type { Doos, Foto, Vak } from '../lib/types';
-import { zetHandmatig } from '../lib/vakfoto';
 import { TweeTikKnop, useQuery } from './common';
 import { I, Kop, Leeg, Sectie, StatusIcoon, StatusLabel } from './ds';
 import { FotoBekijker } from './FotoBekijker';

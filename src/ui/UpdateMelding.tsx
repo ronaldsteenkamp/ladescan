@@ -2,8 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { onUpdate, werkBij } from '../lib/update';
 
 /**
- * "Nieuwe versie beschikbaar — Bijwerken". Wordt niet getoond op het scanscherm,
- * zodat bijwerken (en dus herladen) nooit midden in een scan gebeurt.
+ * "Nieuwe versie beschikbaar — Bijwerken". Wordt niet getoond tijdens het filmen,
+ * zodat bijwerken (en dus herladen) nooit midden in een kolom gebeurt.
  */
 export function UpdateMelding({ verbergen }: { verbergen: boolean }) {
   const [beschikbaar, setBeschikbaar] = useState(false);
