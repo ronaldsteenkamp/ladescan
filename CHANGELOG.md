@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- Autorunner: echt boeken kan nu met hooguit 5 regels per opdracht, was 1.
 - Autorunner: artikelen met een naam van precies 50 tekens kregen onterecht de uitslag *Naam of verpakking is in Pharmacom anders dan in het overzicht*. Dat is opgelost.
 - **Pc: opdrachten verwijderen.** Is er nog niets van geboekt, dan verdwijnt de opdracht helemaal en komen de artikelen weer vrij. Is er al iets geboekt, dan verdwijnt hij uit de lijst en blijft de boeking bij *Verwerkt* staan. Dit vervangt *Opdracht intrekken*.
 - Start Ladescan zelf Pharmacom Classic, dan stopte het soms vóór het invullen van de code met “Pharmacom Classic is naar voren gehaald”. Dat is opgelost.

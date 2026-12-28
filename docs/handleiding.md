@@ -264,7 +264,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 
 ### De autorunner
 
-De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met **1 regel**.
+De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Voorlopig kan Start alleen bij een opdracht met hooguit **5 regels**. Regels die in de proefronde niet klopten, slaat hij over.
 
 1. Vul één keer bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom. Staat Pharmacom dicht als je op Proefronde of Start klikt, dan opent Ladescan het via de snelkoppeling *Pharmacom Classic* op het bureaublad, logt in, zoekt het goede scherm en sluit het na de ronde weer af. Typ de eerste seconden even niets: het venster springt kort naar voren.
    Zonder bewaarde code, of als Pharmacom al openstaat: open zelf *Voorraad per geneesmiddel* en zet zoeken vast op intern nummer met Shift + F2. Laat één venster openstaan, zo groot mogelijk. Ladescan laat het dan ook na de ronde open.
