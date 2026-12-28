@@ -36,6 +36,8 @@ const FOUTEN: Record<string, string> = {
   nieuw_dicht: 'Pharmacom Nieuw is niet open. Open het, log in en klik opnieuw op Overzicht ophalen.',
   nieuw_meer: 'Er is meer dan één Pharmacom Nieuw open. Laat er één openstaan.',
   nieuw_venster: 'In Pharmacom Nieuw staat nog een venster of melding open. Sluit dat eerst.',
+  nieuw_printfile:
+    'De Print- en filemanager van Pharmacom Nieuw staat nog open. Sluit dat venster met F8 en klik opnieuw op Overzicht ophalen.',
   nieuw_slot: 'Pharmacom Nieuw is vergrendeld of nog niet ingelogd. Ontgrendel het en klik opnieuw op Overzicht ophalen.',
   nieuw_koppeling:
     'Ladescan kan Pharmacom Nieuw niet bedienen: de Java Access Bridge staat uit op deze pc. Vraag ICT om die aan te zetten.',

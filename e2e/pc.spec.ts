@@ -313,7 +313,7 @@ test('overzicht ophalen: Classic maakt het, Pharmacom Nieuw downloadt het', asyn
     });
   };
   await knop.click();
-  await expect(pc.getByText('Overzicht opgehaald.')).toBeVisible({ timeout: 30_000 });
+  await expect(pc.getByText(/^Overzicht opgehaald in \d+ seconden/)).toBeVisible({ timeout: 30_000 });
   await expect(pc.getByText(/5 artikelen op 2 lokaties/)).toBeVisible();
   expect(nep.nieuw.toetsen).toEqual(['{ENTER}', 'D', 'J', '{F8}']);
   expect(nep.sessie).toBe('hoofd');

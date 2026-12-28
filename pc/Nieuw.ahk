@@ -5,7 +5,7 @@
 ;  - er komt nooit een beeld van een ander venster van Pharmacom Nieuw: daar kunnen patiëntgegevens in staan.
 ; =====================================================================
 class Nieuw {
-    static Exe := "javaw.exe", Titel := "Print- en filemanager", Hwnd := 0, Sinds := 0, Bestaand := Map()
+    static Exe := "javaw.exe", Titel := "Print- en filemanager", Hwnd := 0, Sinds := 0, Raam := 0, Stand := 0, Bestaand := Map()
 
     static Voer(wat, rest) {
         switch wat {
@@ -22,7 +22,7 @@ class Nieuw {
             case "nieuwdicht":
                 if !WinWaitClose(this.Hwnd, , 15)
                     throw Error("nieuw_blijft_open")
-                this.Hwnd := 0
+                this.Hwnd := 0, this.WeerKlein()
             default: throw Error("techniek")
         }
         return ""
@@ -36,35 +36,78 @@ class Nieuw {
         return uit
     }
 
-    static Open() {
-        this.Hwnd := 0
+    ; Staat Pharmacom Nieuw klaar? Geeft het hoofdvenster.
+    static Hoofd() {
         ramen := []
         for h in this.Vensters("SunAwtFrame")
             if InStr(WinGetTitle(h), "Pharmacom") = 1
                 ramen.Push(h)
         if ramen.Length != 1
             throw Error(ramen.Length ? "nieuw_meer" : "nieuw_dicht")
-        if this.Vensters("SunAwtDialog").Length
-            throw Error("nieuw_venster")
-        SplitPath WinGetProcessPath(ramen[1]), , &jre
+        for h in this.Vensters("SunAwtDialog") {
+            this.InBeeld(h) ; anders kan de gebruiker het niet sluiten
+            throw Error(WinGetTitle(h) = this.Titel ? "nieuw_printfile" : "nieuw_venster")
+        }
+        return ramen[1]
+    }
+
+    ; Van een geminimaliseerd Pharmacom Nieuw komt een nieuw venster ver buiten het scherm terecht, en daar tekent Windows
+    ; niets. Daarom gaat het zolang open, achter alle andere vensters; daarna gaat het weer terug zoals het stond.
+    static Groot(h) {
+        if WinGetMinMax(h) != -1
+            return
+        this.Raam := h, this.Stand := Buffer(44, 0), NumPut("uint", 44, this.Stand)
+        DllCall("GetWindowPlacement", "ptr", h, "ptr", this.Stand)
+        DllCall("ShowWindow", "ptr", h, "int", 4)
+        Runner.NaarAchter(h)
+        loop 50 {
+            if WinGetMinMax(h) != -1
+                break
+            Sleep 20
+        }
+        Sleep 200
+    }
+    static WeerKlein() {
+        if this.Raam && WinExist(this.Raam) {
+            NumPut("uint", 7, this.Stand, 8)
+            DllCall("SetWindowPlacement", "ptr", this.Raam, "ptr", this.Stand)
+        }
+        this.Raam := 0
+    }
+    static InBeeld(h) {
+        WinGetPos &x, &y, &b, &k, h
+        l := SysGet(76), t := SysGet(77)
+        if x < l || y < t || x + b > l + SysGet(78) || y + k > t + SysGet(79)
+            DllCall("SetWindowPos", "ptr", h, "ptr", 0, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x15)
+    }
+
+    static Open() {
+        this.Hwnd := 0
+        hoofd := this.Hoofd()
+        SplitPath WinGetProcessPath(hoofd), , &jre
         if !FileExist(jre "\windowsaccessbridge-64.dll")
             throw Error("nieuw_koppeling")
         FileInstall "NieuwKlik.ahk", AppMap "\NieuwKlik.ahk", 1
-        Run '"' A_ScriptFullPath '" /script "' AppMap '\NieuwKlik.ahk" ' ramen[1] ' "' jre '"', , , &pid
+        this.Groot(hoofd)
+        Run '"' A_ScriptFullPath '" /script "' AppMap '\NieuwKlik.ahk" ' hoofd ' "' jre '"', , , &pid
         p := DllCall("OpenProcess", "uint", 0x1000, "int", 0, "uint", pid, "ptr")
         try {
-            loop 200 {
-                Sleep 100
+            eind := A_TickCount + 20000
+            while A_TickCount < eind {
+                Sleep 20
                 for h in this.Vensters("SunAwtDialog") {
                     ; elk ander venster: waarschijnlijk vraagt Pharmacom om in te loggen
                     if WinGetTitle(h) != this.Titel
                         throw Error("nieuw_slot")
                     this.Hwnd := h, this.Sinds := A_TickCount
+                    this.InBeeld(h)
+                    if this.Raam
+                        Runner.NaarAchter(h)
                     ; Java maakt het venster pas even later het actieve
-                    loop 30 {
+                    loop 150 {
                         if this.Actief()
                             break
-                        Sleep 100
+                        Sleep 20
                     }
                     return
                 }
@@ -77,8 +120,10 @@ class Nieuw {
             if p
                 DllCall("CloseHandle", "ptr", p)
             ; bij een fout staat er niets van ons open; het hulpje hoeft dan niet te blijven wachten
-            if !this.Hwnd
+            if !this.Hwnd {
                 try ProcessClose pid
+                this.WeerKlein()
+            }
         }
     }
 
@@ -122,12 +167,15 @@ class Nieuw {
             uit[A_LoopFileName] := A_LoopFileTimeModified " " A_LoopFileSize
         return uit
     }
-    static Begin() => this.Bestaand := this.Lijst()
+    static Begin() {
+        this.Bestaand := this.Lijst()
+        this.Hoofd() ; liever nu een melding dan pas als Pharmacom Classic klaar is
+    }
 
     ; Het bestand dat erbij kwam, zodra het niet meer groeit en niemand het nog open heeft
     static Klaar() {
         vorige := ""
-        loop 100 {
+        loop 300 {
             for naam, stand in this.Lijst() {
                 if this.Bestaand.Get(naam, "") == stand
                     continue
@@ -145,7 +193,7 @@ class Nieuw {
                 this.Bestaand[naam] := stand
                 return ',"naam":"' RegExReplace(naam, "[^\w. -]", "_") '","inhoud":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '"'
             }
-            Sleep 300
+            Sleep 100
         }
         return ""
     }

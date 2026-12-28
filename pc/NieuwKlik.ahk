@@ -20,11 +20,11 @@ Klik() {
     if !DllCall("LoadLibraryExW", "wstr", Dll, "ptr", 0, "uint", 8, "ptr")
         return 2
     DllCall(Dll "\Windows_run", "cdecl")
-    loop 50 {
-        Sleep 100
+    loop 250 {
+        Sleep 20
         if DllCall(Dll "\isJavaWindow", "ptr", Venster, "cdecl int")
             break
-        if A_Index = 50
+        if A_Index = 250
             return 2
     }
     if !DllCall(Dll "\getAccessibleContextFromHWND", "ptr", Venster, "int*", &vm := 0, "int64*", &begin := 0, "cdecl int")

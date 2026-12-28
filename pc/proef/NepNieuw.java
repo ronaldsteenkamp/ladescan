@@ -12,7 +12,7 @@ import javax.swing.*;
 /**
  * Nagemaakt Pharmacom Nieuw voor de proef op GitHub: alleen het menu en de Print- en filemanager, in Java, zodat de echte
  * koppeling (Java Access Bridge) en de echte toetsen worden getest. Verzonnen lijsten. Wordt nooit uitgebracht.
- * Gebruik: javaw NepNieuw.java <map> <goed|slot>. Het overzicht staat in de lijst zodra het nagemaakte Classic gemaakt.txt schreef.
+ * Gebruik: javaw NepNieuw.java <map> <goed|klein|slot>. Het overzicht staat in de lijst zodra het nagemaakte Classic gemaakt.txt schreef.
  */
 public class NepNieuw {
     static final int CB = 13, CH = 30;
@@ -40,6 +40,7 @@ public class NepNieuw {
             frame.setLocation(300, 200);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setVisible(true);
+            if (a[1].equals("klein")) frame.setExtendedState(Frame.ICONIFIED);
         });
     }
 
@@ -84,13 +85,14 @@ public class NepNieuw {
         d.setUndecorated(true);
         d.setContentPane(rand);
         d.pack();
-        d.setLocation(0, 0);
+        d.setLocationRelativeTo(frame); // bij een geminimaliseerd venster is dat ver buiten het scherm, net als in het echt
         vlak.requestFocusInWindow();
         d.setVisible(true); // komt pas terug als het venster dicht is, net als in het echt
     }
 
     static void toets(int k, JDialog d) {
         if (stand.equals("soort") && k == KeyEvent.VK_ENTER) stand = "lijst";
+        else if (stand.equals("soort") && k == KeyEvent.VK_F8) d.dispose();
         else if (stand.equals("vraag")) {
             if (k == KeyEvent.VK_J) download();
             stand = "lijst";

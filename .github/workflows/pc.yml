@@ -128,7 +128,7 @@ jobs:
           }
           if ($mis) { exit 1 }
 
-      - name: Overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw (goed, Nieuw vergrendeld)
+      - name: Overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw (goed, Nieuw geminimaliseerd, Nieuw vergrendeld)
         shell: pwsh
         run: |
           $jdk = $env:JAVA_HOME_21_X64
@@ -138,7 +138,7 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           Write-Host "::notice title=Overzicht scherm::$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
           $mis = 0
-          foreach ($s in 'goed', 'slot') {
+          foreach ($s in 'goed', 'klein', 'slot') {
             $map = "$env:RUNNER_TEMP\ov-$s"; New-Item -ItemType Directory $map | Out-Null
             $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" hoofd" -PassThru
             $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "-Dsun.java2d.d3d=false `"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
@@ -152,7 +152,7 @@ jobs:
             $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
             Write-Host "::notice title=Overzicht ${s}::$tekst / $((Get-ChildItem $map).Name -join ', ')"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
-            $goed = if ($s -eq 'goed') { $r.naam -match '^LOG020\d{16}$' -and $r.lengte -eq 23 } else { $r.fout -match 'vergrendeld' }
+            $goed = if ($s -ne 'slot') { $r.naam -match '^LOG020\d{16}$' -and $r.lengte -eq 23 } else { $r.fout -match 'vergrendeld' }
             if (!$goed -or (Test-Path "$map\verkeerde-regel.txt") -or (Test-Path "$map\boekingen.txt")) { Write-Host "::error::Overzicht $s ging niet goed"; $mis++ }
           }
           if ($mis) { exit 1 }

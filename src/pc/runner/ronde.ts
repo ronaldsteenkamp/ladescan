@@ -56,6 +56,7 @@ export const useOphaal = () => useStand(() => ophaal);
 export async function startOphalen(): Promise<void> {
   if (ophaal?.bezig || ronde?.bezig) return;
   verzoek = undefined;
+  const begin = Date.now();
   zetOphaal({ bezig: true, tekst: 'Ladescan begint.' });
   try {
     const profiel = await haalProfiel();
@@ -67,7 +68,11 @@ export async function startOphalen(): Promise<void> {
       meld: (t) => zetOphaal({ bezig: true, tekst: t }),
     });
     await importeerInventarisatieBestand(new File([inhoud], naam));
-    zetOphaal({ bezig: false, goed: true, tekst: `Overzicht opgehaald.${tekst ? ` ${tekst}` : ''}` });
+    zetOphaal({
+      bezig: false,
+      goed: true,
+      tekst: `Overzicht opgehaald in ${Math.round((Date.now() - begin) / 1000)} seconden.${tekst ? ` ${tekst}` : ''}`,
+    });
   } catch (e) {
     zetOphaal({ bezig: false, goed: false, tekst: (e as Error).message });
   }

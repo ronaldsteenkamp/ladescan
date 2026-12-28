@@ -243,7 +243,7 @@ Geen internet? Tik op **Telbestand opslaan**, zet het bestand zelf over (bijvoor
 ### Controleren en goedkeuren op de pc
 
 1. Klik op **Overzicht ophalen**, **vlak voor je begint met tellen**. Ladescan laat Pharmacom Classic het inventarisatie-overzicht maken en downloadt het in Pharmacom Nieuw. Aan de voorraad verandert niets.
-   - **Pharmacom Nieuw** moet open staan en ontgrendeld zijn. Is het vergrendeld, dan zegt Ladescan dat; ontgrendel het en klik opnieuw.
+   - **Pharmacom Nieuw** moet open staan en ontgrendeld zijn; geminimaliseerd mag. Is het vergrendeld, dan zegt Ladescan dat; ontgrendel het en klik opnieuw.
    - **Pharmacom Classic** staat op het hoofdmenu of op *Voorraad per geneesmiddel*. Staat het dicht en heb je je code bewaard bij *Instellingen*, dan opent en sluit Ladescan het zelf.
    - Je kunt intussen in een ander programma doorwerken. Klik je een van de twee Pharmacom-vensters aan, dan stopt Ladescan.
    - Ladescan leest alleen het overzicht in dat net is gemaakt, nooit een ouder. Lukt het niet, kies het dan zelf met **Overzicht kiezen**: dat opent de map `C:\PPCOMM`; de overzichten beginnen met `LOG`.

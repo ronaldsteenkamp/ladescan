@@ -36,6 +36,8 @@ export interface Ophalen {
 /** de klokken van de pc en Pharmacom lopen niet precies gelijk */
 const SPELING = 2 * 60_000;
 const POGINGEN = 6;
+/** vaker kijken dan de autorunner: hier wordt niets geboekt */
+const PEILING = 20;
 
 /** LOG020 + jaar + dag van het jaar + 100000000 min de tijd (UUMMSSHH) + volgnummer: zo staat het nieuwste vooraan. */
 export function gemaaktOp(naam: string): number | undefined {
@@ -75,7 +77,8 @@ export function leesLijst(r: string[]) {
 }
 
 export async function haalOverzicht(i: Ophalen): Promise<Bestand & { tekst?: string }> {
-  const { profiel: p, machine, nieuw } = i;
+  const { machine, nieuw } = i;
+  const p = { ...i.profiel, peiling: Math.min(i.profiel.peiling, PEILING) };
   const nu = i.nu ?? Date.now;
   const meld = i.meld ?? (() => {});
   const c = classic(machine, p, i.verzoek);
@@ -99,7 +102,7 @@ export async function haalOverzicht(i: Ophalen): Promise<Bestand & { tekst?: str
       else await c.naarHoofdmenu();
       zoeken = begin === 'zoeken';
     }
-    await c.loop(o.stappen, 'het Inventarisatie overzicht');
+    await c.loop(o.stappen, 'het Inventarisatie overzicht', 1);
     // alles wat is ingevuld nog een keer, met onderin de vraag
     await c.wachtOp('de vraag Akkoord', (r) => [...o.klaar, o.vraag].every((x) => past(x)(r)) || undefined);
     const sinds = nu();
@@ -113,11 +116,11 @@ export async function haalOverzicht(i: Ophalen): Promise<Bestand & { tekst?: str
 
   /** Zoekt het nieuwste overzicht van vandaag in de lijst en downloadt het. False: het staat er nog niet. */
   async function download(): Promise<boolean> {
-    const v = venster(nieuw, p, i.verzoek);
+    const v = venster(nieuw, p, i.verzoek, 'De Print- en filemanager van Pharmacom Nieuw is niet te lezen.');
     const { toetsen, soorten, lijst, vraag } = o.nieuw;
-    const opLijst = <T>(wat: string, f: (l: ReturnType<typeof leesLijst>) => T | undefined, tijd?: number) =>
-      v.wachtOp(wat, (r) => (past(lijst)(r) && !past(vraag)(r) ? f(leesLijst(r)) : undefined), tijd);
-    await v.wachtOp('de keuze Printfiles', past(soorten), 15_000);
+    const opLijst = <T>(wat: string, f: (l: ReturnType<typeof leesLijst>) => T | undefined, tijd?: number, keer?: 1 | 2) =>
+      v.wachtOp(wat, (r) => (past(lijst)(r) && !past(vraag)(r) ? f(leesLijst(r)) : undefined), tijd, keer);
+    await v.wachtOp('de keuze Printfiles', past(soorten), 15_000, 1);
     await v.toets(toetsen.kies);
     let vorige = '';
     let doel = -1;
@@ -135,21 +138,54 @@ export async function haalOverzicht(i: Ophalen): Promise<Bestand & { tekst?: str
     const { teksten } = bladzij;
     for (let k = bladzij.gekozen + 1; k <= doel; k++) {
       await v.toets(toetsen.omlaag);
-      await opLijst('de volgende regel in de lijst', (l) => (l.gekozen === k && l.teksten === teksten) || undefined);
+      await opLijst('de volgende regel in de lijst', (l) => (l.gekozen === k && l.teksten === teksten) || undefined, undefined, 1);
     }
     await v.toets(toetsen.download);
-    await v.wachtOp('de vraag Downloaden van bestand', (r) => (past(vraag)(r) && leesLijst(r).teksten === teksten) || undefined);
+    await v.wachtOp(
+      'de vraag Downloaden van bestand',
+      (r) => (past(vraag)(r) && leesLijst(r).teksten === teksten) || undefined,
+      undefined,
+      1,
+    );
     await v.toets(toetsen.ja);
     await opLijst('het einde van het downloaden', (l) => (l.gekozen === doel && l.teksten === teksten) || undefined, 60_000);
     return true;
   }
 
+  /** Sluit na een fout wat Ladescan in Pharmacom Nieuw heeft geopend; dat venster houdt anders heel Pharmacom Nieuw tegen. */
+  async function sluitNieuw(): Promise<boolean> {
+    try {
+      const r = await nieuw.scherm();
+      const { soorten, lijst, vraag, toetsen } = o.nieuw;
+      if (!(past(soorten)(r) || past(lijst)(r)) || past(vraag)(r)) return false;
+      await nieuw.toets(toetsen.sluit);
+      await nieuw.dicht();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   let tekst: string | undefined;
+  /** Classic is door Ladescan gestart en staat op een bekend scherm: dan sluit Ladescan het ook weer, wat er verder ook gebeurt */
+  let classicSluiten = false;
+  let nieuwOpen = false;
+  const sluitClassic = async () => {
+    if (!classicSluiten) return;
+    classicSluiten = false;
+    // ook na de knop Stop: afsluiten is dan juist de bedoeling
+    await classic(machine, p, () => undefined)
+      .sluitAf()
+      .catch((e: unknown) => {
+        tekst = `Pharmacom Classic is niet vanzelf afgesloten (${(e as Error).message}) Sluit het zelf af.`;
+      });
+  };
   try {
     await nieuw.begin();
     meld('Pharmacom Classic maakt het overzicht.');
     const gestart = await machine.begin();
     const sinds = await maak(gestart);
+    classicSluiten = gestart;
     let gevonden: Bestand | undefined;
     for (let n = 0; n < POGINGEN && !gevonden; n++) {
       meld(n ? 'Het overzicht is nog niet klaar. Ladescan kijkt zo nog eens.' : 'Ladescan downloadt het overzicht in Pharmacom Nieuw.');
@@ -159,21 +195,24 @@ export async function haalOverzicht(i: Ophalen): Promise<Bestand & { tekst?: str
       }
       c.stopt();
       await nieuw.open();
+      nieuwOpen = true;
       const binnen = await download();
       await nieuw.toets(o.nieuw.toetsen.sluit);
       await nieuw.dicht();
+      nieuwOpen = false;
       if (!binnen) continue;
       const b = await nieuw.bestand();
       if (!b) throw new Stop('Pharmacom Nieuw heeft het overzicht gedownload, maar het staat niet in C:\\PPCOMM.');
       if ((gemaaktOp(b.naam) ?? 0) >= sinds - SPELING && compleet(b.inhoud)) gevonden = b;
     }
     if (!gevonden) throw new Stop('Het nieuwe overzicht kwam niet in de lijst Printfiles.');
-    // alleen wat hij zelf heeft geopend; het overzicht is dan al binnen
-    if (gestart)
-      await c.sluitAf().catch((e: unknown) => {
-        tekst = `Pharmacom Classic is niet vanzelf afgesloten (${(e as Error).message}) Sluit het zelf af.`;
-      });
+    await sluitClassic();
     return { ...gevonden, tekst };
+  } catch (e) {
+    let fout = (e as Error).message;
+    if (nieuwOpen && !(await sluitNieuw()) && !fout.includes('F8')) fout += ' Sluit de Print- en filemanager in Pharmacom Nieuw met F8.';
+    await sluitClassic();
+    throw new Stop(tekst ? `${fout} ${tekst}` : fout);
   } finally {
     await machine.einde().catch(() => {});
   }

@@ -32,7 +32,12 @@ export const past = (patroon: string) => {
 };
 
 /** Toetsen en wachten in één venster. */
-export function venster(m: Pick<Machine, 'scherm' | 'toets' | 'wacht'>, p: Profiel, verzoek: () => 'stop' | 'pauze' | undefined) {
+export function venster(
+  m: Pick<Machine, 'scherm' | 'toets' | 'wacht'>,
+  p: Profiel,
+  verzoek: () => 'stop' | 'pauze' | undefined,
+  onleesbaar = 'Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.',
+) {
   const stopt = () => {
     if (verzoek() === 'stop') throw new Stop('Gestopt met de knop Stop.');
   };
@@ -42,8 +47,11 @@ export function venster(m: Pick<Machine, 'scherm' | 'toets' | 'wacht'>, p: Profi
       stopt();
       await m.toets(t);
     },
-    /** Wacht tot het scherm twee keer achter elkaar goed is; anders is het een onverwacht scherm. */
-    async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk): Promise<T> {
+    /**
+     * Wacht tot het scherm twee keer achter elkaar goed is; anders is het een onverwacht scherm. `keer` 1 is sneller en mag
+     * als een half getekend scherm geen kwaad kan: er wordt niets geboekt en later wordt alles nog eens nagekeken.
+     */
+    async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk, keer: 1 | 2 = 2): Promise<T> {
       let vorige: string | undefined;
       let leeg = false;
       for (let t = 0; t <= uiterlijk; t += p.peiling) {
@@ -52,11 +60,11 @@ export function venster(m: Pick<Machine, 'scherm' | 'toets' | 'wacht'>, p: Profi
         leeg = !regels.length;
         const v = leeg ? undefined : f(regels);
         const s = v === undefined ? undefined : JSON.stringify(v);
-        if (v !== undefined && s === vorige) return v;
+        if (v !== undefined && (keer === 1 || s === vorige)) return v;
         vorige = s;
         await m.wacht(p.peiling);
       }
-      if (leeg) throw new Stop('Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.');
+      if (leeg) throw new Stop(onleesbaar);
       throw new Stop(`Onverwacht scherm: ${wat} verscheen niet.`);
     },
   };
@@ -76,10 +84,10 @@ export function classic(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'p
     await machine.inlog();
     await wachtOp('het hoofdmenu na het inloggen', past(p.starten.menu));
   }
-  async function loop(stappen: Profiel['starten']['stappen'], wat: string) {
+  async function loop(stappen: Profiel['starten']['stappen'], wat: string, keer: 1 | 2 = 2) {
     for (const [n, s] of stappen.entries()) {
       await toets(s.toets);
-      await wachtOp(`${wat}, stap ${n + 1}`, past(s.wacht));
+      await wachtOp(`${wat}, stap ${n + 1}`, past(s.wacht), undefined, keer);
     }
   }
   /** Stap voor stap terug tot een van de `eind`-schermen; op elk scherm dat hij niet kent, drukt hij niets in. */
