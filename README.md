@@ -4,7 +4,7 @@ Mobiele webapp (PWA) om in de apotheek lade voor lade de voorraad te tellen met 
 
 **Live:** https://ronaldsteenkamp.github.io/ladescan/
 
-**Status:** in gebruik (versie 0.4). Ladekast, kolommen filmen, strips tellen met AI-hulp, overzicht per ZI-nummer, vergelijking met de Pharmacom-voorraad, export en back-up werken. Zie [CHANGELOG.md](CHANGELOG.md).
+**Status:** in gebruik (versie 0.5). Ladekast, kolommen filmen, strips tellen met AI-hulp, overzicht per ZI-nummer, vergelijking met de Pharmacom-voorraad, export en back-up werken. Zie [CHANGELOG.md](CHANGELOG.md).
 
 ## Wat het doet
 
