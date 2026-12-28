@@ -5,7 +5,7 @@
 ;  - er komt nooit een beeld van een ander venster van Pharmacom Nieuw: daar kunnen patiëntgegevens in staan.
 ; =====================================================================
 class Nieuw {
-    static Exe := "javaw.exe", Titel := "Print- en filemanager", Hwnd := 0, Bestaand := Map()
+    static Exe := "javaw.exe", Titel := "Print- en filemanager", Hwnd := 0, Sinds := 0, Bestaand := Map()
 
     static Voer(wat, rest) {
         switch wat {
@@ -59,7 +59,7 @@ class Nieuw {
                     ; elk ander venster: waarschijnlijk vraagt Pharmacom om in te loggen
                     if WinGetTitle(h) != this.Titel
                         throw Error("nieuw_slot")
-                    this.Hwnd := h
+                    this.Hwnd := h, this.Sinds := A_TickCount
                     ; Java maakt het venster pas even later het actieve
                     loop 30 {
                         if this.Actief()
@@ -85,7 +85,9 @@ class Nieuw {
     static Controle() {
         if !this.Hwnd || !WinExist(this.Hwnd)
             throw Error("nieuw_weg")
-        if WinActive(this.Hwnd)
+        ; Zit er niemand aan de pc, dan mag Java het venster van Windows zelf naar voren halen. Dat is geen probleem, tot
+        ; iemand de muis of het toetsenbord gebruikt terwijl het vooraan staat.
+        if WinActive(this.Hwnd) && A_TimeIdle < A_TickCount - this.Sinds
             throw Error("nieuw_aangeraakt")
         if !this.Actief()
             throw Error("nieuw_inactief")
