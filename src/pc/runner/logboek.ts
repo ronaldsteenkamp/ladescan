@@ -98,7 +98,7 @@ export function bezwaren(i: {
   nu: number;
   uren: number;
   opiaten: { bekend: boolean; intnrs: Set<string> };
-  boeken: { bekend: boolean; maxRegels: number };
+  boeken: { bekend: boolean; maxRegels?: number };
 }): string[] {
   const { opdracht: o, log } = i;
   const uit: string[] = [];
@@ -115,7 +115,7 @@ export function bezwaren(i: {
   if (i.modus === 'echt') {
     const { bekend, maxRegels: max } = i.boeken;
     if (!bekend) uit.push('Echt boeken staat uit.');
-    else if (o.regels.length > max)
+    else if (max !== undefined && o.regels.length > max)
       uit.push(`Echt boeken kan nu met hooguit ${max} ${max === 1 ? 'regel' : 'regels'} per opdracht. Een proefronde kan wel.`);
     if (!geslaagdeProef(log, o.nummer)) uit.push('Doe eerst een geslaagde proefronde van deze opdracht.');
   }

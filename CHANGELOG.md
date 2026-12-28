@@ -16,6 +16,18 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - Telefoon: een doosje zonder leesbare code is afgemaakt zodra je zelf *Vol* of *Aangebroken* kiest; het bleef eerst in de lijst staan.
 - Telefoon: de AI-hulp telt tabletten op een stripfoto en leest de opdruk bij *Koppelen met foto's*. Zonder internet bewaart de app geen foto's meer om later te versturen.
 
+## [0.4.1] – 2026-12-28
+
+### Gewijzigd
+
+- Pc: een opdracht mag nu zoveel regels hebben als je wilt. De grens van 5 regels bij *Start* is weg; de proefronde blijft verplicht.
+
+### Opgelost
+
+- Pc: soms kon Ladescan een letter als D of n in Pharmacom Classic niet lezen, en stopte dan. Windows maakt lichtgrijze letters anders glad dan de witte voorbeelden waarmee hij vergeleek.
+
+Dit is de eerste uitgave met Ladescan voor pc als download; 0.4.0 stond alleen op de telefoon.
+
 ## [0.4.0] – 2026-12-28
 
 ### Toegevoegd

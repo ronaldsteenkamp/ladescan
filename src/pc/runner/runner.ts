@@ -166,7 +166,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
   }
 
   if (modus === 'echt' && !p.boeken.bekend) throw new Error('Echt boeken kan nog niet.');
-  if (modus === 'echt' && opdracht.regels.length > p.boeken.maxRegels) throw new Error('Te veel regels om echt te boeken.');
+  if (modus === 'echt' && opdracht.regels.length > (p.boeken.maxRegels ?? Infinity)) throw new Error('Te veel regels om echt te boeken.');
   const proef = modus === 'echt' ? geslaagdeProef(i.log, opdracht.nummer) : undefined;
   if (modus === 'echt' && !proef) throw new Error('Er is geen geslaagde proefronde.');
   const regels = opdracht.regels.filter((r) => regelStand(i.log, r.regelnummer).staat === 'open' && (!proef || proef.has(r.regelnummer)));

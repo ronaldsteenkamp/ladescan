@@ -9,9 +9,9 @@ import { Pharmacom, PharmacomNieuw } from './machine';
 import { haalOverzicht } from './overzicht';
 import { STANDAARD_PROFIEL } from './profiel';
 import { voerUit } from './runner';
-import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
+import { leesVak, ONLEESBAAR } from './schermlezer';
 
-/** Het eerste onleesbare vakje als beeldpunten (0-f), naast het voorbeeld van een punt; om op afstand te zien wat er mis is. */
+/** Het eerste onleesbare vakje als beeldpunten (0-f), in cijfers; om op afstand te zien wat er mis is. */
 function onleesbaar(scherm: string[], [b, r, , , l]: Parameters<typeof leesVak>) {
   const y = scherm.findIndex((x) => x.includes(ONLEESBAAR));
   if (y < 0) return undefined;
@@ -26,7 +26,6 @@ function onleesbaar(scherm: string[], [b, r, , , l]: Parameters<typeof leesVak>)
     afwijking,
     tweede,
     vak: rijen((i, j) => b.px[(r.y + y * r.ch + j) * b.breed + r.x + k * r.cb + i] / 255),
-    punt: rijen((i, j) => l.dekking[TEKENS.indexOf('.')][j * r.cb + i]),
   };
 }
 
@@ -108,7 +107,8 @@ export async function runnerProef(): Promise<object> {
 
 /** Het overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw. */
 export async function overzichtProef(): Promise<object> {
-  const machine = new Pharmacom(STANDAARD_PROFIEL);
+  let laatste: Parameters<typeof leesVak> | undefined;
+  const machine = new Pharmacom(STANDAARD_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
   const nieuw = new PharmacomNieuw(STANDAARD_PROFIEL);
   let scherm: string[] = [];
   for (const m of [machine, nieuw]) {
@@ -119,7 +119,12 @@ export async function overzichtProef(): Promise<object> {
     const { naam, inhoud } = await haalOverzicht({ profiel: STANDAARD_PROFIEL, machine, nieuw, verzoek: () => undefined });
     return { naam, lengte: inhoud.length };
   } catch (e) {
-    return { fout: (e as Error).message, scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), beeld: nieuw.beeld && maten(nieuw.beeld) };
+    return {
+      fout: (e as Error).message,
+      scherm: scherm.map((x) => x.trimEnd()).filter(Boolean),
+      beeld: nieuw.beeld && maten(nieuw.beeld),
+      onleesbaar: laatste && scherm.length === 24 ? onleesbaar(scherm, laatste) : undefined,
+    };
   }
 }
 

@@ -133,7 +133,6 @@
   },
   "boeken": {
     "bekend": true,
-    "maxRegels": 5,
     "HI": {
       "stappen": [
         {

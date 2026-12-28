@@ -28,7 +28,7 @@ export interface Raster {
 export interface Letters {
   cb: number;
   ch: number;
-  /** per teken cb × ch dekking van 0 tot 1 */
+  /** per teken cb × ch dekking van 0 tot 1; na alle TEKENS weer alle TEKENS, in een andere tekenwijze */
   dekking: Float32Array[];
 }
 
@@ -85,16 +85,25 @@ export function vindRasterNieuw(b: Beeld, [cb, ch]: readonly [number, number]): 
 /** Zwart is niet op elke pc precies 0; over een heel vakje telt zo'n verschil op en verdrinkt een klein teken als de punt. */
 const schoon = (v: number) => (v < 0.06 ? 0 : v);
 
-/** Eén lange strook met alle TEKENS naast elkaar, wit op zwart. */
-export function leesLetters(strook: Beeld): Letters {
+/**
+ * Een lange strook met alle TEKENS naast elkaar op zwart. Er kunnen meer stroken onder elkaar staan: Windows maakt letters op
+ * meer manieren glad, en lichtgrijze anders dan witte. Welke van toepassing is verschilt per pc en soms per keer. Met alleen
+ * witte voorbeelden waren D, N, T en n in lichtgrijs soms onleesbaar (gemeten op 28-12-2026).
+ */
+export function leesLetters(strook: Beeld, ch = strook.hoog): Letters {
   const cb = strook.breed / TEKENS.length;
-  const ch = strook.hoog;
-  if (!Number.isInteger(cb) || strook.px.length !== strook.breed * ch) throw new Error('De voorbeeldletters kloppen niet.');
-  const dekking = [...TEKENS].map((_, n) => {
-    const d = new Float32Array(cb * ch);
-    for (let y = 0; y < ch; y++) for (let x = 0; x < cb; x++) d[y * cb + x] = schoon(strook.px[y * strook.breed + n * cb + x] / 255);
-    return d;
-  });
+  const soorten = strook.hoog / ch;
+  if (!Number.isInteger(cb) || !Number.isInteger(soorten) || strook.px.length !== strook.breed * strook.hoog)
+    throw new Error('De voorbeeldletters kloppen niet.');
+  const dekking = Array.from({ length: soorten }, (_, s) => {
+    const px = strook.px.subarray(s * ch * strook.breed, (s + 1) * ch * strook.breed);
+    const felst = px.reduce((a, b) => Math.max(a, b), 1);
+    return [...TEKENS].map((_, n) => {
+      const d = new Float32Array(cb * ch);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cb; x++) d[y * cb + x] = schoon(px[y * strook.breed + n * cb + x] / felst);
+      return d;
+    });
+  }).flat();
   return { cb, ch, dekking };
 }
 
@@ -153,11 +162,15 @@ function alleenRand(vak: Float32Array, r: Raster): boolean {
 
 function zoekTeken(vak: Float32Array, l: Letters): { teken: string; afwijking: number; tweede: number } {
   let [beste, tweede, n] = [9, 9, -1];
-  l.dekking.forEach((t, i) => {
+  for (const [i, t] of l.dekking.entries()) {
+    const teken = i % TEKENS.length;
+    // bijna gelijk aan een eerdere tekenwijze: de andere hoeven niet meer
+    if (i && !teken && beste < 0.05 && tweede >= beste * GRENS.voorsprong) break;
     const a = vergelijkTeken(vak, t, l.cb);
-    if (a < beste) [tweede, beste, n] = [beste, a, i];
-    else if (a < tweede) tweede = a;
-  });
+    // hetzelfde teken in een andere tekenwijze is geen nummer twee
+    if (a < beste) [tweede, beste, n] = [teken === n ? tweede : beste, a, teken];
+    else if (a < tweede && teken !== n) tweede = a;
+  }
   const goed = beste <= GRENS.afwijking && tweede >= beste * GRENS.voorsprong;
   return { teken: goed ? TEKENS[n] : ONLEESBAAR, afwijking: beste, tweede };
 }

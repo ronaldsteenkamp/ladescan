@@ -216,7 +216,10 @@ jobs:
             $map = "$env:RUNNER_TEMP\ov-$s"; New-Item -ItemType Directory $map | Out-Null
             $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" hoofd" -PassThru
             $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "-Dsun.java2d.d3d=false `"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
-            Start-Sleep 10
+            # Java heeft de eerste keer soms meer dan 10 seconden nodig; pas beginnen als beide vensters er staan
+            $tot = (Get-Date).AddSeconds(90)
+            do { Start-Sleep 1; $n.Refresh(); $j.Refresh() } until (($n.MainWindowHandle -ne 0 -and $j.MainWindowHandle -ne 0) -or (Get-Date) -gt $tot)
+            Start-Sleep 5
             # net als in het echt staat een ander programma vooraan, niet Pharmacom Nieuw
             # Het mag het venster van Nieuw niet bedekken: op deze testmachine leest Ladescan dan mee wat erboven ligt. Op een
             # gewone pc niet (nagekeken op 28-12-2026, helemaal bedekt).
