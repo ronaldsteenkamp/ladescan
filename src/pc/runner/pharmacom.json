@@ -2,7 +2,10 @@
   "lettertype": "Courier New",
   "peiling": 50,
   "uiterlijk": 8000,
-  "toetsen": { "terug": "{ESC}", "muteren": "M" },
+  "toetsen": {
+    "terug": "{ESC}",
+    "muteren": "M"
+  },
   "starten": {
     "inlog": "^Pharmacom CE +H O O F D M E N U +[0-9-]{10}[^0-9A-OQ-Z\\n]*\\n[^\\n]*\\n(?: *\\n){18}",
     "menu": "^Pharmacom CE +H O O F D M E N U [^\\n]*\\n[^]*\\n +8[> ] +Logistiek en voorraadbeheer ",
@@ -15,35 +18,162 @@
         "toets": "3",
         "wacht": "^Pharmacom CE +Logistiek en voorraadbeheer +[0-9-]{10} +[0-9A-Z]+ +[0-9A-Z]*-[0-9A-Z]+ *\\n[^]*\\n +3> +R/M voorraad per geneesmiddel "
       },
-      { "toets": "{ENTER}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Memocode/sterkte:" },
-      { "toets": "{ENTER}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:[^*\\n]*\\n" },
-      { "toets": "+{F2}", "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:\\*" }
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Memocode/sterkte:"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:[^*\\n]*\\n"
+      },
+      {
+        "toets": "+{F2}",
+        "wacht": "^Pharmacom CE +Voorraad per geneesmiddel [^]*Intern nummer +:\\*"
+      }
     ]
   },
   "afsluiten": {
     "toets": "{F8}",
-    "menus": ["^Pharmacom CE +Logistiek en voorraadbeheer [^\\n]*\\n[^]*\\n +3[> ] +R/M voorraad per geneesmiddel "],
+    "menus": [
+      "^Pharmacom CE +Logistiek en voorraadbeheer [^\\n]*\\n[^]*\\n +3[> ] +R/M voorraad per geneesmiddel ",
+      "^Pharmacom CE +Management informatie [^\\n]*\\n[^]*\\n +3[> ] +Inventarisatie overzicht "
+    ],
     "vraag": "^Pharmacom CE +H O O F D M E N U [^]*Afsluiten Pharmacom \\(J/N\\)"
+  },
+  "overzicht": {
+    "stappen": [
+      {
+        "toets": "8",
+        "wacht": "^Pharmacom CE +Logistiek en voorraadbeheer [^\\n]*\\n[^]*\\n +B[> ] +Management informatie "
+      },
+      {
+        "toets": "B",
+        "wacht": "^Pharmacom CE +Management informatie [^\\n]*\\n[^]*\\n +3[> ] +Inventarisatie overzicht "
+      },
+      {
+        "toets": "3",
+        "wacht": "^Pharmacom CE +Management informatie +[0-9-]{10} +[0-9A-Z]+ +[0-9A-Z]*-[0-9A-Z]+ *\\n[^]*\\n +3> +Inventarisatie overzicht "
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nMemokode van _+ +t/m *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nMemokode van +Begin +t/m +_+ *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nAlleen eigen geneesmiddelen \\(J/N\\) +N *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nWelke groep +\\(Return = Alle\\) +_+ *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nLokaties \\(Max\\. 6, Return = Alle\\) +_+ *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nDubbele regelafstand +\\(J/N\\) N *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nAfdrukken voorraad-waarde +\\(J/N\\) N +J=Artikelen afdrukken met "
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nAfdrukken voorraad-waarde +\\(J/N\\) N *\\nWelke groothandel \\(Return = Alle\\)[ _]*\\nAlleen aangebroken verpakkingen \\(J/N\\) *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nAlleen aangebroken verpakkingen \\(J/N\\) N *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nAlleen voorraad afdrukken +\\(J/N\\) N *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\nVerkort overzicht +\\(J/N\\) J *\\n"
+      },
+      {
+        "toets": "{ENTER}",
+        "wacht": "^Pharmacom CE +Inventarisatie overzicht [^]*\\n +Akkoord J/N:"
+      }
+    ],
+    "klaar": [
+      "\\nMemokode van +Begin +t/m +Einde *\\n",
+      "\\nAlleen eigen geneesmiddelen \\(J/N\\) +N *\\n",
+      "\\nWelke groep +\\(Return = Alle\\) *\\nLokaties \\(Max\\. 6, Return = Alle\\) *\\nAlleen test op eerste lokatiekode *\\nDubbele regelafstand +\\(J/N\\) N *\\nAfdrukken voorraad-waarde +\\(J/N\\) N *\\nWelke groothandel \\(Return = Alle\\) *\\nAlleen aangebroken verpakkingen \\(J/N\\) N *\\nAlleen voorraad afdrukken +\\(J/N\\) N *\\nVerkort overzicht +\\(J/N\\) J *\\n"
+    ],
+    "vraag": "\\n +Akkoord J/N:[ _]*$",
+    "akkoord": "J",
+    "na": "^Pharmacom CE +Management informatie [^\\n]*\\n[^]*\\n +3[> ] +Inventarisatie overzicht ",
+    "nieuw": {
+      "letter": {
+        "naam": "Courier New",
+        "maat": 22,
+        "grondlijn": 23,
+        "vakje": [13, 30]
+      },
+      "toetsen": {
+        "kies": "{ENTER}",
+        "blader": "{F1}",
+        "omlaag": "{DOWN}",
+        "download": "D",
+        "ja": "J",
+        "sluit": "{F8}"
+      },
+      "soorten": "^Pharmacom CE +Printmanager [^]* Soort bestanden [^]*\\n[^\\n]* Printfiles [^]*Wijzig download dir\\.\\(C:\\\\PPCOMM\\)",
+      "lijst": "^Pharmacom CE +Printmanager [^]*File/Printmanager[^]* Printer Status [^]* Printfiles ",
+      "vraag": " Downloaden van bestand \\(J/N\\)\\?"
+    }
   },
   "boeken": {
     "bekend": true,
     "maxRegels": 1,
     "HI": {
       "stappen": [
-        { "toets": "HI", "wacht": "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:" },
-        { "toets": "{ENTER}", "wacht": "hele verpakk\\. : _* +<verpakking> *\\n" },
-        { "toets": "<verp>", "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n" },
+        {
+          "toets": "HI",
+          "wacht": "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "hele verpakk\\. : _* +<verpakking> *\\n"
+        },
+        {
+          "toets": "<verp>",
+          "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n"
+        },
         {
           "toets": "{ENTER}",
           "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
         },
-        { "toets": "<los>", "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her" },
-        { "toets": "{ENTER}", "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n" }
+        {
+          "toets": "<los>",
+          "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n"
+        }
       ],
       "herkomst": [
-        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *_{2,} *\\n" },
-        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +:[ _]*\\n" },
-        { "toets": "{ENTER}", "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +: *\\n" }
+        {
+          "toets": "{ENTER}",
+          "wacht": "Charge-nummer +: *\\nVerval-datum +: *_{2,} *\\n"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +:[ _]*\\n"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "Charge-nummer +: *\\nVerval-datum +: *\\nGroothandel +: *\\n"
+        }
       ],
       "klaar": [
         "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:_* *\\n",
@@ -55,21 +185,42 @@
     },
     "VV": {
       "stappen": [
-        { "toets": "VV", "wacht": "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:" },
-        { "toets": "{ENTER}", "wacht": "hele verpakk\\. : _* +<verpakking> *\\n" },
-        { "toets": "<verp>", "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n" },
+        {
+          "toets": "VV",
+          "wacht": "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "hele verpakk\\. : _* +<verpakking> *\\n"
+        },
+        {
+          "toets": "<verp>",
+          "wacht": "hele verpakk\\. : <verp>_* +<verpakking> *\\n"
+        },
         {
           "toets": "{ENTER}",
           "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
         },
-        { "toets": "<los>", "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her" },
-        { "toets": "{ENTER}", "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her[ _]*\\n" },
-        { "toets": "A", "wacht": "Bij/Af/Her +A *\\nAfboeken per charge \\(J/N\\) +: N *\\n" },
+        {
+          "toets": "<los>",
+          "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her"
+        },
+        {
+          "toets": "{ENTER}",
+          "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her[ _]*\\n"
+        },
+        {
+          "toets": "A",
+          "wacht": "Bij/Af/Her +A *\\nAfboeken per charge \\(J/N\\) +: N *\\n"
+        },
         {
           "toets": "{ENTER}",
           "wacht": "Afboeken per charge \\(J/N\\) +: N *\\nOntvangstdatum/tijd +:[ _]*\\nGroothandel \\(Bij retouren\\) +:[ _]*\\n"
         },
-        { "toets": "{ENTER}", "wacht": "Groothandel \\(Bij retouren\\) +:[ _]*\\n" }
+        {
+          "toets": "{ENTER}",
+          "wacht": "Groothandel \\(Bij retouren\\) +:[ _]*\\n"
+        }
       ],
       "klaar": [
         "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:_* *\\n",

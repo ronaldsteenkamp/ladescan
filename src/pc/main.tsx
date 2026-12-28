@@ -19,5 +19,8 @@ installeerSlot();
 render(<PcApp />, document.getElementById('app')!);
 // het Windows-programma wacht hierop voordat het zegt dat het scherm werkt
 naarHost('klaar');
-if (heeftHost() && new URLSearchParams(location.search).has('runnerproef'))
-  void import('./runner/proef').then(async (m) => vraagHost(`uitslag ${JSON.stringify(await m.runnerProef())}`));
+const proef = new URLSearchParams(location.search).get('runnerproef');
+if (heeftHost() && proef)
+  void import('./runner/proef').then(async (m) =>
+    vraagHost(`uitslag ${JSON.stringify(await (proef === 'overzicht' ? m.overzichtProef() : m.runnerProef()))}`),
+  );

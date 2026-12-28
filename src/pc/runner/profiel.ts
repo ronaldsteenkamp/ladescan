@@ -10,7 +10,10 @@ import standaard from './pharmacom.json';
 
 /** Wat het Windows-programma hooguit mag intoetsen; dezelfde lijst staat in pc/Runner.ahk. */
 export const TOETS = /^(\+\{F2\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
+/** Voor de Print- en filemanager van Pharmacom Nieuw; ook deze lijst staat in pc/Runner.ahk. */
+export const TOETS_NIEUW = /^(\{F1\}|\{F8\}|\{ENTER\}|\{DOWN\}|D|J)$/;
 const toets = z.string().regex(TOETS);
+const toetsNieuw = z.string().regex(TOETS_NIEUW);
 const regex = z.string().refine((s) => {
   try {
     new RegExp(s.replaceAll(/<\w+>/g, 'x'));
@@ -47,6 +50,35 @@ const schema = z
     }),
     /** menus: waar `toets` ook mag, naast het zoekscherm, het hoofdmenu en het inlogscherm */
     afsluiten: z.object({ toets, menus: z.array(regex.min(1)), vraag: regex.min(1) }),
+    /** het Inventarisatie-overzicht laten maken en ophalen; bekeken op 28-12-2026. Begint op het hoofdmenu */
+    overzicht: z.object({
+      stappen: z.array(z.object({ toets, wacht: regex.min(1) })).min(1),
+      /** alles wat er vlak voor `akkoord` op het scherm moet staan */
+      klaar: z.array(regex.min(1)).min(1),
+      vraag: regex.min(1),
+      akkoord: toets,
+      na: regex.min(1),
+      nieuw: z.object({
+        /** letterhoogte en grondlijn in beeldpunten; vakje: breedte en hoogte van een teken */
+        letter: z.object({
+          naam: z.string().regex(/^[\w ]{1,40}$/),
+          maat: z.number().int().min(8).max(99),
+          grondlijn: z.number().int().min(8).max(99),
+          vakje: z.tuple([z.number().int(), z.number().int()]),
+        }),
+        toetsen: z.object({
+          kies: toetsNieuw,
+          blader: toetsNieuw,
+          omlaag: toetsNieuw,
+          download: toetsNieuw,
+          ja: toetsNieuw,
+          sluit: toetsNieuw,
+        }),
+        soorten: regex.min(1),
+        lijst: regex.min(1),
+        vraag: regex.min(1),
+      }),
+    }),
     boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1), HI: boeking, VV: boeking }),
   })
   .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.klaar.length > 0 && b.vraag), {

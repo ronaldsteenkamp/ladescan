@@ -7,10 +7,10 @@ const blok = (n: number, x: number, y: number) => {
   const i = ((y - 2) >> 1) * 4 + ((x - 1) >> 1);
   return ((n * 2654435761 + i * 40503 * (n + 7)) >>> (i % 13)) & 1;
 };
-export function nepLetters(): Beeld {
-  const b: Beeld = { breed: CB * 94, hoog: CH, px: new Uint8Array(CB * 94 * CH) };
+export function nepLetters([cb, ch] = [CB, CH]): Beeld {
+  const b: Beeld = { breed: cb * 94, hoog: ch, px: new Uint8Array(cb * 94 * ch) };
   for (let n = 0; n < 94; n++)
-    for (let y = 0; y < CH; y++) for (let x = 0; x < CB; x++) b.px[y * b.breed + n * CB + x] = 255 * blok(n, x, y);
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CB; x++) b.px[y * b.breed + n * cb + x] = 255 * blok(n, x, y);
   return b;
 }
 export function nepVenster(regels: string[], { voor = 192, grond = 0 } = {}): Beeld {
@@ -22,6 +22,20 @@ export function nepVenster(regels: string[], { voor = 192, grond = 0 } = {}): Be
       for (let y = 0; y < CH; y++)
         for (let x = 0; x < CB; x++)
           b.px[(40 + r * CH + y) * breed + 20 + k * CB + x] = n >= 0 && blok(n, x, y) ? voor : r === 0 ? 0 : grond;
+    }
+  return b;
+}
+/** De Print- en filemanager: titelbalk, dan 25 regels met vakjes van 13 × 30; de regel met > is gekleurd. */
+export function nepVensterNieuw(regels: string[]): Beeld {
+  const [cb, ch, breed, hoog] = [13, 30, 13 * 80 + 5, 30 * 25 + 29];
+  const b: Beeld = { breed, hoog, px: new Uint8Array(breed * hoog).fill(120) };
+  b.px.fill(53, 0, breed * 25);
+  for (let r = 0; r < 25; r++)
+    for (let k = 0; k < 80; k++) {
+      const n = TEKENS.indexOf(regels[r]?.[k] ?? ' ');
+      const grond = regels[r]?.[2] === '>' && k > 1 ? 90 : 0;
+      for (let y = 0; y < ch; y++)
+        for (let x = 0; x < cb; x++) b.px[(25 + r * ch + y) * breed + 1 + k * cb + x] = n >= 0 && blok(n, x, y) ? 192 : grond;
     }
   return b;
 }

@@ -9,7 +9,7 @@ import { bezwaren, geslaagdeProef, regelStand, type Hoeveelheid, type LogRegel, 
 import { haalProfiel, heeftCode } from './runner/machine';
 import type { Profiel } from './runner/profiel';
 import { CODE_GEWIJZIGD } from './Inlogcode';
-import { startRonde, useRonde, vraagPauze, vraagStop } from './runner/ronde';
+import { startRonde, useOphaal, useRonde, vraagPauze, vraagStop } from './runner/ronde';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'medium' });
 const voorraad = (v?: Hoeveelheid) => (v ? `${v.verp} verp.${v.los ? ` + ${getalTekst(v.los)} los` : ''}` : '–');
@@ -24,6 +24,7 @@ const STAAT: Record<RegelStaat, string> = {
 export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Opiaten; uren: number; nu: number }) {
   const { opdracht: o, log } = p;
   const ronde = useRonde();
+  const bezet = !!useOphaal()?.bezig || !!ronde?.bezig;
   const [profiel, setProfiel] = useState<Profiel>();
   const [fout, setFout] = useState<string>();
   const [code, setCode] = useState(false);
@@ -78,10 +79,10 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
         )
       )}
       <div class="knoppen">
-        <button type="button" class="knop-tweede" disabled={ronde?.bezig || proefMis.length > 0} onClick={() => start('proef')}>
+        <button type="button" class="knop-tweede" disabled={bezet || proefMis.length > 0} onClick={() => start('proef')}>
           Proefronde
         </button>
-        <button type="button" class="knop" disabled={ronde?.bezig || proefMis.length + echtMis.length > 0} onClick={() => start('echt')}>
+        <button type="button" class="knop" disabled={bezet || proefMis.length + echtMis.length > 0} onClick={() => start('echt')}>
           Start
         </button>
         <span class="pc-ruimte" />

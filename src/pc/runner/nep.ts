@@ -1,5 +1,6 @@
 /** Nagemaakt Pharmacom voor de tests: dezelfde schermen en vragen als het echte (bekeken op 24-12-2026), verzonnen artikelen, en storingen op afroep. */
-import type { Machine } from './runner';
+import type { Machine } from './bediening';
+import type { Bestand, Nieuw } from './overzicht';
 
 export interface NepArtikel {
   nr: string;
@@ -33,7 +34,11 @@ export class NepPharmacom implements Machine {
   /** staat Pharmacom dicht, dan start hij het; daarna een van deze schermen in plaats van `soort` */
   dicht = false;
   ingelogd = 0;
-  sessie?: 'inlog' | 'hoofd' | 'logistiek' | 'bevestig' | 'memo' | 'intern' | 'vraag';
+  sessie?: 'inlog' | 'hoofd' | 'logistiek' | 'bevestig' | 'memo' | 'intern' | 'vraag' | 'management' | 'bevestig2' | 'overzicht';
+  /** ingevulde velden van het Inventarisatie overzicht; bij 11 komt de vraag */
+  velden = 0;
+  /** wat er bij J gebeurt: Pharmacom maakt het overzicht */
+  maakOverzicht: () => void = () => {};
   begin = async () => {
     if (!this.dicht) return false;
     [this.dicht, this.sessie] = [false, 'inlog'];
@@ -62,14 +67,21 @@ export class NepPharmacom implements Machine {
       const naar = {
         inlog: { '{F8}': 'vraag' },
         hoofd: { '8': 'logistiek', '{F8}': 'inlog' },
-        logistiek: { '3': 'bevestig', '{F8}': 'hoofd' },
+        logistiek: { '3': 'bevestig', B: 'management', '{F8}': 'hoofd' },
+        management: { '3': 'bevestig2', '{F8}': 'logistiek' },
+        bevestig2: { '{ENTER}': 'overzicht' },
+        overzicht: this.velden === 11 ? { J: 'management' } : { '{ENTER}': 'overzicht' },
         bevestig: { '{ENTER}': 'memo' },
         memo: { '{ENTER}': 'intern' },
         intern: { '+{F2}': undefined },
         vraag: {},
       }[this.sessie] as Record<string, NepPharmacom['sessie']>;
       if (!(t in naar)) this.melding = `Toets ${t} hoort hier niet`;
-      else this.sessie = naar[t];
+      else {
+        this.velden = this.sessie === 'overzicht' ? this.velden + 1 : 0;
+        if (this.sessie === 'overzicht' && t === 'J') this.maakOverzicht();
+        this.sessie = naar[t];
+      }
     } else if (this.soort === 'zoeken' && t === '{F8}') this.sessie = 'logistiek';
     else if (this.soort === 'zoeken') {
       this.open = this.artikelen.get(t);
@@ -120,6 +132,29 @@ export class NepPharmacom implements Machine {
       r[4] = s === 'memo' ? '  Memocode/sterkte:     _____' : '  Intern nummer   :     _____';
       return;
     }
+    if (s === 'overzicht') {
+      const n = this.velden;
+      const jn = (k: number, w = 'N') => (n >= k ? w : '');
+      kop('Inventarisatie overzicht', '    P-XX');
+      r[2] = `Memokode van ${n ? 'Begin' : '_____'} t/m  ${n > 1 ? 'Einde' : n ? '_____' : ''}`;
+      r[9] = `Alleen eigen geneesmiddelen (J/N)     ${jn(2)}`;
+      r[11] = `Welke groep      (Return = Alle)      ${n === 3 ? '__' : ''}`;
+      r[12] = `Lokaties (Max. 6, Return = Alle)      ${n === 4 ? '___' : ''}`;
+      r[13] = 'Alleen test op eerste lokatiekode';
+      r[14] = `Dubbele regelafstand            (J/N) ${jn(5)}`;
+      r[15] = `Afdrukken voorraad-waarde       (J/N) ${jn(6)}${n === 6 ? '     J=Artikelen afdrukken met vermel-' : ''}`;
+      r[16] = 'Welke groothandel (Return = Alle)';
+      r[17] = `Alleen aangebroken verpakkingen (J/N) ${jn(8)}`;
+      r[18] = `Alleen voorraad afdrukken       (J/N) ${jn(9)}`;
+      r[19] = `Verkort overzicht               (J/N) ${jn(10, 'J')}`;
+      if (n === 11) r[23] = `${' '.repeat(65)}Akkoord J/N: _`;
+      return;
+    }
+    if (s === 'management' || s === 'bevestig2') {
+      kop('Management informatie', s === 'bevestig2' ? ' XX P-XX' : '    P-XX');
+      r[5] = `             3${s === 'bevestig2' ? '>' : ' '} Inventarisatie overzicht`;
+      return;
+    }
     kop(
       s === 'logistiek' || s === 'bevestig' ? 'Logistiek en voorraadbeheer' : 'H O O F D M E N U',
       { inlog: '    _-', vraag: '    P-', bevestig: ' XX P-XX' }[s as string] ?? '    P-XX',
@@ -127,6 +162,7 @@ export class NepPharmacom implements Machine {
     if (s === 'hoofd')
       [r[3], r[10]] = ['             1> Balieverwerking', '             8  Logistiek en voorraadbeheer                     >>'];
     if (s === 'logistiek' || s === 'bevestig') r[5] = `             3${s === 'bevestig' ? '>' : ' '} R/M voorraad per geneesmiddel`;
+    if (s === 'logistiek' || s === 'bevestig') r[13] = '             B  Management informatie                           >>';
     if (s === 'vraag') r[2] = `${' '.repeat(42)}Afsluiten Pharmacom (J/N)`;
   }
 
@@ -163,6 +199,74 @@ export class NepPharmacom implements Machine {
     }
     if (this.sessie) this.menu(r);
     if (this.melding) r[12] = this.melding;
+    return r.map((x) => x.padEnd(80));
+  }
+}
+
+export interface NepLijstRegel {
+  /** DDMMJJJJ */
+  datum: string;
+  lijst: string;
+  naam: string;
+  printer: string;
+  bestand?: Bestand;
+}
+/** De Print- en filemanager van Pharmacom Nieuw, zoals bekeken op 28-12-2026. */
+export class NepNieuw implements Nieuw {
+  regels: NepLijstRegel[] = [];
+  stand: 'dicht' | 'soort' | 'lijst' | 'vraag' = 'dicht';
+  /** regel bovenaan, en de gekozen regel op het scherm */
+  boven = 0;
+  gekozen = 0;
+  toetsen: string[] = [];
+  geopend = 0;
+  binnen: Bestand[] = [];
+  bijOpen: (nep: NepNieuw) => void = () => {};
+  fout?: Error;
+  constructor(readonly vandaag = '28-12-2026') {}
+  begin = async () => void (this.binnen = []);
+  open = async () => {
+    if (this.fout) throw this.fout;
+    this.geopend++;
+    this.bijOpen(this);
+    [this.stand, this.boven, this.gekozen] = ['soort', 0, 0];
+  };
+  wacht = async () => {};
+  dicht = async () => {
+    if (this.stand !== 'dicht') throw new Error('Het venster bleef open');
+  };
+  bestand = async () => this.binnen.pop();
+  async toets(t: string) {
+    this.toetsen.push(t);
+    const gekozen = this.regels[this.boven + this.gekozen];
+    if (this.stand === 'soort' && t === '{ENTER}') this.stand = 'lijst';
+    else if (this.stand === 'vraag' && t === 'J') {
+      this.stand = 'lijst';
+      if (gekozen.bestand) this.binnen.push(gekozen.bestand);
+    } else if (this.stand !== 'lijst') throw new Error(`Toets ${t} hoort hier niet`);
+    else if (t === '{F8}') this.stand = 'dicht';
+    else if (t === 'D') this.stand = 'vraag';
+    else if (t === '{DOWN}') this.gekozen++;
+    else if (t === '{F1}' && this.boven + 16 < this.regels.length) this.boven += 13;
+  }
+  async scherm(): Promise<string[]> {
+    const r = Array.from({ length: 25 }, () => '');
+    if (this.stand === 'dicht') return r;
+    r[0] = `${'Pharmacom CE'.padEnd(20)}${'Printmanager'.padEnd(42)}${this.vandaag}    P-XX`;
+    r[1] = `${' '.repeat(30)} File/Printmanager `;
+    if (this.stand === 'soort') {
+      const soorten = ['Soort bestanden', '', '', 'Printfiles', 'Ext.Integratie', 'Wijzig download dir.(C:\\PPCOMM)'];
+      soorten.forEach((x, n) => (r[6 + n] = `${' '.repeat(43)}${x}`));
+      return r.map((x) => x.padEnd(80));
+    }
+    r[2] = '    Datum    Lijst  Omschrijving                 Printer Status        Verwijder';
+    this.regels.slice(this.boven, this.boven + 16).forEach((x, n) => {
+      const pijl = n === this.gekozen && this.stand === 'lijst' ? '>' : ' ';
+      r[4 + n] = `${String(n + 1).padStart(2)}${pijl} ${x.datum} ${x.lijst} ${x.naam.padEnd(28)} ${x.printer.padEnd(21)} 27012027`;
+    });
+    r[21] = 'F1:Verder  ESC:Afbreken  F8:Einde';
+    r[22] = `${' '.repeat(67)} Printfiles `;
+    if (this.stand === 'vraag') r[23] = `${' '.repeat(48)}Downloaden van bestand (J/N)? _`;
     return r.map((x) => x.padEnd(80));
   }
 }

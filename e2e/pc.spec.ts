@@ -7,6 +7,7 @@ import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
 import { PC_HERKOMST } from '../worker/src/koppel';
 import { WORKER } from './hulp';
 import { zetNepHost } from './nephost';
+import { NepNieuw } from '../src/pc/runner/nep';
 import { openPcContext } from './pc';
 
 const NU = Date.now();
@@ -270,4 +271,50 @@ test('een plek die er later bij komt: met één klik ook geteld', async ({ brows
   await pc.getByRole('tab', { name: /^Verschillen/ }).click();
   await expect(pc.getByRole('row', { name: /Veelol/ })).toContainText('KK');
   await pcContext.close();
+});
+
+test('overzicht ophalen: Classic maakt het, Pharmacom Nieuw downloadt het', async ({ browser }) => {
+  const { pcContext } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  const nep = await zetNepHost(pc, []);
+  nep.sessie = 'hoofd';
+  await pc.goto(`${PC_HERKOMST}/`);
+  const knop = pc.getByRole('button', { name: 'Overzicht ophalen' });
+
+  // vergrendeld: een duidelijke melding, en niets ingelezen
+  nep.nieuwFout = 'nieuw_slot';
+  await knop.click();
+  await expect(pc.getByText(/Pharmacom Nieuw is vergrendeld of nog niet ingelogd/)).toBeVisible({ timeout: 30_000 });
+  await expect(pc.getByText('Nog niet ingelezen.')).toBeVisible();
+
+  nep.nieuwFout = undefined;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const nu = new Date();
+  const datum = `${p2(nu.getDate())}-${p2(nu.getMonth() + 1)}-${nu.getFullYear()}`;
+  const dag = Math.round(
+    (new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()).getTime() - new Date(nu.getFullYear(), 0, 0).getTime()) / 86_400_000,
+  );
+  nep.maakOverzicht = () => {
+    const t = new Date();
+    const tijd = 1e8 - (t.getHours() * 1e6 + t.getMinutes() * 1e4 + t.getSeconds() * 100 + 1);
+    nep.nieuw = Object.assign(new NepNieuw(datum), {
+      regels: [
+        {
+          datum: datum.replaceAll('-', ''),
+          lijst: 'LOG020',
+          naam: 'Inventarisatie-overzicht',
+          printer: 'FILE',
+          bestand: {
+            naam: `LOG020${p2(t.getFullYear() % 100)}${String(dag).padStart(3, '0')}${String(tijd).padStart(8, '0')}001`,
+            inhoud: new Uint8Array(Buffer.from(`${inventarisatieRapport(artikelen)}\r\n\f`, 'latin1')),
+          },
+        },
+      ],
+    });
+  };
+  await knop.click();
+  await expect(pc.getByText('Overzicht opgehaald.')).toBeVisible({ timeout: 30_000 });
+  await expect(pc.getByText(/5 artikelen op 2 lokaties/)).toBeVisible();
+  expect(nep.nieuw.toetsen).toEqual(['{ENTER}', 'D', 'J', '{F8}']);
+  expect(nep.sessie).toBe('hoofd');
 });

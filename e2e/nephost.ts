@@ -1,14 +1,14 @@
 /** Speelt in een gewone browser het Windows-programma met een nagemaakt Pharmacom, inclusief beelden. */
 import type { Page } from '@playwright/test';
-import { NepPharmacom, type NepArtikel } from '../src/pc/runner/nep';
-import { nepLetters, nepVenster } from '../src/pc/runner/nepbeeld';
+import { NepNieuw, NepPharmacom, type NepArtikel } from '../src/pc/runner/nep';
+import { nepLetters, nepVenster, nepVensterNieuw } from '../src/pc/runner/nepbeeld';
 import type { Beeld } from '../src/pc/runner/schermlezer';
 
 /** profiel: inhoud van een eigen pharmacom.json op de pc */
-type NepHost = NepPharmacom & { fout?: string; profiel?: string; overzicht?: Buffer; code?: string };
+type NepHost = NepPharmacom & { fout?: string; profiel?: string; overzicht?: Buffer; code?: string; nieuw: NepNieuw; nieuwFout?: string };
 
 export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepHost> {
-  const nep: NepHost = new NepPharmacom(artikelen);
+  const nep: NepHost = Object.assign(new NepPharmacom(artikelen), { nieuw: new NepNieuw() });
   const beeld = (b: Beeld) => `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed},"px":"${Buffer.from(b.px).toString('base64')}"`;
   await pc.exposeFunction('nepHost', async (s: string) => {
     if (s === 'overzicht kiezen') return nep.overzicht ? `{"overzicht":"${nep.overzicht.toString('base64')}","naam":"LOG123"}` : '';
@@ -29,6 +29,19 @@ export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<Nep
     if (wat === 'inlog') await nep.inlog();
     if (wat === 'sluit') await nep.sluit();
     if (wat === 'toets') await nep.toets(rest);
+    if (wat === 'overzichtbegin') await nep.nieuw.begin();
+    if (wat === 'nieuwopen') {
+      if (nep.nieuwFout) return `{"runner":${nr},"ok":false,"fout":"${nep.nieuwFout}"}`;
+      await nep.nieuw.open();
+    }
+    if (wat === 'nieuwbeeld') extra = beeld(nepVensterNieuw(await nep.nieuw.scherm()));
+    if (wat === 'nieuwletters') extra = beeld(nepLetters([13, 30]));
+    if (wat === 'nieuwtoets') await nep.nieuw.toets(rest);
+    if (wat === 'nieuwdicht') await nep.nieuw.dicht();
+    if (wat === 'overzichtklaar') {
+      const b = await nep.nieuw.bestand();
+      if (b) extra = `,"naam":"${b.naam}","inhoud":"${Buffer.from(b.inhoud).toString('base64')}"`;
+    }
     return `{"runner":${nr},"ok":true${extra}}`;
   });
   await pc.addInitScript(() => {

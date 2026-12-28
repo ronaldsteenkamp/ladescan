@@ -53,7 +53,12 @@ class Runner {
                     throw Error("techniek")
                 return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
             case "toets": this.Toets(rest)
-            default: throw Error("techniek")
+            case "overzichtbegin": Nieuw.Begin()
+            case "overzichtklaar": return Nieuw.Klaar()
+            default:
+                if InStr(wat, "nieuw") != 1
+                    throw Error("techniek")
+                return Nieuw.Voer(wat, rest)
         }
         return ""
     }
@@ -285,7 +290,7 @@ class Runner {
 
 ; Beelden in grijstinten, als tekst voor het scherm
 class Beeld {
-    static Venster(hwnd) {
+    static Venster(hwnd, kleur := false) {
         rc := Buffer(16)
         if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)
             throw Error("weg")
@@ -298,29 +303,33 @@ class Beeld {
         if !bron
             throw Error("beeld")
         try
-            return this.Maak(w, h, (dc) => DllCall("BitBlt", "ptr", dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020))
+            return this.Maak(w, h, (dc) => DllCall("BitBlt", "ptr", dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020), kleur)
         finally
             DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
     }
 
-    ; van ! tot en met ~ naast elkaar, wit op zwart
-    static Letters(cb, ch, naam) {
+    ; van ! tot en met ~ naast elkaar, wit op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
+    static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
         teken(dc) {
-            f := DllCall("CreateFontW", "int", ch, "int", cb, "int", 0, "int", 0, "int", 400, "uint", 0, "uint", 0, "uint", 0,
-                "uint", 0, "uint", 0, "uint", 0, "uint", 0, "uint", 0, "wstr", naam, "ptr")
+            f := DllCall("CreateFontW", "int", maat ? -maat : ch, "int", maat ? 0 : cb, "int", 0, "int", 0, "int", maat ? 700 : 400, "uint", 0, "uint", 0, "uint", 0,
+                "uint", 0, "uint", 0, "uint", 0, "uint", maat ? 4 : 0, "uint", 0, "wstr", naam, "ptr")
             oud := DllCall("SelectObject", "ptr", dc, "ptr", f, "ptr")
             DllCall("SetBkMode", "ptr", dc, "int", 1)
             DllCall("SetTextColor", "ptr", dc, "uint", 0xFFFFFF)
+            if maat
+                DllCall("SetTextAlign", "ptr", dc, "uint", 24)
             loop 94
-                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", 0, "wstr", Chr(32 + A_Index), "int", 1)
+                DllCall("TextOutW", "ptr", dc, "int", (A_Index - 1) * cb, "int", grondlijn, "wstr", Chr(32 + A_Index), "int", 1)
             DllCall("SelectObject", "ptr", dc, "ptr", oud, "ptr")
             DllCall("DeleteObject", "ptr", f)
             return true
         }
-        return this.Maak(cb * 94, ch, teken)
+        return this.Maak(cb * 94, ch, teken, maat > 0)
     }
 
-    static Maak(w, h, teken) {
+    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw is dan niet te lezen. Met
+    ; inKleur gaat het beeld in kleur door (4 bytes per beeldpunt) en rekent het scherm het zelf om.
+    static Maak(w, h, teken, inKleur := false) {
         scherm := DllCall("GetDC", "ptr", 0, "ptr")
         kleur := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), grijs := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
         bk := this.Dib(w, h, 32, &pk), bg := this.Dib(w, h, 8, &pg)
@@ -330,12 +339,12 @@ class Beeld {
             ok := DllCall("SelectObject", "ptr", kleur, "ptr", bk, "ptr"), og := DllCall("SelectObject", "ptr", grijs, "ptr", bg, "ptr")
             gelukt := teken(kleur) && DllCall("BitBlt", "ptr", grijs, "int", 0, "int", 0, "int", w, "int", h, "ptr", kleur, "int", 0, "int", 0, "uint", 0xCC0020)
             DllCall("GdiFlush")
-            stap := (w + 3) & ~3
-            tekst := gelukt ? this.Base64(pg, stap * h) : ""
+            stap := inKleur ? w * 4 : (w + 3) & ~3
+            tekst := gelukt ? this.Base64(inKleur ? pk : pg, stap * h) : ""
             DllCall("SelectObject", "ptr", kleur, "ptr", ok), DllCall("SelectObject", "ptr", grijs, "ptr", og)
             if !gelukt
                 throw Error("beeld")
-            return ',"breed":' w ',"hoog":' h ',"stap":' stap ',"px":"' tekst '"'
+            return ',"breed":' w ',"hoog":' h ',"stap":' stap (inKleur ? ',"kleur":true' : "") ',"px":"' tekst '"'
         } finally {
             DllCall("DeleteObject", "ptr", bk), DllCall("DeleteObject", "ptr", bg)
             DllCall("DeleteDC", "ptr", kleur), DllCall("DeleteDC", "ptr", grijs)

@@ -10,7 +10,8 @@
 ; versleutelen werken, schrijft de uitslag weg en sluit (voor de bouw op GitHub).
 ; Met /wissen erachter gooit hij daarna alle gegevens weg, net als de knop Alles wissen.
 ; Met /runner erachter doet de autorunner een ronde op het nagemaakte Pharmacom (pc/proef), nooit op het echte.
-; Met daar weer achter een snelkoppeling start hij dat eerst zelf, en logt in met een verzonnen code.
+; Met /overzicht haalt hij het overzicht op uit het nagemaakte Pharmacom Classic en Nieuw.
+; Met achter /runner een snelkoppeling start hij dat eerst zelf, en logt in met een verzonnen code.
 ; =====================================================================
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Ignore
@@ -18,6 +19,7 @@
 #Include bouw\scherm.ahk
 #Include lib\WebView2\WebView2.ahk
 #Include Runner.ahk
+#Include Nieuw.ahk
 ;@Ahk2Exe-SetName Ladescan voor pc
 ;@Ahk2Exe-SetDescription Ladescan voor pc
 ;@Ahk2Exe-SetMainIcon ..\public\favicon.ico
@@ -64,7 +66,7 @@ class Venster {
         this.Registraties.Push(this.Wv.NewWindowRequested((wv, a) => a.Handled := true))
         ; 0 = andere pagina's krijgen geen toegang tot deze map
         this.Wv.SetVirtualHostNameToFolderMapping(Herkomst, AppMap "\scherm", 0)
-        this.Wv.Navigate("https://" Herkomst "/index.html" (Rooktest.Runner ? "?runnerproef=1" : GeenInternet() ? "?geeninternet=1" : ""))
+        this.Wv.Navigate("https://" Herkomst "/index.html" (Rooktest.Runner ? "?runnerproef=" (Rooktest.Overzicht ? "overzicht" : "1") : GeenInternet() ? "?geeninternet=1" : ""))
     }
 
     ; Eerst de browser sluiten, en pas via een timer stoppen: afsluiten midden in een bericht van WebView2
@@ -166,7 +168,7 @@ LeesOverzicht(pad) {
 
 ; ---------------------------------------------------------------------
 class Rooktest {
-    static Bestand := "", Wissen := false, Runner := false
+    static Bestand := "", Wissen := false, Runner := false, Overzicht := false
     static Js := "
     (
     (async () => {
@@ -214,9 +216,12 @@ class Rooktest {
 
 if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
     Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
-    if A_Args.Length >= 3 && A_Args[3] = "/runner" {
+    Rooktest.Overzicht := A_Args.Length >= 3 && A_Args[3] = "/overzicht"
+    if Rooktest.Overzicht || (A_Args.Length >= 3 && A_Args[3] = "/runner") {
         Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe", Runner.CodeNaam := "inlog-proef.bin"
         Runner.WisCode()
+        ; de proef legt het overzicht naast de uitslag
+        SplitPath A_Args[2], , &RapportMap
         if A_Args.Length = 4 {
             DirCreate AppMap
             Runner.Koppelingen := [A_Args[4]]

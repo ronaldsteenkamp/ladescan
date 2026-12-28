@@ -5,7 +5,8 @@
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
 import { bewaarLog, logVan } from '../opslag';
 import { regelStand } from './logboek';
-import { Pharmacom } from './machine';
+import { Pharmacom, PharmacomNieuw } from './machine';
+import { haalOverzicht } from './overzicht';
 import { STANDAARD_PROFIEL } from './profiel';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR, TEKENS } from './schermlezer';
@@ -103,4 +104,38 @@ export async function runnerProef(): Promise<object> {
   } catch (e) {
     return { fout: String(e) };
   }
+}
+
+/** Het overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw. */
+export async function overzichtProef(): Promise<object> {
+  const machine = new Pharmacom(STANDAARD_PROFIEL);
+  const nieuw = new PharmacomNieuw(STANDAARD_PROFIEL);
+  let scherm: string[] = [];
+  for (const m of [machine, nieuw]) {
+    const lees = m.scherm.bind(m);
+    m.scherm = async () => (scherm = await lees());
+  }
+  try {
+    const { naam, inhoud } = await haalOverzicht({ profiel: STANDAARD_PROFIEL, machine, nieuw, verzoek: () => undefined });
+    return { naam, lengte: inhoud.length };
+  } catch (e) {
+    return { fout: (e as Error).message, scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), beeld: nieuw.beeld && maten(nieuw.beeld) };
+  }
+}
+
+/** Grijswaarden langs het midden, als lengte×waarde: genoeg om te zien waar het tekstvlak begint en eindigt. */
+function maten({ breed, hoog, px }: { breed: number; hoog: number; px: Uint8Array }): string {
+  const kort = (n: number, f: (i: number) => number) => {
+    const uit: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const w = f(i);
+      const l = uit.at(-1);
+      if (l?.[1] === w) l[0]++;
+      else uit.push([1, w]);
+    }
+    const s = uit.map(([k, w]) => `${k}×${w}`);
+    return s.length > 24 ? [...s.slice(0, 12), '…', ...s.slice(-12)].join(' ') : s.join(' ');
+  };
+  // vlak onder de titelbalk en vlak naast de linkerrand staat geen tekst
+  return `${breed}x${hoog} | naast elkaar ${kort(breed, (x) => px[Math.floor(hoog * 0.97) * breed + x])} | onder elkaar ${kort(hoog, (y) => px[y * breed + 4])}`;
 }

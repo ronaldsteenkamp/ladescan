@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { maakBeeld } from './machine';
+import { maakBeeld, naarGrijs } from './machine';
 import type { Beeld } from './schermlezer';
-import { CB, CH, nepLetters, nepVenster } from './nepbeeld';
-import { leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster } from './schermlezer';
+import { CB, CH, nepLetters, nepVenster, nepVensterNieuw } from './nepbeeld';
+import { leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster, vindRasterNieuw } from './schermlezer';
 
 const letters = leesLetters(nepLetters());
 const lees = (b: Beeld) => leesScherm(b, vindRaster(b)!, letters);
@@ -51,6 +51,22 @@ describe('schermlezer', () => {
     verschoven.px.set(beelden[0].px.subarray(0, -beelden[0].breed), beelden[0].breed);
     for (const b of [...beelden, kapot, verschoven, beelden[0]])
       expect(lees(b)).toEqual(leesScherm(b, vindRaster(b)!, leesLetters(nepLetters())));
+  });
+  it('Pharmacom Nieuw: het tekstvlak, ook als de titelbalk zwart is, en de gekozen regel', () => {
+    const regels = Array.from({ length: 25 }, (_, n) =>
+      (n === 4 ? ' 1> 28122026 LOG020 Inventarisatie-overzicht' : `regel ${n}`).padEnd(80),
+    );
+    const raster = { x: 1, y: 25, cb: 13, ch: 30, regels: 25 };
+    for (const titel of [53, 0]) {
+      const b = nepVensterNieuw(regels);
+      b.px.fill(titel, 0, b.breed * 25);
+      expect(vindRasterNieuw(b, [13, 30])).toEqual(raster);
+      expect(leesScherm(b, raster, leesLetters(nepLetters([13, 30])))).toEqual(regels);
+      expect(vindRasterNieuw(b, [12, 30])).toBeUndefined();
+    }
+  });
+  it('kleur naar grijs: blauw telt weinig, groen veel', () => {
+    expect([...naarGrijs(Uint8Array.from([255, 0, 0, 9, 0, 255, 0, 9, 0, 0, 255, 9, 200, 200, 200, 9]))]).toEqual([28, 150, 76, 200]);
   });
   it('geen tekstvlak, of een maat die niet past: niets', () => {
     expect(vindRaster({ breed: 300, hoog: 200, px: new Uint8Array(60_000).fill(128) })).toBeUndefined();
