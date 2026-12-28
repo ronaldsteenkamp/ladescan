@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { verwerk, type Env } from './index';
-import { CODE_MS, Kamer, Koppelkamer, leesKoppelPad, MAX_MS, MAX_PAKKET, NALOOP_MS, PC_HERKOMST, STIL_MS, type Opslag } from './koppel';
+import {
+  CODE_MS,
+  Kamer,
+  Koppelkamer,
+  leesKoppelPad,
+  MAX_PAKKET,
+  NALOOP_MS,
+  PAKKET_MS,
+  PC_HERKOMST,
+  VERGETEN_MS,
+  type Opslag,
+} from './koppel';
 
 const KAMER = 'A'.repeat(22);
 const PC = 'p'.repeat(43);
@@ -73,22 +84,43 @@ describe('kamer', () => {
     expect(await st('PUT', 'telefoon', TEL)).toBe(410);
     expect(o.m.size).toBe(0);
   });
-  it('wist zichzelf met het alarm: na vier uur stilte en uiterlijk na twaalf uur', async () => {
+  it('blijft gekoppeld, maar de telling zelf wordt na een dag gewist', async () => {
+    const { klok, k, v, st, o } = opzet();
+    await st('PUT', '', PC);
+    await st('PUT', 'telefoon', TEL);
+    await st('PUT', 'stand', TEL, 0, pakket('eerste'));
+    expect(o.alarm).toBe(klok.nu + PAKKET_MS);
+    klok.nu += PAKKET_MS;
+    await k.alarm();
+    expect(JSON.stringify([...o.m.values()])).not.toContain(pakket('eerste'));
+    expect(o.alarm).toBe(1000 + VERGETEN_MS);
+    // een pc die niets meer weet, krijgt niets in plaats van een lege telling
+    expect(await st('GET', 'stand', PC, 0)).toBe(204);
+    // weken later werkt dezelfde koppeling nog
+    klok.nu += 30 * PAKKET_MS;
+    expect(await st('PUT', 'stand', TEL, 0, pakket('later'))).toBe(204);
+    expect(await (await v('GET', 'stand', PC, 1)).text()).toBe(pakket('later'));
+  });
+  it('een luisterende pc houdt de koppeling in stand; meldt niemand zich, dan is alles na negentig dagen weg', async () => {
     const { klok, k, st, o } = opzet();
     await st('PUT', '', PC);
     await st('PUT', 'telefoon', TEL);
-    for (let i = 0; i < 4; i++) {
-      klok.nu += STIL_MS - 1;
-      expect(await st('PUT', 'stand', TEL, 0, pakket('a'))).toBe(i < 3 ? 204 : 410);
-      if (i === 0) expect(o.alarm).toBe(klok.nu + STIL_MS);
-      if (i === 2) expect(o.alarm).toBe(1000 + MAX_MS);
-    }
-    expect(o.m.size).toBe(0);
-    await st('PUT', '', PC);
-    await st('PUT', 'telefoon', TEL);
-    klok.nu += STIL_MS;
+    klok.nu += VERGETEN_MS - 1;
+    expect(await st('GET', 'stand', PC)).toBe(204);
+    klok.nu += VERGETEN_MS - 1;
+    expect(await st('PUT', 'telefoon', TEL)).toBe(200);
+    klok.nu += 1;
     await k.alarm();
     expect(o.m.size).toBe(0);
+    expect(await st('GET', 'stand', PC)).toBe(410);
+  });
+  it('luisteren verlengt een ongebruikte code niet', async () => {
+    const { klok, st } = opzet();
+    await st('PUT', '', PC);
+    klok.nu += CODE_MS - 1;
+    expect(await st('GET', 'stand', PC)).toBe(204);
+    klok.nu += 1;
+    expect(await st('PUT', 'telefoon', TEL)).toBe(410);
   });
   it('ontkoppelen: door de pc meteen weg, na de telefoon kan de pc de laatste stand nog ophalen', async () => {
     const a = opzet();

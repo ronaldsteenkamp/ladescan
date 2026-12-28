@@ -20,6 +20,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 - **Autorunner op de pc: echt boeken, met 1 regel per opdracht.** Boekt `HI` en `VV` zoals Pharmacom Classic het vraagt, ook met *Afboeken per charge* (N) en een lege groothandel. Gaat de voorraad met `HI` omhoog, dan blijven charge-nummer, verval-datum en groothandel leeg. Slaat alleen op bij de vraag *Akkoord (J/N)* als alle ingevulde aantallen kloppen.
 - Autorunner: na het interne nummer meteen **M**, zonder eerst de voorraadtotalen te openen, en redenen als **HI** en **VV** in hoofdletters.
 - Autorunner: Pharmacom Classic knippert niet meer tijdens een ronde, en het lezen en intoetsen gaat sneller.
+- **De telefoon blijft gekoppeld met de pc**, ook de volgende dag, tot je ontkoppelt of een andere telefoon koppelt. De vorige telefoon gaat er pas af als de nieuwe zich heeft gemeld. De versleutelde telling zelf blijft hooguit een dag op het doorgeefpunt staan.
 - Pc: dat het overzicht te oud is, staat nu alleen nog in het venster *Opdracht maken*.
 - Pc: de code voor Pharmacom wordt met de juiste hoofdletters ingetypt; daardoor lukte het inloggen niet.
 - Pc: de keuze *Getelde lokaties* is weg; Ladescan bepaalt dat zelf. Lokatie **OW** staat bij *Opiaten* vanzelf aan.
