@@ -108,6 +108,13 @@ describe('Stamgegevens herkennen', () => {
     ] as const)
       expect(leesStam(met(r, y, x, t), 30), `${y},${x} ${t}`).toBeUndefined();
   });
+  it('de rode titel: hooguit drie onleesbare letters, en geen andere letter', async () => {
+    const r = await scherm();
+    expect(leesStam(met(met(r, 6, 38, ONLEESBAAR), 6, 43, ONLEESBAAR), 30)).toEqual(leesStam(r, 30));
+    expect(leesStam(met(r, 6, 33, ONLEESBAAR.repeat(4)), 30)).toBeUndefined();
+    expect(leesStam(met(r, 6, 43, 'X'), 30)).toBeUndefined();
+    expect(leesStam(met(r, 6, 33, ' '.repeat(11)), 30)).toBeUndefined();
+  });
   it('de schermlezer: rode titelbalk, blauwe onderregel, gekleurde cursor, en grijze en witte letters door elkaar', async () => {
     const r = await scherm({}, ['{F10}', '{W}', '12']);
     const b = nepVenster(met(r, 9, 25, '___'));
