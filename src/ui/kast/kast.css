@@ -417,6 +417,19 @@
   border-radius: 50%;
   background: var(--benu-groen);
 }
+/* één kolom geteld: de stip is half gevuld, aan de kant van die kolom; -1 is alleen losse vakken: een open rondje */
+.front-half--1 {
+  border: 2px solid var(--benu-groen);
+  background: transparent;
+}
+.front-half-0,
+.front-half-1 {
+  border: 2px solid var(--benu-groen);
+  background: linear-gradient(90deg, var(--benu-groen) 50%, transparent 50%);
+}
+.front-half-1 {
+  background: linear-gradient(270deg, var(--benu-groen) 50%, transparent 50%);
+}
 .front-bereik {
   min-height: 1.15em;
   font-size: var(--t-11);

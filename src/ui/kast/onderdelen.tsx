@@ -118,6 +118,7 @@ export function RolGetal(props: { waarde: number | string; class?: string }) {
 
 const STATUS_TEKST: Record<LadeStatus, string> = {
   nietGeteld: 'nog niet geteld',
+  half: 'half geteld',
   geteld: 'geteld',
   thtBinnenkort: 'geteld, vervalt binnen termijn',
   thtVerlopen: 'geteld, vervallen doosje',

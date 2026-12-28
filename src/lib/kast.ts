@@ -3,6 +3,7 @@
  * De tellingen zelf blijven in de bestaande stores (tellingen/vakken/dozen): de scan-vakken van een lade heten
  * "Lade A-14 – vak N" (zie lade.ts). Deze module koppelt de gescande doosjes aan de vakken van de indeling.
  */
+import { TellingAfgerondFout } from './counting';
 import { dataChanged, getDb, uid } from './db';
 import { vervalStatus } from './expiry';
 import { leesVakNaam, vakNaam } from './lade';
@@ -16,7 +17,7 @@ export const MAX_KOLOMMEN = 26;
 
 /** THT-waarschuwing: verlopen (rood) of binnen de ingestelde termijn (geel). */
 export type ThtNiveau = 'verlopen' | 'binnenkort';
-export type LadeStatus = 'nietGeteld' | 'geteld' | 'thtBinnenkort' | 'thtVerlopen';
+export type LadeStatus = 'nietGeteld' | 'half' | 'geteld' | 'thtBinnenkort' | 'thtVerlopen';
 
 /* ---------------- Nummering ---------------- */
 
@@ -331,6 +332,10 @@ export interface VakStand {
 
 export interface LadeStand {
   status: LadeStatus;
+  /** per kolom: geteld in deze telling? Een lade is pas geteld als het allebei zo is */
+  helften: [boolean, boolean];
+  /** per kolom: geteld, en er ligt niets in */
+  leeg: [boolean, boolean];
   kolommen: [VakStand[], VakStand[]];
   /** doosjes zonder vak in de indeling, gegroepeerd: voorstel voor nieuwe vakken */
   voorstellen: {
@@ -357,15 +362,47 @@ export function scanVakkenVan(vakken: Vak[], nummer: string): Vak[] {
 }
 
 /**
+ * De kolommen waar dit doosje voor meetelt. Een doosje uit een telling van vroeger (een foto van de hele lade) heeft geen kolom:
+ * dat telt voor allebei.
+ */
+function kolommenVan(d: Doos): (0 | 1)[] {
+  const live = d.live && /:([01])$/.exec(d.live)?.[1];
+  const k = d.plek?.kolom ?? (live ? (Number(live) as 0 | 1) : undefined);
+  return k === undefined ? [0, 1] : [k];
+}
+
+/**
+ * Een kolom zonder doosjes als leeg (en dus geteld) aanmerken, of dat terugdraaien. Een lege kolom kun je niet filmen, en zonder dit
+ * zou zo'n lade nooit af zijn.
+ */
+export async function zetKolomLeeg(ladeId: string, kolom: 0 | 1, tellingId: string, leeg: boolean): Promise<void> {
+  const tx = (await getDb()).transaction(['tellingen', 'laden'], 'readwrite');
+  if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
+    tx.abort();
+    await tx.done.catch(() => {});
+    throw new TellingAfgerondFout();
+  }
+  const l = await tx.objectStore('laden').get(ladeId);
+  if (l) await tx.objectStore('laden').put(metGeteld(l, kolom, leeg ? tellingId : null));
+  await tx.done;
+  dataChanged();
+}
+
+export function metGeteld(lade: Lade, kolom: 0 | 1, tellingId: string | null): Lade {
+  const geteldIn: [string | null, string | null] = [...(lade.geteldIn ?? [null, null])];
+  geteldIn[kolom] = tellingId;
+  return { ...lade, geteldIn };
+}
+
+/**
  * Stand van een lade: per vak de volle en aangebroken doosjes en de THT.
- * `geteld`: er zijn scan-vakken voor deze lade in de telling (een lege lade kan ook geteld zijn).
+ * Een lade is geteld als beide kolommen geteld zijn; is er één geteld, dan is de lade half geteld.
  */
 export function ladeStand(
   lade: Lade,
   dozen: Doos[],
   productVan: (d: Doos) => DoosProduct | undefined,
   termijn: { waarde: number; eenheid: TermijnEenheid },
-  geteld: boolean,
   now: Date = new Date(),
   tellingId?: string,
 ): LadeStand {
@@ -386,6 +423,8 @@ export function ladeStand(
     if (d.gtin && !g.gtins.includes(d.gtin)) g.gtins.push(d.gtin);
     los.set(k, g);
   }
+  const gemerkt = ([0, 1] as const).map((k) => !!tellingId && lade.geteldIn?.[k] === tellingId);
+  const leeg = ([0, 1] as const).map((k) => gemerkt[k] && !dozen.some((d) => kolommenVan(d).includes(k))) as [boolean, boolean];
   let tht: ThtNiveau | undefined;
   const vroegsteTht = (dz: Doos[]) => {
     const vroegst = dz
@@ -409,21 +448,33 @@ export function ladeStand(
           vol: dz.filter((d) => !isAangebroken(d)).length,
           aangebroken: dz.filter(isAangebroken).map((d) => ({ doosId: d.id, geschatAantal: d.aantal })),
           ...vroegsteTht(dz),
-          ...(!dz.length && tellingId && vak.leegIn === tellingId && { leeg: true }),
+          ...(!dz.length && (leeg[ki] || (tellingId && vak.leegIn === tellingId)) && { leeg: true }),
         };
       }),
   ) as [VakStand[], VakStand[]];
   for (const g of los.values()) Object.assign(g, vroegsteTht(g.dozen));
+  // wat met de hand in een vak is gezet, zegt alleen iets over dat vak: de kolom is pas geteld als elk vak een stand heeft
+  const gefilmd = dozen.filter((d) => d.plek || !d.live).flatMap(kolommenVan);
+  const helften = ([0, 1] as const).map(
+    (k) =>
+      gemerkt[k] ||
+      gefilmd.includes(k) ||
+      (kolommen[k].length > 0 && kolommen[k].every((v) => v.leeg || v.dozen.some((d) => kolommenVan(d).includes(k)))),
+  ) as [boolean, boolean];
   const laatst = dozen.reduce((m, d) => Math.max(m, d.gescand), 0);
   return {
     status:
-      !geteld && !dozen.length && !kolommen.flat().some((v) => v.leeg)
-        ? 'nietGeteld'
-        : tht === 'verlopen'
-          ? 'thtVerlopen'
-          : tht
-            ? 'thtBinnenkort'
-            : 'geteld',
+      tht === 'verlopen'
+        ? 'thtVerlopen'
+        : tht
+          ? 'thtBinnenkort'
+          : helften[0] && helften[1]
+            ? 'geteld'
+            : helften[0] || helften[1] || dozen.length || kolommen.flat().some((v) => v.leeg)
+              ? 'half'
+              : 'nietGeteld',
+    helften,
+    leeg,
     kolommen,
     voorstellen: [...los.values()],
     laatstGeteld: laatst || undefined,
