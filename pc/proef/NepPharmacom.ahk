@@ -319,10 +319,13 @@ Teken(wp, lp, msg, hwnd) {
     NumPut("int", 10, "int", 10, "int", 10 + 80 * CB, "int", 10 + 24 * CH, rc)
     DllCall("FillRect", "ptr", dc, "ptr", rc, "ptr", zwart)
     DllCall("SetBkMode", "ptr", dc, "int", 1)
-    ; Stamgegevens heeft een rode titelbalk, een blauwe onderregel, witte waarden en een gekleurd veld onder de cursor
+    ; Stamgegevens heeft een rode titelbalk, een blauwe onderregel, witte waarden en een gekleurd veld onder de cursor; kleuren
+    ; gemeten in het echte op 28-12-2026
     if Soort = "stam" {
-        Vlek(dc, 6, 32, 13, 0x0000AA), Vlek(dc, 22, 0, 80, 0xAA0000)
-        if Stam.veld = "12" || Stam.veld = "14"
+        Vlek(dc, 6, 32, 13, 0x000080), Vlek(dc, 22, 0, 80, 0x800000)
+        if Stam.modus = "W" && Stam.veld = ""
+            Vlek(dc, 22, 59, 1, 0x8080FF), Vlek(dc, 22, 60, 1, 0x808000)
+        else if Stam.veld = "12" || Stam.veld = "14"
             Vlek(dc, Stam.veld = "12" ? 9 : 11, 24, 4, 0x808000)
     }
     for y, regel in Regels()

@@ -119,7 +119,7 @@ describe('Stamgegevens herkennen', () => {
         }
     };
     const grond = (g: number, voor: number) => (v: number) => (v ? voor : g);
-    for (let x = 33; x < 44; x++) vak(6, x, grond(76, 255)); // rood
+    for (let x = 33; x < 44; x++) vak(6, x, grond(43, 255)); // rood
     for (let x = 0; x < 80; x++) vak(22, x, grond(43, 255)); // blauw
     for (let y = 7; y < 21; y++) for (let x = 24; x < 42; x++) vak(y, x, grond(0, 255)); // waarden wit, labels grijs
     // het veld met de cursor: gekleurd, met een lijn onder het cijfer en streepjes in de lege plaatsen
