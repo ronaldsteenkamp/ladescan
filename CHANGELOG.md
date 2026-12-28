@@ -9,6 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Toegevoegd
 
+- **Pc: opdrachten verwijderen.** Is er nog niets van geboekt, dan verdwijnt de opdracht helemaal en komen de artikelen weer vrij. Is er al iets geboekt, dan verdwijnt hij uit de lijst en blijft de boeking bij *Verwerkt* staan. Dit vervangt *Opdracht intrekken*.
 - Start Ladescan zelf Pharmacom Classic, dan stopte het soms vóór het invullen van de code met “Pharmacom Classic is naar voren gehaald”. Dat is opgelost.
 - Overzicht ophalen: bij een onbekend scherm stopt Ladescan nu op tijd, in plaats van minutenlang te wachten.
 - Overzicht ophalen werkt ook als Pharmacom Nieuw geminimaliseerd is, gaat sneller, en Pharmacom Classic start op de achtergrond en wordt daarna altijd weer afgesloten, ook na een fout.

@@ -7,7 +7,7 @@ import type { Stand } from '../koppel/bericht';
 import { dataChanged, DB_NAAM } from '../lib/db';
 import { laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
 import type { ControleRegel, Goedkeuring, Opdracht } from './controle';
-import { bezetteArtikelen, type LogRegel } from './runner/logboek';
+import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 
 export interface TellingRecord {
   id: string;
@@ -125,11 +125,20 @@ export async function bewaarOpdracht(o: Opdracht, volgnr: number): Promise<void>
   dataChanged();
 }
 
-/** De regels van een opdracht veranderen nooit; intrekken zet er alleen een tijdstip bij. */
-export async function trekOpdrachtIn(nummer: string, nu = Date.now()): Promise<void> {
-  const tx = (await db()).transaction('opdrachten', 'readwrite');
-  const o = await tx.store.get(nummer);
-  if (o && !o.ingetrokken) await tx.store.put({ ...o, ingetrokken: nu });
+/**
+ * Haalt een opdracht uit de lijst. Is er in een echte ronde al iets mee gebeurd, dan blijft hij op de achtergrond bewaard,
+ * met zijn logboek: anders komt een geboekt artikel weer vrij en kan het nog een keer worden geboekt.
+ */
+export async function verwijderOpdracht(nummer: string, nu = Date.now()): Promise<void> {
+  const tx = (await db()).transaction(['opdrachten', 'logboek'], 'readwrite');
+  const o = await tx.objectStore('opdrachten').get(nummer);
+  if (o) {
+    const log = (await tx.objectStore('logboek').getAll()).filter((l) => l.opdracht === nummer);
+    if (o.regels.every((r) => regelStand(log, r.regelnummer).staat === 'open')) {
+      void tx.objectStore('opdrachten').delete(nummer);
+      for (const l of log) void tx.objectStore('logboek').delete(l.id!);
+    } else void tx.objectStore('opdrachten').put({ ...o, ingetrokken: o.ingetrokken ?? nu, verwijderd: nu });
+  }
   await tx.done;
   dataChanged();
 }

@@ -22,13 +22,15 @@ import { installeerSlot, isEigen } from './internet';
 import {
   alleOpdrachten,
   alleTellingen,
+  bewaarLog,
   bewaarOpdracht,
   bewaarStand,
+  heelLogboek,
   keurGoed,
   leesNummers,
   markeerVervallen,
   ruimOp,
-  trekOpdrachtIn,
+  verwijderOpdracht,
   voegOpiatenToe,
   alleOpiaten,
   wisDatabases,
@@ -363,13 +365,27 @@ describe('opslag op de pc', () => {
     await expect(bewaarOpdracht(opdracht('X1'), 4)).rejects.toThrow('net veranderd');
     await bewaarOpdracht(opdracht('X1'), 5);
     await expect(bewaarOpdracht(opdracht('X2'), 5)).rejects.toThrow('al in een opdracht');
-    await trekOpdrachtIn('X1', 99);
+    // alleen een proefronde gedaan: helemaal weg, met zijn logboek, en het artikel komt vrij
+    const regel = { op: 1, ronde: 'r', soort: 'regel', regelnummer: opdracht('X1').regels[0].regelnummer } as const;
+    await bewaarLog({ ...regel, opdracht: 'X1', modus: 'proef', uitslag: 'klopt' });
+    await verwijderOpdracht('X1');
+    expect([await alleOpdrachten(), await heelLogboek()]).toEqual([[], []]);
     await bewaarOpdracht(opdracht('X2'), 5);
-    expect((await alleOpdrachten()).map((o) => [o.nummer, o.ingetrokken]).sort()).toEqual([
-      ['X1', 99],
-      ['X2', undefined],
-    ]);
   });
+  it.each(['opslaan', 'regel'] as const)(
+    'verwijderen na (misschien) boeken: uit de lijst, maar niet nog een keer te boeken (%s)',
+    async (soort) => {
+      await bewaarStand(stand(DOZEN, 5), T0);
+      const o = opdracht('X1');
+      await bewaarOpdracht(o, 5);
+      const uitslag = soort === 'regel' ? 'verwerkt' : undefined;
+      await bewaarLog({ op: 1, ronde: 'r', opdracht: 'X1', modus: 'echt', soort, uitslag, regelnummer: o.regels[0].regelnummer });
+      await verwijderOpdracht('X1', 99);
+      expect(await alleOpdrachten()).toMatchObject([{ nummer: 'X1', ingetrokken: 99, verwijderd: 99 }]);
+      expect(await heelLogboek()).toHaveLength(1);
+      await expect(bewaarOpdracht(opdracht('X2'), 5)).rejects.toThrow('al in een opdracht');
+    },
+  );
   it('ruimt op na de bewaartermijn, maar houdt de opiatenlijst', async () => {
     await bewaarStand(stand(DOZEN, 5), T0);
     await bewaarOpdracht(opdracht('X1'), 5);

@@ -1,4 +1,4 @@
-/** Vastgelegde opdrachten. De regels zijn alleen te bekijken; een opdracht is wel in te trekken. */
+/** Vastgelegde opdrachten. De regels zijn alleen te bekijken; een opdracht is wel te verwijderen. */
 import { meldFout } from '../lib/fouten';
 import { getalTekst, hoeveelheidTekst } from '../lib/rekenregel';
 import { TweeTikKnop } from '../ui/common';
@@ -6,7 +6,7 @@ import { Autorunner } from './Autorunner';
 import type { Boeking, Opdracht, Opiaten } from './controle';
 import type { LogRegel } from './runner/logboek';
 import { useRonde } from './runner/ronde';
-import { trekOpdrachtIn } from './opslag';
+import { verwijderOpdracht } from './opslag';
 import { Stap } from './Stap';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
@@ -17,14 +17,14 @@ const stand = (s: { verp: number; los: number }) =>
 export const boekingTekst = (l: Boeking[]) => l.map((x) => `${x.soort} ${stand(x.soort === 'HI' ? x.stand : x.aantal)}`).join(', dan ');
 
 export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten: Opiaten; uren: number; nu: number }) {
-  const { opdrachten } = p;
+  const opdrachten = p.opdrachten.filter((o) => !o.verwijderd);
   const bezig = useRonde()?.bezig;
   if (!opdrachten.length) return null;
   return (
     <Stap
       nr={4}
       titel="Opdrachten"
-      voet="Opdrachten en het logboek staan alleen op deze pc. In Pharmacom verandert pas iets als je op Start klikt."
+      voet="Opdrachten en het logboek staan alleen op deze pc. In Pharmacom verandert pas iets als je op Start klikt. Verwijderen maakt een boeking niet ongedaan."
     >
       {opdrachten.map((o) => (
         <details key={o.nummer} class="pc-opdracht">
@@ -75,7 +75,7 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
                       <b class="pc-verschil">{hoeveelheidTekst(r.verschil, r.verpakking, true)}</b>
                     </td>
                     <td>{stand(r.doelstand)}</td>
-                    <td>{r.boekingen ? boekingTekst(r.boekingen) : 'oude opdracht: trek in en maak opnieuw'}</td>
+                    <td>{r.boekingen ? boekingTekst(r.boekingen) : 'oude opdracht: verwijder en maak opnieuw'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -84,12 +84,12 @@ export function Opdrachten(p: { opdrachten: Opdracht[]; log: LogRegel[]; opiaten
           {!o.ingetrokken && (
             <Autorunner opdracht={o} log={p.log.filter((l) => l.opdracht === o.nummer)} opiaten={p.opiaten} uren={p.uren} nu={p.nu} />
           )}
-          {!o.ingetrokken && !bezig && (
+          {!bezig && (
             <TweeTikKnop
               class="knop-tekst gevaar"
-              label="Opdracht intrekken"
-              bevestig="Echt intrekken?"
-              onBevestig={() => void trekOpdrachtIn(o.nummer).catch((e: unknown) => meldFout('het intrekken', e, { bewaard: false }))}
+              label="Opdracht verwijderen"
+              bevestig="Echt verwijderen?"
+              onBevestig={() => void verwijderOpdracht(o.nummer).catch((e: unknown) => meldFout('het verwijderen', e, { bewaard: false }))}
             />
           )}
         </details>
