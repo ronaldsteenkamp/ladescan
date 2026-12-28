@@ -7,6 +7,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ## [Nog niet uitgebracht]
 
+### Toegevoegd
+
+- **Telefoon en pc: *Hulp en contact* bij *Instellingen*,** met de contactpersoon voor vragen, foutmeldingen en verbeterpunten.
+
 ### Gewijzigd
 
 - **Telefoon: nog maar één manier van tellen, door een kolom te filmen.** *Foto per vak* is weg, met alles wat erbij hoorde: de voorkant van de lade fotograferen, vakken live scannen, de vakkiezer en *Lade klaar*. Bestaande tellingen, vakken, doosjes en foto's blijven staan, en oude back-ups zijn nog in te lezen.

@@ -5,6 +5,7 @@ import { importeerRapportBestand } from '../lib/assortiment';
 import { meldFout } from '../lib/fouten';
 import type { InventarisRegel } from '../lib/types';
 import { Sheet } from '../ui/common';
+import { Contact } from '../ui/Contact';
 import { bevestig, Melding, Rij, Schakelaar, Sectie } from '../ui/ds';
 import { naarHost } from './host';
 import { leesPcInstellingen, zetPcInstellingen, type PcInstellingen } from './instellingen';
@@ -75,6 +76,7 @@ export function InstellingenPc(p: Props) {
         <Rij label="Alles wissen" sub="Overzicht, assortiment, tellingen, opdrachten en instellingen" onKlik={() => setWissen(true)} />
       </Sectie>
       <ProgrammaVak p={p.programma} />
+      <Contact />
       {wissen && <AllesWissen ontkoppel={p.ontkoppel} onSluit={() => setWissen(false)} />}
     </details>
   );

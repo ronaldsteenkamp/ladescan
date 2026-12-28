@@ -303,3 +303,5 @@ Op hetzelfde scherm:
 | **Telefoon raakt vol** | **Gegevens → Opruimen**. Zet ook **Vaste opslag** aan. |
 
 <img src="afbeeldingen/10-diagnose.png" alt="Diagnose: versie en logboek" width="260">
+
+**Kom je er niet uit, of heb je een verbeterpunt?** Ga naar **Instellingen → Hulp en contact**. Daar staan de contactpersoon en een knop **E-mail opstellen**. Beschrijf wat je deed en welke melding je zag. Stuur geen patiëntgegevens mee.

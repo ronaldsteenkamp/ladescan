@@ -8,6 +8,7 @@ import { importLeeftijdDagen, importVerouderd, TAXE_MAX_DAGEN } from '../lib/pro
 import { PROFIELNAMEN } from '../import/client';
 import { useQuery } from './common';
 import { I, Kop, Rij, Schakelaar, Sectie } from './ds';
+import { Contact } from './Contact';
 import { Installeer } from './Installeer';
 import { cameraLijst } from '../scan/camera';
 import { APP_VERSIE, BUILD_DATUM } from '../lib/versie';
@@ -180,6 +181,8 @@ export function InstellingenScherm() {
           <Schakelaar label="Stripfoto's bewaren" aan={s.fotosBewaren} onWissel={(v) => setInstellingen({ fotosBewaren: v })} />
         </Rij>
       </Sectie>
+
+      <Contact mail />
 
       <details class="geavanceerd">
         <summary>
