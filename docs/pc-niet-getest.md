@@ -25,6 +25,7 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 
 ## Helemaal niet getest
 
+- **Gewenste voorraad** in de apotheek: alleen geprobeerd met verzonnen artikelen. Of de bewaking klopt met echte overzichten van na het instellen, is nog niet gezien.
 - Een **andere apotheek**, met andere rechten, menu's of instellingen in Pharmacom.
 - Een opdracht met **meer dan 5 regels** echt boeken in Pharmacom. Er is geen grens; met het nagemaakte Pharmacom is het met 300 regels getest.
 - Een proefronde met 10 regels in het echte Pharmacom.

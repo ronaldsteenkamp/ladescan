@@ -21,7 +21,7 @@
  */
 import { leesTekst } from './assortiment';
 import { normEenheid } from './csv';
-import { dataChanged, getDb, getMeta, zetMeta } from './db';
+import { dataChanged, getDb, getMeta, type MetaWaarden } from './db';
 import type { Eenheid, InventarisRegel } from './types';
 
 export interface Lokatie {
@@ -138,17 +138,19 @@ export function leesInventarisatie(tekst: string): InventarisatieUitslag {
 /** Vervangt de bewaarde voorraadstand in één transactie. */
 export async function bewaarInventarisatie(uitslag: InventarisatieUitslag, bestand: string): Promise<void> {
   const db = await getDb();
-  const tx = db.transaction('inventarisatie', 'readwrite');
-  await tx.store.clear();
-  for (const r of uitslag.regels) void tx.store.put(r);
-  await tx.done;
-  await zetMeta('laatsteInventarisatie', {
+  const waarde: MetaWaarden['laatsteInventarisatie'] = {
     bestand,
     datum: Date.now(),
     rapportDatum: uitslag.rapportDatum,
     aantal: uitslag.regels.length,
     lokaties: uitslag.lokaties,
-  });
+  };
+  // samen: nooit nieuwe regels met de tijd van het vorige overzicht
+  const tx = db.transaction(['inventarisatie', 'meta'], 'readwrite');
+  void tx.objectStore('inventarisatie').clear();
+  for (const r of uitslag.regels) void tx.objectStore('inventarisatie').put(r);
+  void tx.objectStore('meta').put({ sleutel: 'laatsteInventarisatie', waarde });
+  await tx.done;
   dataChanged();
 }
 

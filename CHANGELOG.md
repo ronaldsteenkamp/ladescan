@@ -10,7 +10,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Toegevoegd
 
 - **Telefoon: *Gewenste voorraad*.** Tik in de open lade op een vak en dan op *Gewenste voorraad*. Vul het minimum in en tot hoeveel doosjes er aangevuld moet worden, of kies onder *Meer* een vaste hoeveelheid en een reden. Op het vak staat dan bijvoorbeeld *gewenst: 2–5*. De wens geldt per merk, staat los van de telling en blijft bij een nieuwe telling staan. Met een ingelezen overzicht zie je ook hoe het nu in Pharmacom staat.
-- De gewenste voorraad gaat versleuteld mee naar de pc, ook als er geen telling loopt, en komt in het telbestand en in de back-up van de telefoon, zonder artikelnamen. Oude back-ups en telbestanden blijven leesbaar. De pc bewaart de wensen al, maar laat ze nog niet zien.
+- De gewenste voorraad gaat versleuteld mee naar de pc, ook als er geen telling loopt, en komt in het telbestand en in de back-up van de telefoon, zonder artikelnamen. Oude back-ups en telbestanden blijven leesbaar.
+- **Pc: onderdeel *Gewenste voorraad*,** ook zonder telling te openen. Per middel staat er hoe het nu in Pharmacom staat, wat je wilt en de status. Je vult ontbrekende waarden aan, keurt goed of af, of maakt hier zelf een wens via het overzicht. Een wijziging laat de goedkeuring vervallen. Is niet zeker om welk artikel het gaat, dan staat hij bij *Handmatig bekijken*, met de reden.
+- **Pc: bewaking.** Heb je een wens in Pharmacom ingesteld en staat er in een nieuwer overzicht iets anders, dan wordt de status *Overschreven*, met datum, waarde en hoe vaak dat al is gebeurd. Na een half jaar vraagt Ladescan of je de wens nog wilt.
+- De knoppen *Instellen in Pharmacom* en *Alleen controleren* staan er al, maar werken nog niet. Pas een wens tot die tijd zelf aan in Pharmacom en klik op *Zelf aangepast*.
 - Het inventarisatie-overzicht wordt nu met de bestelwijze en de bestelhoeveelheid ingelezen.
 
 ## [0.6.0] – 2026-12-28

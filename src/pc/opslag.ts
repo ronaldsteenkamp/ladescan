@@ -4,11 +4,13 @@
  */
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Stand } from '../koppel/bericht';
-import { dataChanged, DB_NAAM } from '../lib/db';
+import { dataChanged, DB_NAAM, getDb, type MetaWaarden } from '../lib/db';
 import { laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
-import { voegWensenSamen, type Wens } from '../lib/wensen';
-import type { ControleRegel, Goedkeuring, Opdracht } from './controle';
+import type { HuidigeInstelling } from '../lib/wensartikel';
+import { maakWens, trekIn, voegWensenSamen, type Wens, type WensArtikel, type WensWaarden } from '../lib/wensen';
+import { rapportTijd, type ControleRegel, type Goedkeuring, type Opdracht } from './controle';
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
+import { bewaak, zelfIngesteld, type WensRecord } from './wens';
 
 export interface TellingRecord {
   id: string;
@@ -20,11 +22,6 @@ export interface TellingRecord {
 export interface OpiaatRecord {
   intnr: string;
   toegevoegd: number;
-}
-export interface WensRecord {
-  /** het id van de wens */
-  id: string;
-  wens: Wens;
 }
 interface PcDB extends DBSchema {
   tellingen: { key: string; value: TellingRecord };
@@ -177,17 +174,66 @@ export async function verwijderOpiaat(intnr: string): Promise<void> {
 /** Ook ingetrokken wensen. */
 export const alleWensRecords = async (): Promise<WensRecord[]> => (await db()).getAll('wensen');
 /** Neemt wensen over, van de telefoon of van deze pc. Per artikel wint de nieuwste; wat er verder bij een wens staat, blijft. True als er iets is veranderd. */
-export async function neemWensenOver(binnen: Wens[]): Promise<boolean> {
+export const neemWensenOver = (binnen: Wens[]): Promise<boolean> => mengWensen(() => binnen);
+
+async function mengWensen(binnen: (bestaand: Wens[]) => Wens[]): Promise<boolean> {
   const tx = (await db()).transaction('wensen', 'readwrite');
   const oud = new Map((await tx.store.getAll()).map((r) => [r.id, r]));
-  const nieuw = voegWensenSamen(
-    [...oud.values()].map((r) => r.wens),
-    binnen,
-  ).filter((w) => oud.get(w.id)?.wens !== w);
+  const wensen = [...oud.values()].map((r) => r.wens);
+  // eerst rekenen, dan pas schrijven: gaat er iets mis, dan is er niets veranderd
+  const nieuw = voegWensenSamen(wensen, binnen(wensen)).filter((w) => oud.get(w.id)?.wens !== w);
   for (const wens of nieuw) void tx.store.put({ ...oud.get(wens.id), id: wens.id, wens });
   await tx.done;
   if (nieuw.length) dataChanged();
   return nieuw.length > 0;
+}
+
+/** Nieuwe of gewijzigde wens op deze pc. De goedkeuring van een gewijzigde wens vervalt vanzelf (zie wensVinger). */
+export async function bewaarWensPc(artikel: WensArtikel, waarden: WensWaarden, nu = Date.now()): Promise<void> {
+  await mengWensen((l) => [maakWens(l, artikel, waarden, nu)]);
+}
+export async function trekWensInPc(id: string, nu = Date.now()): Promise<void> {
+  await mengWensen((l) => l.filter((w) => w.id === id && w.ingetrokken === undefined).map((w) => trekIn(w, nu)));
+}
+
+async function wijzigWensen(f: (r: WensRecord) => WensRecord): Promise<void> {
+  const tx = (await db()).transaction('wensen', 'readwrite');
+  const anders = (await tx.store.getAll()).flatMap((r) => {
+    const n = f(r);
+    return n === r ? [] : [n];
+  });
+  for (const r of anders) void tx.store.put(r);
+  await tx.done;
+  if (anders.length) dataChanged();
+}
+const wijzigWens = (id: string, f: (r: WensRecord) => WensRecord) => wijzigWensen((r) => (r.id === id ? f(r) : r));
+
+/** `vingers`: per wens waar de gebruiker naar keek. Is de wens intussen veranderd, dan past de goedkeuring niet meer. */
+export const keurWensenGoed = (vingers: Map<string, string>, nu = Date.now()) =>
+  wijzigWensen((r) => {
+    const vinger = vingers.get(r.id);
+    return vinger === undefined ? r : { ...r, goedkeuring: { op: nu, vinger } };
+  });
+export const trekWensGoedkeuringIn = (id: string) => wijzigWens(id, ({ goedkeuring: _, ...r }) => r);
+export const wijsWensAf = (id: string, gewijzigd: number, nu = Date.now()) =>
+  wijzigWens(id, ({ goedkeuring: _, ...r }) => ({ ...r, afgewezen: { op: nu, gewijzigd } }));
+export const zetWensTerug = (id: string) => wijzigWens(id, ({ afgewezen: _, ...r }) => r);
+export const bevestigWens = (id: string, nu = Date.now()) => wijzigWens(id, (r) => ({ ...r, nogGewenst: nu }));
+export const meldZelfIngesteld = (id: string, intnr: string, oud: HuidigeInstelling | undefined, nu = Date.now()) =>
+  wijzigWens(id, (r) => zelfIngesteld(r, intnr, oud, nu));
+
+/** Kijkt na of wat is ingesteld, nog zo in het nieuwste overzicht staat. */
+export async function bewaakWensen(nu = Date.now()): Promise<void> {
+  // in één keer gelezen: de regels en de tijd horen bij hetzelfde overzicht
+  const tx = (await getDb()).transaction(['inventarisatie', 'meta']);
+  const [inventaris, meta] = await Promise.all([
+    tx.objectStore('inventarisatie').getAll(),
+    tx.objectStore('meta').get('laatsteInventarisatie'),
+  ]);
+  const tijd = rapportTijd((meta?.waarde as MetaWaarden['laatsteInventarisatie'] | undefined)?.rapportDatum);
+  // een tijd in de toekomst is niet te vergelijken met het moment van instellen
+  if (tijd === undefined || tijd > nu + 60_000) return;
+  await wijzigWensen((r) => bewaak(r, inventaris, tijd));
 }
 
 /** Bewaartermijn: tellingen, opdrachten en het overzicht. Het assortiment, de opiatenlijst en de wensen blijven. */
