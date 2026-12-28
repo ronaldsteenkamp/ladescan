@@ -145,12 +145,6 @@
 .pil-breed {
   width: 100%;
 }
-.kop-instellingen {
-  flex: none;
-  width: var(--benu-raak);
-  min-height: var(--benu-raak);
-  padding: 0;
-}
 .pil-klein {
   min-height: var(--benu-raak);
   padding: 0 14px;
@@ -1046,6 +1040,21 @@
   font-size: var(--t-14);
 }
 .lade-voorstel p {
+  flex: 1;
+}
+/* aangebroken doosjes in deze lade die nog wachten: opent Nog afmaken */
+.lade-tellen {
+  width: 100%;
+  min-height: var(--benu-raak);
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-16);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.lade-tellen span {
   flex: 1;
 }
 

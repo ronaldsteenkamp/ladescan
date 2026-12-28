@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Archive, LayoutGrid, TriangleAlert, type LucideIcon } from 'lucide-preact';
+import { Archive, LayoutGrid, Settings, type LucideIcon } from 'lucide-preact';
 import { KastScherm } from './ui/kast/KastScherm';
 import { InstellingenScherm } from './ui/InstellingenScherm';
 import { ProductenScherm } from './ui/ProductenScherm';
@@ -8,13 +8,14 @@ import { TellingScherm } from './ui/TellingScherm';
 import { Gs1Proef } from './ui/Gs1Proef';
 import { TestVak } from './ui/TestVak';
 import { TestStrips } from './ui/TestStrips';
-import { ControlerenScherm, aantalTeControleren } from './ui/Controleren';
+import { NogAfmakenScherm } from './ui/NogAfmaken';
 import { Stijlgids } from './ui/Stijlgids';
 import { GegevensScherm } from './ui/GegevensScherm';
 import { KoppelScherm } from './ui/KoppelScherm';
 import { useQuery } from './ui/common';
 import { Bevestiging, I } from './ui/ds';
 import { dozenInTelling } from './lib/counting';
+import { aantalTeControleren } from './lib/nogafmaken';
 import { useInstellingen } from './lib/settings';
 import { zetActie } from './lib/fouten';
 import { Toasts } from './ui/Toasts';
@@ -26,7 +27,7 @@ type Scherm =
   | 'kast'
   | 'scan'
   | 'overzicht'
-  | 'controleren'
+  | 'afmaken'
   | 'instellingen'
   | 'producten'
   | 'gegevens'
@@ -36,25 +37,25 @@ type Scherm =
   | 'gs1'
   | 'test-vak'
   | 'test-strips';
-type Tab = 'kast' | 'controleren' | 'overzicht';
+type Tab = 'kast' | 'overzicht' | 'instellingen';
 
 /**
- * In de volgorde van het werk: lade kiezen en scannen, nalopen, resultaat. Scannen start vanuit een lade (of Telling)
- * en vult het hele scherm; Instellingen zit achter het tandwiel op de ladekast.
+ * Lade kiezen en filmen, het resultaat, en de instellingen. Filmen start vanuit een lade en vult het hele scherm;
+ * wat nog open staat, vind je bij Telling onder "Nog afmaken" en in de lade zelf.
  */
 const TABS: { id: Tab; label: string; icoon: LucideIcon }[] = [
   { id: 'kast', label: 'Ladekast', icoon: LayoutGrid },
-  { id: 'controleren', label: 'Let op', icoon: TriangleAlert },
   { id: 'overzicht', label: 'Telling', icoon: Archive },
+  { id: 'instellingen', label: 'Instellingen', icoon: Settings },
 ];
 
 /** Oude adressen blijven werken. */
-const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'controleren' };
+const OUD: Record<string, Scherm> = { telling: 'overzicht', tellen: 'afmaken', controleren: 'afmaken' };
 const SCHERMEN: Scherm[] = [
   'kast',
   'scan',
   'overzicht',
-  'controleren',
+  'afmaken',
   'instellingen',
   'producten',
   'gegevens',
@@ -70,7 +71,7 @@ const SCHERMNAAM: Record<Scherm, string> = {
   kast: 'Ladekast',
   scan: 'Scannen',
   overzicht: 'Telling',
-  controleren: 'Let op',
+  afmaken: 'Nog afmaken',
   instellingen: 'Instellingen',
   producten: 'Productbestand',
   gegevens: 'Gegevens',
@@ -88,9 +89,10 @@ function uitHash(): Scherm {
   return (SCHERMEN as string[]).includes(h) ? (h as Scherm) : 'kast';
 }
 
-/** Instellingen en alles daaronder open je vanaf de ladekast. */
+/** Nog afmaken hoort bij Telling; Producten, Gegevens, Diagnose, Koppelen en de testpagina's bij Instellingen. */
 function tabVan(s: Scherm): Tab {
-  return s === 'controleren' || s === 'overzicht' ? s : 'kast';
+  if (s === 'kast' || s === 'scan') return 'kast';
+  return s === 'overzicht' || s === 'afmaken' ? 'overzicht' : 'instellingen';
 }
 
 const isFilm = () => /^#\/kast\/(film|strips)\//.test(location.hash);
@@ -136,7 +138,7 @@ export function App() {
           {scherm === 'kast' && <KastScherm />}
           {scherm === 'scan' && <ScanScherm />}
           {scherm === 'overzicht' && <TellingScherm />}
-          {scherm === 'controleren' && <ControlerenScherm />}
+          {scherm === 'afmaken' && <NogAfmakenScherm />}
           {scherm === 'instellingen' && <InstellingenScherm />}
           {scherm === 'producten' && <ProductenScherm />}
           {scherm === 'gegevens' && <GegevensScherm />}
@@ -152,9 +154,14 @@ export function App() {
       {scherm !== 'scan' && !filmt && (
         <nav class="tabbalk" aria-label="Hoofdmenu">
           {TABS.map((t) => {
-            const n = t.id === 'controleren' ? teControleren : 0;
+            const n = t.id === 'overzicht' ? teControleren : 0;
             return (
-              <a key={t.id} href={`#/${t.id}`} class={actief === t.id ? 'aan' : ''} aria-current={scherm === t.id ? 'page' : undefined}>
+              <a
+                key={t.id}
+                href={`#/${t.id}`}
+                class={actief === t.id ? 'aan' : ''}
+                aria-current={scherm === t.id ? 'page' : actief === t.id ? 'true' : undefined}
+              >
                 <span class="tab-ic">
                   <I als={t.icoon} maat={22} />
                   {n > 0 && (

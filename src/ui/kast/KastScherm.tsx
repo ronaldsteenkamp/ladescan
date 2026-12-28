@@ -13,7 +13,7 @@
  */
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Ban, Clock, Plus, ScanLine, Settings } from 'lucide-preact';
+import { Ban, Clock, Plus, ScanLine } from 'lucide-preact';
 import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
 import { setInstellingen, useInstellingen } from '../../lib/settings';
@@ -181,19 +181,10 @@ function ladeHash(l: Lade): string {
   return `#/kast/lade/${encodeURIComponent(l.nummer)}`;
 }
 
-/** Tandwiel rechts in de kop: Instellingen heeft geen eigen tab. */
-function InstellingenKnop() {
-  return (
-    <a class="pil pil-zacht kop-instellingen" href="#/instellingen" aria-label="Instellingen">
-      <I als={Settings} maat={22} />
-    </a>
-  );
-}
-
 function GeenKast() {
   return (
     <div class="benu-scherm">
-      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" rechts={<InstellingenKnop />} />
+      <KopKaart titel="Ladescan" sub="Lade voor lade tellen" />
       <div class="benu-kaart geen-kast">
         <h2>Nog geen ladekast</h2>
         <p>Maak eerst de ladekast aan: met een foto, of door zelf het aantal rijen en kolommen in te vullen.</p>
@@ -240,7 +231,7 @@ function KastOverzicht(props: {
 
   return (
     <div class="benu-scherm kast-overzicht">
-      <KopKaart titel={kast.naam} sub={sub} rechts={<InstellingenKnop />} />
+      <KopKaart titel={kast.naam} sub={sub} />
       {bezig && (
         <Pil breed icoon={ScanLine} onClick={() => void verderMetLade(bezig).catch((e) => meldFout('het verder scannen van de lade', e))}>
           Verder met lade {bezig.nummer}

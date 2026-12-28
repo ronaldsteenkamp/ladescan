@@ -81,7 +81,7 @@ export function InstellingenScherm() {
 
   return (
     <div class="page instellingen">
-      <Kop terug={{ href: '#/kast', tekst: 'Ladekast' }} titel="Instellingen" />
+      <Kop titel="Instellingen" />
 
       <Installeer />
 

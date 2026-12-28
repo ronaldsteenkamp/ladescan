@@ -160,7 +160,7 @@ p {
   bottom: 0;
   z-index: 20;
   display: grid;
-  /* drie tabs: Ladekast, Let op, Telling */
+  /* drie tabs: Ladekast, Telling, Instellingen */
   grid-template-columns: repeat(3, minmax(0, 1fr));
   height: calc(var(--tab-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
@@ -1470,7 +1470,45 @@ h2.sectie-kop {
   font-weight: 500;
 }
 
-/* ============ Controleren ============ */
+/* ============ Nog afmaken ============ */
+/* kaart bovenaan Telling; alleen als er iets openstaat */
+.afmaken-kaart {
+  display: flex;
+  align-items: center;
+  gap: var(--r-3);
+  min-height: 64px;
+  padding: var(--r-3);
+  margin: 0 0 var(--r-4);
+  border: 1px solid var(--lijn);
+  border-radius: var(--rond);
+  background: var(--vlak);
+  color: var(--tekst);
+  text-decoration: none;
+}
+.afmaken-kaart .ic {
+  color: var(--tekst-3);
+}
+.afmaken-n {
+  flex: none;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--op-accent);
+  font: 600 var(--t-16) / 36px var(--mono);
+  text-align: center;
+}
+.afmaken-tekst {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.afmaken-tekst span {
+  color: var(--tekst-2);
+  font-size: var(--t-14);
+}
 .lijst {
   list-style: none;
   margin: 0;
@@ -2392,15 +2430,6 @@ h2.sectie-kop {
   margin: 0 0 var(--r-2);
   color: var(--op-grafiet);
   font-weight: 600;
-}
-.lade-tellen {
-  margin: 0 var(--rand) var(--r-3);
-  padding: var(--r-3);
-  border: 1px solid var(--lijn);
-  border-radius: 12px;
-}
-.lade-tellen p {
-  margin: 0 0 var(--r-2);
 }
 .lade-regel-tht {
   flex-basis: 100%;

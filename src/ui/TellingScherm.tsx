@@ -19,6 +19,7 @@ import { setInstellingen, useInstellingen } from '../lib/settings';
 import type { Doos, Telling, Vak } from '../lib/types';
 import { TweeTikKnop, useQuery, useVerval, vandaagNaam } from './common';
 import { I, Kop, Leeg, Melding, Sectie, Segment, StatusLabel } from './ds';
+import { AfmakenKaart } from './NogAfmaken';
 import { OpenOpnames } from './kast/OpenOpnames';
 import { DoosRegel, ProductFormulier } from './product';
 import { startVakScan } from './kast/useKast';
@@ -134,6 +135,7 @@ export function TellingScherm() {
         </Leeg>
       )}
 
+      {telling && <AfmakenKaart dozen={dozen} />}
       {telling && !afgerond && <OpenOpnames />}
       {telling && (
         <div class="telling-status">
