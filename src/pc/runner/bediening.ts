@@ -54,7 +54,9 @@ export function venster(
     async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk, keer: 1 | 2 = 2): Promise<T> {
       let vorige: string | undefined;
       let leeg = false;
-      for (let t = 0; t <= uiterlijk; t += p.peiling) {
+      const begin = Date.now();
+      // het lezen van een scherm kost zelf ook tijd: daarom ook op de klok letten
+      for (let t = 0; t <= uiterlijk && Date.now() - begin < uiterlijk * 1.5; t += p.peiling) {
         stopt();
         const regels = await m.scherm();
         leeg = !regels.length;
