@@ -449,14 +449,9 @@ test('een lade telt pas mee als beide kolommen geteld zijn', async ({ page }) =>
 });
 
 test('een lege kolom kun je bij het filmen als leeg opslaan', async ({ page }) => {
-  await nepCamera(page, beeld('vak1'));
   // geen codes in beeld
-  await page.addInitScript(() => {
-    const c = document.createElement('canvas');
-    c.width = 640;
-    c.height = 480;
-    navigator.mediaDevices.getUserMedia = () => (c.getContext('2d')!.fillRect(0, 0, 640, 480), Promise.resolve(c.captureStream(5)));
-  });
+  const leeg = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#ddd"/></svg>';
+  await nepCamera(page, `data:image/svg+xml;base64,${Buffer.from(leeg).toString('base64')}`);
   await maakKast(page);
   await page.goto('#/kast/film/A-03/1');
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
