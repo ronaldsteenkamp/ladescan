@@ -5,10 +5,15 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
-## [Nog niet uitgebracht]
+## [0.4.0] – 2026-12-28
 
 ### Toegevoegd
 
+- **Ladescan voor pc installeren en bijwerken.** Installeren kan zonder beheerdersrechten. Een nieuwe versie wordt gemeld en pas geplaatst na een klik op *Bijwerken*, als de controlewaarde klopt. In de stand *Geen internet* wordt er niet gezocht.
+- Pc: een korte handleiding, een pagina voor ICT en een lijst van wat nog niet is getest.
+- Pc: verwerkte regels verdwijnen uit *Verschillen* en staan alleen nog bij *Verwerkt*.
+- Pc: er kan nog maar één Ladescan tegelijk open zijn.
+- **Telefoon: de terugknop opent niets opnieuw dat je al hebt gesloten**, zoals een vak in een lade.
 - Autorunner: echt boeken kan nu met hooguit 5 regels per opdracht, was 1.
 - Autorunner: artikelen met een naam van precies 50 tekens kregen onterecht de uitslag *Naam of verpakking is in Pharmacom anders dan in het overzicht*. Dat is opgelost.
 - **Pc: opdrachten verwijderen.** Is er nog niets van geboekt, dan verdwijnt de opdracht helemaal en komen de artikelen weer vrij. Is er al iets geboekt, dan verdwijnt hij uit de lijst en blijft de boeking bij *Verwerkt* staan. Dit vervangt *Opdracht intrekken*.
