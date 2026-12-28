@@ -16,7 +16,7 @@ class Nieuw {
             case "nieuwletters":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) (\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
-                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[5], Integer(m[3]), Integer(m[4]))
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[5], Integer(m[3]), Integer(m[4]), true)
             case "nieuwtoets": this.Toets(rest)
             case "nieuwwacht": Sleep Min(Max(Integer(rest), 0), 5000)
             case "nieuwdicht":

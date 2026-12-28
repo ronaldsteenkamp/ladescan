@@ -65,8 +65,9 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 
 1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
 2. Klopt het, klik dan op **Goedkeuren**.
-3. Pas het zelf aan in Pharmacom en klik daarna twee keer op **Zelf aangepast**.
-4. Staat er later *Overschreven*, dan heeft Pharmacom het weer veranderd. Doe stap 3 opnieuw als je het nog wilt.
+3. Vink één artikel aan, klik op **Instellen in Pharmacom** en daarna op **Ja**. Lukt dat niet? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.
+4. Staat er later *Overschreven*, dan heeft Pharmacom het weer veranderd. Wil je het nog zo, klik dan op **Opnieuw instellen** of doe het zelf.
+5. Staat er *niet zeker of dit is opgeslagen*, klik dan op **Alleen controleren**.
 
 ## 9. Herstellen
 
@@ -74,6 +75,7 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 | --- | --- |
 | *Niet zeker of dit is geboekt* | Zoek het artikel op in Pharmacom en kijk of de voorraad klopt. Ladescan boekt deze regel niet nog een keer. |
 | Gestopt, en er staat een boeking open in Pharmacom | Sluit die met **Esc**, nooit met J. Doe daarna een nieuwe proefronde. |
+| Gestopt, en Stamgegevens staat open in Pharmacom | Sluit het met **Esc**, nooit met F8. |
 | Er is een verkeerd aantal geboekt | Boek het juiste aantal zelf in Pharmacom met **HI**. De oude stand staat bij **Verwerkt** in de kolom *Was*. Ladescan draait niets terug. |
 | *Tussendoor veranderd, opnieuw tellen* | De voorraad is na het overzicht veranderd. Maak een nieuw overzicht en tel het artikel opnieuw. |
 | *Pharmacom Nieuw is vergrendeld* | Ontgrendel het en klik opnieuw op **Overzicht ophalen**. |

@@ -1,5 +1,6 @@
 /** Nagemaakt Pharmacom voor de tests: dezelfde schermen en vragen als het echte (bekeken op 24-12-2026), verzonnen artikelen, en storingen op afroep. */
 import type { Machine } from './bediening';
+import { nepStam, stamRegels, stamToets, type NepStam, type NepStamStand } from './nepstam';
 import type { Bestand, Nieuw } from './overzicht';
 
 export interface NepArtikel {
@@ -8,13 +9,18 @@ export interface NepArtikel {
   verpakking: number;
   verp: number;
   los: number;
+  /** rubrieken van Stamgegevens; ontbreekt = de gewone */
+  stam?: NepStam;
 }
 const LEEG = () => Array.from({ length: 11 }, () => '');
 const VRAAG = 7;
 export class NepPharmacom implements Machine {
   artikelen: Map<string, NepArtikel>;
   open?: NepArtikel;
-  soort: 'zoeken' | 'artikel' | 'muteren' = 'zoeken';
+  soort: 'zoeken' | 'artikel' | 'muteren' | 'funktie' | 'stam' | 'website' = 'zoeken';
+  stam?: NepStamStand;
+  /** elke keer dat Stamgegevens met F8 is opgeslagen */
+  opgeslagen: string[] = [];
   veld = 0;
   waarde = LEEG();
   /** het echte zet zelf N klaar bij "Afboeken per charge" */
@@ -90,8 +96,26 @@ export class NepPharmacom implements Machine {
     } else if (this.soort === 'artikel') {
       if (t === '{ESC}') this.soort = 'zoeken';
       else if (t === 'M') [this.soort, this.veld, this.waarde] = ['muteren', 0, LEEG()];
-    } else if (t === '{ESC}') this.soort = 'artikel';
+      else if (t === '{F10}') this.soort = 'funktie';
+      else if (t === 'W' || t === '{W}') this.soort = 'website';
+    } else if (this.soort === 'funktie') {
+      if (t === '{ENTER}' || t === '{W}') {
+        const w = { ...(this.open!.stam ??= nepStam()) };
+        [this.soort, this.stam] = ['stam', { modus: t === '{W}' ? 'W' : 'R', veld: '', getypt: '', rubriek: '', w }];
+      } else if (t === '{ESC}' || t === '{F8}') this.soort = 'artikel';
+    } else if (this.soort === 'stam') this.stamgegevens(t);
+    else if (t === '{ESC}') this.soort = 'artikel';
     else this.boeking(t);
+  }
+  private stamgegevens(t: string) {
+    const s = this.stam!;
+    if (t === '{ESC}' || (s.modus === 'R' && t === '{ENTER}')) this.soort = 'artikel';
+    else if (s.modus === 'W' && t === '{F8}') {
+      const a = this.open!;
+      a.stam = s.w;
+      this.opgeslagen.push(`${a.nr} ${s.w.minimum} ${s.w.wijze} ${s.w.hoeveelheid}`);
+      this.soort = 'artikel';
+    } else if (s.modus === 'W') for (const c of t.startsWith('{') ? [t] : t) stamToets(s, c);
   }
   // velden: reden, rapportcode, verpakkingen, los, Bij/Af/Her, per charge, groothandel; daarna de vraag
   // 8, 9 en 10: charge-nummer, verval-datum en groothandel, alleen als HI de voorraad verhoogt
@@ -197,6 +221,10 @@ export class NepPharmacom implements Machine {
       }
       if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
     }
+    // de rest van het scherm is dan nog gelijk aan het artikelscherm
+    if (this.soort === 'funktie') r[22] = 'Keuze : _ M:Muteren, R:RecentFunktie (R/W/V)  R      F8:Einde';
+    if (this.soort === 'stam' && a) stamRegels(r, this.stam!, a.verpakking);
+    if (this.soort === 'website') r[22] = 'WEBSITE';
     if (this.sessie) this.menu(r);
     if (this.melding) r[12] = this.melding;
     return r.map((x) => x.padEnd(80));

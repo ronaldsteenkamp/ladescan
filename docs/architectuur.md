@@ -60,10 +60,13 @@ src/koppel/           telefoon en pc koppelen: bericht (schema), kluis (versleut
 src/pc/               scherm van Ladescan voor pc
     wens.ts             zuiver: status van een wens, koppeling aan het Pharmacom-artikel en bewaking met een nieuw overzicht
     Wensen.tsx          onderdeel Gewenste voorraad
+    WensRonde.tsx       knoppen om te laten instellen of controleren, en de uitslag
     controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
     opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, wensen, opruimen, wissen
     runner/             de autorunner
       runner.ts         zuiver: één opdracht uitvoeren, stopt bij elk onverwacht scherm
+      parameters.ts     zuiver: de aparte ronde voor Gewenste voorraad (rubriek 12, 13 en 14)
+      stamscherm.ts     zuiver: het scherm Stamgegevens (ASSORTIMENT) lezen
       logboek.ts        zuiver: wat er met een regel mag volgt uit het logboek; 'opslaan' zonder 'verwerkt' = onzeker
       schermen.ts       zuiver: 24 regels tekst naar een bekend scherm
       schermlezer.ts    zuiver: grijs beeld naar tekst; twijfel wordt onleesbaar
@@ -117,6 +120,14 @@ De pc heeft daarnaast `ladescan-pc` (versie 3), met onder andere een eigen store
 - Bewaking (`bewaak`) kijkt alleen naar een overzicht dat is gemaakt na het instellen en nieuwer is dan het vorige. Staat het artikel er niet in, of ontbreekt een waarde, dan volgt er geen conclusie. Regels en tijd van een overzicht worden daarom in één transactie bewaard.
 - Andere merken staan er alleen als de PRK van beide bekend is. Die komt uit de productlijst van de telefoon, met een telling mee; het Pharmacom-assortiment heeft geen PRK.
 - Pharmacom overschrijft de waarden af en toe. *Gefixeerd* houdt dat niet tegen (bevestigd op 28-12-2026) en daar blijft Ladescan dus af.
+
+De ronde in Pharmacom (`runner/parameters.ts`) staat los van de voorraadronde en heeft een eigen opdrachtsoort `parameters`; een opdracht zonder soort is een voorraadopdracht. De twee komen nooit in één opdracht en er loopt er hooguit één.
+
+- Volgorde per artikel: openen, naam en verpakking controleren, F10 en Enter om te **lezen**. Wijkt er iets af, dan F10 en W om te wijzigen, alleen de afwijkende rubrieken invullen, het hele scherm vergelijken, `opslaan` in het logboek, F8, en het artikel opnieuw openen en lezen. Pas dan is het *Ingesteld*. Het scherm na F8 en na Esc is hetzelfde, dus alleen opnieuw lezen bewijst iets.
+- Op het artikelscherm betekent W iets anders (Website). Daarom twee sloten: `parameters.ts` wacht tot de vraag van F10 twee keer is gelezen, en `Runner.ahk` weigert `{W}` als F10 niet de vorige toets was. Een losse W mag nooit, en `{F10}` en `{W}` kunnen in `pharmacom.json` alleen onder `parameters` staan.
+- `leesStam` leest elke rubriek op nummer, naam en vaste plek, en het aantal eenheden tussen haakjes moet passen bij aantal × verpakking. Anders is het scherm onbekend en stopt de ronde. Alle andere velden worden alleen vergeleken, nooit bewaard.
+- Vlak voor F8 wordt in één transactie het logboek geschreven en de wens op `onzeker` gezet. Dat gaat er alleen af na teruglezen, met *Alleen controleren* of als iemand het zelf nakijkt. Een onzekere wens wordt nooit vanzelf opnieuw ingesteld.
+- `parameters.bekend` in `pharmacom.json` staat aan sinds de gebruiker de stappen bevestigde (28-12-2026). Op `false` zijn ook lezen en controleren uit. `maxRegels` (nu 1) geldt voor instellen. Ontbreekt `parameters` in een eigen bestand, dan staat het uit.
 
 ### Migraties
 

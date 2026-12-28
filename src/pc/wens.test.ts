@@ -7,6 +7,14 @@ import type { Wens } from '../lib/wensen';
 import {
   alleWensRecords,
   bewaakWensen,
+  bewaarParameterLog,
+  bewaarParameterOpdracht,
+  alleOpdrachten,
+  heelLogboek,
+  laatsteParameterRonde,
+  maakWensenVrij,
+  probeerWensOpnieuw,
+  wensNogGoed,
   bewaarWensPc,
   keurWensenGoed,
   meldZelfIngesteld,
@@ -15,11 +23,13 @@ import {
   wijsWensAf,
   zetWensTerug,
 } from './opslag';
+import type { ParameterLog, ParameterOpdracht } from './runner/parameters';
 import {
   andereMerken,
   bewaak,
   instellingTekst,
   isWensGoedTeKeuren,
+  pasLogToe,
   vergelijkInstelling,
   wensRegels,
   wensVinger,
@@ -233,5 +243,79 @@ describe('opslag', () => {
   it('een foute wens verandert niets', async () => {
     await expect(bewaarWensPc({ intnr: 'T0002' }, { minimum: 5, wijze: 'A', hoeveelheid: 1 })).rejects.toThrow('Aanvullen tot');
     expect((await alleWensRecords()).filter((r) => r.wens.intnr === 'T0002' && !r.wens.ingetrokken)).toEqual([]);
+  });
+});
+
+describe('wat de autorunner deed', () => {
+  const nr = { internNummer: 'T0001' };
+  const A = (minimum: number, hoeveelheid: number) => ({ minimum, wijze: 'A' as const, hoeveelheid });
+  const H12 = { minimum: 1, wijze: 'H' as const, hoeveelheid: 2 };
+  const log = (l: Partial<ParameterLog>): ParameterLog => ({ op: NU, opdracht: 'W', ronde: 'r', modus: 'instellen', soort: 'regel', ...l });
+  const bezig = goedgekeurd(rec({ opdracht: 'W' }));
+  const opgeslagen = pasLogToe(bezig, log({ soort: 'opslaan', oud: H12, nieuw: A(2, 5) }), nr);
+
+  it('in opdracht, ingesteld met oude en nieuwe waarden', () => {
+    expect(een(bezig).status).toBe('in_opdracht');
+    expect(een(opgeslagen).status).toBe('in_opdracht');
+    const r = pasLogToe(opgeslagen, log({ uitslag: 'ingesteld', oud: H12, nieuw: A(2, 5), op: NU + 1 }), nr);
+    expect(r.ingesteld).toEqual({ op: NU + 1, intnr: 'T0001', oud: H12, nieuw: A(2, 5), door: 'autorunner' });
+    expect(een(r)).toMatchObject({ status: 'ingesteld', huidig: A(2, 5), huidigGelezen: NU + 1 });
+    // een nieuwer overzicht gaat voor
+    expect(een(r, { overzichtTijd: NU + 2 })).toMatchObject({ huidig: H12, huidigGelezen: undefined });
+  });
+  it('afgebroken na opslaan: onzeker, tot alleen controleren het verheldert', () => {
+    const { opdracht: _, ...onzeker } = opgeslagen;
+    expect(een(onzeker)).toMatchObject({ status: 'handmatig', redenen: [expect.stringContaining('niet zeker')] });
+    const lees = (oud: ReturnType<typeof A> | typeof H12) =>
+      pasLogToe(onzeker, log({ modus: 'controleren', uitslag: 'gelezen', oud, op: NU + 5 }), nr);
+    expect(een(lees(A(2, 5)))).toMatchObject({ status: 'ingesteld' });
+    expect(lees(A(2, 5)).ingesteld).toMatchObject({ oud: H12, door: 'autorunner' });
+    expect(een(lees(H12)).status).toBe('goedgekeurd');
+  });
+  it('controleren verandert een gewone wens niet, en ziet dat hij is overschreven', () => {
+    const gelezen = log({ modus: 'controleren', uitslag: 'gelezen', oud: H12 });
+    expect(een(pasLogToe(rec(), gelezen, nr)).status).toBe('nieuw');
+    expect(een(pasLogToe(goedgekeurd(rec()), gelezen, nr)).status).toBe('goedgekeurd');
+    const klaar = zelfIngesteld(goedgekeurd(rec()), 'T0001', undefined, NU - 1);
+    const over = pasLogToe(klaar, gelezen, nr);
+    expect(een(over)).toMatchObject({ status: 'overschreven', goedgekeurd: true });
+    // opnieuw instellen houdt de teller vast
+    const weer = pasLogToe(over, log({ uitslag: 'ingesteld', oud: H12, nieuw: A(2, 5), op: NU + 1 }), nr);
+    expect(een(weer).status).toBe('ingesteld');
+    expect(weer.overschreven).toMatchObject({ aantal: 1, actief: false });
+  });
+  it('stond al goed, kon niet, of overgeslagen', () => {
+    expect(een(pasLogToe(bezig, log({ uitslag: 'al_goed', oud: A(2, 5) }), nr))).toMatchObject({ status: 'ingesteld' });
+    expect(een(pasLogToe(bezig, log({ uitslag: 'overgeslagen' }), nr)).status).toBe('goedgekeurd');
+    const mis = pasLogToe(bezig, log({ uitslag: 'handmatig', tekst: 'Naam is anders.' }), nr);
+    expect(een(mis)).toMatchObject({ status: 'handmatig', redenen: ['Naam is anders'] });
+    expect(een({ ...mis, wens: { ...mis.wens, gewijzigd: NU } }).status).toBe('nieuw');
+  });
+
+  it('opslag: eigen soort opdracht, los van de voorraad, en vrij na afloop', async () => {
+    // de database van de pc is hierboven al gebruikt
+    const w = wens({ id: 'w7', zi: '90000077' });
+    const lees = async () => (await alleWensRecords()).find((r) => r.id === 'w7')!;
+    await neemWensenOver([w]);
+    const regel = { regelnummer: 'W-1', wens: 'w7', internNummer: 'T0001', naam: 'x', doel: A(2, 5) };
+    const o: ParameterOpdracht = { soort: 'parameters', nummer: 'W', gemaakt: NU, modus: 'instellen', regels: [regel] };
+    await expect(bewaarParameterOpdracht(o)).rejects.toThrow('net veranderd'); // nog niet goedgekeurd
+    await keurWensenGoed(new Map([['w7', wensVinger(w, 'T0001')]]));
+    await bewaarParameterOpdracht(o);
+    expect(await wensNogGoed(regel)).toBe(true);
+    expect((await lees()).opdracht).toBe('W');
+    await bewaarParameterLog(log({ soort: 'opslaan', regelnummer: 'W-1', oud: H12, nieuw: A(2, 5) }), regel);
+    await maakWensenVrij();
+    const r = await lees();
+    expect([r.opdracht, r.onzeker]).toEqual([undefined, { op: NU, oud: H12 }]);
+    // onzeker: nooit vanzelf nog een keer
+    await expect(bewaarParameterOpdracht({ ...o, nummer: 'W2' })).rejects.toThrow('net veranderd');
+    expect([await alleOpdrachten(), await heelLogboek()]).toEqual([[], []]);
+    expect(await laatsteParameterRonde()).toMatchObject({ opdracht: { nummer: 'W' }, log: [{ soort: 'opslaan' }] });
+    await bewaarParameterLog(log({ uitslag: 'handmatig', tekst: 'Naam is anders.' }), regel);
+    await probeerWensOpnieuw('w7');
+    expect((await lees()).mislukt).toBeUndefined();
+    await trekWensInPc('w7');
+    expect(await wensNogGoed(regel)).toBe(false);
   });
 });

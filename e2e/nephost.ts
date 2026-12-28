@@ -19,6 +19,9 @@ type NepHost = NepPharmacom & {
 export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepHost> {
   const nep: NepHost = Object.assign(new NepPharmacom(artikelen), { nieuw: new NepNieuw(), gevraagd: [] as string[] });
   const beeld = (b: Beeld) => `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed},"px":"${Buffer.from(b.px).toString('base64')}"`;
+  // zoals het Windows-programma het in kleur stuurt: 4 bytes per beeldpunt
+  const inKleur = (b: Beeld) =>
+    `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed * 4},"kleur":true,"px":"${Buffer.from(Uint8Array.from({ length: b.px.length * 4 }, (_, i) => b.px[i >> 2])).toString('base64')}"`;
   await pc.exposeFunction('nepHost', async (s: string) => {
     if (s === 'overzicht kiezen') return nep.overzicht ? `{"overzicht":"${nep.overzicht.toString('base64')}","naam":"LOG123"}` : '';
     if (s.startsWith('programma ')) {
@@ -32,6 +35,8 @@ export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<Nep
     let extra = '';
     if (wat === 'profiel') extra = `,"profiel":"${Buffer.from(nep.profiel ?? '').toString('base64')}"`;
     if (wat === 'beeld') extra = beeld(nepVenster(await nep.scherm()));
+    if (wat === 'beeldkleur') extra = inKleur(nepVenster(await nep.scherm()));
+    if (wat === 'letterskleur') extra = inKleur(nepLetters());
     if (wat === 'letters') extra = beeld(nepLetters());
     if (wat === 'codebewaar') nep.code = rest;
     if (wat === 'codewis') nep.code = undefined;

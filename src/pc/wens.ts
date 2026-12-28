@@ -8,6 +8,7 @@
 import type { AssortimentArtikel, InventarisRegel } from '../lib/types';
 import { huidigeInstelling, zekerIntnr, type HuidigeInstelling } from '../lib/wensartikel';
 import type { Wens } from '../lib/wensen';
+import type { ParameterLog, ParameterRegel } from './runner/parameters';
 
 /** De drie waarden zoals ze in Pharmacom staan of moeten komen (rubriek 12, 13 en 14). */
 export interface Instelling {
@@ -27,8 +28,12 @@ export interface WensRecord {
   opdracht?: string;
   /** misschien opgeslagen, misschien niet: nooit vanzelf opnieuw proberen */
   onzeker?: { op: number; oud?: HuidigeInstelling };
+  /** de autorunner kon het niet doen; geldt tot de wens wordt gewijzigd of iemand het opnieuw wil proberen */
+  mislukt?: { op: number; tekst: string; gewijzigd: number };
+  /** het laatst door de autorunner in Pharmacom gelezen */
+  gelezen?: { op: number; intnr: string; waarde: Instelling };
   /** de laatste keer dat dit in Pharmacom is ingesteld */
-  ingesteld?: { op: number; intnr: string; oud?: HuidigeInstelling; nieuw: Instelling; door: 'zelf' | 'autorunner' };
+  ingesteld?: { op: number; intnr: string; oud?: HuidigeInstelling; nieuw: Instelling; door: 'zelf' | 'autorunner' | 'stond_al' };
   /** daarna stond er iets anders in Pharmacom. `actief`: nu nog; `aantal`: hoe vaak dat al is gebeurd */
   overschreven?: { aantal: number; op: number; waarde: HuidigeInstelling; actief: boolean };
   /** tijd van het nieuwste overzicht waarmee is vergeleken */
@@ -54,10 +59,15 @@ export interface WensRegel {
   status: WensStatus;
   naam: string;
   verpakkingTekst?: string;
+  verpakking?: number;
   /** alleen als het zeker is */
   intnr?: string;
-  /** uit het ingelezen overzicht */
+  /** uit het ingelezen overzicht, of nieuwer: door de autorunner gelezen */
   huidig?: HuidigeInstelling;
+  /** wanneer de autorunner `huidig` las; undefined = uit het overzicht */
+  huidigGelezen?: number;
+  /** goedgekeurd, en sindsdien niet veranderd */
+  goedgekeurd: boolean;
   /** waarom iemand dit zelf moet bekijken */
   redenen: string[];
   opiaat: boolean;
@@ -90,7 +100,7 @@ export function instellingTekst(h: HuidigeInstelling): string {
 export const wensVinger = (w: Wens, intnr: string): string =>
   JSON.stringify([intnr, w.minimum, w.wijze, w.hoeveelheid, w.reden ?? null, w.gewijzigd]);
 
-const zelfdeInstelling = (a: Instelling, b: Instelling | undefined) =>
+export const zelfdeInstelling = (a: Instelling, b: Instelling | undefined) =>
   !!b && a.minimum === b.minimum && a.wijze === b.wijze && a.hoeveelheid === b.hoeveelheid;
 
 function halfJaarNa(t: number): number {
@@ -105,6 +115,8 @@ export interface WensGegevens {
   /** producten uit de ontvangen tellingen */
   producten: { gtin: string; naam: string; zi?: string; prk?: string; onbekend: boolean }[];
   opiaten: Set<string>;
+  /** wanneer het ingelezen overzicht is gemaakt */
+  overzichtTijd?: number;
   nu: number;
 }
 
@@ -135,7 +147,7 @@ export function wensRegels(records: WensRecord[], g: WensGegevens): WensRegel[] 
         redenen.push(g.assortiment.length ? 'geen intern nummer gevonden in het assortiment' : 'er is nog geen assortiment ingelezen');
       const art = intnr ? perIntnr.get(intnr) : undefined;
       const naam = art?.naam ?? (zi && perZi.get(zi)?.naam) ?? product?.naam ?? `Onbekend artikel (${zi ?? wens.gtin ?? wens.intnr})`;
-      return { record, wens, intnr, redenen, naam, verpakkingTekst: art?.verpakkingTekst };
+      return { record, wens, intnr, redenen, naam, verpakkingTekst: art?.verpakkingTekst, verpakking: art?.verpakking };
     });
   const aantal = new Map<string, number>();
   for (const b of basis) if (b.intnr && !isAfgewezen(b.record)) aantal.set(b.intnr, (aantal.get(b.intnr) ?? 0) + 1);
@@ -144,7 +156,9 @@ export function wensRegels(records: WensRecord[], g: WensGegevens): WensRegel[] 
     .map((b): WensRegel => {
       const { record: r, wens, intnr, redenen } = b;
       if (intnr && aantal.get(intnr)! > 1) redenen.push('er is nog een wens voor hetzelfde artikel');
-      if (r.onzeker) redenen.push('niet zeker of dit is opgeslagen; kijk het na in Pharmacom');
+      if (r.mislukt?.gewijzigd === wens.gewijzigd) redenen.push(r.mislukt.tekst.replace(/\.$/, ''));
+      // tijdens de ronde staat er al even dat het onzeker is; dat is pas iets voor de gebruiker als hij klaar is
+      if (r.onzeker && !r.opdracht) redenen.push('niet zeker of dit is opgeslagen; kijk het na met Alleen controleren');
       const doel = volledig(wens);
       const goed = !!intnr && !!doel && r.goedkeuring?.vinger === wensVinger(wens, intnr);
       // telt alleen zolang de wens nog dezelfde waarden heeft
@@ -162,10 +176,13 @@ export function wensRegels(records: WensRecord[], g: WensGegevens): WensRegel[] 
               : goed
                 ? 'goedgekeurd'
                 : 'nieuw';
+      const gelezen = r.gelezen && r.gelezen.intnr === intnr && r.gelezen.op > (g.overzichtTijd ?? 0) ? r.gelezen : undefined;
       return {
         ...b,
         status,
-        huidig: huidigeInstelling(intnr, g.inventaris),
+        goedgekeurd: goed,
+        huidig: gelezen?.waarde ?? huidigeInstelling(intnr, g.inventaris),
+        huidigGelezen: gelezen?.op,
         opiaat: !!intnr && g.opiaten.has(intnr),
         goedkeuringVervallen: !!r.goedkeuring && !goed && status === 'nieuw',
         oud: status !== 'afgewezen' && g.nu >= halfJaarNa(Math.max(wens.gewijzigd, r.nogGewenst ?? 0)),
@@ -181,8 +198,11 @@ export function bewaak(r: WensRecord, inventaris: InventarisRegel[], tijd: numbe
   const { ingesteld: i, wens } = r;
   if (!i || wens.ingetrokken !== undefined || !zelfdeInstelling(i.nieuw, volledig(wens))) return r;
   if (tijd <= i.op || tijd <= (r.bekekenTot ?? 0)) return r;
-  const nu = huidigeInstelling(i.intnr, inventaris);
-  const uitslag = vergelijkInstelling(nu, i.nieuw);
+  return beoordeel(r, i.nieuw, huidigeInstelling(i.intnr, inventaris), tijd);
+}
+
+function beoordeel(r: WensRecord, doel: Instelling, nu: HuidigeInstelling | undefined, tijd: number): WensRecord {
+  const uitslag = vergelijkInstelling(nu, doel);
   if (!nu || uitslag === 'onbekend') return r;
   const vorige = r.overschreven;
   if (uitslag === 'gelijk') return { ...r, bekekenTot: tijd, ...(vorige && { overschreven: { ...vorige, actief: false } }) };
@@ -197,12 +217,48 @@ export function bewaak(r: WensRecord, inventaris: InventarisRegel[], tijd: numbe
 export function zelfIngesteld(r: WensRecord, intnr: string, oud: HuidigeInstelling | undefined, nu: number): WensRecord {
   const nieuw = volledig(r.wens);
   if (!nieuw) throw new Error('Vul eerst alle waarden in.');
-  const { onzeker: _, ...rest } = r;
+  const { onzeker: _, mislukt: __, ...rest } = r;
   return {
     ...rest,
     ingesteld: { op: nu, intnr, nieuw, door: 'zelf', ...(oud && { oud }) },
     ...(r.overschreven && { overschreven: { ...r.overschreven, actief: false } }),
   };
+}
+
+/**
+ * Wat een logboekregel van de autorunner voor de wens betekent. Vlak voor het opslaan wordt hij onzeker; dat gaat er pas af
+ * als de waarden zijn teruggelezen. Valt de pc tussendoor uit, dan staat dat er dus al.
+ */
+export function pasLogToe(r: WensRecord, l: ParameterLog, regel: Pick<ParameterRegel, 'internNummer'>): WensRecord {
+  const { op, oud, nieuw, uitslag } = l;
+  const intnr = regel.internNummer;
+  if (l.soort === 'opslaan') return { ...r, onzeker: { op, oud } };
+  if (l.soort !== 'regel') return r;
+  const { opdracht: _, ...vrij } = r;
+  if (uitslag === 'overgeslagen') return vrij;
+  if (uitslag === 'handmatig') return { ...vrij, mislukt: { op, tekst: l.tekst!, gewijzigd: r.wens.gewijzigd } };
+  const { onzeker, mislukt: __, ...basis } = vrij;
+  const rust = r.overschreven && { overschreven: { ...r.overschreven, actief: false } };
+  if (uitslag === 'ingesteld')
+    return {
+      ...basis,
+      ...rust,
+      gelezen: { op, intnr, waarde: nieuw! },
+      bekekenTot: op,
+      ingesteld: { op, intnr, oud, nieuw: nieuw!, door: 'autorunner' },
+    };
+  const stand: WensRecord = { ...basis, gelezen: { op, intnr, waarde: oud! } };
+  const { ingesteld: i } = r;
+  const doel = volledig(r.wens);
+  const gelijk = zelfdeInstelling(oud!, doel);
+  if (onzeker) {
+    // nu is duidelijk of het opslaan is gelukt; zo niet, dan geldt de goedkeuring nog
+    if (!gelijk) return stand;
+    return { ...stand, ...rust, bekekenTot: op, ingesteld: { op, intnr, oud: onzeker.oud, nieuw: oud!, door: 'autorunner' } };
+  }
+  if (i?.intnr === intnr && zelfdeInstelling(i.nieuw, doel)) return beoordeel(stand, i.nieuw, oud, op);
+  if (uitslag === 'al_goed') return { ...stand, ...rust, bekekenTot: op, ingesteld: { op, intnr, nieuw: oud!, door: 'stond_al' } };
+  return stand;
 }
 
 const plat = (s: string) =>

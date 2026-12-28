@@ -1,9 +1,12 @@
 ; =====================================================================
 ; Nagemaakt Pharmacom voor de proef op GitHub. Tekent 80 x 24 tekens zoals AniTa en luistert naar gewone toetsen.
 ; Verzonnen artikelen. Hoort niet bij het programma en wordt nooit uitgebracht.
-; NepPharmacom.exe <map> <goed|terug|venster|start|hoofd>: schrijft elke boeking in <map>\boekingen.txt
+; NepPharmacom.exe <map> <goed|terug|venster|start|hoofd|doof|vast>: schrijft elke boeking in <map>\boekingen.txt
 ;   terug:   na het opslaan klopt de voorraad niet; dat blijkt bij de volgende boeking op hetzelfde artikel
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
+;   doof:    F10 doet niets
+;   vast:    Stamgegevens opslaan met F8 lukt niet, maar dat is niet te zien
+; Stamgegevens komt bij het opslaan in <map>\stam.txt
 ;   hoofd:   begint op het hoofdmenu; bij 8, B, 3 en J maakt het een overzicht (<map>\gemaakt.txt)
 ;   start:   begint op het inlogscherm (code Xx, let op hoofdletters) en is met F8 en J af te sluiten
 ; =====================================================================
@@ -13,10 +16,13 @@
 
 global CB := 11, CH := 20, MapUit := A_Args[1], Storing := A_Args[2]
 global Artikelen := Map(
-    "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0 },
-    "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5 },
-    "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0 })
+    "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0, min: 1, wijze: "H", hoev: 2, gefix: "N" },
+    "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5, min: 2, wijze: "A", hoev: 4, gefix: "N" },
+    "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0, min: 1234, wijze: "A", hoev: 4321, gefix: "J" })
 global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg(), Velden := 0
+
+; Stamgegevens: R of W, het veld met de cursor, wat er al is getypt, het rubrieknummer en de nieuwe waarden
+global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
 
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
@@ -37,6 +43,8 @@ global G := Gui("-Resize", "Nagemaakt Pharmacom")
 G.BackColor := "808080"
 OnMessage 0x0F, Teken
 OnMessage 0x100, Toets
+; F10 is een systeemtoets
+OnMessage 0x104, Toets
 G.OnEvent("Close", (*) => ExitApp())
 ; Net als het echte als Windows het op de achtergrond houdt: niet vooraan, maar zelf denkt het van wel
 G.Show("x20 y20 w" 80 * CB + 20 " h" 24 * CH + 20 (Storing = "start" || Storing = "hoofd" ? " NoActivate" : ""))
@@ -57,6 +65,10 @@ Regels() {
     a := Artikelen[Nr]
     r[3] := Format("Intern nr.  {} {:-50}{:9}", Nr, a.naam, "30ST")
     r[23] := "Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde"
+    if Soort = "funktie"
+        r[23] := "Keuze : _ M:Muteren, R:RecentFunktie (R/W/V)  R      F8:Einde"
+    if Soort = "stam"
+        StamRegels(r)
     if Soort = "muteren" {
         naam := W[1] == "HI" ? "Herinventarisatie" : W[1] == "VV" ? "Vervaldatum overschreden" : ""
         r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
@@ -77,6 +89,70 @@ Regels() {
             r[23] := "Akkoord (J/N) _"
     }
     return r
+}
+
+StamRegels(r) {
+    s := Stam
+    rij(nr, label, waarde, rechts := "") => Format("{:-44}{}", Format("{} {:-19}: {}", nr, label, waarde), rechts)
+    getal(nr, n) => Format("{:-5} ({:10})", s.veld = nr ? SubStr(StamTekst(n) "____", 1, 4) : Format("{:4}", n), Format("{:.2f}", n * 30))
+    r[7] := Format("{:33}ASSORTIMENT", "")
+    r[8] := rij(10, "Assortiments-indik.", "J  Samenvoeg: N", "24 Evenredig bestellen: N")
+    r[9] := rij(11, "Uitvulverpakking", "N  Aanbreken: J", "25 Kritische vervaldat:")
+    r[10] := rij(12, "Minimum voorraad", getal("12", s.min), "26 Gedeeltelijk aflev.: J")
+    r[11] := rij(13, "Bestel-wijze", s.wijze "  Gefixeerd: " s.gefix, "27 Aantal labels/per  : 1/  1")
+    r[12] := rij(14, s.wijze = "A" ? "Aanvullen tot" : "Bestel-hoeveelheid", getal("14", s.hoev), "28 Prijs op sticker   : N")
+    r[13] := rij(15, "Bewaking voorraad", "J  Eerst opmaken: N")
+    r[14] := rij(16, "Groothandels", "GH1")
+    r[15] := rij(17, "Lokatie-kodes", "LK")
+    r[18] := rij(20, "Vaste besteltekst", "VERZONNEN TEKST")
+    r[22] := Format("{:52}[L-mut.: 28-12-2026/XX]", "")
+    r[23] := s.modus = "R" ? "Keuze : R N,W,R,V,P,[F7]:Info" : Format("{:-49}Rubriek   {}", "Keuze : W N,W,R,V,P,[F7]:Info", SubStr(s.rubriek "__", 1, 2))
+    r[24] := s.modus = "R" ? Format("{:59}Toets 'RETURN'", "") : ""
+}
+; typen gaat teken voor teken over de oude waarde heen; de rest blijft staan
+StamTekst(oud) => Stam.getypt SubStr(oud, StrLen(Stam.getypt) + 1)
+
+StamToets(t) {
+    global Soort
+    s := Stam, a := Artikelen[Nr]
+    if t = "ESC" || (s.modus = "R" && t = "ENTER")
+        Soort := "artikel"
+    else if s.modus = "R"
+        return
+    else if t = "F8" {
+        if Storing != "vast"
+            a.min := s.min, a.wijze := s.wijze, a.hoev := s.hoev, a.gefix := s.gefix
+        FileAppend Nr " " s.min " " s.wijze " " s.hoev " " s.gefix "`n", MapUit "\stam.txt"
+        Soort := "artikel"
+    } else if s.veld = "" {
+        if IsDigit(t)
+            s.rubriek .= t
+        if StrLen(s.rubriek) = 2 {
+            if s.rubriek = "12" || s.rubriek = "13" || s.rubriek = "14"
+                s.veld := s.rubriek, s.getypt := ""
+            else
+                FileAppend "Rubriek " s.rubriek " open`n", MapUit "\stam.txt"
+        }
+    } else if s.veld = "13" {
+        if t == "A" || t == "H"
+            s.wijze := t, s.veld := "13b"
+        else if t = "ENTER"
+            s.veld := "13b"
+    } else if s.veld = "13b" {
+        if t == "J" || t == "N"
+            s.gefix := t
+        s.veld := "", s.rubriek := ""
+    } else {
+        if IsDigit(t)
+            s.getypt .= t
+        if t = "ENTER" || StrLen(s.getypt) = (s.veld = "12" ? 4 : 5) {
+            if s.getypt != "" && s.veld = "12"
+                s.min := Integer(Trim(StamTekst(s.min)))
+            else if s.getypt != ""
+                s.hoev := Integer(Trim(StamTekst(s.hoev)))
+            s.veld := "", s.rubriek := "", s.getypt := ""
+        }
+    }
 }
 
 ; tijdens het typen links met streepjes erachter, na Enter rechts; een 0 wordt leeg
@@ -130,9 +206,9 @@ MenuRegels(r) {
 }
 
 Toets(vk, lp, msg, hwnd) {
-    global Soort, Invoer, Nr, Veld, Omhoog, W, Velden
+    global Soort, Invoer, Nr, Veld, Omhoog, W, Velden, Stam
     shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
-    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
+    t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 121 ? "F10" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
         return
     ; net als het echte: zonder Shift is het een kleine letter
@@ -170,6 +246,19 @@ Toets(vk, lp, msg, hwnd) {
             Soort := "zoeken"
         else if t = "M"
             Soort := "muteren", Veld := 1, Omhoog := false, W := Leeg()
+        else if t = "F10" && Storing != "doof"
+            Soort := "funktie"
+        else if t = "W"
+            FileAppend "W op het artikelscherm`n", MapUit "\stam.txt"
+    } else if Soort = "funktie" {
+        if t = "ENTER" || t == "W" {
+            a := Artikelen[Nr]
+            Stam := { modus: t == "W" ? "W" : "R", veld: "", getypt: "", rubriek: "", min: a.min, wijze: a.wijze, hoev: a.hoev, gefix: a.gefix }
+            Soort := "stam"
+        } else if t = "ESC" || t = "F8"
+            Soort := "artikel"
+    } else if Soort = "stam" {
+        StamToets(t)
     } else if t = "ESC"
         Soort := "artikel"
     else
@@ -230,13 +319,27 @@ Teken(wp, lp, msg, hwnd) {
     NumPut("int", 10, "int", 10, "int", 10 + 80 * CB, "int", 10 + 24 * CH, rc)
     DllCall("FillRect", "ptr", dc, "ptr", rc, "ptr", zwart)
     DllCall("SetBkMode", "ptr", dc, "int", 1)
-    DllCall("SetTextColor", "ptr", dc, "uint", 0xC0C0C0)
+    ; Stamgegevens heeft een rode titelbalk, een blauwe onderregel, witte waarden en een gekleurd veld onder de cursor; kleuren
+    ; gemeten in het echte op 28-12-2026
+    if Soort = "stam" {
+        Vlek(dc, 6, 32, 13, 0x000080), Vlek(dc, 22, 0, 80, 0x800000)
+        if Stam.modus = "W" && Stam.veld = ""
+            Vlek(dc, 22, 59, 1, 0x8080FF), Vlek(dc, 22, 60, 1, 0x808000)
+        else if Stam.veld = "12" || Stam.veld = "14"
+            Vlek(dc, Stam.veld = "12" ? 9 : 11, 24, 4, 0x808000)
+    }
     for y, regel in Regels()
         loop parse regel
-            if A_LoopField != " "
+            if A_LoopField != " " && (DllCall("SetTextColor", "ptr", dc, "uint", Wit(y - 1, A_Index - 1) ? 0xFFFFFF : 0xC0C0C0) || true)
                 DllCall("TextOutW", "ptr", dc, "int", 10 + (A_Index - 1) * CB, "int", 10 + (y - 1) * CH, "wstr", A_LoopField, "int", 1)
     DllCall("SelectObject", "ptr", dc, "ptr", oud)
     DllCall("DeleteObject", "ptr", f), DllCall("DeleteObject", "ptr", zwart)
     DllCall("EndPaint", "ptr", hwnd, "ptr", ps)
     return 0
+}
+Wit(y, x) => Soort = "stam" && (y = 6 || y = 22 || (y > 6 && y < 21 && x > 23 && x < 44))
+Vlek(dc, y, x, n, kleur) {
+    b := DllCall("CreateSolidBrush", "uint", kleur, "ptr"), rc := Buffer(16)
+    NumPut("int", 10 + x * CB, "int", 10 + y * CH, "int", 10 + (x + n) * CB, "int", 10 + (y + 1) * CH, rc)
+    DllCall("FillRect", "ptr", dc, "ptr", rc, "ptr", b), DllCall("DeleteObject", "ptr", b)
 }

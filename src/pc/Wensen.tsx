@@ -1,18 +1,20 @@
 /**
  * Gewenste voorraad op de pc: wensen van de telefoon nakijken, aanvullen en goedkeuren, of hier een wens maken. Werkt ook
- * zonder telling. In Pharmacom verandert hier niets: de knoppen daarvoor staan er al, maar zijn nog uit.
+ * zonder telling. In Pharmacom verandert pas iets na goedkeuren én een klik op Instellen (WensRonde.tsx).
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { meldFout } from '../lib/fouten';
 import { REDENEN, wensFouten, wensKort, wensWaarschuwingen, type Reden, type WensArtikel, type WensWaarden } from '../lib/wensen';
 import { Sheet, TweeTikKnop } from '../ui/common';
 import { bevestig, Kopieer, Leeg, Melding, Segment, Tabs } from '../ui/ds';
+import type { Opiaten } from './controle';
 import {
   bevestigWens,
   bewaakWensen,
   bewaarWensPc,
   keurWensenGoed,
   meldZelfIngesteld,
+  probeerWensOpnieuw,
   trekWensGoedkeuringIn,
   trekWensInPc,
   wijsWensAf,
@@ -33,6 +35,7 @@ import {
   type WensRegel,
   type WensStatus,
 } from './wens';
+import { isInTeStellen, isTeControleren, WensRonde } from './WensRonde';
 
 const probeer = (bij: string, p: Promise<unknown>) => void p.catch((e: unknown) => meldFout(bij, e, { bewaard: false }));
 const datum = (t: number) => new Date(t).toLocaleDateString('nl-NL');
@@ -50,7 +53,7 @@ export function useWensBewaking(rapportDatum: string | undefined, records: WensR
 
 type Filter = 'alle' | WensStatus;
 
-export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; rapportDatum?: string }) {
+export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; opiaten: Opiaten; rapportDatum?: string }) {
   const { gegevens: g } = p;
   const regels = useMemo(() => wensRegels(p.records, g), [p.records, g]);
   const [filter, setFilter] = useState<Filter>('alle');
@@ -63,9 +66,9 @@ export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; rappo
   // is het laatste uit een status weg, dan weer alles laten zien
   const gekozenFilter = filter !== 'alle' && statussen.includes(filter) ? filter : 'alle';
   const rijen = gekozenFilter === 'alle' ? regels : per(gekozenFilter);
-  const teKeuren = rijen.filter(isWensGoedTeKeuren);
-  const gekozen = teKeuren.filter((r) => selectie.has(r.record.id));
-  const inTeStellen = per('goedgekeurd').filter((r) => !r.opiaat);
+  const kiesbaar = rijen.filter(isKiesbaar);
+  const selectieRijen = kiesbaar.filter((r) => selectie.has(r.record.id));
+  const gekozen = selectieRijen.filter(isWensGoedTeKeuren);
   const open = regels.find((r) => r.record.id === openId);
 
   function keur(l: WensRegel[]) {
@@ -113,17 +116,8 @@ export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; rappo
               <button type="button" class="knop-tweede" disabled={!gekozen.length} onClick={() => keur(gekozen)}>
                 Selectie goedkeuren ({gekozen.length})
               </button>
-              <button type="button" class="knop" disabled aria-describedby="wens-uit">
-                Instellen in Pharmacom ({inTeStellen.length})
-              </button>
-              <button type="button" class="knop-tweede" disabled aria-describedby="wens-uit">
-                Alleen controleren
-              </button>
             </div>
-            <p class="hint pc-wens-uit" id="wens-uit">
-              Instellen en controleren door Ladescan komt in een volgende versie. Pas een goedgekeurde wens tot die tijd zelf aan in
-              Pharmacom en klik daarna op <b>Zelf aangepast</b>.
-            </p>
+            <WensRonde regels={selectieRijen.length ? selectieRijen : rijen} opiaten={p.opiaten} klaar={() => setSelectie(new Set())} />
             <div class="pc-schuif">
               <table class="pc-tabel" aria-label="Gewenste voorraad">
                 <thead>
@@ -132,9 +126,9 @@ export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; rappo
                       <input
                         type="checkbox"
                         aria-label="Alles selecteren"
-                        disabled={!teKeuren.length}
-                        checked={teKeuren.length > 0 && gekozen.length === teKeuren.length}
-                        onChange={(e) => setSelectie(new Set(e.currentTarget.checked ? teKeuren.map((r) => r.record.id) : []))}
+                        disabled={!kiesbaar.length}
+                        checked={kiesbaar.length > 0 && selectieRijen.length === kiesbaar.length}
+                        onChange={(e) => setSelectie(new Set(e.currentTarget.checked ? kiesbaar.map((r) => r.record.id) : []))}
                       />
                     </th>
                     <th>Middel</th>
@@ -182,6 +176,9 @@ export function Wensen(p: { records: WensRecord[]; gegevens: WensGegevens; rappo
   );
 }
 
+const isKiesbaar = (r: WensRegel) => isWensGoedTeKeuren(r) || isInTeStellen(r) || isTeControleren(r);
+const DOOR = { zelf: 'zelf aangepast', autorunner: 'ingesteld door Ladescan', stond_al: 'stond al goed' };
+
 const vergelijk = (r: WensRegel) => {
   const doel = volledig(r.wens);
   return doel && vergelijkInstelling(r.huidig, doel);
@@ -201,8 +198,8 @@ function Rij(p: { r: WensRegel; gekozen: boolean; wissel: () => void; keur: () =
         <input
           type="checkbox"
           aria-label={`${r.naam} selecteren`}
-          disabled={!isWensGoedTeKeuren(r)}
-          checked={isWensGoedTeKeuren(r) && p.gekozen}
+          disabled={!isKiesbaar(r)}
+          checked={isKiesbaar(r) && p.gekozen}
           onChange={p.wissel}
         />
       </td>
@@ -221,6 +218,7 @@ function Rij(p: { r: WensRegel; gekozen: boolean; wissel: () => void; keur: () =
         ) : (
           <span class="hint">{r.intnr ? 'niet (eenduidig) in het overzicht' : 'onbekend'}</span>
         )}
+        {r.huidigGelezen && <span class="hint">gelezen op {tijd(r.huidigGelezen)}</span>}
       </td>
       <td>
         <Waarden minimum={wens.minimum} wijze={wens.wijze} hoeveelheid={wens.hoeveelheid} />
@@ -294,17 +292,20 @@ function Uitleg({ r }: { r: WensRegel }) {
   if (r.status === 'overschreven' && o)
     return (
       <span class="hint">
-        {instellingTekst(o.waarde)}, gezien in het overzicht van {tijd(o.op)}
+        {instellingTekst(o.waarde)}, {r.record.gelezen?.op === o.op ? 'gelezen op' : 'gezien in het overzicht van'} {tijd(o.op)}
         {o.aantal > 1 && ` · al ${o.aantal} keer`}
       </span>
     );
   if (r.status === 'ingesteld' && ingesteld)
     return (
       <span class="hint">
-        {ingesteld.door === 'zelf' ? 'zelf aangepast' : 'door Ladescan'} op {datum(ingesteld.op)}
+        {DOOR[ingesteld.door]} op {datum(ingesteld.op)}
+        {ingesteld.door === 'autorunner' && ingesteld.oud && `, was ${instellingTekst(ingesteld.oud)}`}
         {!r.record.bekekenTot || r.record.bekekenTot < ingesteld.op
           ? ' · nog niet nagekeken met een nieuwer overzicht'
-          : ' · klopt met het overzicht'}
+          : r.record.bekekenTot === (r.record.gelezen?.op ?? ingesteld.op)
+            ? ' · teruggelezen in Pharmacom'
+            : ' · klopt met het overzicht'}
         {!!o && ` · eerder ${o.aantal} keer overschreven`}
       </span>
     );
@@ -372,8 +373,10 @@ function WensDetail(p: { r: WensRegel; regels: WensRegel[]; gegevens: WensGegeve
         <ul class="pc-lijst pc-wens-verloop" aria-label="Verloop">
           {i && (
             <li>
-              {datum(i.op)}: {i.door === 'zelf' ? 'zelf aangepast' : 'ingesteld door Ladescan'}
-              {i.oud && ` van ${instellingTekst(i.oud)}`} naar {instellingTekst(i.nieuw)}
+              {datum(i.op)}: {DOOR[i.door]}
+              {i.oud && ` van ${instellingTekst(i.oud)}`}
+              {i.door === 'stond_al' ? ': ' : ' naar '}
+              {instellingTekst(i.nieuw)}
             </li>
           )}
           {o && (
@@ -404,6 +407,11 @@ function WensDetail(p: { r: WensRegel; regels: WensRegel[]; gegevens: WensGegeve
         {r.status === 'goedgekeurd' && (
           <button type="button" class="knop-tekst" onClick={() => doe('het intrekken', trekWensGoedkeuringIn(record.id))}>
             Goedkeuring intrekken
+          </button>
+        )}
+        {record.mislukt?.gewijzigd === wens.gewijzigd && (
+          <button type="button" class="knop-tekst" onClick={() => doe('het bewaren', probeerWensOpnieuw(record.id))}>
+            Opnieuw proberen
           </button>
         )}
         {record.onzeker && r.intnr && volledig(wens) && (

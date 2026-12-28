@@ -5,14 +5,14 @@
 ;    dus de gebruiker kan in een ander programma doorwerken;
 ;  - komt Pharmacom naar voren (iemand gebruikt het), of Pause: er gaat geen toets meer uit tot er opnieuw op een knop
 ;    is geklikt;
-;  - alleen toetsen van de vaste lijst;
+;  - alleen toetsen van de vaste lijst; W (wijzigen) alleen als {W}, en alleen als F10 de vorige toets was;
 ;  - Pharmacom starten en inloggen kan alleen als de gebruiker zijn code heeft bewaard. De code staat versleuteld door
 ;    Windows (alleen voor dit Windows-account) in inlog.bin en gaat nooit terug naar het scherm.
 ; Opdrachten komen binnen als "runner <nummer> <wat> <rest>"; elk krijgt één antwoord.
 ; =====================================================================
 class Runner {
     static Exe := "Anita.exe", Hwnd := 0, Vlak := 0, Actief := false, Geraakt := false, Nood := false
-    static Haak := 0, Melder := 0
+    static Haak := 0, Melder := 0, Vorige := ""
     static CodeNaam := "inlog.bin", Koppelingen := [A_Desktop "\Pharmacom Classic.lnk", A_DesktopCommon "\Pharmacom Classic.lnk"]
     static CodeBestand => AppMap "\" this.CodeNaam
 
@@ -45,13 +45,13 @@ class Runner {
             case "wacht":
                 Sleep Min(Max(Integer(rest), 0), 5000)
                 this.Controle()
-            case "beeld":
+            case "beeld", "beeldkleur":
                 this.Controle()
-                return Beeld.Venster(this.Hwnd)
-            case "letters":
+                return Beeld.Venster(this.Hwnd, wat = "beeldkleur")
+            case "letters", "letterskleur":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
-                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3], , , wat = "letterskleur")
             case "toets": this.Toets(rest)
             case "overzichtbegin": Nieuw.Begin()
             case "overzichtklaar": return Nieuw.Klaar()
@@ -97,6 +97,7 @@ class Runner {
         Sleep 300
         this.Nood := false
         this.Geraakt := false
+        this.Vorige := ""
         ; EVENT_SYSTEM_FOREGROUND van alleen het proces van Pharmacom: ook als het maar heel even naar voren kwam
         if !this.Melder
             this.Melder := CallbackCreate((*) => Runner.Geraakt := true, , 7)
@@ -245,14 +246,20 @@ class Runner {
             throw Error("melding")
     }
 
-    ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. W staat er niet los in: dat is Wijzigen of Website.
+    ; Dezelfde lijst als TOETS in src/pc/runner/profiel.ts. Een losse W mag nooit: op het artikelscherm is dat Website. Alleen
+    ; {W}, direct na F10. Of de vraag van F10 dan echt op het scherm staat, kijkt het scherm na (src/pc/runner/parameters.ts).
     static Toets(t) {
-        if !RegExMatch(t, "^(\+\{F2\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W"
+        if !RegExMatch(t, "^(\+\{F2\}|\{F8\}|\{F10\}|\{W\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$") || t == "W" || (t = "{W}" && this.Vorige != "{F10}")
             throw Error("toets")
+        this.Vorige := t
         this.Controle()
         switch t {
             case "+{F2}": this.Druk(0x71, true)
             case "{F8}": this.Druk(0x77)
+            case "{F10}":
+                this.Druk(0x79)
+                this.GeenMenu()
+            case "{W}": this.Druk(Ord("W"), true, true)
             case "{ENTER}": this.Druk(0x0D)
             case "{ESC}": this.Druk(0x1B)
             default:
@@ -264,6 +271,15 @@ class Runner {
                 }
         }
         this.Controle()
+    }
+
+    ; Doet Pharmacom zelf niets met F10, dan opent Windows er de menubalk mee; dan mag er geen toets meer uit
+    static GeenMenu() {
+        b := Buffer(72, 0), NumPut("uint", 72, b)
+        hun := DllCall("GetWindowThreadProcessId", "ptr", this.Hwnd, "ptr", 0, "uint")
+        ; 0x1C: er staat een menu open of het venster wordt versleept
+        if DllCall("GetGUIThreadInfo", "uint", hun, "ptr", b) && NumGet(b, 4, "uint") & 0x1C
+            throw Error("menu")
     }
 
     ; Eén toets, alleen naar het venster van Pharmacom. Pharmacom vraagt Windows of Shift is ingedrukt; die stand geldt
@@ -298,8 +314,10 @@ class Runner {
         }
     }
     static Bericht(vk, neer) {
+        ; F10 is voor Windows een systeemtoets en komt met een eigen bericht: WM_SYSKEYDOWN en WM_SYSKEYUP
+        soort := (vk = 0x79 ? 0x104 : 0x100) + (neer ? 0 : 1)
         l := 1 | (DllCall("MapVirtualKeyW", "uint", vk, "uint", 0, "uint") << 16) | (neer ? 0 : 0xC0000000)
-        if !DllCall("PostMessageW", "ptr", this.Vlak, "uint", neer ? 0x100 : 0x101, "ptr", vk, "ptr", l)
+        if !DllCall("PostMessageW", "ptr", this.Vlak, "uint", soort, "ptr", vk, "ptr", l)
             throw Error("weg")
     }
     ; caps: 0 of 1 zet Caps Lock voor Pharmacom uit of aan, -1 laat hem zo. Geeft terug hoe hij stond.
@@ -338,7 +356,7 @@ class Beeld {
     ; van ! tot en met ~ naast elkaar op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
     ; Voor Classic vier stroken onder elkaar: wit en lichtgrijs zoals Windows het zelf doet, en wit met gewone en met
     ; ClearType-randen. Windows maakt lichtgrijs anders glad dan wit; zonder die stroken was een D of n soms onleesbaar.
-    static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
+    static Letters(cb, ch, naam, maat := 0, grondlijn := 0, inKleur := false) {
         soorten := maat ? [[4, 0xFFFFFF]] : [[0, 0xFFFFFF], [0, 0xC0C0C0], [4, 0xFFFFFF], [5, 0xFFFFFF]]
         teken(dc) {
             DllCall("SetBkMode", "ptr", dc, "int", 1)
@@ -356,10 +374,10 @@ class Beeld {
             }
             return true
         }
-        return this.Maak(cb * 94, ch * soorten.Length, teken, maat > 0)
+        return this.Maak(cb * 94, ch * soorten.Length, teken, inKleur)
     }
 
-    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw is dan niet te lezen. Met
+    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw of Stamgegevens is dan niet te lezen. Met
     ; inKleur gaat het beeld in kleur door (4 bytes per beeldpunt) en rekent het scherm het zelf om.
     static Maak(w, h, teken, inKleur := false) {
         scherm := DllCall("GetDC", "ptr", 0, "ptr")
