@@ -273,7 +273,9 @@ test('een plek die er later bij komt: met één klik ook geteld', async ({ brows
   await pcContext.close();
 });
 
-test('overzicht ophalen: Classic maakt het, Pharmacom Nieuw downloadt het', async ({ page: pc }) => {
+test('overzicht ophalen: Classic maakt het, Pharmacom Nieuw downloadt het', async ({ browser }) => {
+  const { pcContext } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
   const nep = await zetNepHost(pc, []);
   nep.sessie = 'hoofd';
   await pc.goto(`${PC_HERKOMST}/`);
