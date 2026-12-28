@@ -49,6 +49,7 @@ src/
     rekenregel.ts       zuiver, zonder afhankelijkheden: verschil met "op recept", in bestelling en doelstand (gedeeld met de pc)
     openpunten.ts       wat er aan een productregel nog moet gebeuren
     voorraadvergelijking.ts   telling ↔ Pharmacom-voorraad: koppelen (intern nr → ZI, RVG, naam), verschil en redenen voor "Handmatig bekijken"
+    wensen.ts           gewenste voorraad per artikel: controleren, samenvoegen (nieuwste wint, ingetrokken komt niet terug) en bewaren
     backup.ts           back-up maken, controleren (zod) en terugzetten
     opslag.ts           vaste opslag, gebruik, opruimen
     db.ts / migraties.ts   IndexedDB openen en migreren
@@ -57,7 +58,7 @@ src/
 src/koppel/           telefoon en pc koppelen: bericht (schema), kluis (versleutelen), punt (doorgeefpunt), telefoon
 src/pc/               scherm van Ladescan voor pc
     controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
-    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, opruimen, wissen
+    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, wensen, opruimen, wissen
     runner/             de autorunner
       runner.ts         zuiver: één opdracht uitvoeren, stopt bij elk onverwacht scherm
       logboek.ts        zuiver: wat er met een regel mag volgt uit het logboek; 'opslaan' zonder 'verwerkt' = onzeker
@@ -98,10 +99,19 @@ Database `ladescan`, versie = aantal migratiestappen (`DB_VERSIE` in `migraties.
 | `meta` (v2) | `sleutel` | | o.a. laatste importrapport, datum laatste back-up, laatste assortiment |
 | `assortiment` (v3) | `zi` | `hpk` | artikelen uit een Pharmacom-rapport (zonder GTIN), om onbekende doosjes op naam aan een ZI-nummer te koppelen; niet in de back-up |
 | `inventarisatie` (v4) | `[lokatie, intnr]` | `intnr` | voorraadstand uit het Pharmacom-inventarisatie-overzicht, om de telling mee te vergelijken; niet in de back-up |
+| `wensen` (v7) | `id` | | gewenste voorraad per artikel, ook ingetrokken wensen; zonder artikelnaam |
+
+De pc heeft daarnaast `ladescan-pc` (versie 3), met onder andere een eigen store `wensen`. Die valt niet onder de bewaartermijn, wel onder *Alles wissen*.
+
+### Gewenste voorraad
+
+- Een wens geldt per artikel (intern nummer, anders ZI, anders GTIN) en staat los van een telling. Hij heet nergens "doelstand": dat is de stand na een voorraadcorrectie.
+- Aantallen zijn hele verpakkingen. Pharmacom bestelt als de voorraad **onder** het minimum komt, voor alle lokaties samen. Bestelwijze A vult aan tot de bestelhoeveelheid; H bestelt steeds die hoeveelheid. Bij wisselen wordt de hoeveelheid leeg.
+- Pharmacom overschrijft de waarden af en toe. *Gefixeerd* houdt dat niet tegen (bevestigd op 28-12-2026) en daar blijft Ladescan dus af.
 
 ### Migraties
 
-`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe, stap 3 de store `assortiment`, stap 4 de store `inventarisatie`. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
+`src/lib/migraties.ts` bevat een lijst `MIGRATIES`. Stap 1 is het oorspronkelijke schema, stap 2 voegt `meta` en de index `fotos.telling` toe, stap 3 de store `assortiment`, stap 4 de store `inventarisatie`, stap 5 `ladeFotos`, stap 6 `kasten` en `laden`, stap 7 `wensen`. Bij het openen voert `migreer()` alle stappen uit van de oude versie tot de nieuwe.
 
 - Verander nooit een bestaande stap: toestellen in het veld hebben die al uitgevoerd.
 - Een nieuwe stap komt achteraan en krijgt een test in `migraties.test.ts`, ook vanaf een gevulde database van de vorige versie.

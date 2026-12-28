@@ -13,6 +13,7 @@
  *   AANW. VOOR (volle verpakkingen) t/m 90 · AANGEBROKEN (losse eenheden) t/m 97
  *   OP RECEPT 98–111 (gehele getallen eindigen op 107, decimalen als "3,500" lopen door tot 111)
  *   MIN. VOOR 112–117 (idem: "1" eindigt op 116, "0,50" op 117) · bestelwijze (letter) op 119
+ *   Daarachter staat nog een getal, t/m 123. Wat dat betekent is niet bevestigd; het wordt niet gelezen.
  *
  * Er staat geen ZI-nummer in. Koppelen aan de telling gaat via het interne nummer (→ ZI uit een ingelezen
  * Pharmacom-assortiment), anders via RVG + verpakkingsgrootte, anders via de exacte naam (zie voorraadvergelijking.ts).
@@ -91,6 +92,8 @@ export function leesArtikelregel(r: string): InventarisRegel | undefined {
     los: getal(r, 90, 97),
     opRecept: getal(r, 97, 111),
     minVoorraad: getal(r, 111, 117),
+    // ook een letter die we niet kennen, zoals hij er staat
+    bestelwijze: r.slice(118, 119).trim() || undefined,
   };
   for (const k of Object.keys(regel) as (keyof InventarisRegel)[]) if (regel[k] === undefined) delete regel[k];
   return regel;

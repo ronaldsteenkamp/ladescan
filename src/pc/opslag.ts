@@ -6,6 +6,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Stand } from '../koppel/bericht';
 import { dataChanged, DB_NAAM } from '../lib/db';
 import { laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
+import { voegWensenSamen, type Wens } from '../lib/wensen';
 import type { ControleRegel, Goedkeuring, Opdracht } from './controle';
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 
@@ -20,19 +21,26 @@ export interface OpiaatRecord {
   intnr: string;
   toegevoegd: number;
 }
+export interface WensRecord {
+  /** het id van de wens */
+  id: string;
+  wens: Wens;
+}
 interface PcDB extends DBSchema {
   tellingen: { key: string; value: TellingRecord };
   opdrachten: { key: string; value: Opdracht };
   opiaten: { key: string; value: OpiaatRecord };
   logboek: { key: number; value: LogRegel };
+  wensen: { key: string; value: WensRecord };
 }
 export const PC_DB = 'ladescan-pc';
 const DAG = 86_400_000;
 
 let open: Promise<IDBPDatabase<PcDB>> | undefined;
 function db(): Promise<IDBPDatabase<PcDB>> {
-  open ??= openDB<PcDB>(PC_DB, 2, {
+  open ??= openDB<PcDB>(PC_DB, 3, {
     upgrade(d, oud) {
+      if (oud < 3) d.createObjectStore('wensen', { keyPath: 'id' });
       if (oud < 2) d.createObjectStore('logboek', { keyPath: 'id', autoIncrement: true });
       if (oud >= 1) return;
       d.createObjectStore('tellingen', { keyPath: 'id' });
@@ -166,7 +174,22 @@ export async function verwijderOpiaat(intnr: string): Promise<void> {
   dataChanged();
 }
 
-/** Bewaartermijn: tellingen, opdrachten en het overzicht. Het assortiment en de opiatenlijst blijven. */
+/** Ook ingetrokken wensen. */
+export const alleWensRecords = async (): Promise<WensRecord[]> => (await db()).getAll('wensen');
+/** Neemt wensen over, van de telefoon of van deze pc. Per artikel wint de nieuwste; wat er verder bij een wens staat, blijft. */
+export async function neemWensenOver(binnen: Wens[]): Promise<void> {
+  const tx = (await db()).transaction('wensen', 'readwrite');
+  const oud = new Map((await tx.store.getAll()).map((r) => [r.id, r]));
+  const nieuw = voegWensenSamen(
+    [...oud.values()].map((r) => r.wens),
+    binnen,
+  ).filter((w) => oud.get(w.id)?.wens !== w);
+  for (const wens of nieuw) void tx.store.put({ ...oud.get(wens.id), id: wens.id, wens });
+  await tx.done;
+  if (nieuw.length) dataChanged();
+}
+
+/** Bewaartermijn: tellingen, opdrachten en het overzicht. Het assortiment, de opiatenlijst en de wensen blijven. */
 export async function ruimOp(dagen: number, nu = Date.now()): Promise<void> {
   const grens = nu - dagen * DAG;
   const tx = (await db()).transaction(['tellingen', 'opdrachten', 'logboek'], 'readwrite');

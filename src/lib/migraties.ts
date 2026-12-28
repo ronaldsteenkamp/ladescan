@@ -75,6 +75,12 @@ export const MIGRATIES: Migratie[] = [
       db.createObjectStore('laden', { keyPath: 'id' }).createIndex('kast', 'kastId');
     },
   },
+  {
+    omschrijving: 'v7: gewenste voorraad per artikel, los van een telling',
+    stap(db) {
+      db.createObjectStore('wensen', { keyPath: 'id' });
+    },
+  },
 ];
 
 export const DB_VERSIE = MIGRATIES.length;

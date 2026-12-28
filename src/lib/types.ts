@@ -262,6 +262,8 @@ export interface InventarisRegel {
   /** OP RECEPT */
   opRecept: number;
   minVoorraad: number;
+  /** BEST WIJZE, zoals hij er staat: H = vaste hoeveelheid, A = aanvullen tot. Ontbreekt in een eerder bewaard overzicht */
+  bestelwijze?: string;
 }
 
 /** Fase 2: trainingsvoorbeeld (gecorrigeerde foto met het juiste antwoord) */

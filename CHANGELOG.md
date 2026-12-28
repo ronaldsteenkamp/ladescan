@@ -5,6 +5,13 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## Nog niet uitgebracht
+
+### Toegevoegd
+
+- Voorbereiding voor *Gewenste voorraad* (nog niet zichtbaar): telefoon en pc kunnen per artikel een gewenst minimum, een bestelwijze en een bestelhoeveelheid bewaren, los van een telling. Ze gaan mee in de back-up van de telefoon, zonder artikelnamen. Oude back-ups blijven leesbaar.
+- Het inventarisatie-overzicht wordt nu met de bestelwijze ingelezen.
+
 ## [0.6.0] – 2026-12-28
 
 ### Gewijzigd

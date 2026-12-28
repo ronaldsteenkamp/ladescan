@@ -50,7 +50,7 @@ describe('Pharmacom-inventarisatie-overzicht lezen', () => {
       minVoorraad: 0,
     });
     expect(u.regels[2]).toMatchObject({ verpakking: 100, eenheid: 'ml', vol: 1, los: 0, opRecept: 100 });
-    expect(u.regels[3]).toMatchObject({ intnr: 'T0007', vol: 4, minVoorraad: 2 });
+    expect(u.regels[3]).toMatchObject({ intnr: 'T0007', vol: 4, minVoorraad: 2, bestelwijze: 'H' });
     expect(u.regels[4]).toMatchObject({ intnr: 'T0008', vol: 0, los: 0 });
   });
 
@@ -63,11 +63,22 @@ describe('Pharmacom-inventarisatie-overzicht lezen', () => {
       '      2' + // AANGEBROKEN t/m 97
       '         3,500' + // OP RECEPT: "3" op kolom 107
       '  0,50' + // MIN. VOOR: "0" op kolom 116
-      '  H   1';
+      ' H   1'; // de letter staat altijd op kolom 119
     const r = leesArtikelregel(regel);
     expect(r).toMatchObject({ naam: 'PROEFVLOEISTOF 5MG/ML 300928', verpakking: 3.5, eenheid: 'ml', vol: 1, los: 2 });
     expect(r?.opRecept).toBe(3.5);
     expect(r?.minVoorraad).toBe(0.5);
+    expect(r?.bestelwijze).toBe('H');
+  });
+
+  it('bestelwijze: A, H, een onbekende letter zoals hij er staat, en leeg', () => {
+    const lees = (wijze?: string, min?: number) =>
+      leesInventarisatie(inventarisatieRapport([{ lokatie: 'LK', intnr: 'T0001', naam: 'TESTAMOL', verpakking: '50ST', wijze, min }]))
+        .regels[0];
+    expect(lees('A', 2)).toMatchObject({ bestelwijze: 'A', minVoorraad: 2 });
+    expect(lees('H', 12)).toMatchObject({ bestelwijze: 'H', minVoorraad: 12 });
+    expect(lees('x')).toMatchObject({ bestelwijze: 'x', minVoorraad: 0 });
+    expect(lees()).not.toHaveProperty('bestelwijze');
   });
 
   it('negatieve voorraad: minteken ervoor of erachter', () => {
