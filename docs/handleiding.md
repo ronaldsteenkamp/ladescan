@@ -122,6 +122,10 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 6. Tik op **Kolom opslaan**. De app maakt dan meteen zelf de [vakindeling](#vakindeling) van die kolom. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
 7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of kies **Zelf invullen** en vul het aantal in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je. In de lade staat dan bijvoorbeeld **2 doosjes nog tellen**, en bij *Telling* de kaart **Nog afmaken** (zie [Aangebroken doosjes](#4-aangebroken-doosjes)).
 
+**Een lade telt pas mee als beide kolommen geteld zijn.** Heb je er één gefilmd, dan staat de lade op *Half geteld*: een halve groene stip, aan de kant die klaar is. In de lade zie je welke kolom nog moet.
+
+**Ligt er niets in een kolom?** Tik in de lade op **Rechterkolom is leeg** (of **Linkerkolom is leeg**). Is de hele lade leeg, open dan een kolom, tik op **Kolom klaar** en kies **Kolom is leeg**; de andere kolom doe je daarna in de lade. Vergist? Tik op **Toch niet leeg**.
+
 <img src="afbeeldingen/03-kolom-filmen.png" alt="Kolom filmen: groene vinkjes op de herkende doosjes en onderin de tellers" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Open lade met per middel een vak, een vervallen doosje en de knop 1 doosje nog tellen" width="200">
 
 **Per ongeluk terug, of de app valt weg?** Je opname blijft bewaard op de telefoon, maar staat nog niet in de telling. Op de ladekast, in de lade en bij *Telling* zie je welke kolom nog niet is opgeslagen; tik op **Verder** en dan op **Verder gaan**. Met **Opnieuw beginnen** gooi je de opname weg. Ook een aantal tabletten dat je al had ingevuld, staat er nog als je het doosje weer opent.
@@ -144,7 +148,7 @@ De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opsla
 
 <img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en onderin de tabs Ladekast, Telling en Instellingen" width="200">
 
-**Kleuren in de ladekast:** een gele rand, een klokje op het front en de gele chip *Vervalt* betekenen dat een doosje binnen de ingestelde termijn vervalt; rood (een verbodsteken op het front, *Vervallen* bij het vak) betekent dat het al vervallen is.
+**Kleuren in de ladekast:** groen betekent dat beide kolommen geteld zijn, een halve groene stip dat er één is geteld. Een gele rand, een klokje op het front en de gele chip *Vervalt* betekenen dat een doosje binnen de ingestelde termijn vervalt; rood (een verbodsteken op het front, *Vervallen* bij het vak) betekent dat het al vervallen is.
 
 **Een brede kast?** Een ladekast kan tot 14 rijen hoog en 26 kolommen breed zijn. Bij meer dan 8 kolommen veeg je in het overzicht opzij naar de volgende kolommen. Een bestaande kast maak je breder bij **Instellingen → Raster aanpassen**.
 

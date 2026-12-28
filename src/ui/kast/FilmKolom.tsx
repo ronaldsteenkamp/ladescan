@@ -19,6 +19,7 @@ import { dataChanged } from '../../lib/db';
 import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
 import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
 import { werkIndelingBij } from '../../lib/indeling';
+import { zetKolomLeeg } from '../../lib/kast';
 import {
   bewaarKolom,
   groepeer,
@@ -217,6 +218,7 @@ function Opname(props: FilmProps & { tellingId?: string; begin?: FilmConcept }) 
         volger={volger}
         groepen={groepen}
         producten={props.gegevens.producten}
+        kanLeeg={!props.gegevens.standen.get(lade.id)?.helften[kolom]}
         terug={terug}
         onWijzig={ververs}
         onOpgeslagen={opgeslagen}
@@ -798,6 +800,8 @@ function Nakijken(props: {
   volger: KolomVolger;
   groepen: LiveGroep[];
   producten: KastGegevens['producten'];
+  /** in deze kolom is nog niets geteld: zonder doosjes kan hij leeg zijn */
+  kanLeeg: boolean;
   terug: string;
   onWijzig: () => void;
   /** staat in de telling: het vangnet mag weg */
@@ -846,19 +850,38 @@ function Nakijken(props: {
     props.onWijzig();
   }
 
+  async function tellingId(): Promise<string> {
+    const t = (await tellingen()).find((x) => x.id === getInstellingen().actieveTellingId);
+    return t && !t.afgerond ? t.id : (await nieuweTelling(vandaagNaam())).id;
+  }
+
+  /** niets in de kolom: niets op te slaan, maar hij is wel geteld */
+  async function isLeeg() {
+    setBezig(true);
+    try {
+      const tid = await tellingId();
+      await zetKolomLeeg(lade.id, kolom, tid, true);
+      await props.onOpgeslagen().catch((e) => meldFout('het opruimen van de bewaarde opname', e));
+      setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
+      haptiek('succes');
+      location.hash = props.terug;
+    } catch (e) {
+      meldFout('het aanmerken van de lege kolom', e);
+      setBezig(false);
+    }
+  }
+
   async function opslaan() {
     setBezig(true);
     try {
-      let tid = getInstellingen().actieveTellingId;
-      const t = (await tellingen()).find((x) => x.id === tid);
-      if (!t || t.afgerond) tid = (await nieuweTelling(vandaagNaam())).id;
+      const tid = await tellingId();
       const nu = Date.now();
-      const uit = await bewaarKolom(lade, kolom, tid!, volger.dozen, nu, volger.vakgrenzen(), richting);
+      const uit = await bewaarKolom(lade, kolom, tid, volger.dozen, nu, volger.vakgrenzen(), richting);
       await props.onOpgeslagen().catch((e) => meldFout('het opruimen van de bewaarde opname', e));
       if (gemeten) setInstellingen({ filmAs: gemeten });
       setInstellingen({ actieveTellingId: tid, actieveKastId: lade.kastId });
       // lukt de indeling niet, dan zijn de doosjes wel opgeslagen
-      await werkIndelingBij(lade.id, tid!, { kolom, op: nu }).catch((e) => meldFout('het maken van de vakindeling', e));
+      await werkIndelingBij(lade.id, tid, { kolom, op: nu }).catch((e) => meldFout('het maken van de vakindeling', e));
       haptiek('succes');
       if (uit.verplaatst)
         toon(
@@ -878,7 +901,11 @@ function Nakijken(props: {
   return (
     <div class="benu-scherm film-nakijken">
       <KopKaart titel={`Lade ${lade.nummer} nakijken`} sub={`${KOLOMNAAM[kolom]} · ${aantal} ${aantal === 1 ? 'doosje' : 'doosjes'}`} />
-      {groepen.length === 0 && <p class="benu-hint">Nog geen doosjes herkend. Film de kolom nog een keer.</p>}
+      {groepen.length === 0 && (
+        <p class="benu-hint">
+          Geen doosjes herkend. Film de kolom nog een keer{props.kanLeeg && ', of kies Kolom is leeg als er niets in ligt'}.
+        </p>
+      )}
       {geplaatst.length > 1 && (
         <section class="benu-kaart na-richting" aria-label="Volgorde in de lade">
           <dl>
@@ -971,9 +998,15 @@ function Nakijken(props: {
         />
       )}
       <div class="benu-actie benu-stapel-knoppen na-acties">
-        <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
-          {strips ? 'Opslaan en strips tellen' : 'Kolom opslaan'}
-        </Pil>
+        {!aantal && props.kanLeeg ? (
+          <Pil breed icoon={Check} disabled={bezig} onClick={() => void isLeeg()}>
+            Kolom is leeg
+          </Pil>
+        ) : (
+          <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
+            {strips ? 'Opslaan en strips tellen' : 'Kolom opslaan'}
+          </Pil>
+        )}
         <Pil breed soort="zacht" disabled={bezig} onClick={props.onFilmen}>
           Verder filmen
         </Pil>

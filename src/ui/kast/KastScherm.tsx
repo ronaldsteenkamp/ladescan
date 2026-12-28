@@ -202,7 +202,8 @@ function KastOverzicht(props: {
   onVingerWeg: () => void;
 }) {
   const { kast, laden, standen } = props;
-  const geteld = laden.filter((l) => standen.get(l.id)?.status !== 'nietGeteld').length;
+  const geteld = laden.filter((l) => standen.get(l.id)?.helften.every(Boolean)).length;
+  const half = laden.filter((l) => isHalf(standen.get(l.id))).length;
   const pct = laden.length ? Math.round((geteld / laden.length) * 100) : 0;
   const fotoUrl = useMemo(
     () => (kast.foto ? URL.createObjectURL(new Blob([kast.foto], { type: kast.fotoType ?? 'image/jpeg' })) : undefined),
@@ -265,6 +266,9 @@ function KastOverzicht(props: {
           <span class="legenda-front st-geteld" aria-hidden="true" /> Geteld
         </li>
         <li>
+          <span class="front-stip front-half-0" aria-hidden="true" /> Half geteld
+        </li>
+        <li>
           <span class="legenda-front st-thtBinnenkort" aria-hidden="true" /> Vervalt binnen termijn
         </li>
         <li>
@@ -278,6 +282,7 @@ function KastOverzicht(props: {
         <p>
           <strong>
             {geteld} van {laden.length} lades geteld
+            {half > 0 && `, ${half} half`}
           </strong>
           <span class="voortgang-pct">{pct}%</span>
         </p>
@@ -296,9 +301,14 @@ function KastOverzicht(props: {
   );
 }
 
+/** Er is iets geteld, maar nog niet beide kolommen. */
+function isHalf(s?: LadeStand): boolean {
+  return !!s && s.status !== 'nietGeteld' && !s.helften.every(Boolean);
+}
+
 export function ladeLabel(l: Lade, s?: LadeStand): string {
   const b = bereikVan(l);
-  return `Lade ${l.nummer}${b ? `, ${b}` : ''}, ${statusTekst(s?.status ?? 'nietGeteld')}`;
+  return `Lade ${l.nummer}${b ? `, ${b}` : ''}, ${isHalf(s) ? statusTekst(s!.status).replace(/^geteld/, 'half geteld') : statusTekst(s?.status ?? 'nietGeteld')}`;
 }
 
 export function LadeFront(props: {
@@ -312,6 +322,7 @@ export function LadeFront(props: {
 }) {
   const st = props.stand?.status ?? 'nietGeteld';
   const b = bereikVan(props.lade);
+  const half = isHalf(props.stand);
   return (
     <button
       type="button"
@@ -325,7 +336,9 @@ export function LadeFront(props: {
     >
       <span class="front-top">
         <span class="front-nummer">{props.lade.nummer}</span>
-        {st === 'geteld' && <span class="front-stip" aria-hidden="true" />}
+        {(st === 'geteld' || half) && (
+          <span class={`front-stip ${half ? `front-half-${props.stand!.helften.indexOf(true)}` : ''}`} aria-hidden="true" />
+        )}
         {st === 'thtVerlopen' && (
           <span class="mini-chip" aria-hidden="true">
             <I als={Ban} maat={11} />

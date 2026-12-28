@@ -5,7 +5,7 @@ import { TESTPRODUCTEN } from '../test/fixtures';
 import { zetDoos } from '../test/doos';
 import { dozenInTelling, heropenTelling, nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout, updateDoos } from './counting';
 import { boxKey, type Gs1Data } from './gs1';
-import { voorstelIndeling } from './kast';
+import { bewaarLade, getLade, voorstelIndeling } from './kast';
 import {
   bewaarKolom,
   groepeer,
@@ -197,6 +197,13 @@ describe('kolom opslaan', () => {
       [12, 'geteld'],
       [5, 'geteld'],
     ]);
+  });
+  it('de lade onthoudt welke kolom in deze telling is gefilmd', async () => {
+    await bewaarLade(lade());
+    await bewaarKolom(lade(), 1, tid, [metCode('1')]);
+    expect((await getLade(lade().id))?.geteldIn).toEqual([null, tid]);
+    await bewaarKolom(lade(), 0, tid, [metCode('2')]);
+    expect((await getLade(lade().id))?.geteldIn).toEqual([tid, tid]);
   });
   it('gooit een geteld aangebroken doosje niet weg', async () => {
     await bewaarKolom(lade(), 0, tid, [los('aangebroken')]);
