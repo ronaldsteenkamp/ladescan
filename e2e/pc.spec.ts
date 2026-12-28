@@ -177,6 +177,9 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
     { nr: 'T0001', naam: 'TESTAMOL TABLET 500MG', verpakking: 50, verp: 1, los: 0 },
     { nr: 'T0002', naam: 'VEELOL TABLET 20MG', verpakking: 30, verp: 8, los: 0 },
   ]);
+  // een lagere grens dan de meegeleverde, om te zien dat Start dan niet kan
+  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8'));
+  nep.profiel = JSON.stringify({ ...profiel, boeken: { ...profiel.boeken, maxRegels: 1 } });
   await pc.reload();
   await pc.locator('summary', { hasText: /^Opdracht/ }).click();
   // het programma laat het overzicht zelf kiezen (in C:\\PPCOMM) en geeft de inhoud door
@@ -196,13 +199,12 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   expect(nep.toetsen).toEqual(['T0001', 'M', '{ESC}', '{ESC}', 'T0002', 'M', '{ESC}', '{ESC}']);
   await runner.getByText('Uitslag per regel').click();
   await expect(runner.getByRole('listitem').filter({ hasText: /VEELOL/ })).toContainText('opnieuw tellen');
-  // echt boeken mag met één regel tegelijk
+  // meer regels dan de grens
   await expect(runner.getByRole('button', { name: 'Start' })).toBeDisabled();
   await expect(runner).toContainText('Echt boeken kan nu met hooguit 1 regel per opdracht');
   await pc.screenshot({ path: test.info().outputPath('autorunner.png'), fullPage: true });
-  // met ruimte voor meer regels: alleen wat in de proefronde klopte wordt geboekt
-  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8'));
-  nep.profiel = JSON.stringify({ ...profiel, boeken: { ...profiel.boeken, maxRegels: 2 } });
+  // met de meegeleverde grens: alleen wat in de proefronde klopte wordt geboekt
+  nep.profiel = undefined;
   await pc.reload();
   await pc.locator('summary', { hasText: /^Opdracht/ }).click();
   await runner.getByRole('button', { name: 'Start' }).click();

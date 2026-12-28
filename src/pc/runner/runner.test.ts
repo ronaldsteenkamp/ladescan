@@ -104,7 +104,9 @@ describe('gewone ronde', () => {
     await expect(t.ronde('echt', { profiel: { ...PROFIEL, boeken: { ...PROFIEL.boeken, bekend: false } } })).rejects.toThrow(
       'kan nog niet',
     );
-    await expect(t.ronde('echt', { profiel: STANDAARD_PROFIEL })).rejects.toThrow('Te veel regels');
+    await expect(t.ronde('echt', { profiel: { ...PROFIEL, boeken: { ...PROFIEL.boeken, maxRegels: 2 } } })).rejects.toThrow(
+      'Te veel regels',
+    );
     expect(t.nep.geboekt).toEqual([]);
   });
 });
@@ -503,8 +505,8 @@ describe('bezwaren vooraf', () => {
     await t.ronde('proef');
     expect(bezwaren({ ...b, log: t.log })).toEqual([]);
     expect(bezwaren({ ...b, log: t.log, boeken: { bekend: false, maxRegels: 3 } }).join()).toContain('Echt boeken staat uit');
-    expect(bezwaren({ ...b, log: t.log, boeken: STANDAARD_PROFIEL.boeken }).join()).toContain('hooguit 1 regel per opdracht');
-    expect(bezwaren({ ...b, log: t.log, modus: 'proef', boeken: STANDAARD_PROFIEL.boeken })).toEqual([]);
+    expect(bezwaren({ ...b, log: t.log, boeken: { bekend: true, maxRegels: 2 } }).join()).toContain('hooguit 2 regels per opdracht');
+    expect(bezwaren({ ...b, log: t.log, modus: 'proef', boeken: { bekend: true, maxRegels: 2 } })).toEqual([]);
     await t.ronde('echt');
     expect(bezwaren({ ...b, log: t.log }).join()).toContain('geen regels meer');
   });
@@ -533,8 +535,30 @@ describe('geboekt is geboekt', () => {
 });
 
 describe('instellingenbestand', () => {
-  it('meegeleverd: echt boeken kan met 1 regel; meer pas na akkoord van de apotheek', () =>
-    expect(STANDAARD_PROFIEL.boeken).toMatchObject({ bekend: true, maxRegels: 1 }));
+  it('meegeleverd: echt boeken kan met 5 regels (akkoord van 28-12-2026); meer pas na een nieuw akkoord van de apotheek', async () => {
+    expect(STANDAARD_PROFIEL.boeken).toMatchObject({ bekend: true, maxRegels: 5 });
+    const doe = async (aantal: number) => {
+      const a = Array.from({ length: aantal }, (_, n) => art(`T000${n}`, 4));
+      const o = opdracht(a.map((x) => regel(x, [3, 0], [HI(3)])));
+      const nep = new NepPharmacom(a.map((x) => ({ ...x })));
+      const log: LogRegel[] = [];
+      const ronde = (modus: Modus) =>
+        voerUit({
+          opdracht: o,
+          modus,
+          log: [...log],
+          machine: nep,
+          verzoek: () => undefined,
+          profiel: STANDAARD_PROFIEL,
+          schrijf: async (x) => void log.push(x),
+        });
+      await ronde('proef');
+      await ronde('echt');
+      return nep.geboekt.length;
+    };
+    expect(await doe(5)).toBe(5);
+    await expect(doe(6)).rejects.toThrow('Te veel regels');
+  });
   it('weigert andere toetsen en halve stappen', () => {
     const j = (p: object) => JSON.stringify({ ...STANDAARD_PROFIEL, ...p });
     expect(leesProfiel(j({}))).toEqual(STANDAARD_PROFIEL);
