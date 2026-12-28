@@ -38,7 +38,10 @@ G.BackColor := "808080"
 OnMessage 0x0F, Teken
 OnMessage 0x100, Toets
 G.OnEvent("Close", (*) => ExitApp())
-G.Show("x20 y20 w" 80 * CB + 20 " h" 24 * CH + 20)
+; Net als het echte als Windows het op de achtergrond houdt: niet vooraan, maar zelf denkt het van wel
+G.Show("x20 y20 w" 80 * CB + 20 " h" 24 * CH + 20 (Storing = "start" || Storing = "hoofd" ? " NoActivate" : ""))
+if Storing = "start" || Storing = "hoofd"
+    DllCall("SetActiveWindow", "ptr", G.Hwnd)
 
 Regels() {
     r := []
