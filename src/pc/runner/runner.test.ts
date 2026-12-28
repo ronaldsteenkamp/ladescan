@@ -264,6 +264,14 @@ describe('de boekingsschermen van Pharmacom', () => {
     const t = await een(art('T0001', 1200), [1000, 0], [HI(1000)]);
     expect(t.log.find((x) => x.soort === 'regel')?.uitslag).toBe('handmatig');
   });
+  it('een naam van 50 tekens, de langste die Pharmacom kent, loopt niet over in de verpakking', async () => {
+    const naam = 'TESTMIDDEL RESPIRATOR 2,5/2,5MCG/DO PATR 60DO+INHX';
+    expect(naam).toHaveLength(50);
+    const t = await een(art('T0001', 4, 0, { naam }), [3, 0], [HI(3)]);
+    expect(t.log.find((x) => x.soort === 'regel' && x.modus === 'proef')?.uitslag).toBe('klopt');
+    await t.ronde('echt');
+    expect(t.staat()).toEqual(['verwerkt']);
+  });
   it('herkent de vraag en de charge apart van een melding', async () => {
     const t = await een(art('T0001', 4), [3, 0], [VV(1)]);
     Object.assign(t.nep, { soort: 'muteren', open: t.nep.artikelen.get('T0001'), veld: 7, waarde: ['VV', '', '1', '0', 'A', 'N', ''] });

@@ -172,7 +172,7 @@ export class NepPharmacom implements Machine {
     const a = this.open;
     if (this.soort === 'zoeken') r[4] = '  Intern nummer   :*    _____';
     else if (a) {
-      r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(49)}${`${a.verpakking}ST`.padStart(10)}`;
+      r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(50)}${`${a.verpakking}ST`.padStart(9)}`;
       r[22] = 'Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde';
     }
     if (this.soort === 'muteren' && a) {
