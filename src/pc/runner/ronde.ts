@@ -51,6 +51,8 @@ const zetOphaal = (o: Ophaal) => {
   ophaal = o;
   roep();
 };
+/** Is de autorunner of het ophalen nu bezig? */
+export const rondeBezig = () => !!ronde?.bezig || !!ophaal?.bezig;
 export const useOphaal = () => useStand(() => ophaal);
 
 export async function startOphalen(): Promise<void> {

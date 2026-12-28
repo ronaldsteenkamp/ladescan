@@ -5,13 +5,27 @@ import { nepLetters, nepVenster, nepVensterNieuw } from '../src/pc/runner/nepbee
 import type { Beeld } from '../src/pc/runner/schermlezer';
 
 /** profiel: inhoud van een eigen pharmacom.json op de pc */
-type NepHost = NepPharmacom & { fout?: string; profiel?: string; overzicht?: Buffer; code?: string; nieuw: NepNieuw; nieuwFout?: string };
+type NepHost = NepPharmacom & {
+  fout?: string;
+  profiel?: string;
+  overzicht?: Buffer;
+  code?: string;
+  nieuw: NepNieuw;
+  nieuwFout?: string;
+  programma?: Record<string, object>;
+  gevraagd: string[];
+};
 
 export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<NepHost> {
-  const nep: NepHost = Object.assign(new NepPharmacom(artikelen), { nieuw: new NepNieuw() });
+  const nep: NepHost = Object.assign(new NepPharmacom(artikelen), { nieuw: new NepNieuw(), gevraagd: [] as string[] });
   const beeld = (b: Beeld) => `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed},"px":"${Buffer.from(b.px).toString('base64')}"`;
   await pc.exposeFunction('nepHost', async (s: string) => {
     if (s === 'overzicht kiezen') return nep.overzicht ? `{"overzicht":"${nep.overzicht.toString('base64')}","naam":"LOG123"}` : '';
+    if (s.startsWith('programma ')) {
+      nep.gevraagd.push(s.slice(10));
+      const a = nep.programma?.[s.slice(10)];
+      return a ? JSON.stringify({ programma: a }) : '';
+    }
     const [, nr, wat, rest = ''] = /^runner (\d+) (\w+) ?(.*)$/.exec(s) ?? [];
     if (!nr) return '';
     if (nep.fout && wat === 'begin') return `{"runner":${nr},"ok":false,"fout":"${nep.fout}"}`;

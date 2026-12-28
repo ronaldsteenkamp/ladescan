@@ -1,4 +1,5 @@
 # Ladescan voor pc bouwen en kort proefdraaien. De .exe hangt als bijlage aan de run; hier wordt niets uitgebracht.
+# De workflow Release roept deze aan met een vaste commit, en zet het resultaat bij de uitgave.
 name: Ladescan voor pc
 
 on:
@@ -13,6 +14,11 @@ on:
       - 'vite.config.ts'
       - '.github/workflows/pc.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -23,6 +29,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -62,6 +70,8 @@ jobs:
           if ($p.ExitCode -ne 0 -or !(Test-Path pc\bouw\Ladescan.exe)) { Write-Error "Compileren mislukt"; exit 1 }
           $h = (Get-FileHash pc\bouw\Ladescan.exe -Algorithm SHA256).Hash.ToLower()
           [IO.File]::WriteAllText("$PWD\pc\bouw\Ladescan.exe.sha256", $h)
+          # hiermee kijkt Ladescan of er een nieuwe versie is: versienummer en controlewaarde
+          [IO.File]::WriteAllText("$PWD\pc\bouw\versie.txt", "$(node -p "require('./package.json').version") $h`n")
           Write-Host "Ladescan.exe $((Get-Item pc\bouw\Ladescan.exe).VersionInfo.FileVersion), SHA-256 $h"
 
       - name: Rooktest (venster, opslag, versleutelen, geen internet en alles wissen)
@@ -91,6 +101,67 @@ jobs:
           $gewist = Get-Content "$env:RUNNER_TEMP\geen-internet.txt.gewist" -Raw
           if ($gewist -ne "ja" -or (Test-Path "$map\WebView2")) { Write-Host "::error::Niet alles gewist ($gewist)"; exit 1 }
           Write-Host "::notice title=Wissen::Alle gegevens gewist"
+
+      - name: Installeren en bijwerken vanaf een nagemaakte uitgave
+        shell: pwsh
+        run: |
+          # dezelfde mappen als bij een uitgave op GitHub, op deze machine zelf; versie 99.0.0 is dezelfde code
+          $web = "$env:RUNNER_TEMP\uitgave"; $log = "$env:RUNNER_TEMP\verzoeken.txt"
+          New-Item -ItemType Directory "$web\latest\download", "$web\download\v99.0.0" -Force | Out-Null
+          $ahk = Get-Content pc\bouw\scherm.ahk -Raw
+          $versie = node -p "require('./package.json').version"
+          Set-Content pc\bouw\scherm.ahk $ahk.Replace($versie, "99.0.0") -Encoding utf8BOM -NoNewline
+          $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in pc\Ladescan.ahk /out `"$web\download\v99.0.0\Ladescan.exe`" /base `"$env:RUNNER_TEMP\ahk\AutoHotkey64.exe`" /silent verbose" -PassThru -Wait -NoNewWindow
+          Set-Content pc\bouw\scherm.ahk $ahk -Encoding utf8BOM -NoNewline
+          if ($p.ExitCode -ne 0) { Write-Host "::error::Proefversie compileren mislukt"; exit 1 }
+          $h = (Get-FileHash "$web\download\v99.0.0\Ladescan.exe" -Algorithm SHA256).Hash.ToLower()
+          $server = Start-Process python -ArgumentList "-m http.server 8099 --bind 127.0.0.1 --directory `"$web`"" -RedirectStandardError $log -RedirectStandardOutput "$log.uit" -PassThru -NoNewWindow
+          Start-Sleep 2
+          $vast = "$env:LOCALAPPDATA\Ladescan\programma\Ladescan.exe"
+          $script:mis = 0
+          function Proef($Naam, $Exe, $Tekst, $Verwacht) {
+            [IO.File]::WriteAllText("$web\latest\download\versie.txt", $Tekst)
+            $uit = "$env:RUNNER_TEMP\update-$Naam.txt"
+            $p = Start-Process $Exe -ArgumentList "/rooktest `"$uit`" /update http://127.0.0.1:8099" -PassThru
+            if (!$p.WaitForExit(90000)) { $p.Kill() }
+            $r = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
+            Write-Host "::notice title=Bijwerken $Naam::$r"
+            if ($r -ne $Verwacht) { Write-Host "::error::Bijwerken ${Naam}: verwacht '$Verwacht'"; $script:mis++ }
+          }
+          $los = "$PWD\pc\bouw\Ladescan.exe"
+          Proef "zelfde" $los "$versie $h`n" "actueel"
+          Proef "ouder" $los "0.0.1 $h`n" "actueel"
+          Proef "onleesbaar" $los "<html>niet gevonden</html>" "fout internet"
+          Proef "beschadigd" $los "99.0.0 $('0' * 64)`n" "nieuw 99.0.0 fout controlewaarde"
+          Proef "ontbreekt" $los "98.0.0 $h`n" "nieuw 98.0.0 fout internet"
+          if (Get-ChildItem (Split-Path $vast) -Filter *.exe -ErrorAction SilentlyContinue) { Write-Host "::error::Er is iets geplaatst zonder goede controlewaarde"; $mis++ }
+          $voor = (Get-Content $log).Count
+          Set-Content "$env:LOCALAPPDATA\Ladescan\geen-internet.txt" "proef"
+          Proef "geen-internet" $los "99.0.0 $h`n" "fout geen_internet"
+          Remove-Item "$env:LOCALAPPDATA\Ladescan\geen-internet.txt"
+          if ((Get-Content $log).Count -ne $voor) { Write-Host "::error::Toch een verzoek in de stand Geen internet"; $mis++ }
+          Proef "goed" $los "99.0.0 $h`n" "nieuw 99.0.0 geplaatst"
+          if ((Get-FileHash $vast).Hash.ToLower() -ne $h) { Write-Host "::error::Niet de goede versie geplaatst"; $mis++ }
+          foreach ($m in [Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Programs")) {
+            if (!(Test-Path "$m\Ladescan.lnk")) { Write-Host "::error::Geen snelkoppeling in $m"; $mis++ }
+          }
+          # nu vanaf de vaste plek: een programma dat draait vervangt zichzelf
+          Copy-Item $los $vast -Force
+          Proef "zichzelf" $vast "99.0.0 $h`n" "nieuw 99.0.0 geplaatst"
+          if ((Get-FileHash $vast).Hash.ToLower() -ne $h) { Write-Host "::error::Zichzelf vervangen lukte niet"; $mis++ }
+          Proef "daarna" $vast "99.0.0 $h`n" "actueel"
+          if (Test-Path "$(Split-Path $vast)\oud.exe") { Write-Host "::error::De oude versie is niet opgeruimd"; $mis++ }
+          # gewoon starten: een tweede exemplaar, ook uit een andere map, stopt vanzelf
+          $een = Start-Process $vast -PassThru; Start-Sleep 12
+          $twee = Start-Process $los -PassThru
+          if (!$twee.WaitForExit(15000)) { Write-Host "::error::Er draaien er twee"; $twee.Kill(); $mis++ }
+          if ($een.HasExited) { Write-Host "::error::Het eerste exemplaar is gestopt"; $mis++ } else { $een.Kill() }
+          $server.Kill()
+          # alles wat er is gevraagd: alleen deze adressen, zonder extra gegevens
+          $anders = Get-Content $log | Where-Object { $_ -match '"[A-Z]+ ' -and $_ -notmatch '"GET /(latest/download/versie\.txt|download/v9[89]\.0\.0/Ladescan\.exe) HTTP' }
+          if ($anders) { Write-Host "::error::Onverwacht verzoek: $anders"; $mis++ }
+          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($mis) { exit 1 }
 
       - name: Autorunner op het nagemaakte Pharmacom (goed, teruglezen klopt niet, Pharmacom aangeklikt)
         shell: pwsh
@@ -167,4 +238,5 @@ jobs:
           path: |
             pc/bouw/Ladescan.exe
             pc/bouw/Ladescan.exe.sha256
+            pc/bouw/versie.txt
           retention-days: 14

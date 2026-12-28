@@ -20,6 +20,8 @@ import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
 import { OverzichtKiezen } from './OverzichtKiezen';
 import { alleOpdrachten, alleOpiaten, alleTellingen, bewaarStand, heelLogboek, ruimOp } from './opslag';
+import { useProgramma } from './programma';
+import { ProgrammaMelding } from './ProgrammaMelding';
 import { qrPlaatje } from './qr';
 import { Stap } from './Stap';
 
@@ -48,6 +50,7 @@ function bewaardeSessie(): PcSessie | undefined {
 export function PcApp() {
   const inst = usePcInstellingen();
   const dicht = geenInternet();
+  const programma = useProgramma();
   const [kop, setKop] = useState<Koppeling>('los');
   const [code, setCode] = useState<NieuweCode>();
   const [bijgewerkt, setBijgewerkt] = useState<number>();
@@ -198,6 +201,7 @@ export function PcApp() {
         </span>
       </header>
       <main class="pc">
+        <ProgrammaMelding p={programma} />
         {dicht && (
           <Melding soort="info" role="status">
             De stand <b>Geen internet</b> staat aan. Zet de telling over met een telbestand.
@@ -303,7 +307,14 @@ export function PcApp() {
               nu={nu}
             />
             <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
-            <InstellingenPc inst={inst} meta={meta} lijst={gegevens.lijst} inventaris={gegevens.inventaris} ontkoppel={ontkoppel} />
+            <InstellingenPc
+              inst={inst}
+              meta={meta}
+              lijst={gegevens.lijst}
+              inventaris={gegevens.inventaris}
+              ontkoppel={ontkoppel}
+              programma={programma}
+            />
           </>
         )}
         <Toasts />
