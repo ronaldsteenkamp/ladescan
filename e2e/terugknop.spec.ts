@@ -122,3 +122,39 @@ test('ingevulde aantallen blijven staan, en opnieuw beginnen kan ook', async ({ 
   await page.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('.detail-groot')).toHaveText('±9');
 });
+
+test('de terugknop opent niets opnieuw wat al gesloten is', async ({ page }) => {
+  test.setTimeout(120_000);
+  await begin(page);
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
+  await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+  await animatiesKlaar(page);
+
+  // twee keer een vak openen en sluiten door erboven te tikken
+  const detail = page.getByRole('dialog', { name: /Testamol/ });
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.vak').filter({ hasText: 'Testamol' }).click();
+    await expect(detail).toBeVisible();
+    await animatiesKlaar(page);
+    await page.locator('.detail-achter').click({ position: { x: 195, y: 12 } });
+    await expect(detail).toHaveCount(0);
+    await animatiesKlaar(page);
+  }
+  // terug: meteen naar de kast, niet naar het vak en ook niet naar het filmen
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/kast(\?.*)?$/);
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Lade A-02,/ })).toBeVisible();
+
+  // open is wel terug te sluiten met de terugknop; ook na instellingen en weer dicht
+  await animatiesKlaar(page);
+  await page.getByRole('button', { name: /^Lade A-02,/ }).click();
+  await animatiesKlaar(page);
+  await page.locator('.vak').filter({ hasText: 'Testamol' }).click();
+  await expect(detail).toBeVisible();
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+});

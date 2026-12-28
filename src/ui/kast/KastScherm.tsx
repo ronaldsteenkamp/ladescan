@@ -14,6 +14,7 @@
 import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Ban, Clock, Plus, ScanLine, Settings } from 'lucide-preact';
+import { vervang } from '../../lib/terug';
 import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
 import { meldFout } from '../../lib/fouten';
 import { setInstellingen, useInstellingen } from '../../lib/settings';
@@ -159,14 +160,14 @@ export function KastScherm() {
               setSluiten(false);
               setOpen({ id: volgende.id, start: 'open' });
               if (route.deel === 'overzicht') location.hash = ladeHash(volgende);
-              else location.replace(ladeHash(volgende));
+              else vervang(ladeHash(volgende));
               return;
             }
             const geteld = open.start === 'dicht-start';
             setOpen(undefined);
             setSluiten(false);
-            if (geteld) location.replace(`#/kast?gloei=${encodeURIComponent(open.id)}`);
-            else if (location.hash.startsWith('#/kast/lade')) location.replace('#/kast');
+            if (geteld) location.hash = `#/kast?gloei=${encodeURIComponent(open.id)}`;
+            else if (location.hash.startsWith('#/kast/lade')) location.hash = '#/kast';
           }}
         />
       )}
