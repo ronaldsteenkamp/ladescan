@@ -60,6 +60,12 @@ class Nieuw {
                     if WinGetTitle(h) != this.Titel
                         throw Error("nieuw_slot")
                     this.Hwnd := h
+                    ; Java maakt het venster pas even later het actieve
+                    loop 30 {
+                        if this.Actief()
+                            break
+                        Sleep 100
+                    }
                     return
                 }
                 code := 259
@@ -81,11 +87,15 @@ class Nieuw {
             throw Error("nieuw_weg")
         if WinActive(this.Hwnd)
             throw Error("nieuw_aangeraakt")
-        ; Java neemt alleen toetsen aan in het venster dat daar het actieve is
+        if !this.Actief()
+            throw Error("nieuw_inactief")
+    }
+
+    ; Java neemt alleen toetsen aan in het venster dat daar het actieve is
+    static Actief() {
         info := Buffer(72, 0), NumPut("uint", 72, info)
         draad := DllCall("GetWindowThreadProcessId", "ptr", this.Hwnd, "ptr", 0, "uint")
-        if !DllCall("GetGUIThreadInfo", "uint", draad, "ptr", info) || NumGet(info, 8, "ptr") != this.Hwnd
-            throw Error("nieuw_aangeraakt")
+        return DllCall("GetGUIThreadInfo", "uint", draad, "ptr", info) && NumGet(info, 8, "ptr") = this.Hwnd
     }
 
     ; Dezelfde lijst als TOETS_NIEUW in src/pc/runner/profiel.ts

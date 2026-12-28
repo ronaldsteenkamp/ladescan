@@ -139,10 +139,12 @@ jobs:
             $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" hoofd" -PassThru
             $j = Start-Process "$jdk\bin\javaw.exe" -ArgumentList "`"$PWD\pc\proef\NepNieuw.java`" `"$map`" $s" -PassThru
             Start-Sleep 10
+            # net als in het echt staat een ander programma vooraan, niet Pharmacom Nieuw
+            $k = Start-Process notepad.exe -PassThru; Start-Sleep 3
             $uit = "$map\uitslag.txt"
             $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /overzicht" -PassThru
             if (!$l.WaitForExit(170000)) { $l.Kill() }
-            $n, $j | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+            $n, $j, $k | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
             $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
             Write-Host "::notice title=Overzicht ${s}::$tekst / $((Get-ChildItem $map).Name -join ', ')"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }

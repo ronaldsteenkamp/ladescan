@@ -40,6 +40,8 @@ const FOUTEN: Record<string, string> = {
   nieuw_open: 'De Print- en filemanager ging niet open. Kijk of Pharmacom Nieuw is ontgrendeld en klik opnieuw op Overzicht ophalen.',
   nieuw_aangeraakt:
     'De Print- en filemanager van Pharmacom Nieuw is aangeklikt. Sluit dat venster met F8 en klik opnieuw op Overzicht ophalen.',
+  nieuw_inactief:
+    'De Print- en filemanager van Pharmacom Nieuw neemt geen toetsen aan. Sluit dat venster met F8 en klik opnieuw op Overzicht ophalen.',
   nieuw_weg: 'De Print- en filemanager van Pharmacom Nieuw is gesloten.',
   nieuw_blijft_open: 'De Print- en filemanager van Pharmacom Nieuw bleef open. Sluit dat venster met F8.',
   toets: 'Deze toets mag de autorunner niet gebruiken.',
