@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductInfo } from '../lib/products';
 import type { Doos, Telling, Vak } from '../lib/types';
-import { HALLO, leesTelbestand, maakStand, metToegang, neemOver, telbestand, volgendNummer, type Standen } from './bericht';
+import type { Wens } from '../lib/wensen';
+import { HALLO, leesTelbestand, maakBericht, maakStand, neemOver, StandSchema, telbestand, volgendNummer, type Standen } from './bericht';
 import { koppelLink, leesKoppelLink, nieuweKoppelcode, ontsleutel, versleutel } from './kluis';
 import { doorgeefpunt, KoppelFout, type Doorgeefpunt, type KoppelFoutCode } from './punt';
 import { luister } from '../pc/luister';
@@ -56,6 +57,8 @@ const stand = (volgnr: number, n: number) =>
     volgnr,
   );
 
+const wens: Wens = { id: 'w1', zi: '90000011', minimum: 2, wijze: 'A', hoeveelheid: 5, gemaakt: 1, gewijzigd: 1 };
+
 describe('stand van de telling', () => {
   it('stuurt alleen telgegevens: geen foto’s, ruwe scans of andere velden', () => {
     const tekst = JSON.stringify(stand(1, 2));
@@ -78,9 +81,12 @@ describe('stand van de telling', () => {
     expect(volgendNummer(1000, 500)).toBe(1001);
   });
   it('telbestand: opslaan en openen geeft dezelfde stand; iets anders wordt geweigerd', async () => {
-    const f = telbestand(stand(3, 2));
+    const f = telbestand({ stand: stand(3, 2), wensen: [wens] });
     expect(f.name).toBe('Kast-telbestand.json');
-    expect(await leesTelbestand(f)).toEqual(stand(3, 2));
+    expect(await leesTelbestand(f)).toEqual({ stand: stand(3, 2), wensen: [wens] });
+    // uit een oudere versie, zonder wensen; en een oudere pc slaat de wensen over
+    expect(await leesTelbestand(new Blob([JSON.stringify(stand(3, 2))]))).toEqual({ stand: stand(3, 2), wensen: [] });
+    expect(StandSchema.parse(JSON.parse(await f.text()))).toEqual(stand(3, 2));
     await expect(leesTelbestand(new Blob(['{"iets":1}']))).rejects.toThrow('geen telbestand');
     await expect(leesTelbestand(new Blob(['geen json']))).rejects.toThrow('geen telbestand');
   });
@@ -163,15 +169,33 @@ describe('pc luistert', () => {
     await luister(
       { code: c, token: 't' },
       punt([
-        pakket(1, metToegang(HALLO, 'team')),
-        pakket(2, metToegang(stand(1, 1), 'team')),
-        pakket(3, metToegang(stand(2, 1), '')),
+        pakket(1, maakBericht(HALLO, 'team', [])),
+        pakket(2, maakBericht(stand(1, 1), 'team', [])),
+        pakket(3, maakBericht(stand(2, 1), '', [])),
         fout('verlopen'),
       ]).p,
       new AbortController().signal,
       { staat: () => {}, stand: (s) => standen.push(s), toegang: (t) => tokens.push(t) },
     );
     expect(tokens).toEqual(['team', 'team']);
+    expect(standen).toEqual([stand(1, 1), stand(2, 1)]);
+  });
+  it('geeft de gewenste voorraad apart door, ook zonder telling; een onbekende wens houdt de telling niet tegen', async () => {
+    const standen: object[] = [];
+    const wensen: Wens[][] = [];
+    const vreemd = { ...wens, id: 'w2', wijze: 'Z' } as unknown as Wens;
+    await luister(
+      { code: c, token: 't' },
+      punt([
+        pakket(1, maakBericht(HALLO, '', [wens])),
+        pakket(2, maakBericht(stand(1, 1), '', [{ ...wens, naam: 'TESTAMOL' } as Wens, vreemd])),
+        pakket(3, stand(2, 1)), // oudere telefoon
+        fout('verlopen'),
+      ]).p,
+      new AbortController().signal,
+      { staat: () => {}, stand: (s) => standen.push(s), wensen: (w) => wensen.push(w) },
+    );
+    expect(wensen).toEqual([[wens], [wens]]);
     expect(standen).toEqual([stand(1, 1), stand(2, 1)]);
   });
   it('een nooit gebruikte code verloopt', async () => {

@@ -3,6 +3,7 @@ import { BerichtSchema, type Stand } from '../koppel/bericht';
 import { nieuweKoppelcode, nieuwToken, ontsleutel, type Koppelcode } from '../koppel/kluis';
 import { KoppelFout, type Doorgeefpunt } from '../koppel/punt';
 import { logRegel } from '../lib/fouten';
+import type { Wens } from '../lib/wensen';
 
 export interface PcSessie {
   code: Koppelcode;
@@ -29,7 +30,7 @@ export async function luister(
   sessie: PcSessie,
   punt: Doorgeefpunt,
   stop: AbortSignal,
-  op: { staat: (s: PcKoppelStaat) => void; stand: (s: Stand) => void; toegang?: (token: string) => void },
+  op: { staat: (s: PcKoppelStaat) => void; stand: (s: Stand) => void; toegang?: (token: string) => void; wensen?: (w: Wens[]) => void },
   pauzeMs = 5000,
 ): Promise<void> {
   let na = 0;
@@ -40,10 +41,11 @@ export async function luister(
       if (stop.aborted) return;
       if (r) {
         na = r.nr;
-        // het token hoort niet bij de telling en wordt daar dus ook niet mee bewaard
-        const { toegang, ...b } = BerichtSchema.parse(JSON.parse(await ontsleutel(sessie.code, r.pakket)));
+        // het token en de wensen horen niet bij de telling en worden daar dus ook niet mee bewaard
+        const { toegang, wensen, ...b } = BerichtSchema.parse(JSON.parse(await ontsleutel(sessie.code, r.pakket)));
         gekoppeld = true;
         if (toegang) op.toegang?.(toegang);
+        if (wensen?.length) op.wensen?.(wensen);
         if (b.soort === 'stand') op.stand(b);
       }
       op.staat(gekoppeld ? 'open' : 'wacht_op_telefoon');

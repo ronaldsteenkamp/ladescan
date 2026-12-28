@@ -5,7 +5,8 @@ import { logRegel } from '../lib/fouten';
 import { alleProducten } from '../lib/products';
 import { getInstellingen, STANDAARD_WORKER } from '../lib/settings';
 import type { Telling } from '../lib/types';
-import { HALLO, maakStand, metToegang, volgendNummer, type Stand } from './bericht';
+import { alleWensen } from '../lib/wensen';
+import { HALLO, maakBericht, maakStand, volgendNummer, type Stand, type Telbestand } from './bericht';
 import { nieuwToken, versleutel, type Koppelcode } from './kluis';
 import { doorgeefpunt, KoppelFout } from './punt';
 
@@ -54,9 +55,9 @@ async function standVan(telling: Telling): Promise<Stand> {
 const actieveTelling = async () => (await tellingen()).find((t) => t.id === getInstellingen().actieveTellingId);
 
 /** Voor het telbestand: de telling waar je mee bezig bent, anders de nieuwste. */
-export async function standVoorBestand(): Promise<Stand | undefined> {
+export async function standVoorBestand(): Promise<Telbestand | undefined> {
   const t = (await actieveTelling()) ?? (await tellingen())[0];
-  return t && standVan(t);
+  return t && { stand: await standVan(t), wensen: await alleWensen() };
 }
 
 function plan(ms: number): void {
@@ -80,7 +81,7 @@ function verstuur(): Promise<void> {
     let opnieuw = 0;
     try {
       const t = await actieveTelling();
-      const bericht = metToegang(t ? await standVan(t) : HALLO, getInstellingen().token);
+      const bericht = maakBericht(t ? await standVan(t) : HALLO, getInstellingen().token, await alleWensen());
       await punt.stuur(mijn.code.kamer, mijn.token, await versleutel(mijn.code, JSON.stringify(bericht)));
       if (sessie === mijn) zet({ s: 'open', verstuurd: Date.now() });
     } catch (e) {

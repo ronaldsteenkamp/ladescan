@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Stand } from '../koppel/bericht';
 import { zetMeta } from '../lib/db';
@@ -25,8 +26,11 @@ import {
   bewaarLog,
   bewaarOpdracht,
   bewaarStand,
+  alleWensRecords,
   heelLogboek,
   keurGoed,
+  neemWensenOver,
+  PC_DB,
   leesNummers,
   markeerVervallen,
   ruimOp,
@@ -414,6 +418,42 @@ describe('opslag op de pc', () => {
     await ruimOp(30, T0 + 30 * 86_400_000 + 1);
     expect([(await alleTellingen()).length, (await alleOpdrachten()).length, !!(await laatsteInventarisatie())]).toEqual([0, 0, false]);
     expect(await alleOpiaten()).toHaveLength(1);
+  });
+});
+
+describe('wensen op de pc', () => {
+  afterEach(() => wisDatabases());
+  const wens = { id: 'w1', zi: '90000011', minimum: 2, wijze: 'A', hoeveelheid: 5, gemaakt: 1, gewijzigd: 10 } as const;
+  it('een ouder bericht overschrijft niets en een ingetrokken wens komt niet terug', async () => {
+    await neemWensenOver([wens]);
+    await neemWensenOver([{ ...wens, minimum: 9, gewijzigd: 5 }]);
+    expect(await alleWensRecords()).toMatchObject([{ id: 'w1', wens: { minimum: 2 } }]);
+    await neemWensenOver([{ ...wens, gewijzigd: 20, ingetrokken: 20 }]);
+    await neemWensenOver([wens]);
+    expect(await alleWensRecords()).toMatchObject([{ wens: { ingetrokken: 20 } }]);
+  });
+  it('vallen niet onder de bewaartermijn, wel onder alles wissen', async () => {
+    await neemWensenOver([wens]);
+    await ruimOp(1, T0 + 1000 * 86_400_000);
+    expect(await alleWensRecords()).toHaveLength(1);
+    await wisDatabases();
+    expect(await alleWensRecords()).toEqual([]);
+  });
+  it('een database van versie 2 houdt zijn gegevens', async () => {
+    await wisDatabases();
+    const oud = await openDB(PC_DB, 2, {
+      upgrade(d) {
+        d.createObjectStore('tellingen', { keyPath: 'id' });
+        d.createObjectStore('opdrachten', { keyPath: 'nummer' });
+        d.createObjectStore('opiaten', { keyPath: 'intnr' });
+        d.createObjectStore('logboek', { keyPath: 'id', autoIncrement: true });
+      },
+    });
+    await oud.put('opiaten', { intnr: 'T0003', toegevoegd: 1 });
+    await oud.put('logboek', { op: 1, opdracht: 'X1', ronde: 'r', modus: 'echt', soort: 'start' });
+    oud.close();
+    await neemWensenOver([wens]);
+    expect([(await alleOpiaten()).length, (await heelLogboek()).length, (await alleWensRecords()).length]).toEqual([1, 1, 1]);
   });
 });
 

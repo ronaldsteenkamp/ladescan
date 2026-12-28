@@ -5,6 +5,14 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## Nog niet uitgebracht
+
+### Toegevoegd
+
+- **Telefoon: *Gewenste voorraad*.** Tik in de open lade op een vak en dan op *Gewenste voorraad*. Vul het minimum in en tot hoeveel doosjes er aangevuld moet worden, of kies onder *Meer* een vaste hoeveelheid en een reden. Op het vak staat dan bijvoorbeeld *gewenst: 2–5*. De wens geldt per merk, staat los van de telling en blijft bij een nieuwe telling staan. Met een ingelezen overzicht zie je ook hoe het nu in Pharmacom staat.
+- De gewenste voorraad gaat versleuteld mee naar de pc, ook als er geen telling loopt, en komt in het telbestand en in de back-up van de telefoon, zonder artikelnamen. Oude back-ups en telbestanden blijven leesbaar. De pc bewaart de wensen al, maar laat ze nog niet zien.
+- Het inventarisatie-overzicht wordt nu met de bestelwijze en de bestelhoeveelheid ingelezen.
+
 ## [0.6.1] – 2026-12-28
 
 ### Gewijzigd

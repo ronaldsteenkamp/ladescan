@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { ProductInfo } from '../lib/products';
 import type { Doos, Telling, Vak } from '../lib/types';
+import { WensSchema, type Wens } from '../lib/wensen';
 
 const DoosSchema = z.object({
   id: z.string(),
@@ -85,27 +86,48 @@ export const HALLO = { v: 1, soort: 'hallo' } as const;
  * bericht, nooit in het telbestand. Een oudere pc-versie slaat dit veld over.
  */
 const toegang = z.string().min(1).max(200).optional();
+/**
+ * Gewenste voorraad: naast de stand, want een wens hoort niet bij een telling. Altijd alle wensen, ook de ingetrokken. Een
+ * oudere pc-versie slaat dit veld over. Een wens die deze versie niet kent, valt weg; de telling komt gewoon binnen.
+ */
+const wensen = z
+  .array(z.unknown())
+  .transform((l) => l.map((w) => WensSchema.safeParse(w)).flatMap((r) => (r.success ? [r.data] : [])))
+  .optional();
 export const BerichtSchema = z.discriminatedUnion('soort', [
-  StandSchema.extend({ toegang }),
-  z.object({ v: z.literal(1), soort: z.literal('hallo'), toegang }),
+  StandSchema.extend({ toegang, wensen }),
+  z.object({ v: z.literal(1), soort: z.literal('hallo'), toegang, wensen }),
 ]);
 export type Bericht = z.infer<typeof BerichtSchema>;
-export const metToegang = (b: Stand | typeof HALLO, token: string): Bericht => ({ ...b, toegang: token || undefined });
+export const maakBericht = (b: Stand | typeof HALLO, token: string, wensen: Wens[]): Bericht => ({
+  ...b,
+  toegang: token || undefined,
+  wensen: wensen.length ? wensen : undefined,
+});
 
 // ---- telbestand --------------------------------------------------------------------------
 
-/** Dezelfde telgegevens als bestand, voor als live koppelen niet kan of niet mag. */
-export function telbestand(s: Stand): File {
+const TelbestandSchema = StandSchema.extend({ wensen });
+export interface Telbestand {
+  stand: Stand;
+  wensen: Wens[];
+}
+
+/** Dezelfde gegevens als bestand, voor als live koppelen niet kan of niet mag. */
+export function telbestand({ stand: s, wensen }: Telbestand): File {
   const naam = s.telling.naam
     .replace(/[^\p{L}\p{N} _-]+/gu, '')
     .trim()
     .replace(/\s+/g, '-');
-  return new File([JSON.stringify(s)], `${naam || 'telling'}-telbestand.json`, { type: 'application/json' });
+  return new File([JSON.stringify(wensen.length ? { ...s, wensen } : s)], `${naam || 'telling'}-telbestand.json`, {
+    type: 'application/json',
+  });
 }
 
-export async function leesTelbestand(f: Blob): Promise<Stand> {
+export async function leesTelbestand(f: Blob): Promise<Telbestand> {
   try {
-    return StandSchema.parse(JSON.parse(await f.text()));
+    const { wensen = [], ...stand } = TelbestandSchema.parse(JSON.parse(await f.text()));
+    return { stand, wensen };
   } catch {
     throw new Error('Dit is geen telbestand van Ladescan. Kies het bestand dat eindigt op “telbestand.json”.');
   }

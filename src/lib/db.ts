@@ -18,6 +18,7 @@ import type {
   VoorraadRegel,
   GtinVoorstel,
 } from './types';
+import type { Wens } from './wensen';
 
 /** Losse waarden die bij de database horen (niet bij de instellingen in localStorage). */
 export interface MetaWaarden {
@@ -78,6 +79,8 @@ export interface LadescanDB extends DBSchema {
   kasten: { key: string; value: Kast };
   /** v6: laden met vaste vakindeling */
   laden: { key: string; value: Lade; indexes: { kast: string } };
+  /** v7: gewenste voorraad, ook ingetrokken wensen */
+  wensen: { key: string; value: Wens };
 }
 
 export const DB_NAAM = 'ladescan';

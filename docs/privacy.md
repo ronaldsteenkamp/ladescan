@@ -19,6 +19,7 @@ _Voor wie wil weten welke gegevens Ladescan gebruikt, waar ze staan en wie ze ka
 | Pharmacom-rapporten: assortiment en inventarisatie-overzicht (artikelen, interne nummers, voorraad per lokatie) | Op het toestel | Wie het toestel gebruikt | Tot je een nieuw rapport inleest of het wist; niet in de back-up |
 | Gedeeld assortiment (Pharmacom- en Brocacef-assortiment, met GTIN's uit een lijst met GTIN, zonder voorraad) | In de Worker (Cloudflare KV) en op elk toestel waarop het is opgehaald | Ophalen, plaatsen en wissen: alleen met het wachtwoord van de beheerder (ophalen ook met het toegangstoken); het wachtwoord wordt op geen enkel toestel bewaard | Tot de beheerder een nieuwe versie plaatst of het wist |
 | Tellingen: welke doosjes in welk vak, aantallen, houdbaarheid, partijnummer | Op het toestel | Wie het toestel gebruikt | Tot je de telling verwijdert |
+| Gewenste voorraad: artikelnummers, gewenst minimum, bestelwijze, bestelhoeveelheid en een vaste reden uit een lijst (geen vrije tekst, geen patiëntgegevens) | Op het toestel | Wie het toestel gebruikt | Blijft staan; ook een ingetrokken wens blijft als aantekening bewaard, zodat hij niet terugkomt |
 | Foto's van strips (en vakfoto's uit een oudere versie) | Op het toestel | Wie het toestel gebruikt | Tot je ze opruimt (scherm **Gegevens**) |
 | Instellingen, waaronder het toegangstoken voor de Worker | Op het toestel (localStorage) | Wie het toestel gebruikt | Tot je ze wijzigt |
 | Logboek (scherm **Diagnose**) | Op het toestel, maximaal 500 regels | Wie het toestel gebruikt | Oudste regels vallen er vanzelf af |
@@ -54,6 +55,7 @@ De telefoon en de pc hoeven niet op hetzelfde netwerk te zitten. Daarom loopt de
 - **Wat gaat er mee:** de telling waar je mee bezig bent: naam van de telling, lades en vakken, en per doosje het product (naam, ZI- en RVG-nummer, verpakking), aantal, tijdstip, vervaldatum, partij- en serienummer, en wat de app van de opdruk heeft gelezen. **Geen foto's.**
 - **Wat blijft op de pc:** het inventarisatie-overzicht, de voorraadstanden, de verschillen en je assortiment. Ladescan voor pc verstuurt daar niets van, ook niet naar de telefoon.
 - **Toegangstoken:** staat er op de telefoon een toegangstoken, dan gaat dat versleuteld mee naar de pc. De pc haalt daarmee zelf het gedeelde assortiment op. In het telbestand staat het token nooit.
+- **Gewenste voorraad:** gaat versleuteld mee naar de pc, ook als er geen telling loopt, en staat in het telbestand. Alleen nummers, aantallen en een vaste reden, geen artikelnamen.
 - **Versleuteling:** de telefoon versleutelt de telling en alleen jouw pc kan hem openen. De sleutel staat alleen in de QR-code op je scherm en op de twee gekoppelde apparaten. Het doorgeefpunt krijgt hem nooit. Laat de QR-code dus niet door anderen scannen of fotograferen.
 - **Wat Cloudflare wel ziet:** dat er verkeer is, wanneer, hoeveel, en vanaf welke internetadressen. Wij houden daar geen logboek van bij.
 - **Bewaren:** het doorgeefpunt houdt alleen de laatste versleutelde stand vast. Die is weg zodra je op de pc ontkoppelt of een andere telefoon koppelt, binnen een minuut na ontkoppelen op de telefoon, en hoe dan ook een dag nadat de telefoon hem stuurde. De koppeling zelf blijft bestaan tot je ontkoppelt; daarvoor bewaart het doorgeefpunt alleen een kamernummer, tijdstippen en twee onomkeerbaar gemaakte codes. Na negentig dagen zonder gebruik is ook dat weg.
@@ -82,7 +84,7 @@ De app werkt zonder internet; alleen de AI-hulp niet. Er worden geen foto's bewa
 
 ## Back-ups
 
-Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes en je eigen productwijzigingen. Het bevat **niet** het toegangstoken en **geen** foto's. Het bestand staat waar jij het bewaart. Behandel het als een intern bedrijfsdocument.
+Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes, je eigen productwijzigingen en de gewenste voorraad (alleen nummers en aantallen, geen artikelnamen). Het bevat **niet** het toegangstoken en **geen** foto's. Het bestand staat waar jij het bewaart. Behandel het als een intern bedrijfsdocument.
 
 ## Gegevens wissen
 
