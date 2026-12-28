@@ -12,7 +12,7 @@ class Nieuw {
             case "nieuwopen": this.Open()
             case "nieuwbeeld":
                 this.Controle()
-                return Beeld.Venster(this.Hwnd)
+                return Beeld.Venster(this.Hwnd, true)
             case "nieuwletters":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) (\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")

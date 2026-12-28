@@ -14,6 +14,8 @@ interface Antwoord {
   hoog?: number;
   stap?: number;
   px?: string;
+  /** px is in kleur: 4 bytes per beeldpunt */
+  kleur?: boolean;
   gestart?: boolean;
   code?: boolean;
   naam?: string;
@@ -78,7 +80,14 @@ export function maakBeeld(breed: number, hoog: number, stap: number, ruw: Uint8A
   for (let y = 0; y < hoog; y++) px.set(ruw.subarray(y * stap, y * stap + breed), y * breed);
   return { breed, hoog, px };
 }
-const beeldVan = (a: Antwoord) => maakBeeld(a.breed!, a.hoog!, a.stap!, bytes(a.px!));
+/** Blauw, groen, rood en een ongebruikte byte per beeldpunt, naar helderheid. */
+export function naarGrijs(ruw: Uint8Array): Uint8Array {
+  const uit = new Uint8Array(ruw.length / 4);
+  for (let i = 0, k = 0; i < uit.length; i++, k += 4) uit[i] = (ruw[k] * 11 + ruw[k + 1] * 59 + ruw[k + 2] * 30) / 100;
+  return uit;
+}
+const beeldVan = (a: Antwoord) =>
+  a.kleur ? maakBeeld(a.breed!, a.hoog!, a.stap! / 4, naarGrijs(bytes(a.px!))) : maakBeeld(a.breed!, a.hoog!, a.stap!, bytes(a.px!));
 
 export async function haalProfiel(): Promise<Profiel> {
   if (!heeftHost()) return STANDAARD_PROFIEL;

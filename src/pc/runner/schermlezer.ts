@@ -63,10 +63,10 @@ export function vindRaster(b: Beeld): Raster | undefined {
 
 /**
  * Het tekstvlak van de Print- en filemanager in Pharmacom Nieuw: 25 regels, vakjes van een vaste maat, geen rand. De gekozen
- * regel is over de volle breedte gekleurd, dus hier telt alleen waar het zwart begint en eindigt.
+ * regel is over de volle breedte gekleurd, dus hier telt alleen waar het zwart begint en eindigt. Van boven zelfs dat niet:
+ * de donkerblauwe titelbalk wordt in grijs op de ene pc bijna zwart en op de andere niet.
  */
 export function vindRasterNieuw(b: Beeld, [cb, ch]: readonly [number, number]): Raster | undefined {
-  // de titelbalk is donkerblauw
   const zwart = (x: number, y: number) => b.px[y * b.breed + x] < 40;
   const uitersten = (n: number, m: number, f: (i: number, j: number) => boolean, deel: number) => {
     const goed = Array.from({ length: n }, (_, i) => i).filter((i) => {
@@ -78,7 +78,8 @@ export function vindRasterNieuw(b: Beeld, [cb, ch]: readonly [number, number]): 
   };
   const [x, w] = uitersten(b.breed, b.hoog, zwart, 0.3);
   const [y, h] = uitersten(b.hoog, b.breed, (j, i) => zwart(i, j), 0.3);
-  return w === cb * KOLOMMEN && h === ch * 25 ? { x, y, cb, ch, regels: 25 } : undefined;
+  const over = h - ch * 25;
+  return w === cb * KOLOMMEN && over >= 0 && over < 2 * ch ? { x, y: y + over, cb, ch, regels: 25 } : undefined;
 }
 
 /** Zwart is niet op elke pc precies 0; over een heel vakje telt zo'n verschil op en verdrinkt een klein teken als de punt. */
