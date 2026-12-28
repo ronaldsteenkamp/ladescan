@@ -5,6 +5,13 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.5.1] – 2026-12-28
+
+### Opgelost
+
+- **Pc: Ladescan vindt nieuwe versies nu wel.** GitHub verwijst een download door naar een ander adres, en dat volgde de updatecontrole niet. Versie 0.4.1 en 0.5.0 kunnen zichzelf daardoor niet bijwerken: installeer deze versie één keer met de hand (download **Ladescan.exe** hieronder, sluit Ladescan, open het bestand en klik op **Installeren**). Daarna werkt *Bijwerken*.
+- Pc: de updatecontrole gebruikt de proxy uit de instellingen van Windows, ook als die via een script is ingesteld.
+
 ## [0.5.0] – 2026-12-28
 
 ### Toegevoegd

@@ -1,6 +1,6 @@
 # Ladescan voor pc: informatie voor ICT
 
-_Stand: versie 0.5.0. Broncode en bouwproces zijn openbaar: https://github.com/ronaldsteenkamp/ladescan_
+_Stand: versie 0.5.1. Broncode en bouwproces zijn openbaar: https://github.com/ronaldsteenkamp/ladescan_
 
 ## Wat het programma doet
 
@@ -48,7 +48,7 @@ GitHub en Cloudflare zien daarbij, zoals bij elke verbinding, het internetadres 
 
 **De stand *Geen internet*** (Instellingen) zet alles hierboven uit, ook de updatecontrole. De telling gaat dan over met een bestand. De WebView2 Runtime zelf wordt door Microsoft bijgewerkt; dat staat los van Ladescan.
 
-Blokkeer je `github.com`, dan werkt alles behalve de updates.
+Blokkeer je `github.com` of `*.githubusercontent.com`, dan werkt alles behalve de updates. De updatecontrole gebruikt de proxy uit de instellingen van Windows (vast adres, script of automatisch). Een proxy die zelf om een naam en wachtwoord vraagt, is niet getest.
 
 ## Waar gegevens staan
 

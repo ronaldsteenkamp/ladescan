@@ -12,6 +12,8 @@ _Voor assistentes. Uitgebreide uitleg staat in de [handleiding](handleiding.md).
 
 Is er later een nieuwe versie, dan staat dat bovenaan het scherm. Klik op **Bijwerken** als het uitkomt. Je gegevens blijven staan.
 
+**Heb je versie 0.4.1 of 0.5.0?** Die vinden een nieuwe versie niet zelf. Sluit Ladescan en doe stap 1 tot en met 3 nog één keer. Je versie staat bij **Instellingen → Programma**.
+
 ## 2. Rapport maken
 
 Doe dit **vlak voor je gaat tellen**.
