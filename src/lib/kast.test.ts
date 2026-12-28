@@ -116,7 +116,26 @@ describe('ladestand', () => {
     ],
   });
   it('niet geteld zonder scan-vakken', () => {
-    expect(ladeStand(lade(), [], productVan, termijn, false, nu).status).toBe('nietGeteld');
+    expect(ladeStand(lade(), [], productVan, termijn, nu).status).toBe('nietGeteld');
+  });
+  it('pas geteld als beide kolommen geteld zijn', () => {
+    const inKolom = (gtin: string, kolom: 0 | 1, extra: Partial<Doos> = {}) =>
+      doos(gtin, { plek: { foto: 1, schotvak: 1, kolom, x: 25, y: 0, film: 1 }, ...extra });
+    const met = (dozen: Doos[], extra: Partial<Lade> = {}) => ladeStand({ ...lade(), ...extra }, dozen, productVan, termijn, nu, 't');
+    expect(met([inKolom('g1', 0)])).toMatchObject({ status: 'half', helften: [true, false], leeg: [false, false] });
+    expect(met([inKolom('g1', 0), inKolom('g2', 1)])).toMatchObject({ status: 'geteld', helften: [true, true] });
+    // de plek telt, niet het vak: g1 heeft een vak in de linkerkolom
+    expect(met([inKolom('g1', 1)]).helften).toEqual([false, true]);
+    // leeg aangemerkt in deze telling; in een vorige telling zegt niets
+    const leeg = met([inKolom('g1', 0)], { geteldIn: [null, 't'] });
+    expect(leeg).toMatchObject({ status: 'geteld', leeg: [false, true] });
+    expect(leeg.kolommen[1][0].leeg).toBe(true);
+    expect(met([inKolom('g1', 0)], { geteldIn: [null, 'vorige'] }).status).toBe('half');
+    expect(met([], { geteldIn: ['t', 't'] })).toMatchObject({ status: 'geteld', leeg: [true, true] });
+    // een vervallen doosje blijft opvallen, ook als de lade half geteld is
+    expect(met([inKolom('g1', 0, { expiry: '2025-01-31' })])).toMatchObject({ status: 'thtVerlopen', helften: [true, false] });
+    // een telling van vroeger, met een foto van de hele lade
+    expect(met([doos('g1')]).status).toBe('geteld');
   });
   it('telt vol en aangebroken per vak, koppelt op GTIN, ZI en naam', () => {
     const s = ladeStand(
@@ -124,7 +143,6 @@ describe('ladestand', () => {
       [doos('g1'), doos('g4'), doos('g1', { status: 'aangebroken', aantal: 12 }), doos('g2'), doos('g3', { expiry: '2027-01-31' })],
       productVan,
       termijn,
-      true,
       nu,
     );
     expect(s.kolommen[0][0].vol).toBe(2);
@@ -135,14 +153,7 @@ describe('ladestand', () => {
     expect(s.status).toBe('thtBinnenkort');
   });
   it('THT binnen de termijn in een vak', () => {
-    const s = ladeStand(
-      lade(),
-      [doos('g1', { expiry: '2027-02-28' }), doos('g1', { expiry: '2029-01-01' })],
-      productVan,
-      termijn,
-      true,
-      nu,
-    );
+    const s = ladeStand(lade(), [doos('g1', { expiry: '2027-02-28' }), doos('g1', { expiry: '2029-01-01' })], productVan, termijn, nu);
     expect(s.kolommen[0][0].tht).toBe('2027-02-28');
     expect(s.kolommen[0][0].thtWaarschuwing).toBe(true);
     expect(s.kolommen[0][0].thtNiveau).toBe('binnenkort');
@@ -155,7 +166,6 @@ describe('ladestand', () => {
       [doos('g1', { expiry: '2029-01-01' }), doos('g1', { expiry: '2025-01-31' }), doos('g3', { expiry: '2029-01-01' })],
       productVan,
       termijn,
-      true,
       nu,
     );
     expect(s.voorstellen.map((v) => [v.tht, v.thtNiveau])).toEqual([
@@ -170,7 +180,6 @@ describe('ladestand', () => {
       [doos('g1', { expiry: '2027-02-28' }), doos('g3', { expiry: '2025-01-31' }), doos('g1', { expiry: '2029-01-01' })],
       productVan,
       termijn,
-      true,
       nu,
     );
     expect(s.kolommen[0][0].thtNiveau).toBe('binnenkort');
@@ -178,7 +187,7 @@ describe('ladestand', () => {
     expect(s.status).toBe('thtVerlopen');
   });
   it('geteld zonder waarschuwing', () => {
-    expect(ladeStand(lade(), [doos('g1', { expiry: '2029-01-01' })], productVan, termijn, true, nu).status).toBe('geteld');
+    expect(ladeStand(lade(), [doos('g1', { expiry: '2029-01-01' })], productVan, termijn, nu).status).toBe('geteld');
   });
 });
 
@@ -209,7 +218,7 @@ describe('levothyroxine: één vak per sterkte', () => {
   });
   it('een eerder samengevoegd vak trekt de sterktes niet meer aan', () => {
     const oud = { id: 'v', volgorde: 0, middel: 'Levothyroxinenatrium', sterkte: '', merk: 'Teva', gtins: ['25', '50'] };
-    const s = ladeStand(leeg([{ vakken: [oud] }, { vakken: [] }]), [doos('25'), doos('50')], pv, termijn, true, nu);
+    const s = ladeStand(leeg([{ vakken: [oud] }, { vakken: [] }]), [doos('25'), doos('50')], pv, termijn, nu);
     expect(s.kolommen[0][0].dozen).toHaveLength(0);
     expect(s.voorstellen.map((v) => v.delen.sterkte)).toEqual(['25 mcg', '50 mcg']);
   });

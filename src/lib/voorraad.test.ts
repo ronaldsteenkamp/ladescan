@@ -5,7 +5,7 @@ import { zetDoos } from '../test/doos';
 import { dozenInTelling, nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout } from './counting';
 import { resetDbForTests } from './db';
 import type { Gs1Data } from './gs1';
-import { bewaarLade, getLade, ladenVan, ladeStand, maakKast, nieuwLadeVak } from './kast';
+import { bewaarLade, getLade, ladenVan, ladeStand, maakKast, nieuwLadeVak, zetKolomLeeg } from './kast';
 import type { Lade, LadeVak } from './types';
 import { zetVoorraad } from './voorraad';
 
@@ -30,13 +30,31 @@ const scan = async (serial: string, expiry: string) => {
 const zet = async (vol: number, open: { doosId?: string; aantal?: number }[] = []) =>
   zetVoorraad(lade, vak, tid, await dozenInTelling(tid), { vol, open });
 const stand = async () =>
-  ladeStand((await getLade(lade.id))!, await dozenInTelling(tid), () => undefined, termijn, true, new Date('2026-12-23'), tid)
-    .kolommen[0][0];
+  ladeStand((await getLade(lade.id))!, await dozenInTelling(tid), () => undefined, termijn, new Date('2026-12-23'), tid).kolommen[0][0];
 
 describe('voorraad met de hand', () => {
   it('erbij: ook in een lade die nog niet geteld is', async () => {
     await zet(2, [{ aantal: 12 }]);
     expect(await stand()).toMatchObject({ vol: 2, aangebroken: [{ geschatAantal: 12 }] });
+  });
+  it('met de hand: de kolom telt pas mee als elk vak een stand heeft', async () => {
+    const tweede = { ...nieuwLadeVak(1, { middel: 'Verzinnol', sterkte: '10 mg' }), gtins: ['x'] };
+    lade = { ...lade, kolommen: [{ vakken: [vak, tweede] }, { vakken: [] }] };
+    await bewaarLade(lade);
+    const helften = async () => {
+      const s = ladeStand((await getLade(lade.id))!, await dozenInTelling(tid), () => undefined, termijn, new Date('2026-12-23'), tid);
+      return [s.status, ...s.helften];
+    };
+    await zet(2);
+    expect(await helften()).toEqual(['half', false, false]);
+    await zetVoorraad(lade, tweede, tid, [], { vol: 0, open: [] });
+    expect(await helften()).toEqual(['half', true, false]);
+    await zetKolomLeeg(lade.id, 1, tid, true);
+    expect(await helften()).toEqual(['geteld', true, true]);
+    await zetKolomLeeg(lade.id, 1, tid, false);
+    expect(await helften()).toEqual(['half', true, false]);
+    await rondTellingAf(tid);
+    await expect(zetKolomLeeg(lade.id, 1, tid, true)).rejects.toThrow(TellingAfgerondFout);
   });
   it('één minder vol en één aangebroken erbij is hetzelfde doosje; terug kan ook', async () => {
     const id = await scan('1', '2030-01-31');

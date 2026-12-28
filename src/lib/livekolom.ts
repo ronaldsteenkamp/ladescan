@@ -7,7 +7,7 @@ import { nieuweDoos, TellingAfgerondFout } from './counting';
 import { legTellingVast, zetAantal } from './stripsfoto';
 import { dataChanged, getDb, uid } from './db';
 import { boxKey, type Gs1Data } from './gs1';
-import { delenVan, scanVakkenVan, vindVak, type DoosProduct } from './kast';
+import { delenVan, metGeteld, scanVakkenVan, vindVak, type DoosProduct } from './kast';
 import { vakNaam } from './lade';
 import { middelSleutel, type MiddelDelen } from './middelnaam';
 import type { Doos, DoosPlek, DoosStatus, Lade, LadeVak } from './types';
@@ -236,7 +236,7 @@ export async function bewaarKolom(
     .filter((d) => d.telt)
     .sort((a, b) => Number(!!a.zonderPlek) - Number(!!b.zonderPlek) || langs(a.plek, richting) - langs(b.plek, richting));
   const db = await getDb();
-  const tx = db.transaction(['tellingen', 'vakken', 'dozen'], 'readwrite');
+  const tx = db.transaction(['tellingen', 'vakken', 'dozen', 'laden'], 'readwrite');
   if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
     tx.abort();
     await tx.done.catch(() => {});
@@ -350,6 +350,9 @@ export async function bewaarKolom(
       uit.nieuw++;
     }
   }
+  // ook als alle doosjes al bekend waren: deze kolom is nu geteld
+  const l = await tx.objectStore('laden').get(lade.id);
+  if (l) await tx.objectStore('laden').put(metGeteld(l, kolom, tellingId));
   await tx.done;
   await bewaarStrips(
     live.filter((d) => d.telt && d.status === 'aangebroken'),

@@ -418,6 +418,55 @@ test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de na
   await expect(page.locator('.vak').filter({ hasText: 'Verzinnol' })).toBeVisible();
 });
 
+test('een lade telt pas mee als beide kolommen geteld zijn', async ({ page }) => {
+  test.setTimeout(90_000);
+  await nepCamera(page, beeld('vak1'));
+  await leesProducten(page);
+  await maakKast(page);
+  await filmKolom(page, 'A-02', 0, 'vak1', 2);
+  const open = lade(page, 'A-02');
+  await expect(open).toContainText('Rechterkolom nog niet geteld.');
+  await verwachtToegankelijk(page, 'half getelde lade', VAK_LABEL);
+
+  await page.goto('#/kast');
+  await expect(open).toHaveCount(0);
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Tes, half geteld');
+  await expect(page.getByText('0 van 6 lades geteld, 1 half')).toBeVisible();
+  await verwachtToegankelijk(page, 'ladekast met een half getelde lade', VAK_LABEL);
+
+  // in de rechterkolom ligt niets; vergist kan ook
+  await front(page, 'A-02').click();
+  await animatiesKlaar(page);
+  await open.getByRole('button', { name: 'Rechterkolom is leeg' }).click();
+  await open.getByRole('button', { name: 'Toch niet leeg' }).click();
+  await open.getByRole('button', { name: 'Rechterkolom is leeg' }).click();
+  await expect(open).toContainText('Rechterkolom is leeg.');
+  await page.goto('#/kast');
+  await opPlek(page);
+  await page.reload();
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Tes, geteld');
+  await expect(page.getByText('1 van 6 lades geteld', { exact: true })).toBeVisible();
+});
+
+test('een lege kolom kun je bij het filmen als leeg opslaan', async ({ page }) => {
+  await nepCamera(page, beeld('vak1'));
+  // geen codes in beeld
+  await page.addInitScript(() => {
+    const c = document.createElement('canvas');
+    c.width = 640;
+    c.height = 480;
+    navigator.mediaDevices.getUserMedia = () => (c.getContext('2d')!.fillRect(0, 0, 640, 480), Promise.resolve(c.captureStream(5)));
+  });
+  await maakKast(page);
+  await page.goto('#/kast/film/A-03/1');
+  await page.getByRole('button', { name: 'Kolom klaar' }).click();
+  await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
+  await page.getByRole('button', { name: 'Kolom is leeg' }).click();
+  await expect(page).toHaveURL(/#\/kast\/lade\/A-03$/);
+  await expect(lade(page, 'A-03')).toContainText('Rechterkolom is leeg.');
+  await expect(lade(page, 'A-03')).toContainText('Linkerkolom nog niet geteld.');
+});
+
 for (const lukt of [true, false])
   test(`foto van de kast: groothoekcamera${lukt ? '' : ' start niet, dan de gewone'}`, async ({ page }) => {
     await nepCamera(page, beeld('vak1'));
