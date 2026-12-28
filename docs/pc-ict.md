@@ -1,6 +1,6 @@
 # Ladescan voor pc: informatie voor ICT
 
-_Stand: versie 0.6.1. Broncode en bouwproces zijn openbaar: https://github.com/ronaldsteenkamp/ladescan_
+_Stand: versie 0.7.0. Broncode en bouwproces zijn openbaar: https://github.com/ronaldsteenkamp/ladescan_
 
 ## Wat het programma doet
 
