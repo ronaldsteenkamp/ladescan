@@ -95,6 +95,7 @@ test('later tellen: via de lade afmaken, daarna zijn de badge en de kaart weg', 
   const nogTellen = page.getByRole('button', { name: '1 doosje nog tellen' });
   await expect(nogTellen).toBeVisible();
   await page.screenshot({ path: info.outputPath('lade.png') });
+  await opPlek(page);
   await page.goto('#/overzicht');
   await expect(kaart(page)).toContainText('1 te tellen');
   await expect(badge(page)).toContainText('1');
@@ -110,6 +111,7 @@ test('later tellen: via de lade afmaken, daarna zijn de badge en de kaart weg', 
   await page.locator('.lijst-rij', { hasText: 'Testamol' }).click();
   await telMetDeHand(page, '9');
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
+  await opPlek(page);
   await animatiesKlaar(page);
   await expect(page.locator('.lade-tellen')).toHaveCount(0);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/1 vol, 1 aangebroken, ongeveer 9 tabletten/);
@@ -155,6 +157,7 @@ test('doosjes zonder plek uit een oude telling: vanuit de lade bereikbaar, allee
   await expect(page.locator('#tel-aantal')).not.toHaveValue('5');
   await telMetDeHand(page, '6');
   await expect(page).toHaveURL(/#\/kast\/lade\/A-01$/);
+  await opPlek(page);
 
   // bij Telling staat wat er in de andere lade en zonder code nog open is
   await page.goto('#/overzicht');

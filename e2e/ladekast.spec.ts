@@ -199,8 +199,45 @@ const matrix = () =>
     .toFloat64Array()
     .reduce<number[]>((a, x) => [...a, x], []);
 
+/**
+ * De tijd van de lade zelf in handen: tussen stil() en los() staat elke nieuwe animatie meteen op pauze en wachten de
+ * tijdklokken van de app. Anders loopt de lade op een drukke machine al door voordat de test hem stilzet.
+ */
+async function eigenTijd(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __stil: boolean; __los: () => void };
+    let wachtend: [TimerHandler, number][] = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...a) {
+      const anim = animate.apply(this, a);
+      if (w.__stil) anim.pause();
+      return anim;
+    };
+    const klok = window.setTimeout.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms = 0, ...rest: unknown[]) => {
+      if (!w.__stil || ms < 300) return klok(f, ms, ...rest);
+      wachtend.push([f, ms]);
+      return 0;
+    }) as typeof window.setTimeout;
+    w.__stil = false;
+    w.__los = () => {
+      w.__stil = false;
+      const laag = document.querySelector('.lade-laag');
+      for (const a of laag?.getAnimations({ subtree: true }) ?? []) a.play();
+      for (const [f, ms] of wachtend) klok(f, ms);
+      wachtend = [];
+    };
+  });
+  return {
+    stil: () => page.evaluate(() => void ((window as unknown as { __stil: boolean }).__stil = true)),
+    los: () => page.evaluate(() => (window as unknown as { __los: () => void }).__los()),
+  };
+}
+
 test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens het terugschuiven', async ({ page }) => {
+  const tijd = await eigenTijd(page);
   await maakKast(page);
+  await tijd.stil();
   await front(page, 'A-05').click();
   // de tijd zelf zetten, zodat de test op elke machine op hetzelfde punt omkeert. Eerst pauzeren en twee
   // beeldjes wachten: WebKit geeft na het verzetten van een lopende animatie anders nog de oude stand terug
@@ -228,13 +265,16 @@ test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens
     .toBeGreaterThan(0);
   expect(await keerOm(110)).toBeLessThan(1);
   expect(await keerOm(60)).toBeLessThan(1);
+  await tijd.los();
   await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
   await expect(page).toHaveURL(/#\/kast\/lade\/A-05$/);
 
   // terug in de browser, omkeren: de lade is weer open en het adres klopt
+  await tijd.stil();
   await page.evaluate(() => history.back());
   await expect(page.locator('.lade-laag')).toHaveClass(/lade-beweegt/);
   await keerOm(60);
+  await tijd.los();
   await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
   await expect(page).toHaveURL(/#\/kast\/lade\/A-05$/);
 
@@ -254,6 +294,7 @@ test('lade halverwege omkeren: geen sprong, en een andere lade aantikken tijdens
 });
 
 test('het front blijft ondoorzichtig en past aan begin en eind precies op het front in de kast', async ({ page }) => {
+  const tijd = await eigenTijd(page);
   await maakKast(page);
   /** zet de lopende beweging stil op deel `f` en meet het front van de lade en het front in de kast */
   const meet = (f: number) =>
@@ -288,29 +329,21 @@ test('het front blijft ondoorzichtig en past aan begin en eind precies op het fr
         .evaluateAll((fronten) => fronten.flatMap((e) => e.getAnimations()).filter((a) => a.playState !== 'finished').length),
     )
     .toBe(0);
+  await tijd.stil();
   await front(page, 'A-05').click();
   await loopt();
   // WebKit rondt een vlak in 3D af op hele pixels
   expect((await meet(0)).scheef).toBeLessThan(1);
   for (const f of stappen) expect((await meet(f)).dekking, `openen op ${f}`).toBe(1);
-  await page.evaluate(() =>
-    document
-      .querySelector('.lade-laag')!
-      .getAnimations({ subtree: true })
-      .forEach((a) => a.play()),
-  );
+  await tijd.los();
   await expect(page.locator('.lade-laag')).toHaveClass(/lade-open/);
 
+  await tijd.stil();
   await page.getByRole('button', { name: 'Lade terugschuiven' }).click();
   await loopt();
   for (const f of stappen) expect((await meet(f)).dekking, `sluiten op ${f}`).toBe(1);
   expect((await meet(0.9999)).scheef).toBeLessThan(1);
-  await page.evaluate(() =>
-    document
-      .querySelector('.lade-laag')!
-      .getAnimations({ subtree: true })
-      .forEach((a) => a.play()),
-  );
+  await tijd.los();
   await expect(page.locator('.lade-laag')).toHaveCount(0);
 });
 
