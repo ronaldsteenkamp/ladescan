@@ -132,7 +132,7 @@
     }
   },
   "parameters": {
-    "bekend": false,
+    "bekend": true,
     "maxRegels": 1,
     "toetsen": {
       "stam": "{F10}",

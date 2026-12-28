@@ -325,11 +325,12 @@ describe('sloten', () => {
   const p = PROFIEL.parameters!;
   const regels = [{ internNummer: 'T0001' }, { internNummer: 'T0002' }];
   const opiaten = { bekend: true, intnrs: new Set<string>() };
-  it('staat uit tot de stappen zijn bevestigd, daarna één artikel tegelijk', async () => {
-    expect(STANDAARD_PROFIEL.parameters).toMatchObject({ bekend: false, maxRegels: 1 });
-    await expect(een().ronde({ profiel: STANDAARD_PROFIEL })).rejects.toThrow('kan nog niet');
+  it('aan voor één artikel tegelijk (akkoord van 28-12-2026); zonder bevestigde stappen doet hij niets', async () => {
+    expect(STANDAARD_PROFIEL.parameters).toMatchObject({ bekend: true, maxRegels: 1 });
+    const uit = { ...p, bekend: false };
+    await expect(een().ronde({ profiel: { ...PROFIEL, parameters: uit } })).rejects.toThrow('kan nog niet');
     const basis = { modus: 'instellen' as ParameterModus, regels, opiaten, parameters: { ...p, maxRegels: 1 } };
-    expect(parameterBezwaren({ ...basis, parameters: STANDAARD_PROFIEL.parameters }).join()).toContain('nog niet bevestigd');
+    expect(parameterBezwaren({ ...basis, parameters: uit }).join()).toContain('nog niet bevestigd');
     expect(parameterBezwaren({ ...basis, parameters: undefined }).join()).toContain('nog niet bevestigd');
     expect(parameterBezwaren(basis)).toEqual(['Instellen kan nu met hooguit 1 artikel tegelijk. Vink er één aan.']);
     expect(parameterBezwaren({ ...basis, modus: 'controleren' })).toEqual([]);

@@ -111,7 +111,7 @@ export async function parameterProef(): Promise<object> {
   const nu = Date.now();
   const profiel = {
     ...STANDAARD_PROFIEL,
-    parameters: { ...STANDAARD_PROFIEL.parameters!, bekend: true, maxRegels: undefined },
+    parameters: { ...STANDAARD_PROFIEL.parameters!, maxRegels: undefined },
   };
   const regel = (nr: string, naam: string, minimum: number, wijze: 'A' | 'H', hoeveelheid: number) => ({
     regelnummer: `PROEF-${nu}-${nr}`,

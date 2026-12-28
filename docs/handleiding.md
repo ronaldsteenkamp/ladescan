@@ -279,7 +279,7 @@ Klik bovenaan op **Gewenste voorraad**. Dat kan ook zonder telling. Lees liefst 
 1. Kijk bij **Nieuw** wat er van de telefoon is gekomen. Zelf een wens maken kan met **Wens toevoegen**: zoek het artikel op naam of intern nummer.
 2. Ontbreekt er nog een waarde, klik dan op **Aanvullen**. *Bestelwijze H → A* betekent dat ook de manier van bestellen verandert.
 3. Klik op **Goedkeuren**, of vink regels aan en klik op **Selectie goedkeuren**. Wijzigt iemand de wens daarna, dan vervalt de goedkeuring.
-4. Klik op **Instellen in Pharmacom** en bevestig het aantal. Zolang die knop uit staat, of als je het liever zelf doet: pas het aan in Pharmacom en klik daarna twee keer op **Zelf aangepast**. Het interne nummer kopieer je met één klik.
+4. Klik op **Instellen in Pharmacom** en bevestig het aantal. Doe je het liever zelf, pas het dan aan in Pharmacom en klik daarna twee keer op **Zelf aangepast**. Het interne nummer kopieer je met één klik.
 
 | Status | Betekenis |
 | --- | --- |
@@ -298,7 +298,7 @@ Klik bovenaan op **Gewenste voorraad**. Dat kan ook zonder telling. Lees liefst 
 
 #### Laten instellen door de autorunner
 
-_Staat uit tot de stappen in Pharmacom zijn bevestigd. Daarna kan het eerst met één artikel tegelijk._
+_Instellen kan voorlopig met één artikel tegelijk; vink het aan. Begin de eerste keer met **Alleen controleren** bij één artikel en kijk het zelf na in Pharmacom._
 
 - **Instellen in Pharmacom** neemt de aangevinkte goedgekeurde regels, of alle goedgekeurde regels in beeld als er niets is aangevinkt. De autorunner past alleen het minimum, de bestelwijze en de bestelhoeveelheid aan, en alleen als ze afwijken. Van *Gefixeerd* blijft hij af. Een proefronde is hier niet nodig.
 - Na het opslaan opent hij het artikel opnieuw en leest hij de waarden terug. Pas dan staat het op *Ingesteld*, met wat er eerst stond. Zo kun je het zelf terugdraaien.

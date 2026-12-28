@@ -161,7 +161,7 @@ export function WensRonde(p: {
           {profiel && !profiel.parameters?.bekend && (
             <li>
               <I als={Info} maat={16} />
-              Pas een goedgekeurde wens tot die tijd zelf aan in Pharmacom en klik daarna op Zelf aangepast.
+              Pas een goedgekeurde wens zelf aan in Pharmacom en klik daarna op Zelf aangepast.
             </li>
           )}
           <li>

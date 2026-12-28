@@ -65,7 +65,7 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 
 1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
 2. Klopt het, klik dan op **Goedkeuren**.
-3. Klik op **Instellen in Pharmacom** en daarna op **Ja**. Staat die knop uit? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.
+3. Vink één artikel aan, klik op **Instellen in Pharmacom** en daarna op **Ja**. Lukt dat niet? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.
 4. Staat er later *Overschreven*, dan heeft Pharmacom het weer veranderd. Wil je het nog zo, klik dan op **Opnieuw instellen** of doe het zelf.
 5. Staat er *niet zeker of dit is opgeslagen*, klik dan op **Alleen controleren**.
 

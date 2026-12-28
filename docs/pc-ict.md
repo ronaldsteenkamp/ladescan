@@ -7,7 +7,7 @@ _Stand: versie 0.6.1. Broncode en bouwproces zijn openbaar: https://github.com/r
 - Leest een inventarisatie-overzicht uit Pharmacom en vergelijkt het met een telling die op een telefoon is gemaakt.
 - Laat een medewerker verschillen goedkeuren.
 - Voert goedgekeurde correcties in Pharmacom Classic in, na een proefronde en alleen na een klik op **Start**. Dat gaat met toetsaanslagen naar het venster, onder de Pharmacom-code van de medewerker. Er is geen koppeling met de database of server van Pharmacom.
-- Kan voor goedgekeurde wensen het minimum, de bestelwijze en de bestelhoeveelheid (rubriek 12, 13 en 14 van Stamgegevens) aanpassen, op dezelfde manier en alleen na een klik op **Instellen in Pharmacom**. Dit staat nog uit.
+- Kan voor goedgekeurde wensen het minimum, de bestelwijze en de bestelhoeveelheid (rubriek 12, 13 en 14 van Stamgegevens) aanpassen, op dezelfde manier en alleen na een klik op **Instellen in Pharmacom**. Voorlopig met één artikel tegelijk.
 - Kan het overzicht zelf ophalen: het opent Pharmacom Classic voor het rapport en de *Print- en filemanager* van Pharmacom Nieuw voor de download.
 - Verwerkt geen patiëntgegevens. Het leest schermen van Pharmacom Classic, en van Pharmacom Nieuw alleen de menubalk en de *Print- en filemanager*.
 

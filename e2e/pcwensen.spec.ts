@@ -150,11 +150,10 @@ test('wensen nakijken, goedkeuren, zelf aanpassen en bewaken', async ({ browser 
   await expect(rij(/99999999/)).toContainText('geen intern nummer gevonden');
   await expect(rij(/99999999/).getByRole('checkbox')).toBeDisabled();
   await expect(rij(/KLUISOL/)).toContainText('Opiaat: zelf doen in Pharmacom');
-  // zonder het Windows-programma is Pharmacom niet te bedienen, en de stappen zijn nog niet bevestigd
+  // zonder het Windows-programma is Pharmacom niet te bedienen
   await expect(pc.getByRole('button', { name: /^Instellen in Pharmacom/ })).toBeDisabled();
   await expect(pc.getByRole('button', { name: /^Alleen controleren/ })).toBeDisabled();
   await expect(pc.getByText('Dit werkt alleen in het programma Ladescan voor pc.')).toBeVisible();
-  await expect(pc.getByText(/stappen in Pharmacom zijn nog niet bevestigd/)).toBeVisible();
   await toegankelijk(pc);
   await pc.screenshot({ path: info.outputPath('lijst.png'), fullPage: true });
 
@@ -287,8 +286,8 @@ test('de autorunner stelt in, controleert en stelt opnieuw in', async ({ browser
     art('T0002', 'VEELOL TABLET 20MG', 30, { minimum: 7, wijze: 'A', hoeveelheid: 9 }),
     art('T0007', 'HEEL IETS ANDERS', 20, {}),
   ]);
-  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8')) as { parameters: object };
-  nep.profiel = JSON.stringify({ ...profiel, uiterlijk: 3000, parameters: { ...profiel.parameters, bekend: true } });
+  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8')) as object;
+  nep.profiel = JSON.stringify({ ...profiel, uiterlijk: 3000 });
   await pc.goto(`${PC_HERKOMST}/`);
   await expect(pc.getByText('Er is nog geen telling.')).toBeVisible();
   await zet(
