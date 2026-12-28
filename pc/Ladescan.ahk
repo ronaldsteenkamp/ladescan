@@ -11,6 +11,7 @@
 ; Met /wissen erachter gooit hij daarna alle gegevens weg, net als de knop Alles wissen.
 ; Met /runner erachter doet de autorunner een ronde op het nagemaakte Pharmacom (pc/proef), nooit op het echte.
 ; Met /overzicht haalt hij het overzicht op uit het nagemaakte Pharmacom Classic en Nieuw.
+; Met /parameters stelt hij de gewenste voorraad in op het nagemaakte Pharmacom.
 ; Met achter /runner een snelkoppeling start hij dat eerst zelf, en logt in met een verzonnen code.
 ; Met /update <adres> haalt hij een nieuwe versie van dat adres en zet hem op de vaste plek.
 ; =====================================================================
@@ -68,7 +69,7 @@ class Venster {
         this.Registraties.Push(this.Wv.NewWindowRequested((wv, a) => a.Handled := true))
         ; 0 = andere pagina's krijgen geen toegang tot deze map
         this.Wv.SetVirtualHostNameToFolderMapping(Herkomst, AppMap "\scherm", 0)
-        this.Wv.Navigate("https://" Herkomst "/index.html" (Rooktest.Runner ? "?runnerproef=" (Rooktest.Overzicht ? "overzicht" : "1") : GeenInternet() ? "?geeninternet=1" : ""))
+        this.Wv.Navigate("https://" Herkomst "/index.html" (Rooktest.Runner ? "?runnerproef=" Rooktest.Proef : GeenInternet() ? "?geeninternet=1" : ""))
     }
 
     ; Eerst de browser sluiten, en pas via een timer stoppen: afsluiten midden in een bericht van WebView2
@@ -178,7 +179,7 @@ LeesOverzicht(pad) {
 
 ; ---------------------------------------------------------------------
 class Rooktest {
-    static Bestand := "", Wissen := false, Runner := false, Overzicht := false, Bijwerken := false
+    static Bestand := "", Wissen := false, Runner := false, Proef := "1", Bijwerken := false
     static Js := "
     (
     (async () => {
@@ -230,8 +231,9 @@ if A_Args.Length >= 2 && A_Args[1] = "/rooktest" {
     Rooktest.Wissen := A_Args.Length = 3 && A_Args[3] = "/wissen"
     if A_Args.Length = 4 && A_Args[3] = "/update"
         Rooktest.Bijwerken := true, Update.Bron := A_Args[4]
-    Rooktest.Overzicht := A_Args.Length >= 3 && A_Args[3] = "/overzicht"
-    if Rooktest.Overzicht || (A_Args.Length >= 3 && A_Args[3] = "/runner") {
+    if A_Args.Length >= 3 && (A_Args[3] = "/runner" || A_Args[3] = "/overzicht" || A_Args[3] = "/parameters") {
+        if A_Args[3] != "/runner"
+            Rooktest.Proef := SubStr(A_Args[3], 2)
         Rooktest.Runner := true, Runner.Exe := "NepPharmacom.exe", Runner.CodeNaam := "inlog-proef.bin"
         Runner.WisCode()
         ; de proef legt het overzicht naast de uitslag

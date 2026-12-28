@@ -131,6 +131,26 @@
       "vraag": " Downloaden van bestand \\(J/N\\)\\?"
     }
   },
+  "parameters": {
+    "bekend": false,
+    "maxRegels": 1,
+    "toetsen": {
+      "stam": "{F10}",
+      "lezen": "{ENTER}",
+      "wijzig": "{W}",
+      "sluit": "{ENTER}",
+      "bevestig": "{ENTER}",
+      "opslaan": "{F8}"
+    },
+    "funktie": "^Keuze :[ _]*M:Muteren, R:RecentFunktie \\(R/W/V\\) +R ",
+    "lezen": "^Keuze : R N,W,R,V,P[^\\n]*\\n +Toets 'RETURN'[ _]*$",
+    "wijzigen": "^Keuze : W N,W,R,V,P[^\\n]* Rubriek [^\\n]*\\n[ _]*$",
+    "rubrieken": {
+      "minimum": "12",
+      "wijze": "13",
+      "hoeveelheid": "14"
+    }
+  },
   "boeken": {
     "bekend": true,
     "HI": {

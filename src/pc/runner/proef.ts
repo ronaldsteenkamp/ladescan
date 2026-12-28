@@ -7,6 +7,7 @@ import { bewaarLog, logVan } from '../opslag';
 import { regelStand } from './logboek';
 import { Pharmacom, PharmacomNieuw } from './machine';
 import { haalOverzicht } from './overzicht';
+import { voerParametersUit, type ParameterLog, type ParameterModus, type ParameterOpdracht } from './parameters';
 import { STANDAARD_PROFIEL } from './profiel';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR } from './schermlezer';
@@ -97,6 +98,71 @@ export async function runnerProef(): Promise<object> {
       echt,
       regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
       ...(echt?.einde === 'klaar'
+        ? {}
+        : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),
+    };
+  } catch (e) {
+    return { fout: String(e) };
+  }
+}
+
+/** Gewenste voorraad: instellen en daarna alleen controleren. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
+export async function parameterProef(): Promise<object> {
+  const nu = Date.now();
+  const profiel = {
+    ...STANDAARD_PROFIEL,
+    parameters: { ...STANDAARD_PROFIEL.parameters!, bekend: true, maxRegels: undefined },
+  };
+  const regel = (nr: string, naam: string, minimum: number, wijze: 'A' | 'H', hoeveelheid: number) => ({
+    regelnummer: `PROEF-${nu}-${nr}`,
+    wens: nr,
+    internNummer: nr,
+    naam,
+    verpakkingTekst: '30ST',
+    verpakking: 30,
+    doel: { minimum, wijze, hoeveelheid },
+  });
+  const opdracht = (modus: ParameterModus): ParameterOpdracht => ({
+    soort: 'parameters',
+    nummer: `PROEF-${nu}`,
+    gemaakt: nu,
+    modus,
+    regels: [
+      regel('T0001', 'TESTAMOL TABLET 500MG', 2, 'A', 5),
+      regel('T0002', 'FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+', 2, 'A', 4),
+      regel('T0003', 'VEELOL DRANK 8/0 B8 O0 1Il', 3, 'H', 2),
+    ],
+  });
+  let scherm: string[] = [];
+  let laatste: Parameters<typeof leesVak> | undefined;
+  const machine = new Pharmacom(profiel, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
+  const lees = machine.scherm.bind(machine);
+  machine.scherm = async () => (scherm = await lees());
+  const ronde = async (modus: ParameterModus) => {
+    const log: ParameterLog[] = [];
+    const uit = await voerParametersUit({
+      opdracht: opdracht(modus),
+      profiel,
+      machine,
+      schrijf: async (l) => void log.push(l),
+      geldig: async () => true,
+      verzoek: () => undefined,
+    });
+    return { ...uit, regels: log.filter((l) => l.soort === 'regel' || l.soort === 'opslaan').map((l) => l.uitslag ?? 'opslaan') };
+  };
+  try {
+    const geweigerd: string[] = [];
+    for (const t of ['W', '{W}']) {
+      await machine.begin();
+      await machine.toets(t).catch((e: unknown) => geweigerd.push((e as Error).message));
+    }
+    const instellen = await ronde('instellen');
+    const controleren = instellen.einde === 'klaar' ? await ronde('controleren') : undefined;
+    return {
+      slot: geweigerd.length === 2,
+      instellen,
+      controleren,
+      ...(controleren?.einde === 'klaar'
         ? {}
         : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),
     };

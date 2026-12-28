@@ -12,17 +12,28 @@ import { Bevestiging, Melding } from '../ui/ds';
 import { Toasts } from '../ui/Toasts';
 import { Assortiment, neemToegangOver } from './Assortiment';
 import { Controle } from './ControleScherm';
-import { opiaten } from './controle';
+import { opiaten, rapportTijd } from './controle';
 import { usePcInstellingen } from './instellingen';
 import { InstellingenPc } from './InstellingenPc';
 import { geenInternet } from './internet';
 import { luister, maakSessie, type PcSessie } from './luister';
 import { Opdrachten } from './Opdrachten';
 import { OverzichtKiezen } from './OverzichtKiezen';
-import { alleOpdrachten, alleOpiaten, alleTellingen, alleWensRecords, bewaarStand, heelLogboek, neemWensenOver, ruimOp } from './opslag';
+import {
+  alleOpdrachten,
+  alleOpiaten,
+  alleTellingen,
+  alleWensRecords,
+  bewaarStand,
+  heelLogboek,
+  maakWensenVrij,
+  neemWensenOver,
+  ruimOp,
+} from './opslag';
 import { useProgramma } from './programma';
 import { ProgrammaMelding } from './ProgrammaMelding';
 import { qrPlaatje } from './qr';
+import { rondeBezig } from './runner/ronde';
 import { Stap } from './Stap';
 import { wensRegels, type WensGegevens } from './wens';
 import { useWensBewaking, vraagtAandacht, Wensen } from './Wensen';
@@ -96,14 +107,20 @@ export function PcApp() {
         assortiment: gegevens.artikelen,
         producten: gegevens.tellingen.flatMap((t) => t.stand.producten),
         opiaten: opiaat!.intnrs,
+        overzichtTijd: rapportTijd(meta?.rapportDatum),
         nu: dag,
       },
-    [gegevens, inst, dag],
+    [gegevens, inst, dag, meta],
   );
   const aandacht = useMemo(
     () => (gegevens && wensGegevens ? wensRegels(gegevens.wensen, wensGegevens).filter(vraagtAandacht).length : 0),
     [gegevens, wensGegevens],
   );
+  useEffect(() => {
+    // viel de pc uit tijdens een ronde, dan staan er nog wensen op In opdracht
+    if (!rondeBezig())
+      void maakWensenVrij().catch((e: unknown) => meldFout('het nakijken van de gewenste voorraad', e, { bewaard: false }));
+  }, []);
   const { bewaarDagen } = inst;
   useEffect(() => {
     const ruim = () => void ruimOp(bewaarDagen).catch((e: unknown) => meldFout('het opruimen van oude gegevens', e, { bewaard: false }));
@@ -336,7 +353,7 @@ export function PcApp() {
         {gegevens && (
           <>
             {deel === 'wensen' ? (
-              <Wensen records={gegevens.wensen} gegevens={wensGegevens!} rapportDatum={meta?.rapportDatum} />
+              <Wensen records={gegevens.wensen} gegevens={wensGegevens!} opiaten={opiaat!} rapportDatum={meta?.rapportDatum} />
             ) : (
               <>
                 <Controle

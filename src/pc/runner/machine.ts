@@ -26,6 +26,7 @@ const FOUTEN: Record<string, string> = {
   meer_vensters: 'Er is meer dan één Pharmacom Classic open. Laat er één openstaan.',
   geminimaliseerd: 'Pharmacom Classic is geminimaliseerd. Zet het venster open.',
   melding: 'Pharmacom Classic toont een melding. Kijk daar eerst.',
+  menu: 'In Pharmacom Classic ging een menu open. Sluit het daar met Esc.',
   weg: 'Het venster van Pharmacom is gesloten.',
   aangeraakt: 'Pharmacom Classic is naar voren gehaald.',
   geen_snelkoppeling: 'De snelkoppeling Pharmacom Classic staat niet op het bureaublad. Open Pharmacom zelf.',

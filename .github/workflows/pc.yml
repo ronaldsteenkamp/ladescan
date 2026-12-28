@@ -214,6 +214,31 @@ jobs:
           }
           if ($mis) { exit 1 }
 
+      - name: Gewenste voorraad instellen in het nagemaakte Pharmacom (goed, F10 komt niet aan, opslaan lukt niet)
+        shell: pwsh
+        run: |
+          $mis = 0
+          foreach ($s in @(
+            @{ naam = "goed"; einde = "klaar";   regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J" },
+            @{ naam = "doof"; einde = "gestopt"; regels = ""; stam = "" },
+            @{ naam = "vast"; einde = "gestopt"; regels = "opslaan"; stam = "T0001 2 A 5 N" })) {
+            $map = "$env:RUNNER_TEMP\stam-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
+            $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3
+            $uit = "$map\uitslag.txt"
+            $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /parameters" -PassThru
+            if (!$l.WaitForExit(170000)) { $l.Kill() }
+            $n | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+            $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
+            $stam = if (Test-Path "$map\stam.txt") { (Get-Content "$map\stam.txt") -join "|" } else { "" }
+            Write-Host "::notice title=Gewenste voorraad $($s.naam)::$tekst / opgeslagen: $stam"
+            $r = try { $tekst | ConvertFrom-Json } catch { $null }
+            $na = if ($s.einde -eq "klaar") { "gelezen,gelezen,gelezen" } else { "" }
+            if (!$r -or !$r.slot -or $r.instellen.einde -ne $s.einde -or ($r.instellen.regels -join ",") -ne $s.regels -or ($r.controleren.regels -join ",") -ne $na -or $stam -ne $s.stam) {
+              Write-Host "::error::Gewenste voorraad $($s.naam): verwacht $($s.einde), $($s.regels), $($s.stam)"; $mis++
+            }
+          }
+          if ($mis) { exit 1 }
+
       - name: Overzicht ophalen uit het nagemaakte Pharmacom Classic en Nieuw (goed, Nieuw geminimaliseerd, Nieuw vergrendeld)
         shell: pwsh
         run: |

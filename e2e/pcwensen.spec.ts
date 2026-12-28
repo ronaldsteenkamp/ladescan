@@ -1,9 +1,12 @@
 /** Gewenste voorraad op de pc, zonder telling: nakijken, aanvullen, goedkeuren, zelf aanpassen en bewaken met een nieuw overzicht. */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { inventarisatieRapport, pharmacomRapport } from '../src/test/fixtures';
+import { nepStam } from '../src/pc/runner/nepstam';
 import { PC_HERKOMST } from '../worker/src/koppel';
 import { animatiesKlaar } from './hulp';
+import { zetNepHost } from './nephost';
 import { openPcContext } from './pc';
 
 const UUR = 3_600_000;
@@ -147,9 +150,11 @@ test('wensen nakijken, goedkeuren, zelf aanpassen en bewaken', async ({ browser 
   await expect(rij(/99999999/)).toContainText('geen intern nummer gevonden');
   await expect(rij(/99999999/).getByRole('checkbox')).toBeDisabled();
   await expect(rij(/KLUISOL/)).toContainText('Opiaat: zelf doen in Pharmacom');
-  // Pharmacom bedienen kan nog niet
+  // zonder het Windows-programma is Pharmacom niet te bedienen, en de stappen zijn nog niet bevestigd
   await expect(pc.getByRole('button', { name: /^Instellen in Pharmacom/ })).toBeDisabled();
-  await expect(pc.getByRole('button', { name: 'Alleen controleren' })).toBeDisabled();
+  await expect(pc.getByRole('button', { name: /^Alleen controleren/ })).toBeDisabled();
+  await expect(pc.getByText('Dit werkt alleen in het programma Ladescan voor pc.')).toBeVisible();
+  await expect(pc.getByText(/stappen in Pharmacom zijn nog niet bevestigd/)).toBeVisible();
   await toegankelijk(pc);
   await pc.screenshot({ path: info.outputPath('lijst.png'), fullPage: true });
 
@@ -263,5 +268,128 @@ test('wensen nakijken, goedkeuren, zelf aanpassen en bewaken', async ({ browser 
   expect(opslag).not.toMatch(/nergensol|testamol/i);
   expect(naarBuiten).toEqual([]);
   expect(fouten).toEqual([]);
+  await pcContext.close();
+});
+
+test('de autorunner stelt in, controleert en stelt opnieuw in', async ({ browser }, info) => {
+  const { pcContext, naarBuiten } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  const art = (nr: string, naam: string, verpakking: number, stam: Partial<ReturnType<typeof nepStam>>) => ({
+    nr,
+    naam,
+    verpakking,
+    verp: 4,
+    los: 0,
+    stam: nepStam(stam),
+  });
+  const nep = await zetNepHost(pc, [
+    art('T0001', 'TESTAMOL TABLET 500MG', 30, {}),
+    art('T0002', 'VEELOL TABLET 20MG', 30, { minimum: 7, wijze: 'A', hoeveelheid: 9 }),
+    art('T0007', 'HEEL IETS ANDERS', 20, {}),
+  ]);
+  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8')) as { parameters: object };
+  nep.profiel = JSON.stringify({ ...profiel, uiterlijk: 3000, parameters: { ...profiel.parameters, bekend: true } });
+  await pc.goto(`${PC_HERKOMST}/`);
+  await expect(pc.getByText('Er is nog geen telling.')).toBeVisible();
+  await zet(
+    pc,
+    'ladescan',
+    'assortiment',
+    [
+      { zi: '90000011', naam: 'Testamol', intnr: 'T0001' },
+      { zi: '90000021', naam: 'Veelol', intnr: 'T0002' },
+      { zi: '90000071', naam: 'Nergensol', intnr: 'T0007' },
+      { zi: '90000081', naam: 'Kluisol', intnr: 'T0008' },
+    ],
+    true,
+  );
+  await zet(pc, 'ladescan-pc', 'wensen', [
+    wens('w1', '90000011', {}),
+    wens('w2', '90000021', {}),
+    wens('w7', '90000071', {}),
+    wens('w8', '90000081', {}),
+  ]);
+  await zet(pc, 'ladescan-pc', 'opiaten', [{ intnr: 'T0008', naam: 'KLUISOL' }]);
+  await pc.reload();
+  const nav = pc.getByRole('navigation', { name: 'Onderdelen' });
+  await nav.getByRole('button', { name: /^Gewenste voorraad/ }).click();
+  // het Windows-programma laat het overzicht kiezen
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/Vergeleken met het overzicht van/)).toBeVisible();
+  const rij = (n: RegExp) => pc.getByRole('table', { name: 'Gewenste voorraad' }).getByRole('row', { name: n });
+  const knop = (n: string | RegExp) => pc.getByRole('button', { name: n });
+  const status = pc.getByRole('group', { name: 'Gewenste voorraad in Pharmacom' }).getByRole('status');
+  const kies = (n: RegExp) => rij(n).getByRole('checkbox').check();
+
+  // zonder goedkeuring valt er niets in te stellen
+  await expect(knop('Instellen in Pharmacom (0)')).toBeDisabled();
+  await pc.getByRole('checkbox', { name: 'Alles selecteren' }).check();
+  await knop('Selectie goedkeuren (4)').click();
+  // het opiaat telt niet mee; en de eerste keer kan het maar met één tegelijk
+  await expect(knop('Instellen in Pharmacom (3)')).toBeDisabled();
+  await expect(pc.getByText(/hooguit 1 artikel tegelijk/)).toBeVisible();
+  await kies(/TESTAMOL/);
+  await knop('Instellen in Pharmacom (1)').click();
+  await expect(pc.getByText('1 artikel instellen in Pharmacom?')).toBeVisible();
+  await toegankelijk(pc);
+  await pc.screenshot({ path: info.outputPath('vraag.png'), fullPage: true });
+  expect(nep.toetsen).toEqual([]);
+  await knop('Ja, 1 artikel instellen').click();
+  await expect(status).toHaveText('Klaar.', { timeout: 30_000 });
+  expect(nep.opgeslagen).toEqual(['T0001 2 A 5']);
+  await expect(rij(/TESTAMOL/)).toContainText('ingesteld door Ladescan');
+  await expect(rij(/TESTAMOL/)).toContainText('was minimum 1, vaste hoeveelheid 2');
+
+  // alleen controleren: ook wat niet lukt en wat anders is, zonder iets te wijzigen
+  await knop('Alleen controleren (3)').click();
+  await knop('Ja, 3 artikelen controleren').click();
+  await expect(status).toHaveText('Klaar.', { timeout: 30_000 });
+  expect(nep.opgeslagen).toHaveLength(1);
+  await expect(rij(/VEELOL/)).toContainText('minimum 7aanvullen tot 9gelezen op');
+  await expect(rij(/NERGENSOL/)).toContainText('Naam of verpakking is in Pharmacom anders');
+  await pc.getByText(/^Uitslag van controleren/).click();
+  await expect(pc.getByText(/T0002 VEELOL TABLET 20MG: anders dan de wens: minimum 7, aanvullen tot 9/)).toBeVisible();
+  await expect(pc.getByText(/in het overzicht stond minimum 3, aanvullen tot 6/)).toBeVisible();
+  await toegankelijk(pc);
+  await pc.screenshot({ path: info.outputPath('controle.png'), fullPage: true });
+
+  // iemand zet het terug: overschreven, en pas met een klik opnieuw
+  nep.artikelen.get('T0001')!.stam = nepStam();
+  await kies(/TESTAMOL/);
+  await knop('Alleen controleren (1)').click();
+  await knop('Ja, 1 artikel controleren').click();
+  await expect(rij(/TESTAMOL/)).toContainText('Overschreven', { timeout: 30_000 });
+  await expect(status).toHaveText('Klaar.');
+  await knop('Opnieuw instellen (1)').click();
+  await knop('Ja, 1 artikel instellen').click();
+  await expect(rij(/TESTAMOL/)).toContainText('eerder 1 keer overschreven', { timeout: 30_000 });
+  await expect(status).toHaveText('Klaar.');
+  expect(nep.opgeslagen).toEqual(['T0001 2 A 5', 'T0001 2 A 5']);
+
+  // het venster gaat dicht vlak na F8: onzeker, ook na opnieuw openen, tot het is nagekeken
+  nep.voorToets = (t) => {
+    if (t === '{ESC}' && nep.opgeslagen.length === 3) nep.melding = 'STORING';
+  };
+  await kies(/VEELOL/);
+  await knop('Instellen in Pharmacom (1)').click();
+  await knop('Ja, 1 artikel instellen').click();
+  await expect(status).toContainText('Gestopt', { timeout: 30_000 });
+  await expect(status).toContainText('met Esc en niet met F8');
+  await expect(rij(/VEELOL/)).toContainText('niet zeker of dit is opgeslagen');
+  await pc.screenshot({ path: info.outputPath('onzeker.png'), fullPage: true });
+  await pc.reload();
+  await nav.getByRole('button', { name: /^Gewenste voorraad/ }).click();
+  await expect(rij(/VEELOL/)).toContainText('niet zeker of dit is opgeslagen');
+  await expect(knop('Instellen in Pharmacom (0)')).toBeDisabled();
+  nep.voorToets = () => {};
+  nep.melding = undefined;
+  nep.soort = 'zoeken';
+  await kies(/VEELOL/);
+  await knop('Alleen controleren (1)').click();
+  await knop('Ja, 1 artikel controleren').click();
+  await expect(rij(/VEELOL/)).toContainText('ingesteld door Ladescan', { timeout: 30_000 });
+  expect(nep.opgeslagen).toHaveLength(3);
+  expect(naarBuiten).toEqual([]);
   await pcContext.close();
 });

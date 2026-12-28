@@ -368,6 +368,9 @@
   font-size: var(--t-16);
   font-weight: 800;
 }
+.pc-runner .melding .knoppen {
+  margin: 12px 0 4px;
+}
 .pc-ruimte {
   flex: 1;
 }
@@ -460,9 +463,6 @@
 }
 .pc-wens-kop > div {
   flex: 1;
-}
-.pc-wens-uit {
-  margin: 0 0 12px;
 }
 .pc-wens-regel {
   display: block;

@@ -10,7 +10,8 @@ import type { HuidigeInstelling } from '../lib/wensartikel';
 import { maakWens, trekIn, voegWensenSamen, type Wens, type WensArtikel, type WensWaarden } from '../lib/wensen';
 import { rapportTijd, type ControleRegel, type Goedkeuring, type Opdracht } from './controle';
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
-import { bewaak, zelfIngesteld, type WensRecord } from './wens';
+import type { ParameterLog, ParameterOpdracht, ParameterRegel } from './runner/parameters';
+import { bewaak, pasLogToe, wensVinger, zelfIngesteld, type WensRecord } from './wens';
 
 export interface TellingRecord {
   id: string;
@@ -25,9 +26,10 @@ export interface OpiaatRecord {
 }
 interface PcDB extends DBSchema {
   tellingen: { key: string; value: TellingRecord };
-  opdrachten: { key: string; value: Opdracht };
+  /** zonder `soort`: een voorraadopdracht */
+  opdrachten: { key: string; value: Opdracht | ParameterOpdracht };
   opiaten: { key: string; value: OpiaatRecord };
-  logboek: { key: number; value: LogRegel };
+  logboek: { key: number; value: LogRegel | ParameterLog };
   wensen: { key: string; value: WensRecord };
 }
 export const PC_DB = 'ladescan-pc';
@@ -57,12 +59,15 @@ function db(): Promise<IDBPDatabase<PcDB>> {
 
 export const alleTellingen = async (): Promise<TellingRecord[]> =>
   (await (await db()).getAll('tellingen')).sort((a, b) => b.ontvangen - a.ontvangen);
+const isVoorraad = (o: Opdracht | ParameterOpdracht): o is Opdracht => !('soort' in o);
+const isVoorraadLog = (l: LogRegel | ParameterLog): l is LogRegel => l.modus === 'proef' || l.modus === 'echt';
+/** De voorraadopdrachten; die van Gewenste voorraad staan er niet bij. */
 export const alleOpdrachten = async (): Promise<Opdracht[]> =>
-  (await (await db()).getAll('opdrachten')).sort((a, b) => b.gemaakt - a.gemaakt);
+  (await (await db()).getAll('opdrachten')).filter(isVoorraad).sort((a, b) => b.gemaakt - a.gemaakt);
 export const alleOpiaten = async (): Promise<OpiaatRecord[]> => (await db()).getAll('opiaten');
 
 /** Op volgorde van schrijven. */
-export const heelLogboek = async (): Promise<LogRegel[]> => (await db()).getAll('logboek');
+export const heelLogboek = async (): Promise<LogRegel[]> => (await (await db()).getAll('logboek')).filter(isVoorraadLog);
 export const logVan = async (opdracht: string) => (await heelLogboek()).filter((r) => r.opdracht === opdracht);
 /** Klaar als het op de schijf staat, niet eerder: hierna mag er in Pharmacom worden opgeslagen. */
 export async function bewaarLog(r: LogRegel): Promise<void> {
@@ -117,8 +122,8 @@ export async function bewaarOpdracht(o: Opdracht, volgnr: number): Promise<void>
   const tx = (await db()).transaction(['tellingen', 'opdrachten', 'logboek'], 'readwrite');
   const t = await tx.objectStore('tellingen').get(o.tellingId);
   const bezet = bezetteArtikelen(
-    await tx.objectStore('opdrachten').getAll(),
-    await tx.objectStore('logboek').getAll(),
+    (await tx.objectStore('opdrachten').getAll()).filter(isVoorraad),
+    (await tx.objectStore('logboek').getAll()).filter(isVoorraadLog),
     o.tellingId,
     o.rapportTijd,
   );
@@ -137,8 +142,8 @@ export async function bewaarOpdracht(o: Opdracht, volgnr: number): Promise<void>
 export async function verwijderOpdracht(nummer: string, nu = Date.now()): Promise<void> {
   const tx = (await db()).transaction(['opdrachten', 'logboek'], 'readwrite');
   const o = await tx.objectStore('opdrachten').get(nummer);
-  if (o) {
-    const log = (await tx.objectStore('logboek').getAll()).filter((l) => l.opdracht === nummer);
+  if (o && isVoorraad(o)) {
+    const log = (await tx.objectStore('logboek').getAll()).filter(isVoorraadLog).filter((l) => l.opdracht === nummer);
     if (o.regels.every((r) => regelStand(log, r.regelnummer).staat === 'open')) {
       void tx.objectStore('opdrachten').delete(nummer);
       for (const l of log) void tx.objectStore('logboek').delete(l.id!);
@@ -221,6 +226,52 @@ export const zetWensTerug = (id: string) => wijzigWens(id, ({ afgewezen: _, ...r
 export const bevestigWens = (id: string, nu = Date.now()) => wijzigWens(id, (r) => ({ ...r, nogGewenst: nu }));
 export const meldZelfIngesteld = (id: string, intnr: string, oud: HuidigeInstelling | undefined, nu = Date.now()) =>
   wijzigWens(id, (r) => zelfIngesteld(r, intnr, oud, nu));
+
+/** Na "Handmatig bekijken" omdat de autorunner het niet kon: de gebruiker wil het nog een keer proberen. */
+export const probeerWensOpnieuw = (id: string) => wijzigWens(id, ({ mislukt: _, ...r }) => r);
+
+const isGoed = (r: WensRecord | undefined, regel: ParameterRegel) =>
+  !!r && r.wens.ingetrokken === undefined && r.goedkeuring?.vinger === wensVinger(r.wens, regel.internNummer);
+
+/** Bewaart de opdracht en zet de wensen op In opdracht. Weigert als er intussen iets is veranderd. */
+export async function bewaarParameterOpdracht(o: ParameterOpdracht): Promise<void> {
+  const tx = (await db()).transaction(['opdrachten', 'wensen'], 'readwrite');
+  if (o.modus === 'instellen') {
+    const records = await Promise.all(o.regels.map((r) => tx.objectStore('wensen').get(r.wens)));
+    if (records.some((r, n) => !isGoed(r, o.regels[n]) || r!.onzeker))
+      throw new Error('Een van de wensen is net veranderd. Kijk ze nog een keer na.');
+    for (const r of records) void tx.objectStore('wensen').put({ ...r!, opdracht: o.nummer });
+  }
+  await tx.objectStore('opdrachten').add(o);
+  await tx.done;
+  dataChanged();
+}
+export const wensNogGoed = async (r: ParameterRegel) => isGoed(await (await db()).get('wensen', r.wens), r);
+
+/** Logboek en wens in één keer: klaar als het op de schijf staat, en pas daarna mag er in Pharmacom worden opgeslagen. */
+export async function bewaarParameterLog(l: ParameterLog, regel?: ParameterRegel): Promise<void> {
+  const tx = (await db()).transaction(['logboek', 'wensen'], 'readwrite', { durability: 'strict' });
+  const r = regel && (await tx.objectStore('wensen').get(regel.wens));
+  if (r) void tx.objectStore('wensen').put(pasLogToe(r, l, regel));
+  await tx.objectStore('logboek').add(l);
+  await tx.done;
+  dataChanged();
+}
+/** De laatste opdracht voor Gewenste voorraad, met zijn logboek. */
+export async function laatsteParameterRonde(): Promise<{ opdracht: ParameterOpdracht; log: ParameterLog[] } | undefined> {
+  const tx = (await db()).transaction(['opdrachten', 'logboek']);
+  const [opdrachten, log] = await Promise.all([tx.objectStore('opdrachten').getAll(), tx.objectStore('logboek').getAll()]);
+  const [opdracht] = opdrachten.filter((o): o is ParameterOpdracht => !isVoorraad(o)).sort((a, b) => b.gemaakt - a.gemaakt);
+  if (!opdracht) return undefined;
+  return { opdracht, log: log.filter((l): l is ParameterLog => !isVoorraadLog(l) && l.opdracht === opdracht.nummer) };
+}
+/** Er loopt geen ronde (meer): wat niet aan de beurt kwam, is weer gewoon goedgekeurd. */
+export const maakWensenVrij = () =>
+  wijzigWensen((r) => {
+    if (!r.opdracht) return r;
+    const { opdracht: _, ...vrij } = r;
+    return vrij;
+  });
 
 /** Kijkt na of wat is ingesteld, nog zo in het nieuwste overzicht staat. */
 export async function bewaakWensen(nu = Date.now()): Promise<void> {

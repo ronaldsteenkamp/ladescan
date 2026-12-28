@@ -10,10 +10,15 @@ import { z } from 'zod';
 import standaard from './pharmacom.json';
 
 /** Wat het Windows-programma hooguit mag intoetsen; dezelfde lijst staat in pc/Runner.ahk. */
-export const TOETS = /^(\+\{F2\}|\{F8\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
+export const TOETS = /^(\+\{F2\}|\{F8\}|\{F10\}|\{W\}|\{ENTER\}|\{ESC\}|[0-9A-Z]{1,6})$/;
+/** F10 (Stamgegevens) en {W} (wijzigen) horen alleen bij de ronde voor Gewenste voorraad; {W} mag alleen direct na F10. */
+const ALLEEN_STAM = ['{F10}', '{W}', 'W'];
 /** Voor de Print- en filemanager van Pharmacom Nieuw; ook deze lijst staat in pc/Runner.ahk. */
 export const TOETS_NIEUW = /^(\{F1\}|\{F8\}|\{ENTER\}|\{DOWN\}|D|J)$/;
-const toets = z.string().regex(TOETS);
+const toets = z
+  .string()
+  .regex(TOETS)
+  .refine((t) => !ALLEEN_STAM.includes(t));
 const toetsNieuw = z.string().regex(TOETS_NIEUW);
 const regex = z.string().refine((s) => {
   try {
@@ -80,6 +85,28 @@ const schema = z
         vraag: regex.min(1),
       }),
     }),
+    /** Stamgegevens lezen en wijzigen; bekeken op 28-12-2026. Ontbreekt in een ouder eigen bestand: dan staat het uit */
+    parameters: z
+      .object({
+        bekend: z.boolean(),
+        maxRegels: z.number().int().min(1).optional(),
+        toetsen: z.object({
+          stam: z.literal('{F10}'),
+          lezen: toets,
+          /** alleen op de vraag na F10 */
+          wijzig: z.literal('{W}'),
+          sluit: toets,
+          bevestig: toets,
+          opslaan: toets,
+        }),
+        /** onderste keuzeregel met de vraag lezen of wijzigen */
+        funktie: regex.min(1),
+        /** onderste twee regels als er wordt gelezen, en als er wordt gewijzigd */
+        lezen: regex.min(1),
+        wijzigen: regex.min(1),
+        rubrieken: z.object({ minimum: z.literal('12'), wijze: z.literal('13'), hoeveelheid: z.literal('14') }),
+      })
+      .optional(),
     boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1).optional(), HI: boeking, VV: boeking }),
   })
   .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.klaar.length > 0 && b.vraag), {

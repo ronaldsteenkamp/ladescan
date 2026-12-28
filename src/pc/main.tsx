@@ -22,5 +22,7 @@ naarHost('klaar');
 const proef = new URLSearchParams(location.search).get('runnerproef');
 if (heeftHost() && proef)
   void import('./runner/proef').then(async (m) =>
-    vraagHost(`uitslag ${JSON.stringify(await (proef === 'overzicht' ? m.overzichtProef() : m.runnerProef()))}`),
+    vraagHost(
+      `uitslag ${JSON.stringify(await (proef === 'overzicht' ? m.overzichtProef() : proef === 'parameters' ? m.parameterProef() : m.runnerProef()))}`,
+    ),
   );
