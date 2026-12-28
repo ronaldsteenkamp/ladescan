@@ -75,8 +75,10 @@ export interface Opdracht {
   tellingId: string;
   tellingNaam: string;
   regels: OpdrachtRegel[];
-  /** ingetrokken: nooit uitvoeren, wel bewaren om terug te kijken */
+  /** ingetrokken: nooit meer uitvoeren */
   ingetrokken?: number;
+  /** uit de lijst gehaald, maar bewaard omdat er al iets van is verwerkt: zo wordt niets twee keer geboekt */
+  verwijderd?: number;
 }
 
 export interface ControleRegel {

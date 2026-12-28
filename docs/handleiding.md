@@ -277,6 +277,8 @@ Pharmacom vraagt aan het eind *Akkoord (J/N)*. De autorunner drukt alleen op J a
 
 Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een open boeking met Esc, niet met J. De autorunner drukt na het stoppen zelf niets meer in.
 
+Een opdracht die je niet meer nodig hebt, open je en haal je weg met **Opdracht verwijderen** (twee keer klikken). Is er nog niets van geboekt, dan komen de artikelen weer vrij voor een nieuwe opdracht. Is er al iets geboekt, dan blijft die boeking bij **Verwerkt** staan en kan Ladescan het artikel niet per ongeluk nog een keer boeken. In Pharmacom draait verwijderen niets terug.
+
 Een opdracht ouder dan 2 uur voert hij niet uit. Artikelen op meer lokaties, halve stuks, 1000 of meer verpakkingen en opiaten boek je zelf.
 
 Bij **Instellingen** staan ook de grenzen (2 uur, 3 verpakkingen), de bewaartermijn, de stand **Geen internet** en **Alles wissen**.

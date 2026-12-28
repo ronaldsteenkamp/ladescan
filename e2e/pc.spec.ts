@@ -228,6 +228,13 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.getByText('Instellingen', { exact: true }).click();
   await pc.evaluate(() => delete (window as unknown as { chrome: { webview?: object } }).chrome.webview);
 
+  // verwijderen: uit de lijst, maar wat is geboekt blijft bij Verwerkt staan
+  await pc.getByRole('button', { name: 'Opdracht verwijderen' }).click();
+  await pc.getByRole('button', { name: 'Echt verwijderen?' }).click();
+  await expect(pc.locator('summary', { hasText: /^Opdracht/ })).toHaveCount(0);
+  await pc.getByRole('tab', { name: /^Verwerkt/ }).click();
+  await expect(pc.getByRole('table', { name: 'Verwerkt' })).toContainText('TESTAMOL');
+
   // alles wissen; de stand Geen internet blijft
   await pc.getByText('Instellingen', { exact: true }).click();
   await pc.getByRole('button', { name: /Alles wissen/ }).click();
