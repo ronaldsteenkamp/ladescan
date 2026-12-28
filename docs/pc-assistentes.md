@@ -41,7 +41,7 @@ Boek ondertussen geen voorraad van deze lade in Pharmacom.
 
 1. Loop op de pc het tabblad **Verschillen** na en keur goed wat klopt.
 2. **Handmatig bekijken** en **Niet geteld** zoek je zelf uit. Niet gescand betekent niet nul.
-3. Klik op **Opdracht maken** en dan op **Vastleggen**. Neem hooguit **5 regels** per opdracht.
+3. Klik op **Opdracht maken** en dan op **Vastleggen**. Het aantal regels is vrij; begin de eerste keren klein.
 
 Opiaten boek je altijd zelf.
 

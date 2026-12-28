@@ -48,7 +48,7 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
       nu: p.nu,
       uren: p.uren,
       opiaten: p.opiaten,
-      boeken: profiel?.boeken ?? { bekend: true, maxRegels: 1 },
+      boeken: profiel?.boeken ?? { bekend: true },
     }),
   ];
   const proefMis = mis('proef');

@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.4.1] – 2026-12-28
+
+### Gewijzigd
+
+- Pc: een opdracht mag nu zoveel regels hebben als je wilt. De grens van 5 regels bij *Start* is weg; de proefronde blijft verplicht.
+
 ## [0.4.0] – 2026-12-28
 
 ### Toegevoegd

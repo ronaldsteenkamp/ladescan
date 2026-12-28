@@ -3,7 +3,8 @@
  * vervangen door %LOCALAPPDATA%\Ladescan\pharmacom.json.
  *
  * De stappen van HI en VV zijn op 24-12-2026 scherm voor scherm bekeken in het echte Pharmacom. `boeken.bekend` op false zet
- * echt boeken uit; `boeken.maxRegels` is het aantal regels waar de apotheek akkoord op gaf.
+ * echt boeken uit; er is geen grens aan het aantal regels
+ * (akkoord van 28-12-2026), tenzij `boeken.maxRegels` in het bestand staat.
  */
 import { z } from 'zod';
 import standaard from './pharmacom.json';
@@ -79,7 +80,7 @@ const schema = z
         vraag: regex.min(1),
       }),
     }),
-    boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1), HI: boeking, VV: boeking }),
+    boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1).optional(), HI: boeking, VV: boeking }),
   })
   .refine((p) => !p.boeken.bekend || [p.boeken.HI, p.boeken.VV].every((b) => b.stappen.length > 0 && b.klaar.length > 0 && b.vraag), {
     message: 'boeken staat op bekend, maar de stappen zijn niet compleet',

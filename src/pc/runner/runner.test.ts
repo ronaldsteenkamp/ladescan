@@ -6,8 +6,8 @@ import { leesProfiel, STANDAARD_PROFIEL } from './profiel';
 import { Stop, voerUit, type Ronde } from './runner';
 import { herken } from './schermen';
 
-/** de meegeleverde stappen; alleen mogen er in de tests meer regels mee */
-const PROFIEL = { ...STANDAARD_PROFIEL, uiterlijk: 1000, boeken: { ...STANDAARD_PROFIEL.boeken, maxRegels: 3 } };
+/** de meegeleverde stappen */
+const PROFIEL = { ...STANDAARD_PROFIEL, uiterlijk: 1000 };
 const NU = new Date(2026, 11, 23, 12).getTime();
 const HI = (verp: number, los = 0): Boeking => ({ soort: 'HI', stand: { verp, los } });
 const VV = (verp: number, los = 0): Boeking => ({ soort: 'VV', aantal: { verp, los } });
@@ -535,10 +535,11 @@ describe('geboekt is geboekt', () => {
 });
 
 describe('instellingenbestand', () => {
-  it('meegeleverd: echt boeken kan met 5 regels (akkoord van 28-12-2026); meer pas na een nieuw akkoord van de apotheek', async () => {
-    expect(STANDAARD_PROFIEL.boeken).toMatchObject({ bekend: true, maxRegels: 5 });
+  it('meegeleverd: geen grens aan het aantal regels (akkoord van 28-12-2026); elke regel precies één keer', async () => {
+    expect(STANDAARD_PROFIEL.boeken.bekend).toBe(true);
+    expect(STANDAARD_PROFIEL.boeken.maxRegels).toBeUndefined();
     const doe = async (aantal: number) => {
-      const a = Array.from({ length: aantal }, (_, n) => art(`T000${n}`, 4));
+      const a = Array.from({ length: aantal }, (_, n) => art(`T${String(n).padStart(4, '0')}`, 4));
       const o = opdracht(a.map((x) => regel(x, [3, 0], [HI(3)])));
       const nep = new NepPharmacom(a.map((x) => ({ ...x })));
       const log: LogRegel[] = [];
@@ -554,10 +555,12 @@ describe('instellingenbestand', () => {
         });
       await ronde('proef');
       await ronde('echt');
-      return nep.geboekt.length;
+      expect(log.at(-1)).toMatchObject({ soort: 'einde', einde: 'klaar' });
+      return nep.geboekt;
     };
-    expect(await doe(5)).toBe(5);
-    await expect(doe(6)).rejects.toThrow('Te veel regels');
+    const geboekt = await doe(300);
+    expect(geboekt).toHaveLength(300);
+    expect(new Set(geboekt).size).toBe(300);
   });
   it('weigert andere toetsen en halve stappen', () => {
     const j = (p: object) => JSON.stringify({ ...STANDAARD_PROFIEL, ...p });
