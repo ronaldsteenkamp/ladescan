@@ -240,6 +240,7 @@ export class NepNieuw implements Nieuw {
     this.toetsen.push(t);
     const gekozen = this.regels[this.boven + this.gekozen];
     if (this.stand === 'soort' && t === '{ENTER}') this.stand = 'lijst';
+    else if (this.stand === 'soort' && t === '{F8}') this.stand = 'dicht';
     else if (this.stand === 'vraag' && t === 'J') {
       this.stand = 'lijst';
       if (gekozen.bestand) this.binnen.push(gekozen.bestand);

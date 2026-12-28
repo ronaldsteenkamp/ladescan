@@ -148,3 +148,29 @@ describe('stoppen bij twijfel', () => {
     expect(leesLijst(r).regels).toMatchObject([{ vandaag: false, overzicht: true, gekozen: true }]);
   });
 });
+
+describe('na een fout netjes achterlaten', () => {
+  it('Nieuw doet niets: het venster gaat dicht, en Classic sluit als Ladescan het startte', async () => {
+    const t = opzet();
+    Object.assign(t.nep, { dicht: true, sessie: undefined });
+    const lees = t.nieuw.scherm.bind(t.nieuw);
+    t.nieuw.scherm = async () => (await lees()).map((x) => x.replace('LOG020', 'LOG0??'));
+    await expect(t.haal()).rejects.toThrow('kwam niet in de lijst');
+    expect([t.nep.dicht, t.nieuw.stand]).toEqual([true, 'dicht']);
+  });
+  it('de knop Stop tijdens het downloaden sluit ook alles', async () => {
+    const t = opzet();
+    Object.assign(t.nep, { dicht: true, sessie: undefined });
+    let stop = false;
+    t.nieuw.bijOpen = () => void (stop = true);
+    await expect(t.haal({ verzoek: () => (stop ? 'stop' : undefined) })).rejects.toThrow('knop Stop');
+    expect([t.nep.dicht, t.nieuw.stand]).toEqual([true, 'dicht']);
+  });
+  it('onleesbaar venster: geen toets, wel zeggen dat het nog openstaat', async () => {
+    const t = opzet();
+    Object.assign(t.nep, { dicht: true, sessie: undefined });
+    t.nieuw.scherm = async () => [];
+    await expect(t.haal()).rejects.toThrow('niet te lezen. Sluit de Print- en filemanager in Pharmacom Nieuw met F8.');
+    expect([t.nep.dicht, t.nieuw.toetsen]).toEqual([true, []]);
+  });
+});

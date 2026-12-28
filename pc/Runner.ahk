@@ -121,22 +121,32 @@ class Runner {
         if pad = ""
             throw Error("geen_snelkoppeling")
         vorig := WinExist("A")
-        Run '"' pad '"'
-        rustig := 0
-        loop 200 {
-            Sleep 100
-            gevonden := this.Vensters()
-            if !gevonden.Length
-                continue
-            if WinActive(gevonden[1])
-                try WinActivate (vorig && WinExist(vorig)) ? vorig : Venster.Gui.Hwnd
-            ; pas verder als het al even op de achtergrond staat
-            rustig := WinActive(gevonden[1]) ? 0 : rustig + 1
-            if rustig >= 20
-                return gevonden
-        }
-        throw Error("start_niet")
+        ; Windows laat Pharmacom dan niet vooraan komen; en zodra het venster er is, gaat het achter alle andere
+        DllCall("LockSetForegroundWindow", "uint", 1)
+        try {
+            Run '"' pad '"'
+            rustig := 0, achter := 0, eind := A_TickCount + 20000
+            while A_TickCount < eind {
+                Sleep 15
+                gevonden := this.Vensters()
+                if !gevonden.Length
+                    continue
+                h := gevonden[1], voor := WinActive(h)
+                if voor
+                    try WinActivate (vorig && WinExist(vorig)) ? vorig : Venster.Gui.Hwnd
+                if voor || achter != h
+                    this.NaarAchter(h), achter := h, rustig := A_TickCount
+                ; pas verder als het al even op de achtergrond staat
+                else if A_TickCount - rustig > 1000
+                    return gevonden
+            }
+            throw Error("start_niet")
+        } finally
+            DllCall("LockSetForegroundWindow", "uint", 2)
     }
+
+    ; Achter alle andere vensters, zonder het actief te maken, te verplaatsen of van maat te veranderen
+    static NaarAchter(h) => DllCall("SetWindowPos", "ptr", h, "ptr", 1, "int", 0, "int", 0, "int", 0, "int", 0, "uint", 0x13)
 
     static LogIn() {
         code := this.LeesCode()
