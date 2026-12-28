@@ -85,7 +85,7 @@ jobs:
             Write-Host "::notice title=$Naam::Code $($p.ExitCode): $($tekst -replace "[\r\n]+", " ")"
             if ($p.ExitCode -ne 0) { exit 1 }
             $r = $tekst | ConvertFrom-Json
-            foreach ($n in 'veilig', 'opslag', 'versleutelen', 'inpakken') {
+            foreach ($n in 'schermvullend', 'veilig', 'opslag', 'versleutelen', 'inpakken') {
               if ($r.$n -ne $true) { Write-Host "::error::${Naam}: $n werkt niet"; exit 1 }
             }
             return $r

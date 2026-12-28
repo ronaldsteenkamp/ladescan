@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.6.1] – nog niet uitgebracht
+
+### Gewijzigd
+
+- **Pc: Ladescan opent meteen schermvullend.** De taakbalk blijft zichtbaar, zodat je naar Pharmacom kunt wisselen.
+
 ## [0.6.0] – 2026-12-28
 
 ### Gewijzigd

@@ -6,7 +6,7 @@ _Voor assistentes. Uitgebreide uitleg staat in de [handleiding](handleiding.md).
 
 1. Open **https://github.com/ronaldsteenkamp/ladescan/releases/latest** en download **Ladescan.exe**.
 2. Open het bestand. Waarschuwt Windows voor een onbekende uitgever, vraag dan je ICT-beheerder om het vrij te geven.
-3. Klik bovenaan op **Installeren**. Er komt een snelkoppeling **Ladescan** op het bureaublad. Gebruik voortaan die.
+3. Klik bovenaan op **Installeren**. Er komt een snelkoppeling **Ladescan** op het bureaublad. Gebruik voortaan die. Ladescan opent schermvullend; kleiner maken kan met het vierkantje rechtsboven.
 4. Vul bij **Instellingen → Inloggen in Pharmacom Classic** je code in, met hoofdletters zoals in Pharmacom.
 5. Kijk bij **Instellingen → Opiaten** of alle plekken met opiaten zijn aangevinkt. **OW** staat al aan.
 

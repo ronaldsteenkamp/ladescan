@@ -52,7 +52,8 @@ class Venster {
         g.OnEvent("Close", (*) => Venster.Sluit(0))
         g.OnEvent("Size", (gui, stand, *) => stand != -1 && Venster.Wvc ? Venster.Wvc.Fill() : 0)
         this.Gui := g
-        g.Show("w1160 h800")
+        ; meteen schermvullend; de maat geldt als je het venster zelf kleiner maakt
+        g.Show("w1160 h800 Maximize")
 
         this.Wvc := WebView2.CreateControllerAsync(g.Hwnd, { AdditionalBrowserArguments: BrowserOpties (GeenInternet()
                 ? ' --proxy-server="127.0.0.1:9" --proxy-bypass-list="<-loopback>" --host-resolver-rules="MAP * ~NOTFOUND"' : "") },
@@ -217,8 +218,10 @@ class Rooktest {
             SetTimer(() => this.Klaar(Update.Proef(), 0), -1)
         else if tekst = "klaar" && !this.Runner
             Venster.Wv.ExecuteScriptAsync(this.Js)
-        else if InStr(tekst, "uitslag ") = 1
-            this.Klaar(SubStr(tekst, 9), 0)
+        else if InStr(tekst, "uitslag ") = 1 {
+            vol := WinGetMinMax(Venster.Gui.Hwnd) = 1 ? "true" : "false"
+            this.Klaar(this.Runner ? SubStr(tekst, 9) : '{"schermvullend":' vol "," SubStr(tekst, 10), 0)
+        }
     }
     static Klaar(tekst, code) {
         FileOpen(this.Bestand, "w", "UTF-8-RAW").Write(tekst)
