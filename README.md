@@ -4,12 +4,12 @@ Mobiele webapp (PWA) om in de apotheek lade voor lade de voorraad te tellen met 
 
 **Live:** https://ronaldsteenkamp.github.io/ladescan/
 
-**Status:** in gebruik (versie 0.3). Ladekast, scannen, vakfoto's met AI-hulp, strips tellen, overzicht per ZI-nummer, vergelijking met de Pharmacom-voorraad, export en back-up werken. Zie [CHANGELOG.md](CHANGELOG.md).
+**Status:** in gebruik (versie 0.3). Ladekast, kolommen filmen, strips tellen met AI-hulp, overzicht per ZI-nummer, vergelijking met de Pharmacom-voorraad, export en back-up werken. Zie [CHANGELOG.md](CHANGELOG.md).
 
 ## Wat het doet
 
 - **Ladekast:** de app opent op een raster van laden met per lade de status. Een lade schuift open naar een bovenaanzicht met de vakken, volle en aangebroken dozen.
-- **Scannen** met de achtercamera, meerdere DataMatrix-codes per beeld (plus EAN). Elk doosje (GTIN + serienummer) telt één keer.
+- **Kolommen filmen** met de achtercamera, meerdere DataMatrix-codes per beeld (plus EAN). Elk doosje (GTIN + serienummer) telt één keer.
 - **Vervaldatum:** waarschuwing bij vervallen of bijna vervallen doosjes.
 - **AI-hulp** (via een eigen Cloudflare Worker, met Gemini, Workers AI of Claude): elastiekjes (aangebroken), doosjes zonder leesbare code, strips tellen met één foto en onbekende GTIN's koppelen aan het assortiment.
 - **Assortiment** uit Pharmacom en Brocacef (Brokis), te delen met het team via de Worker.

@@ -1,6 +1,8 @@
 # Handleiding Ladescan
 
-Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de app leest de DataMatrix-codes op de doosjes. Elk doosje telt één keer, ook als je het nog eens scant.
+Ladescan telt de voorraad lade voor lade. Je filmt een kolom van de lade, en de app leest de DataMatrix-codes op de doosjes. Elk doosje telt één keer, ook als je de kolom nog eens filmt.
+
+Onderin staan drie tabs: **Ladekast** (een lade kiezen en filmen), **Telling** (het resultaat, en wat je nog moet afmaken) en **Instellingen**.
 
 > De afbeeldingen zijn gemaakt met verzonnen producten (Testamol, Fictivastatine).
 
@@ -8,7 +10,7 @@ Ladescan telt de voorraad lade voor lade. Je richt de telefoon op een vak, en de
 
 1. Open op de telefoon **https://ronaldsteenkamp.github.io/ladescan/**.
 2. Zet de app op het beginscherm:
-   - **Android (Chrome):** Instellingen (het tandwiel rechtsboven op de ladekast) → **App installeren**.
+   - **Android (Chrome):** tab **Instellingen** (onderin) → **App installeren**.
    - **iPhone (Safari):** tik op **Deel** → **Zet op beginscherm**.
 3. Open de app voortaan via het icoon. Hij werkt daarna ook zonder internet.
 4. Vul bij de eerste start het **wachtwoord** in dat je van de beheerder krijgt en tik op **Assortiment ophalen**. Daarna tik je op **Beginnen**. Lukt het niet omdat er geen internet is, dan kun je **Verder zonder assortiment** kiezen; ophalen kan later bij **Instellingen → Producten**.
@@ -18,11 +20,11 @@ Op een iPhone heeft de app op het beginscherm eigen gegevens, los van Safari. Ze
 
 <img src="afbeeldingen/16-welkom.png" alt="Eerste start: wachtwoord invullen en het assortiment ophalen" width="260">
 
-**Analyse aanzetten (eenmalig, nodig).** Heb je bij de eerste start het toegangstoken als wachtwoord ingevuld, dan staat de analyse al aan en kun je dit overslaan. De analyse herkent elastiekjes (aangebroken), doosjes zonder leesbare code (bijvoorbeeld op hun kant) en telt de strips. Zonder analyse telt de app alleen doosjes met een leesbare code. Ga naar **Instellingen → AI-hulp**. Vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**. Tik je op **Lade klaar** terwijl de analyse nog uit staat, dan vraagt de app daar eerst om; je vakfoto's blijven bewaard.
+**AI-hulp aanzetten (eenmalig, handig).** Heb je bij de eerste start het toegangstoken als wachtwoord ingevuld, dan staat de AI-hulp al aan en kun je dit overslaan. De AI doet twee dingen: tabletten tellen op een foto van de strips, en bij *Producten* de opdruk van onbekende doosjes lezen (**Koppelen met foto's**). Filmen en tellen werkt ook zonder; je vult het aantal tabletten dan zelf in. Ga naar **Instellingen → AI-hulp**. Vul het toegangstoken in dat je van de beheerder krijgt en tik op **Verbinding testen**.
 
 <img src="afbeeldingen/01-instellingen-worker.png" alt="Instellingen: toegangstoken ingevuld, verbinding getest" width="260">
 
-**Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het scannen zie je deze melding niet, dus de app herstart nooit midden in een vak. De app kijkt bij het openen en elk uur of er een nieuwe versie is. Wil je het meteen weten, tik dan onderaan **Instellingen** op **Zoeken naar updates** (of ga naar **Instellingen → Diagnose**). Daar zie je ook de buildtijd: die verandert bij elke nieuwe versie, ook als het versienummer gelijk blijft.
+**Nieuwe versie?** Bovenaan verschijnt dan **Nieuwe versie beschikbaar — Bijwerken**. Tik op **Bijwerken** als het uitkomt. Tijdens het filmen zie je deze melding niet, dus de app herstart nooit midden in een kolom. De app kijkt bij het openen en elk uur of er een nieuwe versie is. Wil je het meteen weten, tik dan onderaan **Instellingen** op **Zoeken naar updates** (of ga naar **Instellingen → Diagnose**). Daar zie je ook de buildtijd: die verandert bij elke nieuwe versie, ook als het versienummer gelijk blijft.
 
 ## 2. Productlijst (taxe) importeren
 
@@ -95,8 +97,6 @@ Geen zin om elk onbekend doosje met de hand op te zoeken? Laat de AI het doen. J
 4. Wijzen het **RVG-nummer en de verpakkingsgrootte** samen naar één artikel, dan koppelt de app de GTIN vanzelf. Die zie je onder **Automatisch gekoppeld**. Klopt er een niet, tik dan op **Ongedaan**: dan wordt het een voorstel.
 5. Twijfelgevallen komen onder **Voorstellen om te koppelen**: kies het juiste artikel (het beste staat al aangevinkt) en tik op **Koppelen**. Met **Zelf zoeken** zoek je het zelf op; met **Negeren** laat je het voorstel vallen.
 
-Dit gebeurt ook vanzelf tijdens het tellen: bij elke vakfoto leest de AI de opdruk van onbekende doosjes. Onderin het scanscherm zie je dan bijvoorbeeld "1 onbekend product gekoppeld via de opdruk".
-
 - Een product dat je zelf hebt aangevuld, of dat al een ZI-nummer heeft, raakt de app nooit aan.
 - Pas je een automatische koppeling zelf aan, dan geldt die daarna als jouw eigen aanvulling.
 
@@ -106,7 +106,7 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 
 ## 3. Tellen
 
-### Kolom live filmen
+### Kolom filmen
 
 1. Tik op een lade en dan op **Linkerkolom** of **Rechterkolom**.
 2. Leg de doosjes met de **vierkante code naar boven**. Houd de telefoon **stil** boven een stuk van de kolom, met de codes in beeld. De app maakt dan zelf een scherpe foto. Zie je **Gelukt**, schuif dan door naar het volgende stuk en houd weer stil. Je hoeft nergens op te tikken. Een groen vinkje betekent: herkend en geteld als vol.
@@ -120,38 +120,28 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
    - Pak daarna het volgende aangebroken doosje. Klaar, of geen aangebroken doosjes? Tik op **Klaar met aangebroken** of **Geen aangebroken doosjes**.
 5. Controleer de aantallen. Onder elk vak staat hoeveel tabletten je in de aangebroken doosjes hebt geteld. Tik op een blokje om vol of aangebroken te wisselen, of gebruik **−** en **+**. Bij een onbekend doosje kies je één keer het product uit het assortiment.
 6. Tik op **Kolom opslaan**. De app maakt dan meteen zelf de [vakindeling](#vakindeling) van die kolom. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
-7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of kies **Zelf invullen** en vul het aantal in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je; de doosjes blijven staan bij **Let op**.
+7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of kies **Zelf invullen** en vul het aantal in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je. In de lade staat dan bijvoorbeeld **2 doosjes nog tellen**, en bij *Telling* de kaart **Nog afmaken** (zie [Aangebroken doosjes](#4-aangebroken-doosjes)).
+
+<img src="afbeeldingen/03-kolom-filmen.png" alt="Kolom filmen: groene vinkjes op de herkende doosjes en onderin de tellers" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Open lade met per middel een vak, een vervallen doosje en de knop 1 doosje nog tellen" width="200">
 
 **Per ongeluk terug, of de app valt weg?** Je opname blijft bewaard op de telefoon, maar staat nog niet in de telling. Op de ladekast, in de lade en bij *Telling* zie je welke kolom nog niet is opgeslagen; tik op **Verder** en dan op **Verder gaan**. Met **Opnieuw beginnen** gooi je de opname weg. Ook een aantal tabletten dat je al had ingevuld, staat er nog als je het doosje weer opent.
 
 De app telt alleen doosjes waarvan hij de code leest, of die je zelf aantikt. Een elastiekje zoekt de app niet zelf: dat zit vaak aan de onderkant, of is beige of zwart, en dan is het van boven niet te zien. Bij het filmen gaan er geen beelden naar buiten. Alleen een foto van de strips gaat naar de AI, en pas als je op **Foto maken** tikt.
 
-### Foto per vak (met AI-hulp)
-
-1. Tik bij **Telling** op **Lade scannen**, of zonder ladekast op **Scannen zonder ladekast**. De app vraagt dan eerst om een foto van de **voorkant van de lade**. Houd de letters op de lade in beeld en tik op **Voorkant fotograferen**: de AI leest de letters en maakt er de lade van (bijvoorbeeld *A – C*), met vak 1. Een vaklabel fotograferen kan ook. Hoort de lade bij je ladekast, of kies je liever zelf een vak? Tik op **Zelf kiezen**, vul het vak in (bijvoorbeeld *Lade A-02 – vak 1*) en tik op **Beginnen**.
-2. Houd de telefoon stil boven vak 1, met alle doosjes in beeld, en tik op **Foto vak 1**. De app bewaart de foto en gaat vanzelf door naar **vak 2**. Zo fotografeer je elk vak van de lade: één foto per vak. Je hoeft niet te zeggen dat een vak klaar is.
-3. Elke vakfoto wordt meteen geanalyseerd, terwijl jij doorgaat met het volgende vak: de codes op de doosjes en, met de AI-hulp, welke doosjes een elastiekje hebben (aangebroken) en welke geen leesbare code hebben. Ziet de AI een **elastiekje**, dan verschijnt er een kaart *Vak 1: aangebroken doosje*. Tik op **Nu tellen**: haal de strips eruit, leg ze onder de camera en maak een foto; de AI telt het losse aantal (zie [Aangebroken doosjes](#4-aangebroken-doosjes)). Na **Aantal opslaan** ga je vanzelf terug naar de lade, bij het vak waar je was. **Later** kan ook; het doosje blijft dan bij *Let op* staan.
-4. Alle vakken gehad? Tik op **Lade klaar** (het getal op de knop is het aantal vakfoto's dat nog wacht). Je ziet per vak hoeveel doosjes er zijn, en hoeveel daarvan vervallen zijn of binnen de termijn vervallen. Staan er nog aangebroken doosjes open, dan staat er "… aangebroken doosjes nog tellen" met **Nu tellen**.
-5. Tik op **Volgende lade**. Scan je vanuit de ladekast, dan kom je op *Lade klaar* met een knop naar de volgende lade; anders vraagt de app om de voorkant van de volgende lade. Mislukte een analyse (bijvoorbeeld zonder internet)? Tik dan eerst op **Opnieuw proberen**. Via de vaknaam bovenaan kies of maak je altijd zelf een ander vak.
-
-**Elk doosje telt één keer per lade.** Staat een doosje ook op de foto van het vak ernaast, dan telt het niet nog eens. Voor doosjes zonder leesbare code neemt de app per product het hoogste aantal dat op één foto te zien is. Ligt hetzelfde product op twee plekken in de lade, zorg dan dat de codes leesbaar zijn, anders kan de app te weinig tellen.
-
 ### Vakindeling
 
-De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opslaat of een lade met foto's afrondt. Elke combinatie van stofnaam of merknaam, sterkte en fabrikant krijgt één vak. Na het filmen staan de vakken in de volgorde van de kolom: achterin de lade boven, voorin onder. De app berekent dat uit welke codes samen in beeld waren. Film daarom rustig, met steeds een deel van het vorige stuk nog in beeld. Je mag voor de lade staan of ernaast: de app ziet zelf of de kolom van boven naar beneden of van links naar rechts door het beeld loopt. Bij het nakijken staat wat er **achterin** en **voorin** ligt. Klopt dat niet, tik dan op **Omdraaien**; de app onthoudt dat per kolom. Heen of terug filmen maakt niet uit. Bij foto's volgt de app de schotjes; zijn die niet te zien, dan staan de vakken op alfabet.
+De app maakt de vakindeling van een lade zelf, zodra je een gefilmde kolom opslaat. Elke combinatie van stofnaam of merknaam, sterkte en fabrikant krijgt één vak. Na het filmen staan de vakken in de volgorde van de kolom: achterin de lade boven, voorin onder. De app berekent dat uit welke codes samen in beeld waren. Film daarom rustig, met steeds een deel van het vorige stuk nog in beeld. Je mag voor de lade staan of ernaast: de app ziet zelf of de kolom van boven naar beneden of van links naar rechts door het beeld loopt. Bij het nakijken staat wat er **achterin** en **voorin** ligt. Klopt dat niet, tik dan op **Omdraaien**; de app onthoudt dat per kolom. Heen of terug filmen maakt niet uit.
 
-- **Volgende keer scannen:** alleen nieuwe middelen krijgen er een vak bij. Bestaande vakken blijven bestaan, ook als ze leeg zijn, met de namen die je zelf hebt ingevuld.
+- **Volgende keer filmen:** alleen nieuwe middelen krijgen er een vak bij. Bestaande vakken blijven bestaan, ook als ze leeg zijn, met de namen die je zelf hebt ingevuld.
 - **Volgorde klopt niet?** Film de kolom opnieuw. De app zet de vakken dan op de plek waar de doosjes liggen, ook als je ze eerder zelf had versleept. Een vak dat niet gefilmd is, blijft achter het vak waar het al achter lag.
 - **Aantal aanpassen:** tik op een vak en dan op **Aanpassen**. Zet het aantal vol en aangebroken goed, vul zo nodig de losse tabletten in en tik op **Opslaan**.
 - **Vervallen middel weggegooid:** tik op het vak en dan twee keer op **Weggegooid**. De voorraad van dat middel in deze lade wordt 0, ook voor doosjes die nog niet vervallen zijn. Het vak blijft staan. Gooi je maar een deel weg, gebruik dan **Aanpassen**.
 - **Vak heet "Onbekend (GTIN …)"?** Tik op het vak en dan op **Product kiezen**. Dat hoeft maar één keer: het vak krijgt meteen de goede naam en de app herkent die doosjes voortaan. Sommige fabrikanten gebruiken meer dan één GTIN voor hetzelfde middel, terwijl in de lijst er maar één staat. De nul vooraan is geen fout: de app zoekt met en zonder.
-- **Onbekend doosje:** daar maakt de app geen vak voor. Koppel eerst het product. Bij de volgende scan komt het vak er vanzelf bij, of je tikt in de lade op **Vak toevoegen** (of **Vakindeling voorstellen**, als de lade nog geen vakken heeft).
+- **Onbekend doosje:** daar maakt de app geen vak voor. Koppel eerst het product. Bij de volgende keer filmen komt het vak er vanzelf bij, of je tikt in de lade op **Vak toevoegen** (of **Vakindeling voorstellen**, als de lade nog geen vakken heeft).
 - **Klopt het niet?** Open **Vakindeling bewerken**. Met **Voorstel uit de laatste scan** maak je de indeling helemaal opnieuw.
 - **Hetzelfde middel in beide kolommen** krijgt één vak, in de kolom die je het eerst filmde.
 
-Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **Lade klaar** weer op. De vakfoto's worden op de telefoon bewaard tot de analyse gelukt is. Sluit je de app halverwege een lade, dan zijn ze er bij het openen nog: onderin staat hoeveel vakfoto's nog wachten, en je gaat gewoon verder of tikt op **Lade klaar**.
-
-<img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en de knop Verder met lade A-02" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Uitgeschoven lade A-02 met per middel een vak: volle en aangebroken doosjes en een waarschuwing voor de vervaldatum" width="200">
+<img src="afbeeldingen/14-ladekast.png" alt="Ladekast: alle laden met hun status, en onderin de tabs Ladekast, Telling en Instellingen" width="200">
 
 **Kleuren in de ladekast:** een gele rand, een klokje op het front en de gele chip *Vervalt* betekenen dat een doosje binnen de ingestelde termijn vervalt; rood (een verbodsteken op het front, *Vervallen* bij het vak) betekent dat het al vervallen is.
 
@@ -161,34 +151,32 @@ Het vak waar de app na je laatste foto naartoe ging, is nog leeg; dat ruimt **La
 
 **Ladekast verwijderen?** Ga naar **Instellingen**, kies bij de kast **Ladekast verwijderen** en bevestig. De laden, de vakindeling en de foto verdwijnen; dat kun je niet ongedaan maken. Je tellingen blijven bewaard bij **Telling**, met *(oude kast)* achter het ladenummer.
 
-**Even weg tijdens het scannen?** Tik linksboven op de pijl terug. Op de ladekast staat dan **Verder met lade …**: daarmee ga je verder bij het vak waar je was.
+**Tellingen van vroeger, met een foto per vak?** Die blijven gewoon staan. Je bekijkt ze bij **Telling → Per vak**: daar kun je een vak hernoemen of verwijderen en de doosjes zien.
 
-Een vak met een eigen naam (dus niet *Lade … – vak …*) scan je zoals vroeger live: houd de telefoon boven het vak, elke gelezen code krijgt een kader, en met **Vak klaar** kies je het volgende vak. Zo'n vak begin je bij **Telling → Per vak → Ander of nieuw vak scannen**. Daarvoor gelden ook de punten hieronder.
-
-<img src="afbeeldingen/03-scan-start.png" alt="Scanscherm vraagt om een foto van de voorkant van de lade" width="200"> <img src="afbeeldingen/04-scan-vak.png" alt="Scanscherm met de knop Foto vak 1" width="200"> <img src="afbeeldingen/05-lade-klaar.png" alt="Na Lade klaar: per vak het aantal doosjes en de waarschuwingen voor de vervaldatum" width="200">
-
-- **Rood of geel kader:** rood is vervallen, geel betekent dat de vervaldatum binnen de ingestelde termijn valt. Onderin verschijnt een kaart met de naam, de vervaldatum en het lot. Bij *Vervalt binnen …* verdwijnt die na 3 seconden; *Vervallen* blijft staan tot je op **Doorgaan** tikt. De termijn stel je in bij Instellingen.
-- **Al gescand:** dezelfde code nog eens in beeld telt niet dubbel; je ziet kort "Al gescand".
-- **Geluid en trillen** zet je rechtsboven aan of uit.
-- **Al gescand in een ander vak?** Dan kies je *verplaatsen* of *negeren*.
-- **Alleen een streepjescode (EAN), geen DataMatrix?** De app vraagt per doosje "+1?".
-- **Doosje zonder leesbare code** (op zijn kant): de AI probeert het aan de opdruk te herkennen. Lukt dat niet, dan zie je een oranje gestippeld kader en onderin "Draai het doosje om": draai het om en scan de code.
+**Zie je op de ladekast "Deze vakfoto's zijn niet verwerkt. Film deze lades opnieuw"?** Dan stonden er bij het bijwerken nog foto's te wachten die de app niet meer verwerkt. De lades staan erbij. Film ze opnieuw en tik op **Begrepen, foto's verwijderen**; daarna komt de melding niet meer terug. Wat al geteld was, blijft staan.
 
 ## 4. Aangebroken doosjes
 
-Aangebroken doosjes (met elastiekje, of door jou zo gemarkeerd) moet je nog natellen. Ze staan in **Let op**.
+Aangebroken doosjes waarvan je de tabletten nog niet hebt geteld (*Later tellen*), staan bij **Nog afmaken**. Op de tab **Telling** zie je hoeveel dat er zijn. Er zijn twee manieren om er te komen:
 
-1. Open **Let op**. Onder **Tellen** staan de aangebroken doosjes. Onder **Vol of aangebroken** staan de doosjes waar de AI niet zeker van was: kies daar **Vol** of **Aangebroken**.
-2. Tik op een aangebroken doosje. Haal de strips uit het doosje en leg ze plat neer, kuipjes naar boven.
-3. Tik op **Foto maken**. De AI telt de tabletten op de foto. Leg alle strips in één keer in beeld.
-4. Klopt het aantal niet? Pas het aan met **−** en **+**, of maak een nieuwe foto. Tik op **Aantal opslaan**.
-5. Zonder AI-hulp vul je het aantal met de hand in.
+- **Vanuit de lade:** open de lade en tik op bijvoorbeeld **2 doosjes nog tellen**. Je ziet alleen de doosjes van die lade. Is alles geteld, dan ga je vanzelf terug naar de lade.
+- **Vanuit Telling:** tik bovenaan op de kaart **Nog afmaken**. Je ziet alle lades. Is er niets meer open, dan is de kaart weg.
+
+Zo tel je een doosje:
+
+1. Tik onder **Tellen** op het doosje. Haal de strips uit het doosje en leg ze plat neer, kuipjes naar boven.
+2. Tik op **Foto maken**. De AI telt de tabletten op de foto. Leg alle strips in één keer in beeld.
+3. Klopt het aantal niet? Pas het aan met **−** en **+**, of maak een nieuwe foto. Tik op **Aantal opslaan**.
+4. Zonder AI-hulp vul je het aantal met de hand in.
+
+In oudere tellingen kunnen er nog twee onderdelen staan:
+
+- **Vol of aangebroken:** het is niet zeker of het doosje vol is. Kies **Vol** of **Aangebroken**.
+- **Zonder leesbare code:** film de kolom opnieuw, met de code van het doosje in beeld, en verwijder het doosje daarna hier. Lukt dat niet, kies dan zelf **Vol** of **Aangebroken**.
 
 Tellen in het doosje zelf (zonder de strips eruit te halen) kan niet: de AI ziet de tabletten dan niet betrouwbaar.
 
-Kwam je hier via **Nu tellen** na een lade? Dan zie je alleen de doosjes van die lade, en bovenaan staat **Volgende lade** om verder te scannen.
-
-<img src="afbeeldingen/06-controleren-lijst.png" alt="Let op: te tellen en te beoordelen doosjes" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
+<img src="afbeeldingen/04-telling-nog-afmaken.png" alt="Telling met bovenaan de kaart Nog afmaken: 1 te tellen" width="200"> <img src="afbeeldingen/06-nog-afmaken.png" alt="Nog afmaken: het doosje dat je nog moet tellen" width="200"> <img src="afbeeldingen/07-strips-tellen.png" alt="Strips tellen: de AI telde 7 stuks" width="200">
 
 ## 5. Verwerken in Pharmacom
 
@@ -223,7 +211,7 @@ Zo zie je meteen waar de telling afwijkt van wat Pharmacom denkt dat er ligt.
 | 3 verp. | 1 verp. | 1 verp. | +1 verp., 1 verp. ligt klaar | 2 verp. |
 | 1 verp. | 2 verp. | 1 verp. | −1 verp., 1 verp. in bestelling | 1 verp. |
 
-**Handmatig bekijken.** Hier komt een product als de verpakking of eenheid niet overeenkomt, als er meerdere interne nummers of lokaties bij horen, als het niet via het interne nummer is gekoppeld, als het niet in Pharmacom is gevonden, of als er nog open punten zijn. Zonder AI-hulp zijn gescande doosjes *niet beoordeeld* tot je bij **Let op** kiest voor vol of aangebroken. Kan de app geen betrouwbare doelstand uitrekenen, dan is het aantal niet te kopiëren.
+**Handmatig bekijken.** Hier komt een product als de verpakking of eenheid niet overeenkomt, als er meerdere interne nummers of lokaties bij horen, als het niet via het interne nummer is gekoppeld, als het niet in Pharmacom is gevonden, of als er nog open punten zijn. Doosjes uit een oudere telling kunnen nog *niet beoordeeld* zijn; kies dan bij **Nog afmaken** voor vol of aangebroken. Kan de app geen betrouwbare doelstand uitrekenen, dan is het aantal niet te kopiëren.
 
 Hoe vindt de app het artikel in Pharmacom? Eerst via het interne Pharmacom-nummer en het ingelezen **Pharmacom-assortiment** (zie hoofdstuk 2). Lukt dat niet, dan via het RVG-nummer met dezelfde verpakkingsgrootte, en anders via precies dezelfde naam. Bij twijfel koppelt de app niet. In de details van een product zie je hoe het gekoppeld is. Lees daarom liefst ook een volledig **Apotheek assortiment** in.
 
@@ -305,11 +293,11 @@ Op hetzelfde scherm:
 | --- | --- |
 | **Camera blijft zwart** of "camera wordt al gebruikt" | Sluit andere apps die de camera gebruiken (videobellen, camera-app). Tik op **Opnieuw proberen**. |
 | **Geen toestemming voor de camera** | Geef de app of de browser toegang tot de camera in de instellingen van de telefoon en open de app opnieuw. |
-| **Codes worden slecht gelezen** | Zorg voor genoeg licht, houd de telefoon 15–25 cm boven het vak, en kies eventueel een andere achtercamera bij **Instellingen → Geavanceerd → Camera**. |
+| **Codes worden slecht gelezen** | Zorg voor genoeg licht, houd de telefoon 15–25 cm boven de doosjes, en kies eventueel een andere achtercamera bij **Instellingen → Geavanceerd → Camera**. |
 | **"Verbinding testen" mislukt** | Kijk of het Worker-adres en het token goed zijn ingevuld (zonder spatie). Werkt het nog steeds niet, vraag de beheerder of het token is gewisseld. |
-| **Geen internet** | Tellen gaat gewoon door. Vakfoto's wachten in de wachtrij (maximaal 50) en worden later verstuurd. |
+| **Geen internet** | Filmen gaat gewoon door. Tabletten tellen met AI kan dan niet: vul het aantal zelf in, of kies **Later tellen**. |
 | **Doosje heeft geen naam / ZI-nummer** | Het staat niet in de productlijst. Vul het zelf aan of importeer een nieuwere lijst. |
 | **Melding "Er ging iets mis … Je telling is bewaard"** | Wat je al geteld hebt is bewaard. Probeer het opnieuw. Blijft het gebeuren, open dan **Instellingen → Diagnose**, tik op **Kopiëren** en stuur het naar de beheerder. Er staan geen foto's of tokens in. |
 | **Telefoon raakt vol** | **Gegevens → Opruimen**. Zet ook **Vaste opslag** aan. |
 
-<img src="afbeeldingen/10-diagnose.png" alt="Diagnose: versie, AI-wachtrij en logboek" width="260">
+<img src="afbeeldingen/10-diagnose.png" alt="Diagnose: versie en logboek" width="260">

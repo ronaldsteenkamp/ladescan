@@ -16,7 +16,7 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 | Grijs `#C9D1C2` | `--benu-rand-open` | Nog niet geteld | — |
 
 - Status staat nooit alleen in kleur: er is altijd een vorm of woord bij (de "THT"-chip, het oranje blokje, de gestippelde rand, "Nog niet geteld").
-- Het scanscherm blijft donker (camera); de groene accenten komen uit dezelfde tokens.
+- Het filmscherm blijft donker (camera); de groene accenten komen uit dezelfde tokens.
 - Tekst haalt minimaal 4.5:1.
 
 ## Type
@@ -48,18 +48,19 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 - **De lade schuift echt uit de kast** (`src/ui/kast/Lade3D.tsx`; bijstellen alleen in `ladeWaarden.ts`): loskomen, uittrekken, eroverheen kijken. Hij start precies op het front in de kast (een kopie van dat front beweegt mee) en schuift over zijn eigen diepte naar voren; front en bak blijven één geheel en niets wordt platgedrukt. Wat nog binnen is, valt weg achter de rand van een donkere opening. Rond het punt dat hij helemaal uit is, kantelt het beeld naar het bovenaanzicht. Sluiten is dezelfde weg terug. Openen 640 ms, sluiten 600 ms, zonder uitloop of stuiter.
 - **Het front is altijd ondoorzichtig**, ook bij een kast met foto. Het verdwijnt alleen doordat je er recht overheen kijkt, nooit door te vervagen. De getallen liggen vanaf het begin in de vakken. De kast vervaagt pas bij het kantelen, onder een dichte sluier zonder blur.
 - **Omkeren kan altijd:** tikken tijdens de beweging draait de lade om vanaf de huidige plek en snelheid. Omlaag vegen volgt de vinger 1:1, met rek voorbij de grens; bij het loslaten beslissen snelheid en plek, en de lade gaat met die snelheid verder.
-- Overig: golf over de fronten bij laden (15 ms per stap), ploppen in het live voorbeeld (20 ms), blokjes vullen aan (30 ms), getallen rollen, scanlijn 2,4 s heen en weer.
-- **Beweging verminderen:** geen kanteling, scanlijn, puls of stuiter; de lade opent met een crossfade van 150 ms zonder front. De app luistert naar wijzigingen terwijl hij draait.
+- Overig: golf over de fronten bij laden (15 ms per stap), ploppen in het live voorbeeld (20 ms), blokjes vullen aan (30 ms), getallen rollen.
+- **Beweging verminderen:** geen kanteling, puls of stuiter; de lade opent met een crossfade van 150 ms zonder front. De app luistert naar wijzigingen terwijl hij draait.
 - Haptiek (instelling "Haptiek") via `navigator.vibrate`: werkt op Android, niet op iPhone.
 
 ## Schermpatronen
 
-- **Tabbalk:** Ladekast · Let op · Telling: lade kiezen en scannen, nalopen, resultaat. Ladekast is het startscherm. Instellingen is het tandwiel rechts in de kop van de ladekast.
-- **Scannen** start vanuit een lade (of vanuit Telling voor een los vak) en vult het hele scherm zonder tabbalk; linksboven staat de terugknop. Is een lade nog niet afgerond, dan toont de ladekast *Verder met lade …* als primaire actie.
+- **Tabbalk:** Ladekast · Telling · Instellingen (tandwiel): lade kiezen en filmen, resultaat en afmaken, instellen. Ladekast is het startscherm. De badge op Telling is het aantal doosjes dat nog open staat. Een tab heeft geen terugknop; de schermen eronder wel (Producten, Gegevens, Diagnose en Koppelen met de pc onder Instellingen, Nog afmaken onder Telling), met hun tab actief.
+- **Filmen** start vanuit een lade en vult het hele scherm zonder tabbalk. Een kolom die nog niet is opgeslagen, staat op de ladekast, in de lade en bij Telling met de knop *Verder*.
+- **Nog afmaken:** bovenaan Telling staat één kaart met het aantal en een korte uitsplitsing, alleen als er iets openstaat. In een open lade staat *2 doosjes nog tellen*; dat opent hetzelfde scherm met alleen die lade, en brengt je daarna terug. Badge, kaart en scherm tellen met dezelfde functie (`lib/nogafmaken.ts`). Een leeg onderdeel staat er niet.
 - Eén primaire actie per scherm, onderin als pil over de volle breedte.
 - Teksten in apotheektaal: ladekast, lade, kolom, vak, merk, doos, aangebroken, THT, strip, tabletten.
 
 ## Uitzonderingen
 
-- `lib/beeld.ts` tekent gele nummers op de vakfoto die naar de AI gaat: dat is invoer voor het model, geen interface.
-- De bestaande schermen (Telling, Let op, Instellingen, scanscherm) gebruiken de oude componentstijl met de nieuwe BENU-kleuren en -letter; ze zijn niet opnieuw ontworpen.
+- `lib/beeld.ts` tekent gele nummers op de foto die bij Koppelen met foto's naar de AI gaat: dat is invoer voor het model, geen interface.
+- De bestaande schermen (Telling, Nog afmaken, Instellingen) gebruiken de oude componentstijl met de nieuwe BENU-kleuren en -letter; ze zijn niet opnieuw ontworpen.

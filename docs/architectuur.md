@@ -6,22 +6,20 @@ Ladescan is een statische Progressive Web App (Vite + TypeScript + Preact). Alle
 
 ```
 src/
-  main.tsx            opstart: foutafhandeling, service worker/updates, AI-wachtrij, render
-  app.tsx             hash-router (#/scan, #/overzicht, …), tabbalk, foutgrens per scherm
+  main.tsx            opstart: foutafhandeling, service worker/updates, render
+  app.tsx             hash-router (#/kast, #/overzicht, …; oude adressen worden omgeleid), tabbalk, foutgrens per scherm
   ui/                 schermen en onderdelen (Preact); ds.tsx = design-system-onderdelen
-    ScanScherm.tsx        scanscherm: scanlus, vakfoto-automaat, vragen en dialogen
-    scan/onderdelen.tsx   kaarten, vragen, labelmodus en de strip "Laatst gescand"
-    scan/ScanKop.tsx, CameraStatus.tsx, ScanBediening.tsx   kop, camerameldingen en knoppen
-    scan/useScanGegevens.ts   hook: telling/vak klaarzetten, doosjes en producten van het vak
+    kast/                 ladekast, lade, kolom filmen (FilmKolom, useFilm, filmOverlay), strips tellen, vakindeling
+    TellingScherm.tsx     Telling: overzicht per product of per vak, met de kaart Nog afmaken
+    NogAfmaken.tsx        Nog afmaken (#/afmaken, met ?lade=A-02 alleen die lade)
+    scan/CameraStatus.tsx camerameldingen
   scan/               camera en barcodes
     camera.ts           camera starten/stoppen, foutteksten, scherm-aan (Wake Lock)
     scanner.ts          barcodelezer: BarcodeDetector of zxing-wasm in een Web Worker (+ herstart/time-out)
     zxing.worker.ts     de zxing-Worker
     useCamera.ts        hook: camera + scanner + leeslus + zichtbaarheid
-    beslissing.ts       zuivere regels: wanneer een vakfoto, wanneer "+1?" vragen
-    vakfotoOverlay.ts   zuiver: vakfoto ↔ videobeeld, kaders voor doosjes zonder code
-    vaktellers.ts       zuiver: tellers in de scankop (aangebroken, THT, omdraaien)
-    overlay.ts / feedback.ts   kaders tekenen, geluid en trillen
+    scherpeFoto.ts      losse foto in hoge resolutie
+    feedback.ts         geluid en trillen
   herkenning/         herkenning op het toestel voor het filmen van een kolom; elke module is los te vervangen
     beweging.ts         verschuiving van het camerabeeld schatten
     volger.ts           doosjes volgen over beelden heen (sleutel: GTIN + serienummer, anders de plek)
@@ -36,12 +34,12 @@ src/
     csv.ts              flexibele CSV-lezer (kolommen herkennen, tekenset, scheidingsteken)
     productimport.ts    import vergelijken met de vorige, rapport, conflicten
     products.ts         productlijst lezen/schrijven in batches
-    counting.ts         tellingen, vakken, doosjes; registreerScan (atomair)
-    vakfoto.ts / vakanalyse.ts   vakfoto naar de AI en het antwoord toepassen
+    counting.ts         tellingen, vakken, doosjes; wijzigDoos (atomair)
+    nogafmaken.ts       zuiver: wat er per doosje nog open staat (badge, kaart en scherm)
+    koppelfoto.ts       foto voor Koppelen met foto's: codes lezen, opdruk door de AI, GTIN koppelen
+    onverwerkt.ts       vakfoto's uit een oudere versie die nooit zijn verwerkt: melden en na bevestiging opruimen
     livekolom.ts        gefilmde kolom: verdelen over de vakken en opslaan in één transactie
-    schotjes.ts         zuiver: in welk vak tussen de schotjes een doosje ligt
     stripsfoto.ts / strips.ts    strips tellen
-    aiwachtrij.ts       offline wachtrij (max. 50, oplopende wachttijd)
     ai.ts / aiSchema.ts verbinding met de Worker; JSON-schema's (gedeeld met de Worker)
     overzicht.ts        overzicht per ZI-nummer, Pharmacom-invoer, CSV-export
     assortiment.ts      Pharmacom-rapport "Apotheek assortiment"/"Overzicht taxebestand", Brocacef-Excel en lijst met GTIN lezen en zoeken
@@ -78,7 +76,7 @@ scripts/              hulpscripts (testbeelden, geheimencontrole)
 Regels:
 
 - `lib/` kent geen UI. Alles wat zuiver kan, is zuiver en heeft unittests.
-- Elke schrijfactie die meerdere stores raakt, gebeurt in **één IndexedDB-transactie**. Dat voorkomt dubbele tellingen en verloren wijzigingen als de scanner, de vakfoto en het AI-antwoord tegelijk schrijven.
+- Elke schrijfactie die meerdere stores raakt, gebeurt in **één IndexedDB-transactie**. Dat voorkomt dubbele tellingen en verloren wijzigingen als twee schermen of antwoorden tegelijk schrijven.
 - Fouten gaan via `meldFout()`. De gebruiker ziet een korte melding, het logboek krijgt de details (zonder foto's of tokens).
 
 ## IndexedDB
@@ -92,10 +90,11 @@ Database `ladescan`, versie = aantal migratiestappen (`DB_VERSIE` in `migraties.
 | `tellingen` | `id` | | een telling (naam, datum, afgerond, historie) |
 | `vakken` | `id` | `telling` | vakken per telling |
 | `dozen` | `id` | `telling`, `vak`, `sleutel` (`[tellingId, sleutel]`) | één record per doosje; sleutel = GTIN + serienummer |
-| `fotos` | `id` | `vak`, `telling` (v2) | vak- en stripfoto's (Blob) |
+| `fotos` | `id` | `vak`, `telling` (v2) | stripfoto's (Blob), en vakfoto's uit oudere versies |
 | `voorraad` | `[importId, zi]` | `import` | ongebruikt (vroege opzet; vervangen door `inventarisatie`) |
 | `training` | `id` | `taak` | correcties als trainingsvoorbeeld (alleen als ingeschakeld) |
-| `aiWachtrij` | `id` | | vakfoto's die nog naar de AI moeten |
+| `aiWachtrij` | `id` | | niet meer gevuld: vakfoto's uit een oudere versie die nog naar de AI moesten (zie `onverwerkt.ts`) |
+| `ladeFotos` (v5) | `vakId` | | niet meer gevuld: vakfoto's uit een oudere versie die op *Lade klaar* wachtten |
 | `meta` (v2) | `sleutel` | | o.a. laatste importrapport, datum laatste back-up, laatste assortiment |
 | `assortiment` (v3) | `zi` | `hpk` | artikelen uit een Pharmacom-rapport (zonder GTIN), om onbekende doosjes op naam aan een ZI-nummer te koppelen; niet in de back-up |
 | `inventarisatie` (v4) | `[lokatie, intnr]` | `intnr` | voorraadstand uit het Pharmacom-inventarisatie-overzicht, om de telling mee te vergelijken; niet in de back-up |
@@ -109,32 +108,29 @@ Database `ladescan`, versie = aantal migratiestappen (`DB_VERSIE` in `migraties.
 - Alleen additief: nieuwe stores, indexen of velden. Gegevens verwijderen of een index uniek maken doe je alleen na overleg.
 - Staat de app in een tweede tabblad nog open met een oudere versie, dan krijgt die een `versionchange`. De app sluit de database dan en herlaadt.
 
-## Van scan tot export
+## Van filmen tot export
 
 ```mermaid
 flowchart TD
-  cam[Camera] -->|frames| scanner[scanner.ts<br/>zxing-wasm in Web Worker]
+  cam[Camera] -->|video en scherpe foto's| scanner[scanner.ts<br/>zxing-wasm in Web Worker]
   scanner -->|GS1-tekst| gs1[gs1.ts<br/>GTIN, serie, lot, vervaldatum]
-  gs1 --> reg[counting.registreerScan<br/>één transactie]
-  reg -->|nieuw doosje| dozen[(dozen)]
-  reg -->|al gezien| negeer[genegeerd / verplaatsen?]
-  producten[(producten<br/>+ productEdits)] -.naam, ZI, verpakking.-> reg
+  gs1 --> volger[herkenning/volger.ts<br/>doosjes volgen tijdens het filmen]
+  volger --> concept[(filmconcept<br/>opname, nog niet opgeslagen)]
+  concept -->|Kolom opslaan| kolom[livekolom.bewaarKolom<br/>één transactie]
+  kolom --> dozen[(dozen)]
+  producten[(producten<br/>+ productEdits)] -.naam, ZI, verpakking.-> kolom
 
-  cam -->|beeld staat stil| vakfoto[vakfoto.ts]
-  vakfoto -->|online| worker[Cloudflare Worker]
-  vakfoto -->|offline| wachtrij[(aiWachtrij)]
-  wachtrij -->|later| worker
+  dozen --> afmaken[Nog afmaken<br/>aangebroken, twijfel, zonder code]
+  afmaken -->|stripfoto| worker[Cloudflare Worker]
   worker -->|foto| claude[Claude API]
   claude -->|JSON| worker
-  worker -->|gecontroleerd antwoord| analyse[vakanalyse.ts<br/>elastiek, zonder code]
-  analyse -->|wijzigDoos, per doosje atomair| dozen
+  worker -->|aantal tabletten| dozen
+  afmaken -->|zelf ingevuld| dozen
+
+  koppelfoto[koppelfoto.ts<br/>Koppelen met foto's] -->|foto met nummers| worker
   worker -->|opdruk van onbekende GTIN| koppel[gtinkoppeling.ts<br/>zoeken in assortiment]
   koppel -->|eenduidig: bron ai| producten
   koppel -->|twijfel| voorstellen[(meta: gtinVoorstellen)]
-
-  dozen --> controleren[Controleren<br/>aangebroken / twijfel]
-  controleren -->|stripfoto| worker
-  controleren -->|aantal| dozen
 
   dozen --> overzicht[overzicht.ts<br/>per ZI-nummer]
   overzicht --> pharmacom[Kopiëren naar Pharmacom]
@@ -144,16 +140,19 @@ flowchart TD
   taxe[Taxe-CSV] --> imp[import.worker.ts] -->|batches van 2000| producten
 ```
 
-1. **Scannen.** `useCamera` leest frames en stuurt ze naar `scanner.ts`. Gelezen codes gaan door `gs1.ts`. `registreerScan` kijkt in één transactie of het doosje (GTIN + serienummer) al in deze telling zit. Zo niet, dan maakt hij het aan en werkt hij het vak bij.
-2. **Vakfoto.** Staat het beeld stil en zijn er nieuwe codes (`beslissing.ts`), dan maakt `vakfoto.ts` een foto met genummerde codes. Die gaat naar de Worker, of naar de wachtrij als er geen verbinding is.
-3. **Worker.** Controleert de herkomst, het token, de grootte, het type en de limiet, stuurt de foto naar Claude en controleert het antwoord tegen `aiSchema.ts`. Bij een ongeldig antwoord probeert hij het één keer opnieuw.
-4. **Antwoord toepassen.** `pasAnalyseToe` werkt per doosje atomair bij (`wijzigDoos`). Handmatige keuzes blijven staan, en een doosje dat intussen is verwijderd komt niet terug.
-5. **Controleren en tellen.** Aangebroken doosjes krijgen een aantal via een stripfoto (`stripsfoto.ts`) of met de hand.
-6. **Overzicht.** `maakOverzicht` groepeert per ZI-nummer en rekent losse stuks om naar volle verpakkingen. Van daaruit kopieer je naar Pharmacom of exporteer je als CSV.
+1. **Filmen.** `useCamera` leest frames en stuurt ze naar `scanner.ts`. Gelezen codes gaan door `gs1.ts`; de volger houdt bij welk doosje welk is (GTIN + serienummer). De opname staat meteen op de telefoon (`filmconcept.ts`).
+2. **Opslaan.** `bewaarKolom` verdeelt de doosjes over de vakken en schrijft alles in één transactie. Een doosje dat al in de telling zit, wordt bijgewerkt en telt niet dubbel.
+3. **Afmaken.** Aangebroken doosjes krijgen een aantal via een stripfoto (`stripsfoto.ts`) of met de hand: meteen bij het filmen, of later bij Nog afmaken. `nogafmaken.ts` zet elk open doosje in precies één groep.
+4. **Worker.** Controleert de herkomst, het token, de grootte, het type en de limiet, stuurt de foto naar Claude en controleert het antwoord tegen `aiSchema.ts`. Bij een ongeldig antwoord probeert hij het één keer opnieuw. De app gebruikt alleen nog de taken `strips` en `vak` (voor Koppelen met foto's); de andere taken blijven bestaan voor telefoons met een oudere versie.
+5. **Overzicht.** `maakOverzicht` groepeert per ZI-nummer en rekent losse stuks om naar volle verpakkingen. Van daaruit kopieer je naar Pharmacom of exporteer je als CSV.
+
+### Tellingen uit oudere versies
+
+Tot en met december 2026 kon je ook tellen met een foto per vak. Die tellingen, vakken, doosjes en foto's blijven leesbaar; de stores `ladeFotos` en `aiWachtrij` blijven bestaan. Staan daar nog onverwerkte vakfoto's in, dan toont de ladekast één melding met de lades. Pas na bevestiging worden precies die foto's gewist.
 
 ## Service worker en updates
 
-`vite-plugin-pwa` (Workbox) zet de hele app in de cache, zodat hij offline werkt. De service worker staat in **prompt**-modus. Een nieuwe versie wordt wel gedownload, maar pas actief na **Bijwerken**. Die melding verschijnt niet op het scanscherm (`UpdateMelding`).
+`vite-plugin-pwa` (Workbox) zet de hele app in de cache, zodat hij offline werkt. De service worker staat in **prompt**-modus. Een nieuwe versie wordt wel gedownload, maar pas actief na **Bijwerken**. Die melding verschijnt niet tijdens het filmen (`UpdateMelding`).
 
 ## Beveiliging
 

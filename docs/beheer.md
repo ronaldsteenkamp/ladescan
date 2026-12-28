@@ -114,7 +114,7 @@ Het assortiment bevat Z-Index-gegevens. Controleer of jullie Z-Index-licentie de
 
 Zonder `ANTHROPIC_API_KEY` analyseert de Worker met **Workers AI** van Cloudflare, via de `[ai]`-binding in `wrangler.toml`. Er is geen sleutel of betaalgegeven voor nodig.
 
-- **Gratis tot 10.000 neurons per dag.** Een vakfoto kost ongeveer 70–160 neurons, een stripfoto minder: genoeg voor zo'n 60–100 vakfoto's per dag. Is de daglimiet op, dan meldt de app *limiet bereikt* en blijven de vakfoto's bewaard; de volgende dag (00:00 UTC) werkt het weer.
+- **Gratis tot 10.000 neurons per dag.** Een foto met doosjes (*Koppelen met foto's*) kost ongeveer 70–160 neurons, een stripfoto minder: genoeg voor zo'n 60–100 foto's per dag. Is de daglimiet op, dan vul je de aantallen zelf in; de volgende dag (00:00 UTC) werkt het weer.
 - **Nauwkeurigheid:** het open model (Llama 4 Scout) leest namen, sterkte en verpakking goed, maar ziet elastiekjes en kleine doosjes minder betrouwbaar dan Claude en geeft vaak een te hoge zekerheid. Controleer de eerste lades dus extra.
 - **Terug naar Claude:** `npx wrangler secret put ANTHROPIC_API_KEY` en deployen. Met `AANBIEDER = "workers-ai"` blijft de Worker Workers AI gebruiken, ook met een sleutel.
 - **Verbruik:** dash.cloudflare.com → AI → Workers AI.
@@ -129,7 +129,7 @@ Met een Gemini-sleutel analyseert de Worker eerst met Google **Gemini 3.5 Flash-
 
 - Is Gemini overbelast (503), dan probeert de Worker het na 2 seconden nog één keer, en anders Workers AI.
 - Gemini tekent vakjes als [ymin, xmin, ymax, xmax] op 0–1000; de Worker rekent dat om naar procenten.
-- Op het gratis niveau mag Google de verzoeken (dus de vakfoto's, zonder patiëntgegevens) gebruiken om zijn modellen te verbeteren.
+- Op het gratis niveau mag Google de verzoeken (dus de foto's, zonder patiëntgegevens) gebruiken om zijn modellen te verbeteren.
 - Bij een ongeldig antwoord of een weigering valt de Worker níet terug op de reserve: dat is geen storing, en de app toont dan *mislukt* met **Opnieuw proberen**.
 - Liever toch Workers AI eerst? Zet `AANBIEDER = "workers-ai"`; Gemini blijft dan de reserve.
 
@@ -144,7 +144,7 @@ De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.
 ## Kosten in de gaten houden
 
 - **Anthropic:** console.anthropic.com → *Usage* en *Cost*. Stel daar een maandlimiet (*spend limit*) en een e-mailwaarschuwing in.
-- Elke vakfoto of stripfoto is één verzoek; een ongeldig antwoord kost hooguit één extra poging. Het antwoord van de Worker bevat het tokengebruik (`gebruik`).
+- Elke stripfoto of koppelfoto is één verzoek; een ongeldig antwoord kost hooguit één extra poging. Het antwoord van de Worker bevat het tokengebruik (`gebruik`).
 - **Workers AI:** gratis tot de daglimiet (zie [Gratis AI](#gratis-ai-cloudflare-workers-ai)); Gemini is gratis tot de limiet in AI Studio. Daarboven alleen kosten op het betaalde Workers-plan.
 - **Cloudflare:** dash.cloudflare.com → Workers → *ladescan* → *Metrics*. Het gratis plan is ruim voldoende voor één apotheek.
 - Het aantal verzoeken is begrensd (`[[ratelimits]]` in `wrangler.toml`). Verlaag die grens als de kosten oplopen.
@@ -160,7 +160,7 @@ De antwoorden worden altijd gecontroleerd tegen het schema in `src/lib/aiSchema.
 3. Pas `version` aan in `package.json` (`npm version minor --no-git-tag-version`) en zet de wijzigingen onder een nieuw kopje in `CHANGELOG.md`.
 4. Merge naar `main`. Na groene CI wordt de app gedeployd naar GitHub Pages.
 5. Daarna maakt de workflow **Release** vanzelf de tag (`v0.3.0`) en een GitHub-release met het kopje uit `CHANGELOG.md`. Staat er bij het kopje nog "nog niet uitgebracht", of bestaat de tag al, dan gebeurt er niets. Zet dus de datum in het kopje als je wilt uitbrengen.
-6. Op de toestellen verschijnt **Nieuwe versie beschikbaar — Bijwerken** (niet op het scanscherm). Het versienummer staat onderaan Instellingen en bij Diagnose.
+6. Op de toestellen verschijnt **Nieuwe versie beschikbaar — Bijwerken** (niet tijdens het filmen). Het versienummer staat onderaan Instellingen en bij Diagnose.
 
 **Database veranderen?** Voeg een nieuwe stap toe aan `MIGRATIES` in `src/lib/migraties.ts`, met een test. Verander nooit een bestaande stap. Zie [architectuur.md](architectuur.md#indexeddb).
 
@@ -180,7 +180,7 @@ Dit script doorzoekt de build (`dist/`), alle bestanden in de repo en de hele gi
 
 ## Hulp bij storingen
 
-- Vraag de gebruiker om **Instellingen → Diagnose → Kopiëren**. Daarin staan de versie, de database-versie, de browser, de AI-wachtrij en de laatste 500 logregels (zonder foto's of tokens).
+- Vraag de gebruiker om **Instellingen → Diagnose → Kopiëren**. Daarin staan de versie, de database-versie, de browser en de laatste 500 logregels (zonder foto's of tokens).
 - Worker-logs: `cd worker && npx wrangler tail`. Daarin staat alleen het soort fout, nooit foto's of tokens.
 - Foutcodes van de Worker:
 
