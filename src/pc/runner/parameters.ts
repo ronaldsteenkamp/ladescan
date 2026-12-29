@@ -65,6 +65,9 @@ export function parameterBezwaren(i: {
   if (!p?.bekend) uit.push('Ladescan mag Stamgegevens nog niet bedienen: de stappen in Pharmacom zijn nog niet bevestigd.');
   if (!i.opiaten.bekend) uit.push('Geef eerst bij Instellingen aan welke artikelen opiaten zijn.');
   if (i.regels.some((r) => i.opiaten.intnrs.has(r.internNummer))) uit.push('Er staat een opiaat bij. Dat doe je zelf in Pharmacom.');
+  const nummers = i.regels.map((r) => r.internNummer);
+  const dubbel = nummers.find((nr, n) => nummers.indexOf(nr) !== n);
+  if (i.modus === 'instellen' && dubbel) uit.push(`Er zijn twee wensen voor hetzelfde artikel (${dubbel}). Vink er één van aan.`);
   if (i.modus === 'instellen' && p?.maxRegels !== undefined && i.regels.length > p.maxRegels)
     uit.push(
       `Instellen kan nu met hooguit ${p.maxRegels} ${p.maxRegels === 1 ? 'artikel' : 'artikelen'} tegelijk. Vink ${p.maxRegels === 1 ? 'er één' : 'er minder'} aan.`,

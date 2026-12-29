@@ -37,7 +37,9 @@ import {
   verwijderOpdracht,
   voegOpiatenToe,
   alleOpiaten,
+  wijsAf,
   wisDatabases,
+  zetTerug,
 } from './opslag';
 
 const T0 = new Date(2026, 11, 23, 10, 0).getTime();
@@ -203,6 +205,30 @@ describe('vervallen doosjes apart boeken', () => {
           expect(stand).toBe(goed);
           expect(boekingen(b).length > 0).toBe(r.tab === 'verschillen');
         }
+  });
+});
+
+describe('afwijzen', () => {
+  const r = van(doe(), 'Testamol');
+  const af = { [r.regel.sleutel]: { op: T0, vinger: r.vinger } };
+  it('komt niet in een opdracht en is niet te selecteren, ook als er nog een goedkeuring ligt', () => {
+    const c = doe(stand(DOZEN), goed(doe(), 'Testamol'), { afwijzingen: af });
+    expect(van(c, 'Testamol')).toMatchObject({ tab: 'verschillen', afgewezen: true, goedgekeurd: false, afwijzingVervallen: false });
+    expect(isGoedTeKeuren(van(c, 'Testamol'))).toBe(false);
+    expect(() => maakOpdracht({ stand: stand(DOZEN), regels: c.regels, inventaris: INV, opiaten: OP, rapportTijd: T0, nu: T0 })).toThrow(
+      'geen goedgekeurde regels',
+    );
+  });
+  it('verandert er iets, dan opnieuw beoordelen; nooit vanzelf goedgekeurd', () => {
+    const t = van(doe(stand([...DOZEN, doos('9', 'A')]), {}, { afwijzingen: af }), 'Testamol');
+    if (t.tab === 'verschillen') expect(t.afwijzingVervallen).toBe(true);
+    expect(t).toMatchObject({ afgewezen: false, goedgekeurd: false });
+    const inv = [art('T0001', 'TESTAMOL', 0), ...INV.slice(1)];
+    expect(van(doe(stand(DOZEN), {}, { afwijzingen: af, inventaris: inv }), 'Testamol')).toMatchObject({
+      afgewezen: false,
+      afwijzingVervallen: true,
+      goedgekeurd: false,
+    });
   });
 });
 
@@ -380,6 +406,23 @@ describe('opslag op de pc', () => {
     await markeerVervallen('t', new Map([[r.regel.sleutel, r.vinger]]));
     [t] = await alleTellingen();
     expect(t.goedkeuringen[r.regel.sleutel].vervallen).toBe(true);
+  });
+  it('afwijzen haalt de goedkeuring weg, goedkeuren de afwijzing; een nieuwe stand houdt de afwijzing vast', async () => {
+    await bewaarStand(stand(DOZEN, 1), T0);
+    const r = van(doe(), 'Testamol');
+    const k = r.regel.sleutel;
+    const nu = async () => (await alleTellingen())[0];
+    await keurGoed('t', [r], ['LK']);
+    await wijsAf('t', r, ['LK'], 8);
+    await bewaarStand(stand(DOZEN, 2), T0);
+    expect(await nu()).toMatchObject({ goedkeuringen: {}, afwijzingen: { [k]: { op: 8, vinger: r.vinger } } });
+    expect((await nu()).goedkeuringen[k]).toBeUndefined();
+    await keurGoed('t', [r], ['LK']);
+    expect((await nu()).afwijzingen).toEqual({});
+    await wijsAf('t', r, ['LK']);
+    await zetTerug('t', k);
+    expect(await nu()).toMatchObject({ goedkeuringen: {}, afwijzingen: {} });
+    expect((await nu()).goedkeuringen[k]).toBeUndefined();
   });
   it('weigert een opdracht als de telling net is veranderd of het artikel al vastligt', async () => {
     await bewaarStand(stand(DOZEN, 5), T0);

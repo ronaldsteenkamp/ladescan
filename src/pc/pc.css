@@ -237,6 +237,16 @@
   border-color: transparent;
   background: var(--accent-zacht);
 }
+.pc-keuze {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pc-afgewezen .pc-naam,
+.pc-afgewezen .pc-verschil {
+  color: var(--tekst-2);
+  font-weight: 400;
+}
 .pc-schuif {
   overflow-x: auto;
   margin-bottom: 12px;

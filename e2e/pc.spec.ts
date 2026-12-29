@@ -135,6 +135,21 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await groot.getByRole('button', { name: 'Klopt, goedkeuren' }).click();
   await expect(pc.getByText('✓ Goedgekeurd')).toHaveCount(2);
 
+  // één middel afwijzen: niet meer in de opdracht en niet te selecteren, tot het wordt teruggezet
+  await testamol.getByRole('button', { name: /afwijzen/ }).click();
+  await expect(testamol).toContainText('Afgewezen');
+  await expect(testamol.getByRole('checkbox')).toBeDisabled();
+  await expect(pc.getByRole('button', { name: 'Opdracht maken (1)' })).toBeVisible();
+  const axeAf = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(axeAf.violations.map((v) => v.id)).toEqual([]);
+  await pc.screenshot({ path: test.info().outputPath('afgewezen.png'), fullPage: true });
+  await pc.reload();
+  await expect(testamol).toContainText('Afgewezen');
+  await testamol.getByRole('button', { name: /terugzetten/ }).click();
+  await expect(testamol).not.toContainText('Goedgekeurd');
+  await testamol.getByRole('button', { name: /goedkeuren/ }).click();
+  await expect(pc.getByText('✓ Goedgekeurd')).toHaveCount(2);
+
   // OW staat vanzelf aan; zonder opiatengegeven geen opdracht
   await pc.getByText('Instellingen', { exact: true }).click();
   const ow = pc.getByRole('group', { name: 'Lokaties met opiaten' }).getByRole('checkbox', { name: /^OW/ });

@@ -3,6 +3,6 @@ status: bezig
 laatst_gewerkt: 2026-12-29
 live_url: https://ronaldsteenkamp.github.io/ladescan/
 ---
-Laatste resultaat: Versie 0.7.3: het venster Gewenste voorraad op de telefoon verspringt niet meer, selecteert het aantal niet meer en blijft actief als je het getal weghaalt. De bestelvraag (0.7.1) werkt in de apotheek in een echte ronde.
-Volgende stap: in de apotheek met één artikel Alleen controleren van Gewenste voorraad proberen, daarna Instellen.
-Wacht op: uitslag van de eerste proef met Gewenste voorraad in de apotheek
+Laatste resultaat: Versie 0.8.0: de autorunner stelt Gewenste voorraad voor meer artikelen achter elkaar in, zonder maximum. Met één artikel is controleren en instellen in de apotheek gelukt, en de waarden klopten. Nieuw is ook afwijzen per middel bij een telling op de pc.
+Volgende stap: in de apotheek 3 tot 5 artikelen tegelijk laten instellen en die zelf nakijken in Pharmacom.
+Wacht op: uitslag van de eerste ronde met meer artikelen in de apotheek

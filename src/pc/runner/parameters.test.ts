@@ -21,7 +21,7 @@ import { leesStam } from './stamscherm';
 const PROFIEL: Profiel = {
   ...STANDAARD_PROFIEL,
   uiterlijk: 1000,
-  parameters: { ...STANDAARD_PROFIEL.parameters!, bekend: true, maxRegels: undefined },
+  parameters: { ...STANDAARD_PROFIEL.parameters!, bekend: true },
 };
 const NU = new Date(2026, 11, 28, 12).getTime();
 const A = (minimum: number, hoeveelheid: number): Instelling => ({ minimum, wijze: 'A', hoeveelheid });
@@ -174,6 +174,33 @@ describe('instellen', () => {
     await u.ronde();
     expect(u.log[2].overzicht).toBeUndefined();
   });
+  it('veel artikelen achter elkaar: elk pas door als het vorige is teruggelezen', async () => {
+    const l = Array.from({ length: 25 }, (_, n) => art(`T${String(n + 1).padStart(4, '0')}`));
+    const t = opzet(
+      l.map((a, n) => regel(a, A(n + 2, n + 5))),
+      l,
+    );
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(l.map(() => 'ingesteld'));
+    expect(l.map((a) => a.stam)).toEqual(l.map((_, n) => ({ ...REST, ...A(n + 2, n + 5) })));
+    expect(t.log.slice(1, -1).map((x) => x.soort)).toEqual(l.flatMap(() => ['opslaan', 'regel']));
+  });
+  it.each([
+    ['vóór het opslaan', '0003', ['T0001 2 A 5'], ['ingesteld']],
+    ['bij het teruglezen', '{F8}', ['T0001 2 A 5', 'T0002 3 A 6'], ['ingesteld']],
+  ])('gaat het tweede artikel mis %s, dan stopt alles en komt het derde niet aan de beurt', async (_, toets, opgeslagen, uitslagen) => {
+    const l = [art('T0001'), art('T0002'), art('T0003')];
+    const t = opzet(
+      l.map((a, n) => regel(a, A(n + 2, n + 5))),
+      l,
+    );
+    t.nep.naToets = (x, n) => void (x === toets && n.open?.nr === 'T0002' && (n.melding = 'STORING'));
+    expect((await t.ronde()).einde).toBe('gestopt');
+    expect(t.nep.opgeslagen).toEqual(opgeslagen);
+    expect(t.uitslagen()).toEqual(uitslagen);
+    expect(t.nep.toetsen).not.toContain('T0003');
+    expect(l[2].stam).toEqual({ ...REST, ...H(1, 2) });
+  });
   it('naam of verpakking anders: handmatig, en door met het volgende', async () => {
     const [a, b, c] = [art('T0001'), art('T0002'), art('T0003')];
     const t = opzet(
@@ -325,8 +352,9 @@ describe('sloten', () => {
   const p = PROFIEL.parameters!;
   const regels = [{ internNummer: 'T0001' }, { internNummer: 'T0002' }];
   const opiaten = { bekend: true, intnrs: new Set<string>() };
-  it('aan voor één artikel tegelijk (akkoord van 28-12-2026); zonder bevestigde stappen doet hij niets', async () => {
-    expect(STANDAARD_PROFIEL.parameters).toMatchObject({ bekend: true, maxRegels: 1 });
+  it('aan, zonder maximum (akkoord van 29-12-2026); zonder bevestigde stappen doet hij niets', async () => {
+    expect(STANDAARD_PROFIEL.parameters!.bekend).toBe(true);
+    expect(STANDAARD_PROFIEL.parameters!.maxRegels).toBeUndefined();
     const uit = { ...p, bekend: false };
     await expect(een().ronde({ profiel: { ...PROFIEL, parameters: uit } })).rejects.toThrow('kan nog niet');
     const basis = { modus: 'instellen' as ParameterModus, regels, opiaten, parameters: { ...p, maxRegels: 1 } };
@@ -335,6 +363,9 @@ describe('sloten', () => {
     expect(parameterBezwaren(basis)).toEqual(['Instellen kan nu met hooguit 1 artikel tegelijk. Vink er één aan.']);
     expect(parameterBezwaren({ ...basis, modus: 'controleren' })).toEqual([]);
     expect(parameterBezwaren({ ...basis, parameters: p })).toEqual([]);
+    const dubbel = { ...basis, parameters: p, regels: [...regels, regels[0]] };
+    expect(parameterBezwaren(dubbel)).toEqual(['Er zijn twee wensen voor hetzelfde artikel (T0001). Vink er één van aan.']);
+    expect(parameterBezwaren({ ...dubbel, modus: 'controleren' })).toEqual([]);
     expect(parameterBezwaren({ ...basis, parameters: p, opiaten: { bekend: false, intnrs: new Set() } })).toHaveLength(1);
     expect(parameterBezwaren({ ...basis, parameters: p, opiaten: { bekend: true, intnrs: new Set(['T0002']) } }).join()).toContain(
       'opiaat',
