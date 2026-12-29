@@ -316,8 +316,9 @@ Bewaar() {
         rest := a.verp * 30 + a.los - verp * 30 - los, a.verp := rest // 30, a.los := Mod(rest, 30)
     if Storing = "terug"
         a.los += 1
-    ; T0002 komt onder zijn minimum: dan stelt het echte een bestelling voor
-    bestelt := Nr = "T0002"
+    ; T0002 komt onder zijn minimum: dan stelt het echte een bestelling voor. Niet bij "terug": dan zou de
+    ; controle na de bestelvraag de fout al vinden, en die tussen HI en VV niet meer aan de beurt komen
+    bestelt := Nr = "T0002" && Storing != "terug"
     FileAppend Nr " " W[1] " " verp "+" los "`n", MapUit "\boekingen.txt"
     Soort := bestelt ? "bestelling" : "artikel"
 }
