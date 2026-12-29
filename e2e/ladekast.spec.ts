@@ -85,7 +85,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await page.goto('#/kast');
   await expect(lade(page, 'A-02')).toHaveCount(0);
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
-  await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
+  await expect(page.getByText('1 van 6 lades geteld', { exact: true })).toBeVisible();
 
   // 6. De automatische vakindeling: één vak per middel, in de kolom waar het gefilmd is
   await front(page, 'A-02').click();
@@ -115,7 +115,7 @@ test('ladekast: van lege kast tot getelde lade met vakindeling', async ({ page }
   await opPlek(page);
   await page.reload();
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Fic–Tes, geteld, vervallen doosje');
-  await expect(page.getByText('1 van 6 lades geteld')).toBeVisible();
+  await expect(page.getByText('1 van 6 lades geteld', { exact: true })).toBeVisible();
 
   // 9. Aantallen aanpassen in het vak zelf, zonder omweg via Telling
   await front(page, 'A-02').click();
@@ -418,7 +418,7 @@ test('onbekende GTIN: in de lade het product kiezen, het vak krijgt meteen de na
   await expect(page.locator('.vak').filter({ hasText: 'Verzinnol' })).toBeVisible();
 });
 
-test('een lade telt pas mee als beide kolommen geteld zijn', async ({ page }) => {
+test('een half getelde lade telt voor een half, en is pas klaar als beide kolommen geteld zijn', async ({ page }) => {
   test.setTimeout(90_000);
   await nepCamera(page, beeld('vak1'));
   await leesProducten(page);
@@ -431,7 +431,7 @@ test('een lade telt pas mee als beide kolommen geteld zijn', async ({ page }) =>
   await page.goto('#/kast');
   await expect(open).toHaveCount(0);
   await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Tes, half geteld');
-  await expect(page.getByText('0 van 6 lades geteld, 1 half')).toBeVisible();
+  await expect(page.getByText('0,5 van 6 lades geteld', { exact: true })).toBeVisible();
   await verwachtToegankelijk(page, 'ladekast met een half getelde lade', VAK_LABEL);
 
   // in de rechterkolom ligt niets; vergist kan ook

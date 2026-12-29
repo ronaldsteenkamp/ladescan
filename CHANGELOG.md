@@ -5,6 +5,22 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.1.1] – 2026-12-29
+
+### Hersteld
+
+- **Pc: verwerken stopte bij crèmes en zalven** (verpakking in G) met *Onverwacht scherm: boeking HI, stap 4 verscheen niet*. Er werd dan niets verkeerd geboekt. Correcties en vervallen artikelen in G worden nu gewoon verwerkt.
+
+## [1.1.0] – 2026-12-29
+
+### Toegevoegd
+
+- **De badge van de maker** staat bij *Instellingen → Hulp en contact*, op de telefoon en de pc, en op het welkomstscherm van de telefoon. Op de telefoon opent een tik erop een e-mail met het versienummer al ingevuld.
+
+### Gewijzigd
+
+- **Halve lades tellen voor een half mee** in de voortgang onder de ladekast: vier halve maken twee hele. Het percentage en de balk lopen mee.
+
 ## [1.0.0] – 2026-12-29
 
 De eerste volledige versie. Er verandert niets aan je gegevens of back-ups.

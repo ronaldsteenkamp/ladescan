@@ -5,6 +5,7 @@ import { Check } from 'lucide-preact';
 import { foutTekst, logRegel } from '../lib/fouten';
 import { getInstellingen } from '../lib/settings';
 import { isEersteStart, startMetWachtwoord, type WelkomUitslag } from '../lib/welkom';
+import { Badge } from './Contact';
 import { I } from './ds';
 import { KopKaart, Pil } from './kast/onderdelen';
 
@@ -100,6 +101,7 @@ function Welkom(props: { onKlaar: () => void }) {
               )}
             </form>
           )}
+          <Badge mail />
         </div>
       </main>
     </div>

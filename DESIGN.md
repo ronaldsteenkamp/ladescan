@@ -31,6 +31,7 @@ Ladescan wordt gebruikt bij de ladekast: één hand aan de telefoon, de andere a
 - De koptekst is een witte kaart met onderhoeken van 22 en een zachte schaduw: het BENU-logo (woordmerk, 96 × 26) boven de titel (22 px), de actie rechts, en zo nodig het segment eronder.
 - Segment: de gekozen optie is donkergroen met witte tekst.
 - **Logo:** `src/design/benu-logo.png` (480 px breed, voor scherpe weergave op 96 px), in `BenuLogo` in `src/ui/kast/onderdelen.tsx`. Niet vervormen, verkleuren of op een gekleurd vlak zetten.
+- **Badge van de maker:** `src/design/rs-badge.svg` en `rs-badge-donker.svg` (donkere stand), in `Badge` in `src/ui/Contact.tsx`. Alleen bij *Hulp en contact* en op het welkomstscherm; de kop is voor het BENU-logo.
 - Tapdoelen minimaal 44 × 44 (`--benu-raak`).
 
 ## De ladekast en de lade

@@ -482,6 +482,11 @@ export function ladeStand(
   };
 }
 
+/** Hoeveel lades er geteld zijn: elke getelde kolom is een halve lade, dus vier halve maken er twee. */
+export function geteldeLades(standen: (LadeStand | undefined)[]): number {
+  return standen.reduce((n, s) => n + (s?.helften.filter(Boolean).length ?? 0), 0) / 2;
+}
+
 /** Plek van een groep doosjes: het vak tussen de schotjes waar de meeste liggen; eerdere foto's gaan voor. */
 function plekVanGroep(dozen: Doos[]): DoosPlek | undefined {
   const tel = new Map<string, { plek: DoosPlek; n: number }>();

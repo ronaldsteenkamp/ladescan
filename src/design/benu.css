@@ -174,3 +174,21 @@
   --stagger-voorbeeld: 20ms;
   --stagger-blokje: 30ms;
 }
+
+/* de badge van de maker, bij Hulp en contact en op het welkomstscherm */
+.rs-badge {
+  display: flex;
+  align-items: center;
+  min-height: var(--benu-raak);
+  max-width: 300px;
+  padding-block: 8px;
+}
+/* gelijk met de tekst in de rijen erboven */
+.sectie .rs-badge {
+  margin-inline: 10px;
+}
+.rs-badge img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

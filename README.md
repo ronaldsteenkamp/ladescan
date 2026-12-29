@@ -61,3 +61,10 @@ Lokaal alleen Chromium voor de e2e-tests: `npx playwright test --project=chromiu
 - **CI** (`.github/workflows/ci.yml`) op elke push en pull request: lint, format, typecheck, unittests met dekking, Worker-tests, build, geheimencontrole, e2e met axe. Is op `main` precies dezelfde code al op de tak getest, dan slaat hij de e2e over; de uitgave gebruikt dan ook de al geteste `Ladescan.exe` (`.github/eerder-getest.sh`).
 - **Deploy** naar GitHub Pages alleen vanaf `main`, na groene CI.
 - **Worker** (`.github/workflows/worker.yml`) alleen handmatig of via een tag `worker-v*`. Zie [beheer.md](docs/beheer.md).
+
+---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="src/design/rs-badge-donker.svg">
+  <img src="src/design/rs-badge.svg" alt="Gemaakt door Ronald Steenkamp. Vraag of probleem? Laat het me weten." width="360">
+</picture>

@@ -10,6 +10,7 @@ const SOORT: Record<string, string> = {
   '.css': 'text/css',
   '.wasm': 'application/wasm',
   '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
 };
 
 /** `naarBuiten`: elk verzoek dat niet naar het eigen scherm gaat. */

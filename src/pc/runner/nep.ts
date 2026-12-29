@@ -7,6 +7,8 @@ export interface NepArtikel {
   nr: string;
   naam: string;
   verpakking: number;
+  /** ontbreekt = ST; Pharmacom geeft de eenheid twee plaatsen, dus na één letter (G) staat er een spatie extra */
+  eenheid?: string;
   verp: number;
   los: number;
   /** gaat de voorraad omlaag, dan stelt Pharmacom een bestelling voor */
@@ -219,7 +221,7 @@ export class NepPharmacom implements Machine {
     const a = this.open;
     if (this.soort === 'zoeken') r[4] = '  Intern nummer   :*    _____';
     else if (a) {
-      r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(50)}${`${a.verpakking}ST`.padStart(9)}`;
+      r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(50)}${`${a.verpakking}${a.eenheid ?? 'ST'}`.padStart(9)}`;
       r[22] = 'Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde';
     }
     if ((this.soort === 'muteren' || this.soort === 'bestelling') && a) {
@@ -231,8 +233,8 @@ export class NepPharmacom implements Machine {
       const veld = (n: number, breed: number) =>
         this.veld < n ? '' : this.veld === n ? w[n].padEnd(breed, '_') : (Number(w[n]) ? w[n] : '').padStart(breed);
       r[4] = `Mutatie-reden                : ${`${w[0]} ${naam}`.padEnd(35)}${this.veld ? `Rapp.code:${w[1].padEnd(3, '_')}` : ''}`;
-      r[5] = `Mutatie aantal hele verpakk. : ${veld(2, 4).padEnd(16)}${this.veld > 1 ? `${a.verpakking}ST` : ''}`;
-      r[6] = `Mutatie-hoeveelheid aangebr. : ${veld(3, 12).padEnd(18)}${this.veld > 2 ? 'ST' : '  '} Bij/Af/Her  ${w[4]}`;
+      r[5] = `Mutatie aantal hele verpakk. : ${veld(2, 4).padEnd(16)}${this.veld > 1 ? `${a.verpakking}${a.eenheid ?? 'ST'}` : ''}`;
+      r[6] = `Mutatie-hoeveelheid aangebr. : ${veld(3, 12).padEnd(18)}${(this.veld > 2 ? (a.eenheid ?? 'ST') : '').padEnd(2)} Bij/Af/Her  ${w[4]}`;
       if (w[4] === 'A') {
         r[7] = `Afboeken per charge (J/N)    : ${w[5]}`;
         r[8] = 'Ontvangstdatum/tijd          :';
