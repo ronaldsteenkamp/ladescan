@@ -2,7 +2,7 @@
  * Gewenste voorraad van een artikel vastleggen, vanuit een vak in de open lade. Eén artikel tegelijk; liggen er meer producten
  * in het vak, dan kies je eerst. Er verandert hier niets in Pharmacom en niets aan de telling.
  */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { ArrowLeft, ChevronDown, ChevronRight, Minus, Plus, Search } from 'lucide-preact';
 import { intnrNaarZi } from '../../lib/assortiment';
 import { bevestig, I } from '../ds';
@@ -215,11 +215,15 @@ function WensFormulier(props: { artikel: VakArtikel; wens?: Wens; onAnder?: () =
         />
       </div>
       <p class="wens-uitleg" aria-live="polite">
-        {fouten[0] ? <strong class="wens-fout">{fouten[0]}</strong> : uitleg(invoer)}
-        {waarschuwingen.map((w) => (
-          <span key={w} class="wens-let-op">
-            {w}
-          </span>
+        {fouten[0] ? (
+          <strong class="wens-fout">{fouten[0]}</strong>
+        ) : waarschuwingen[0] ? (
+          <strong class="wens-let-op">{waarschuwingen[0]}</strong>
+        ) : (
+          <span>{uitleg(invoer)}</span>
+        )}
+        {LANGSTE.map((t) => (
+          <i key={t} data-tekst={t} />
         ))}
       </p>
       <details class="wens-meer" open={wens?.wijze === 'H' || !!wens?.reden || eerder?.wijze === 'H' || !!eerder?.reden}>
@@ -293,9 +297,30 @@ function uitleg({ minimum, wijze, hoeveelheid }: Invoer): string {
   }.`;
 }
 
+/**
+ * De langste teksten die onder de getallen kunnen staan. Ze liggen er onzichtbaar onder en houden samen de ruimte vrij, op elk
+ * scherm en bij elke lettergrootte: dan verspringt er niets onder je duim.
+ */
+const LANGSTE = [
+  uitleg({ minimum: MAX_AANTAL, wijze: 'A', hoeveelheid: MAX_AANTAL }),
+  uitleg({ minimum: MAX_AANTAL, wijze: 'H', hoeveelheid: MAX_AANTAL }),
+  uitleg({ minimum: MAX_AANTAL, wijze: 'A' }),
+  uitleg({ minimum: MAX_AANTAL, wijze: 'H' }),
+  ...wensWaarschuwingen({ minimum: 1, wijze: 'A', hoeveelheid: 1 }),
+  ...wensFouten({ minimum: 1, wijze: 'A', hoeveelheid: 0 }),
+  ...wensFouten({ minimum: 1, wijze: 'H', hoeveelheid: 0 }),
+];
+
 /** Groot getal met − en +; intypen kan ook. `minder` undefined = leegmaken, negatief = kan niet. */
 function WensVeld(props: { label: string; waarde?: number; onWaarde: (n?: number) => void; minder?: number; meer: number }) {
   const { label, waarde, minder, meer, onWaarde } = props;
+  // Met de vinger: de cursor achter het getal en niets geselecteerd. Een selectie opent op de telefoon het menu met knippen,
+  // kopiëren en vertalen, over de knoppen heen.
+  const vinger = useRef(false);
+  const naarEinde = (el: HTMLInputElement) => {
+    if (vinger.current && (el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length))
+      el.setSelectionRange(el.value.length, el.value.length);
+  };
   const stap = (n?: number) => (haptiek('tik'), onWaarde(n));
   return (
     <div class="wens-veld" role="group" aria-label={label}>
@@ -320,7 +345,11 @@ function WensVeld(props: { label: string; waarde?: number; onWaarde: (n?: number
           aria-label={`${label}, aantal doosjes`}
           placeholder="–"
           value={waarde ?? ''}
-          onFocus={(e) => e.currentTarget.select()}
+          onPointerDown={(e) => void (vinger.current = e.pointerType !== 'mouse')}
+          onFocus={(e) => naarEinde(e.currentTarget)}
+          onClick={(e) => naarEinde(e.currentTarget)}
+          onSelect={(e) => naarEinde(e.currentTarget)}
+          onContextMenu={(e) => vinger.current && e.preventDefault()}
           onInput={(e) => {
             const t = e.currentTarget.value.replace(/\D/g, '').slice(0, String(MAX_AANTAL).length);
             e.currentTarget.value = t;
