@@ -156,6 +156,9 @@
   flex-direction: column;
   gap: var(--r-3);
   padding-top: var(--r-2);
+}
+/* alleen als het open is: dicht begint de animatie soms wel, maar loopt dan nooit af */
+.wens-meer[open] .wens-meer-in {
   animation: wens-meer-in 260ms var(--ease-benu);
 }
 @keyframes wens-meer-in {
@@ -219,7 +222,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wens-getal,
-  .wens-meer-in {
+  .wens-meer[open] .wens-meer-in {
     animation: none;
   }
   .wens-meer summary .ic {

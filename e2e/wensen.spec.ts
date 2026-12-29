@@ -246,12 +246,14 @@ test('een volle lade: de labels passen in de vakken', async ({ page }, info) => 
 test.describe('met de vinger', () => {
   test.use({ hasTouch: true });
 
-  test('aanpassen: er verspringt niets, en het getal wordt niet geselecteerd', async ({ page }) => {
-    await begin(page);
-    for (const breedte of [390, 320]) {
+  for (const breedte of [390, 320])
+    test(`aanpassen op ${breedte} breed: er verspringt niets, en het getal wordt niet geselecteerd`, async ({ page }) => {
       await page.setViewportSize({ width: breedte, height: 844 });
-      await page.goto(`${LADE}/vak/v1/wens`);
-      await page.reload();
+      await begin(page);
+      await page.goto(LADE);
+      await animatiesKlaar(page);
+      await tegel(page, 'Testamol').click();
+      await page.getByRole('button', { name: 'Gewenste voorraad' }).click();
       const venster = page.getByRole('dialog', { name: /^Gewenste voorraad, Testamol/ });
       const minimum = venster.getByRole('textbox', { name: /^Minimum/ });
       const tot = venster.getByRole('textbox', { name: /^Aanvullen tot/ });
@@ -295,6 +297,5 @@ test.describe('met de vinger', () => {
       await page.keyboard.press('Backspace');
       await page.keyboard.type('5');
       await expect(minimum).toHaveValue('15');
-    }
-  });
+    });
 });
