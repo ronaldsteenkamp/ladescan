@@ -85,4 +85,4 @@ Tijdens het controleren kun je ook zelf een wens invullen: klik bij **Gelijk**, 
 | Verkeerde opdracht gemaakt | Open hem en klik twee keer op **Opdracht verwijderen**. Wat al is geboekt, blijft geboekt. |
 | Stroom weg of pc uit | Start Ladescan opnieuw; je telling en opdracht staan er nog. Kijk eerst bij **Uitslag per regel**. |
 
-Lukt het niet, of heb je een verbeterpunt? Klik op **Instellingen**; onder **Hulp en contact** staan de contactpersoon en het e-mailadres, dat je met één klik kopieert. Stuur geen patiëntgegevens mee.
+Lukt het niet, of heb je een verbeterpunt? Klik op **Instellingen**; onder **Hulp en contact** staan de contactpersoon en het e-mailadres, dat je met één klik kopieert.

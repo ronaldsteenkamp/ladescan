@@ -15,6 +15,12 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 - **Esc sluit een venster altijd.** Drukte je er heel snel op nadat het venster verscheen, dan gebeurde er soms niets.
 
+## [1.3.1] – 2026-12-29
+
+### Verwijderd
+
+- ***Hulp en contact*:** de zin over het meesturen van patiëntgegevens.
+
 ## [1.3.0] – 2026-12-29
 
 ### Toegevoegd
