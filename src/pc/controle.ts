@@ -338,3 +338,17 @@ export function maakOpdracht(i: {
   });
   return { nummer, gemaakt: i.nu, rapportTijd: i.rapportTijd, tellingId: i.stand.telling.id, tellingNaam: i.stand.telling.naam, regels };
 }
+
+/** Volgorde op voorraad in Pharmacom; zonder keuze blijft het op naam. */
+export type Volgorde = 'hoog' | 'laag' | undefined;
+
+/** Volle verpakkingen eerst, dan losse stuks. Wat niet in Pharmacom is gevonden staat altijd onderaan: onbekend is niet nul. */
+export function opVoorraad<T>(rijen: T[], volgorde: Volgorde, stand: (r: T) => { vol: number; los: number } | undefined): T[] {
+  if (!volgorde) return rijen;
+  const kant = volgorde === 'hoog' ? -1 : 1;
+  return [...rijen].sort((x, y) => {
+    const [a, b] = [stand(x), stand(y)];
+    if (!a || !b) return Number(!a) - Number(!b);
+    return kant * (a.vol - b.vol || a.los - b.los);
+  });
+}

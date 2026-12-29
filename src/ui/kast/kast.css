@@ -1112,15 +1112,9 @@
   hyphens: auto;
 }
 /* lange namen lopen door op de volgende regel; tekst wordt nooit afgekapt of kleiner dan 11px */
-.vak-middel {
+.vak-titel {
   font-weight: var(--gewicht-kop);
   font-size: var(--t-12);
-}
-.vak-sterkte {
-  font-size: var(--t-12);
-  font-weight: 600;
-  color: var(--benu-tekst-2);
-  white-space: nowrap;
 }
 .vak-regel1 .status-chip {
   flex: none;
@@ -1274,17 +1268,19 @@
   font-weight: var(--gewicht-kop);
   line-height: 1.15;
 }
-.detail-sterkte {
-  color: var(--benu-tekst-2);
-  font-weight: 700;
+/* volledige artikelnamen: een heel lang woord breekt af in plaats van buiten beeld te lopen */
+.detail-kop h2,
+.na-vak-kop h2,
+.na-richting dd,
+.film-til h2,
+.film-vakken li,
+.lade-voorstel p {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .detail-merk {
   font-weight: var(--gewicht-label);
   color: var(--benu-groen-tekst);
-}
-.detail-naam {
-  font-size: var(--t-13);
-  color: var(--benu-tekst-2);
 }
 .detail-status {
   display: flex;
@@ -1781,11 +1777,6 @@
 }
 .film-til p {
   font-size: var(--t-16);
-}
-.film-til .film-til-merk {
-  margin-bottom: 4px;
-  font-size: var(--t-14);
-  color: var(--benu-tekst-2);
 }
 .film-til-ic {
   flex: none;

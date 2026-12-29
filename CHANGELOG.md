@@ -5,6 +5,20 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.3.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: sorteren op voorraad in Pharmacom.** Klik bij *Controleren* op de kolomkop *Pharmacom*: de hoogste voorraad komt bovenaan, en van daaruit pas je de gewenste voorraad aan. Nog een klik zet de laagste bovenaan, daarna staat alles weer op naam.
+
+### Gewijzigd
+
+- **Telefoon: de volledige artikelnaam, net als op de pc.** In de lade, bij het filmen en nakijken, bij *Strips tellen* en bij een vak staat nu de hele naam in plaats van alleen middel, sterkte en merk. Lange namen worden nergens meer afgekapt. Kent de productlijst het product niet, of heb je het vak zelf anders genoemd, dan blijft staan wat er stond.
+
+### Hersteld
+
+- **Pc: letters van Pharmacom betrouwbaarder lezen.** Windows maakte felle randjes van letters soms zwart, waardoor vooral een 1 onleesbaar kon zijn en de ronde stopte. Ladescan rekent het beeld nu overal zelf om, zoals het bij *Gewenste voorraad* al deed. Bij twijfel stopt hij nog net zo snel als eerst.
+
 ## [1.2.1] – 2026-12-29
 
 ### Verwijderd

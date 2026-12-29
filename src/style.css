@@ -117,17 +117,11 @@ p {
 .t-28 {
   font-size: var(--t-28);
 }
-/* lange productnamen: maximaal 2 regels, dan een ellips (uitgeklapt: volledig) */
+/* productnamen staan er altijd voluit, net als op de pc */
 .naam-2,
 .prod-naam-tekst {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
   overflow-wrap: break-word;
-}
-.prod.open .prod-naam-tekst {
-  -webkit-line-clamp: unset;
 }
 .hint {
   font-size: var(--t-13);
@@ -2026,9 +2020,7 @@ h2.sectie-kop {
   text-align: right;
 }
 .export-naam {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .export-kopieer {
   min-width: var(--raak);

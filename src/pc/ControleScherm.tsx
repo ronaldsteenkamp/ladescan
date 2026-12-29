@@ -17,6 +17,7 @@ import {
   controleer,
   isGoedTeKeuren,
   maakOpdracht,
+  opVoorraad,
   rapportTijd,
   rapportWaarschuwingen,
   verlopenGoedkeuringen,
@@ -24,6 +25,7 @@ import {
   type Opdracht,
   type Opiaten,
   type Tab,
+  type Volgorde,
 } from './controle';
 import type { PcInstellingen } from './instellingen';
 import { Stap } from './Stap';
@@ -90,6 +92,8 @@ function Telling(p: Props & { t: TellingRecord }) {
   const [groot, setGroot] = useState<ControleRegel[]>();
   const [klaar, setKlaar] = useState(false);
   const [wens, setWens] = useState<{ intnr: string; naam: string }>();
+  // blijft staan bij het wisselen van tabblad
+  const [volgorde, setVolgorde] = useState<Volgorde>();
   const openWens = (intnr: string, naam: string) => setWens({ intnr, naam });
 
   const c = useMemo(
@@ -149,7 +153,7 @@ function Telling(p: Props & { t: TellingRecord }) {
         <Leeg>Kies het Inventarisatie-overzicht om de telling te vergelijken.</Leeg>
       </Stap>
     );
-  const rijen = tab === 'niet_geteld' || tab === 'verwerkt' ? [] : per(tab);
+  const rijen = tab === 'niet_geteld' || tab === 'verwerkt' ? [] : opVoorraad(per(tab), volgorde, (r) => r.regel.pharmacom);
   return (
     <Stap
       nr={3}
@@ -193,7 +197,9 @@ function Telling(p: Props & { t: TellingRecord }) {
       )}
       {tab === 'niet_geteld' ? (
         <NietGeteldTabel
-          regels={c.vergelijking.nietGeteld}
+          regels={opVoorraad(c.vergelijking.nietGeteld, volgorde, (n) => n)}
+          volgorde={volgorde}
+          onVolgorde={setVolgorde}
           opRecept={c.vergelijking.alleenOpRecept.length}
           wensen={p.wensen.regels}
           onWens={openWens}
@@ -203,6 +209,8 @@ function Telling(p: Props & { t: TellingRecord }) {
       ) : rijen.length ? (
         <Tabel
           regels={rijen}
+          volgorde={volgorde}
+          onVolgorde={setVolgorde}
           kies={
             tab === 'verschillen'
               ? { selectie, wissel, teKeuren, alles: (aan) => setSelectie(new Set(aan ? teKeuren.map((r) => r.regel.sleutel) : [])) }
@@ -268,16 +276,39 @@ function OokGeteld(p: { alleenOp: Map<string, number>; onKies: (l: string) => vo
   );
 }
 
-function Tabel(props: {
-  regels: ControleRegel[];
-  kies?: { selectie: Set<string>; wissel: (k: string) => void; teKeuren: ControleRegel[]; alles: (aan: boolean) => void };
-  /** alleen waar er aan de voorraad niets meer te doen is */
-  wens?: { regels: WensenBijTelling['regels']; open: (intnr: string, naam: string) => void };
-  keur: (r: ControleRegel) => void;
-  trekIn: (r: ControleRegel) => void;
-  wijsAf: (r: ControleRegel) => void;
-  zetTerug: (r: ControleRegel) => void;
-}) {
+interface Sortering {
+  volgorde: Volgorde;
+  onVolgorde: (v: Volgorde) => void;
+}
+
+/** Klikken: hoogste voorraad bovenaan, dan de laagste, dan weer op naam. */
+function VoorraadKop({ volgorde, onVolgorde }: Sortering) {
+  return (
+    <th aria-sort={volgorde && (volgorde === 'hoog' ? 'descending' : 'ascending')}>
+      <button
+        type="button"
+        class="pc-sorteer"
+        title="Sorteren op voorraad in Pharmacom"
+        onClick={() => onVolgorde(volgorde === 'hoog' ? 'laag' : volgorde ? undefined : 'hoog')}
+      >
+        Pharmacom <span aria-hidden="true">{volgorde === 'hoog' ? '▼' : volgorde ? '▲' : '↕'}</span>
+      </button>
+    </th>
+  );
+}
+
+function Tabel(
+  props: Sortering & {
+    regels: ControleRegel[];
+    kies?: { selectie: Set<string>; wissel: (k: string) => void; teKeuren: ControleRegel[]; alles: (aan: boolean) => void };
+    /** alleen waar er aan de voorraad niets meer te doen is */
+    wens?: { regels: WensenBijTelling['regels']; open: (intnr: string, naam: string) => void };
+    keur: (r: ControleRegel) => void;
+    trekIn: (r: ControleRegel) => void;
+    wijsAf: (r: ControleRegel) => void;
+    zetTerug: (r: ControleRegel) => void;
+  },
+) {
   const { kies } = props;
   return (
     <div class="pc-schuif">
@@ -297,7 +328,7 @@ function Tabel(props: {
             )}
             <th>Product</th>
             <th>Geteld</th>
-            <th>Pharmacom</th>
+            <VoorraadKop volgorde={props.volgorde} onVolgorde={props.onVolgorde} />
             <th>Verschil</th>
             <th>Doelstand</th>
             {kies && <th>Goedkeuren</th>}
@@ -422,7 +453,9 @@ function NietGeteldTabel({
   opRecept,
   wensen,
   onWens,
-}: {
+  volgorde,
+  onVolgorde,
+}: Sortering & {
   regels: NietGeteld[];
   opRecept: number;
   wensen: WensenBijTelling['regels'];
@@ -442,7 +475,7 @@ function NietGeteldTabel({
                 <th>Artikel</th>
                 <th>Verpakking</th>
                 <th>Lokatie</th>
-                <th>Pharmacom</th>
+                <VoorraadKop volgorde={volgorde} onVolgorde={onVolgorde} />
                 <th>Gewenste voorraad</th>
               </tr>
             </thead>

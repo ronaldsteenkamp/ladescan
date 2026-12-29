@@ -5,7 +5,7 @@ import { Minus, Plus, type LucideIcon } from 'lucide-preact';
 import { I } from '../ds';
 import benuLogo from '../../design/benu-logo.png';
 import { formatTht } from './tekst';
-import type { LadeStatus, VakStand } from '../../lib/kast';
+import { artikelNaam, type LadeStatus, type VakStand } from '../../lib/kast';
 
 /** Het BENU-logo in de kop. De kop is altijd wit, ook in de donkere stand. */
 export function BenuLogo() {
@@ -171,6 +171,8 @@ export function VakTegel(props: {
   label?: string;
   voorstel?: boolean;
   wens?: string;
+  /** uit artikelNaam */
+  naam?: { naam: string; merk: string };
 }) {
   const s = props.stand;
   if (!s) {
@@ -180,11 +182,13 @@ export function VakTegel(props: {
       </div>
     );
   }
+  const { naam, merk } = props.naam ?? artikelNaam({ delen: s.vak, dozen: [] }, () => undefined);
   const { aantal, schatting } = aantalTekst(s);
   const geteld = s.dozen.length > 0 || !!s.leeg;
   const klasse = s.thtNiveau ? `vak-tht-${s.thtNiveau}` : s.aangebroken.length ? 'vak-aangebroken' : geteld ? 'vak-geteld' : 'vak-open';
   const sr = [
-    `${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk || 'merk onbekend'}`,
+    naam,
+    merk,
     geteld ? `${s.vol} vol` : 'nog niet geteld',
     s.aangebroken.length ? `${s.aangebroken.length} aangebroken${schatting ? `, ongeveer ${schatting.slice(1)} tabletten` : ''}` : '',
     s.thtNiveau && s.tht ? `${s.thtNiveau === 'verlopen' ? 'vervallen' : 'vervalt binnen termijn'}: ${formatTht(s.tht)}` : '',
@@ -196,13 +200,11 @@ export function VakTegel(props: {
     <button type="button" class={`vak ${klasse}`} onClick={props.onClick} aria-label={sr} data-vak={s.vak.id}>
       <span class="vak-bodem" aria-hidden="true">
         <span class="vak-regel1">
-          <span class="vak-titel">
-            <span class="vak-middel">{s.vak.middel || 'Middel?'}</span> <span class="vak-sterkte">{s.vak.sterkte}</span>
-          </span>
+          <span class="vak-titel">{naam}</span>
           {s.thtNiveau && <StatusChip soort={s.thtNiveau} />}
         </span>
         <span class="vak-regel2">
-          <span class="vak-merk">{s.vak.merk || '—'}</span>
+          <span class="vak-merk">{merk}</span>
           <span class="vak-telling">
             <DoosBlokjes vol={s.vol} aangebroken={s.aangebroken.length} max={6} />
             {geteld && <span class="vak-aantal">{aantal}</span>}

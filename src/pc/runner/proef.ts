@@ -140,7 +140,7 @@ export async function parameterProef(): Promise<object> {
   });
   let scherm: string[] = [];
   let laatste: Parameters<typeof leesVak> | undefined;
-  const machine = new Pharmacom(profiel, (b, r, l) => void (laatste = [b, r, 0, 0, l]), true);
+  const machine = new Pharmacom(profiel, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
   const lees = machine.scherm.bind(machine);
   machine.scherm = async (ms) => (scherm = await lees(ms));
   const ronde = async (modus: ParameterModus) => {

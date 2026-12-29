@@ -146,7 +146,7 @@ export async function startParameters(regels: WensRegel[], modus: ParameterModus
     uit = await voerParametersUit({
       opdracht,
       profiel,
-      machine: new Pharmacom(profiel, undefined, true),
+      machine: new Pharmacom(profiel),
       schrijf: bewaarParameterLog,
       geldig: wensNogGoed,
       verzoek: () => verzoek,
