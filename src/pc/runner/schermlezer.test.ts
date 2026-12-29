@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BAND, maakBeeld, naarGrijs, werkBij } from './machine';
+import { maakBeeld, naarGrijs, werkBij } from './machine';
 import type { Beeld } from './schermlezer';
 import { CB, CH, nepLetters, nepVenster, nepVensterNieuw } from './nepbeeld';
-import { leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster, vindRasterNieuw } from './schermlezer';
+import { BAND, leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster, vindRasterNieuw } from './schermlezer';
 
 const letters = leesLetters(nepLetters());
 const lees = (b: Beeld) => leesScherm(b, vindRaster(b)!, letters);

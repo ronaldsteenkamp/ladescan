@@ -337,7 +337,7 @@ class Runner {
 }
 
 ; Kijkt mee met het venster en geeft alleen door wat er is veranderd, in stroken van 16 beeldpunten hoog (BAND in
-; src/pc/runner/machine.ts). Een heel venster in kleur is 8 MB; dat elke keer doorgeven en uitpakken kostte ruim een halve seconde.
+; src/pc/runner/schermlezer.ts). Een heel venster in kleur is 8 MB; dat elke keer doorgeven en uitpakken kostte ruim een halve seconde.
 class Kijker {
     static Band := 16, Nr := 0, W := 0, H := 0, Kleur := false, Dc := 0, Dg := 0, Bk := 0, Bg := 0, Pk := 0, Pg := 0, Vorig := 0
 

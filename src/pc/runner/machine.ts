@@ -3,7 +3,7 @@ import { heeftHost, vanHost, vraagHost } from '../host';
 import { leesProfiel, STANDAARD_PROFIEL, type Profiel } from './profiel';
 import { Stop, type Machine } from './bediening';
 import type { Bestand, Nieuw } from './overzicht';
-import { leesLetters, leesScherm, vindRaster, vindRasterNieuw, type Beeld, type Letters, type Raster } from './schermlezer';
+import { BAND, leesLetters, leesScherm, vindRaster, vindRasterNieuw, type Beeld, type Letters, type Raster } from './schermlezer';
 
 interface Antwoord {
   runner: number;
@@ -83,8 +83,6 @@ function bytes(b64: string) {
   for (let i = 0; i < uit.length; i++) uit[i] = tekst.charCodeAt(i);
   return uit;
 }
-/** hoogte van een strook in beeldpunten; hetzelfde getal staat in pc/Runner.ahk */
-export const BAND = 16;
 /** Het vorige beeld met de veranderde stroken erin. `oud` ontbreekt bij het eerste beeld: dan moeten alle stroken er zijn. */
 export function werkBij(
   oud: Beeld | undefined,

@@ -7,6 +7,8 @@
  */
 export const KOLOMMEN = 80;
 export const REGELS = 24;
+/** hoogte van een strook in beeldpunten; hetzelfde getal staat in pc/Runner.ahk */
+export const BAND = 16;
 export const ONLEESBAAR = '\uFFFD';
 /** alle tekens waarvan het Windows-programma een voorbeeld tekent, in deze volgorde */
 export const TEKENS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');

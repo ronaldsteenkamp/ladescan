@@ -2,8 +2,7 @@
 import type { Page } from '@playwright/test';
 import { NepNieuw, NepPharmacom, type NepArtikel } from '../src/pc/runner/nep';
 import { nepLetters, nepVenster, nepVensterNieuw } from '../src/pc/runner/nepbeeld';
-import { BAND } from '../src/pc/runner/machine';
-import type { Beeld } from '../src/pc/runner/schermlezer';
+import { BAND, type Beeld } from '../src/pc/runner/schermlezer';
 
 /** profiel: inhoud van een eigen pharmacom.json op de pc */
 type NepHost = NepPharmacom & {
