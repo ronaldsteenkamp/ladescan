@@ -242,3 +242,59 @@ test('een volle lade: de labels passen in de vakken', async ({ page }, info) => 
   await page.screenshot({ path: info.outputPath('vol.png') });
   expect(teKlein).toBe(0);
 });
+
+test.describe('met de vinger', () => {
+  test.use({ hasTouch: true });
+
+  test('aanpassen: er verspringt niets, en het getal wordt niet geselecteerd', async ({ page }) => {
+    await begin(page);
+    for (const breedte of [390, 320]) {
+      await page.setViewportSize({ width: breedte, height: 844 });
+      await page.goto(`${LADE}/vak/v1/wens`);
+      await page.reload();
+      const venster = page.getByRole('dialog', { name: /^Gewenste voorraad, Testamol/ });
+      const minimum = venster.getByRole('textbox', { name: /^Minimum/ });
+      const tot = venster.getByRole('textbox', { name: /^Aanvullen tot/ });
+      await expect(minimum).toBeVisible();
+      await expect(venster).toContainText('Nu in Pharmacom');
+      await animatiesKlaar(page);
+      const plek = () =>
+        venster
+          .locator('.wens-veld, .wens-uitleg, .wens-meer, .wens-actie')
+          .evaluateAll((l) => l.map((x) => [x.className, Math.round(x.getBoundingClientRect().top), Math.round(x.clientHeight)]));
+      const eerst = await plek();
+      // leeg, half ingevuld, goed, gelijk (waarschuwing), te laag (fout), grote getallen en 0
+      for (const [m, t] of [
+        ['', ''],
+        ['2', ''],
+        ['2', '5'],
+        ['5', '5'],
+        ['5', '1'],
+        ['999', '999'],
+        ['0', '1'],
+        ['', '3'],
+      ]) {
+        await minimum.fill(m);
+        await tot.fill(t);
+        expect(await plek(), `${breedte} breed, minimum "${m}", tot "${t}"`).toEqual(eerst);
+      }
+
+      await minimum.fill('12');
+      await tot.fill('34');
+      const cursor = () => minimum.evaluate((x: HTMLInputElement) => [x.selectionStart, x.selectionEnd]);
+      await minimum.tap();
+      await expect(minimum).toBeFocused();
+      await expect.poll(cursor).toEqual([2, 2]);
+      // dubbeltikken of vasthouden selecteert op de telefoon het hele getal
+      await minimum.evaluate((x: HTMLInputElement) => x.setSelectionRange(0, 2));
+      await expect.poll(cursor).toEqual([2, 2]);
+      expect(
+        await minimum.evaluate((x) => x.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))),
+        'geen menu bij vasthouden',
+      ).toBe(false);
+      await page.keyboard.press('Backspace');
+      await page.keyboard.type('5');
+      await expect(minimum).toHaveValue('15');
+    }
+  });
+});

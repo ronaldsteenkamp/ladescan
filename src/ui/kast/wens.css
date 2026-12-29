@@ -102,23 +102,34 @@
   font-size: var(--t-40);
   font-weight: var(--gewicht-kop);
   text-align: center;
+  -webkit-touch-callout: none;
 }
 .wens-getal input::placeholder {
   color: var(--benu-tekst-2);
   opacity: 1;
 }
-/* twee regels vrijhouden: anders verspringen de knoppen onder je duim */
+/* alle teksten op dezelfde plek; de langste bepaalt de hoogte, ook als die niet te zien is */
 .wens-uitleg {
-  min-height: 2.8em;
+  display: grid;
   font-size: var(--t-14);
   line-height: 1.4;
   color: var(--benu-tekst-2);
+}
+.wens-uitleg > * {
+  grid-area: 1 / 1;
+}
+.wens-uitleg > i {
+  visibility: hidden;
+  font-style: normal;
+  font-weight: 700;
+}
+.wens-uitleg > i::before {
+  content: attr(data-tekst);
 }
 .wens-fout {
   color: var(--benu-tht-tekst);
 }
 .wens-let-op {
-  display: block;
   color: var(--benu-binnen-tekst);
   font-weight: 700;
 }
