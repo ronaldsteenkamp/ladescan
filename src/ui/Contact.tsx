@@ -28,10 +28,7 @@ export function Badge(props: { mail?: boolean }) {
 /** `mail`: een knop die de mailapp opent. Het pc-programma laat geen andere adressen toe; daar kopieer je het adres. */
 export function Contact(props: { mail?: boolean }) {
   return (
-    <Sectie
-      titel="Hulp en contact"
-      voet="Beschrijf bij een fout wat je deed en welke melding je zag, met het versienummer erbij. Stuur geen patiëntgegevens mee."
-    >
+    <Sectie titel="Hulp en contact" voet="Beschrijf bij een fout wat je deed en welke melding je zag, met het versienummer erbij.">
       <Rij
         label={CONTACT.naam}
         sub={`Contactpersoon voor vragen, foutmeldingen en verbeterpunten${props.mail ? '' : ` · je gebruikt versie ${APP_VERSIE}`}`}

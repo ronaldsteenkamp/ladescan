@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.3.1] – 2026-12-29
+
+### Verwijderd
+
+- ***Hulp en contact*:** de zin over het meesturen van patiëntgegevens.
+
 ## [1.3.0] – 2026-12-29
 
 ### Toegevoegd

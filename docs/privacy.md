@@ -101,4 +101,4 @@ Een back-up (scherm **Gegevens**) bevat de tellingen, vakken, doosjes, je eigen 
 
 ## Vragen
 
-Neem contact op met Ronald Steenkamp, rsteenkamp@benu.nl. Het adres staat ook in de app bij *Instellingen → Hulp en contact*. De app verstuurt zelf geen e-mail: je mailt vanuit je eigen mailprogramma. Stuur geen patiëntgegevens mee. Technische details staan in `architectuur.md` en `beheer.md`.
+Neem contact op met Ronald Steenkamp, rsteenkamp@benu.nl. Het adres staat ook in de app bij *Instellingen → Hulp en contact*. De app verstuurt zelf geen e-mail: je mailt vanuit je eigen mailprogramma. Technische details staan in `architectuur.md` en `beheer.md`.
