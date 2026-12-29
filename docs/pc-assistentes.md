@@ -64,6 +64,8 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 
 ## 8. Gewenste voorraad
 
+Tijdens het controleren kun je ook zelf een wens invullen: klik bij **Gelijk** of **Verwerkt** op het middel.
+
 1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
 2. Klopt het, klik dan op **Goedkeuren**.
 3. Vink aan wat je wilt instellen (niets aangevinkt is alles wat is goedgekeurd), klik op **Instellen in Pharmacom** en daarna op **Ja**. Lukt dat niet? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.

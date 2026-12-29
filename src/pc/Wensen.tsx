@@ -566,24 +566,12 @@ function Zoek(p: { gegevens: WensGegevens; onKies: (intnr: string) => void }) {
 function Toevoegen(p: { regels: WensRegel[]; gegevens: WensGegevens; onSluit: () => void; onBestaand: (id: string) => void }) {
   const { gegevens: g } = p;
   const [intnr, setIntnr] = useState<string>();
-  const art = intnr ? g.inventaris.find((r) => r.intnr === intnr) : undefined;
-  // dezelfde regels als in de tabel: zo is de stand van nu op één manier bepaald
-  const huidig = useMemo(
-    () =>
-      intnr
-        ? wensRegels([{ id: 'x', wens: { id: 'x', intnr, minimum: 0, wijze: 'A', gemaakt: 0, gewijzigd: 0 } }], g)[0].huidig
-        : undefined,
-    [intnr, g],
-  );
+  if (intnr) return <NieuweWens intnr={intnr} gegevens={g} onSluit={p.onSluit} />;
   return (
-    <Sheet
-      titel={art?.naam ?? 'Wens toevoegen'}
-      sub={art && [art.verpakkingTekst, art.intnr].filter(Boolean).join(' · ')}
-      onSluit={p.onSluit}
-    >
+    <Sheet titel="Wens toevoegen" onSluit={p.onSluit}>
       {!g.inventaris.length ? (
         <p class="sheet-tekst">Lees eerst een Inventarisatie-overzicht in. Daarin zoek je het artikel op.</p>
-      ) : !art ? (
+      ) : (
         <Zoek
           gegevens={g}
           onKies={(nr) => {
@@ -592,20 +580,67 @@ function Toevoegen(p: { regels: WensRegel[]; gegevens: WensGegevens; onSluit: ()
             else setIntnr(nr);
           }}
         />
-      ) : (
-        <>
-          <p class="pc-wens-nu">
-            Nu in Pharmacom: <b>{huidig ? instellingTekst(huidig) : 'verschilt per lokatie'}</b>
-          </p>
-          <WensFormulier
-            huidigeWijze={huidig?.wijze}
-            onAnnuleer={p.onSluit}
-            onBewaar={(w) =>
-              bewaarWensPc({ intnr: art.intnr, zi: g.assortiment.find((a) => a.intnr === art.intnr)?.zi }, w).then(p.onSluit)
-            }
-          />
-        </>
       )}
     </Sheet>
   );
 }
+
+function NieuweWens(p: { intnr: string; naam?: string; gegevens: WensGegevens; onSluit: () => void }) {
+  const { intnr, gegevens: g } = p;
+  const art = g.inventaris.find((r) => r.intnr === intnr);
+  // dezelfde regels als in de tabel: zo is de stand van nu op één manier bepaald
+  const huidig = useMemo(
+    () => wensRegels([{ id: 'x', wens: { id: 'x', intnr, minimum: 0, wijze: 'A', gemaakt: 0, gewijzigd: 0 } }], g)[0].huidig,
+    [intnr, g],
+  );
+  return (
+    <Sheet titel={art?.naam ?? p.naam ?? intnr} sub={[art?.verpakkingTekst, intnr].filter(Boolean).join(' · ')} onSluit={p.onSluit}>
+      <p class="pc-wens-nu">
+        Nu in Pharmacom: <b>{huidig ? instellingTekst(huidig) : art ? 'verschilt per lokatie' : 'niet bekend'}</b>
+      </p>
+      <WensFormulier
+        huidigeWijze={huidig?.wijze}
+        onAnnuleer={p.onSluit}
+        onBewaar={(w) => bewaarWensPc({ intnr, zi: g.assortiment.find((a) => a.intnr === intnr)?.zi }, w).then(p.onSluit)}
+      />
+    </Sheet>
+  );
+}
+
+// ---- vanuit de telling ---------------------------------------------------------------------------
+
+/** Alles wat de telling nodig heeft om een wens te laten zien en in te vullen. */
+export interface WensenBijTelling {
+  regels: WensRegel[];
+  gegevens: WensGegevens;
+}
+
+/** Eén artikel: is er al een wens, dan die; anders een nieuwe. */
+export function WensVenster(p: WensenBijTelling & { intnr: string; naam: string; onSluit: () => void }) {
+  // vastgehouden vanaf het openen: na het opslaan mag het venster niet nog even omspringen naar de bestaande wens
+  const [er] = useState(() => p.regels.find((r) => r.intnr === p.intnr)?.record.id);
+  const r = er && p.regels.find((x) => x.record.id === er);
+  if (r) return <WensDetail r={r} regels={p.regels} gegevens={p.gegevens} onSluit={p.onSluit} />;
+  return <NieuweWens intnr={p.intnr} naam={p.naam} gegevens={p.gegevens} onSluit={p.onSluit} />;
+}
+
+/** De cel in de telling. De klik gaat naar de rij, zodat je overal op de regel kunt klikken. */
+export function WensKnop(p: { regels: WensRegel[]; intnr?: string; naam: string }) {
+  if (!p.intnr) return <>—</>;
+  const r = p.regels.find((x) => x.intnr === p.intnr);
+  return (
+    <>
+      <button type="button" class="pc-klein" aria-label={`Gewenste voorraad van ${p.naam} ${r ? 'bekijken of wijzigen' : 'invullen'}`}>
+        {r ? wensKort(r.wens) : 'Invullen'}
+      </button>
+      {r && <span class="hint">{WENS_STATUS[r.status]}</span>}
+    </>
+  );
+}
+/** Tekst selecteren om te kopiëren is geen klik op de regel. */
+export const wensRij = (open: () => void) => ({
+  class: 'pc-rij-klik',
+  onClick: () => {
+    if (!getSelection()?.toString()) open();
+  },
+});

@@ -27,6 +27,7 @@ import {
 } from './controle';
 import type { PcInstellingen } from './instellingen';
 import { Stap } from './Stap';
+import { WensKnop, wensRij, WensVenster, type WensenBijTelling } from './Wensen';
 import {
   bewaarOpdracht,
   keurGoed,
@@ -48,6 +49,7 @@ interface Props {
   opiaten: Opiaten;
   meta: MetaWaarden['laatsteInventarisatie'] | undefined;
   inst: PcInstellingen;
+  wensen: WensenBijTelling;
   nu: number;
 }
 const probeer = (bij: string, p: Promise<unknown>) => void p.catch((e: unknown) => meldFout(bij, e, { bewaard: false }));
@@ -87,6 +89,8 @@ function Telling(p: Props & { t: TellingRecord }) {
   const [selectie, setSelectie] = useState<Set<string>>(new Set());
   const [groot, setGroot] = useState<ControleRegel[]>();
   const [klaar, setKlaar] = useState(false);
+  const [wens, setWens] = useState<{ intnr: string; naam: string }>();
+  const openWens = (intnr: string, naam: string) => setWens({ intnr, naam });
 
   const c = useMemo(
     () =>
@@ -190,7 +194,7 @@ function Telling(p: Props & { t: TellingRecord }) {
       {tab === 'niet_geteld' ? (
         <NietGeteldTabel regels={c.vergelijking.nietGeteld} opRecept={c.vergelijking.alleenOpRecept.length} />
       ) : tab === 'verwerkt' && verwerkt.length ? (
-        <VerwerktTabel regels={verwerkt} />
+        <VerwerktTabel regels={verwerkt} wensen={p.wensen.regels} onWens={openWens} />
       ) : rijen.length ? (
         <Tabel
           regels={rijen}
@@ -199,6 +203,7 @@ function Telling(p: Props & { t: TellingRecord }) {
               ? { selectie, wissel, teKeuren, alles: (aan) => setSelectie(new Set(aan ? teKeuren.map((r) => r.regel.sleutel) : [])) }
               : undefined
           }
+          wens={tab === 'gelijk' || tab === 'verrekend' ? { regels: p.wensen.regels, open: openWens } : undefined}
           keur={(r) => keur([r])}
           trekIn={(r) => probeer('het intrekken', trekGoedkeuringIn(t.id, r.regel.sleutel))}
           wijsAf={(r) => {
@@ -217,6 +222,7 @@ function Telling(p: Props & { t: TellingRecord }) {
         bevestig="Echt verwijderen?"
         onBevestig={() => probeer('het verwijderen', verwijderTelling(t.id))}
       />
+      {wens && <WensVenster key={wens.intnr} {...p.wensen} {...wens} onSluit={() => setWens(undefined)} />}
       {groot && <GroteVerschillen regels={groot} grens={p.inst.grootVanaf} onSluit={() => setGroot(undefined)} onGoed={() => leg(groot)} />}
       {klaar && (
         <OpdrachtMaken
@@ -260,6 +266,8 @@ function OokGeteld(p: { alleenOp: Map<string, number>; onKies: (l: string) => vo
 function Tabel(props: {
   regels: ControleRegel[];
   kies?: { selectie: Set<string>; wissel: (k: string) => void; teKeuren: ControleRegel[]; alles: (aan: boolean) => void };
+  /** alleen waar er aan de voorraad niets meer te doen is */
+  wens?: { regels: WensenBijTelling['regels']; open: (intnr: string, naam: string) => void };
   keur: (r: ControleRegel) => void;
   trekIn: (r: ControleRegel) => void;
   wijsAf: (r: ControleRegel) => void;
@@ -288,6 +296,7 @@ function Tabel(props: {
             <th>Verschil</th>
             <th>Doelstand</th>
             {kies && <th>Goedkeuren</th>}
+            {props.wens && <th>Gewenste voorraad</th>}
           </tr>
         </thead>
         <tbody>
@@ -295,8 +304,14 @@ function Tabel(props: {
             const { regel } = r;
             const s = regel.pharmacom;
             const b = s?.berekening;
+            // alleen als zeker is welk artikel het is
+            const intnr = s?.artikelen.length === 1 ? s.artikelen[0].intnr : undefined;
             return (
-              <tr key={regel.sleutel} class={r.afgewezen ? 'pc-afgewezen' : undefined}>
+              <tr
+                key={regel.sleutel}
+                class={r.afgewezen ? 'pc-afgewezen' : undefined}
+                {...(props.wens && intnr && wensRij(() => props.wens!.open(intnr, regel.naam)))}
+              >
                 {kies && (
                   <td>
                     <input
@@ -381,6 +396,11 @@ function Tabel(props: {
                         {r.afwijzingVervallen && <span class="hint pc-let-op">Was afgewezen, maar er is iets veranderd: kijk opnieuw</span>}
                       </>
                     )}
+                  </td>
+                )}
+                {props.wens && (
+                  <td>
+                    <WensKnop regels={props.wens.regels} intnr={intnr} naam={regel.naam} />
                   </td>
                 )}
               </tr>

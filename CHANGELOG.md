@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.9.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: gewenste voorraad invullen vanuit de telling.** Klik bij *Gelijk*, *Verrekend met recept* of *Verwerkt* op een middel. In de kolom *Gewenste voorraad* staat wat er al gewenst is.
+
 ## [0.8.0] – 2026-12-29
 
 ### Toegevoegd
