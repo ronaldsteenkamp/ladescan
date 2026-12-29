@@ -19,7 +19,10 @@ test('telefoon: contactpersoon, en een e-mail met het versienummer', async ({ pa
   await expect(blok(page).getByRole('button', { name: /rsteenkamp@benu\.nl/ })).toBeVisible();
   const mail = blok(page).getByRole('link', { name: /E-mail opstellen/ });
   await expect(mail).toHaveAttribute('href', /^mailto:rsteenkamp@benu\.nl\?subject=Ladescan%20\d+\.\d+\.\d+/);
-  await mail.scrollIntoViewIfNeeded();
+  // de badge van de maker opent dezelfde e-mail
+  const badge = blok(page).getByRole('link', { name: /Gemaakt door Ronald Steenkamp/ });
+  await expect(badge).toHaveAttribute('href', (await mail.getAttribute('href'))!);
+  await badge.scrollIntoViewIfNeeded();
   await animatiesKlaar(page);
   await page.screenshot({ path: info.outputPath('telefoon.png') });
   await toegankelijk(page);
@@ -34,6 +37,8 @@ test('pc: contactpersoon met het e-mailadres om te kopiëren', async ({ browser 
   await expect(blok(pc)).toContainText('Ronald Steenkamp');
   // het pc-programma laat geen andere adressen toe: dus geen mailknop die niets doet
   await expect(blok(pc).getByRole('link')).toHaveCount(0);
+  const badge = blok(pc).getByRole('img', { name: /Gemaakt door Ronald Steenkamp/ });
+  await expect.poll(() => badge.evaluate((x: HTMLImageElement) => x.naturalWidth)).toBeGreaterThan(0);
   const adres = blok(pc).getByRole('button', { name: /rsteenkamp@benu\.nl/ });
   await adres.click();
   await expect(pc.getByText(/^Gekopieerd: e-mailadres|^Kopiëren lukt niet/)).toBeVisible();

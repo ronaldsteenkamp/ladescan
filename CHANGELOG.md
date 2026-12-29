@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.1.0] – 2026-12-29
+
+### Toegevoegd
+
+- **De badge van de maker** staat bij *Instellingen → Hulp en contact*, op de telefoon en de pc, en op het welkomstscherm van de telefoon. Op de telefoon opent een tik erop een e-mail met het versienummer al ingevuld.
+
 ## [1.0.0] – 2026-12-29
 
 De eerste volledige versie. Er verandert niets aan je gegevens of back-ups.
