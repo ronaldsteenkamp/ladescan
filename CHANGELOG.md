@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.2.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: gewenste voorraad vanuit *Niet geteld*.** Klik op een artikel om een wens in te vullen of te wijzigen, net als bij *Gelijk* en *Verwerkt*. Aan de voorraad verandert niets.
+
 ## [1.1.1] – 2026-12-29
 
 ### Hersteld

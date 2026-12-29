@@ -64,7 +64,7 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 
 ## 8. Gewenste voorraad
 
-Tijdens het controleren kun je ook zelf een wens invullen: klik bij **Gelijk** of **Verwerkt** op het middel.
+Tijdens het controleren kun je ook zelf een wens invullen: klik bij **Gelijk**, **Niet geteld** of **Verwerkt** op het middel.
 
 1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
 2. Klopt het, klik dan op **Goedkeuren**.
