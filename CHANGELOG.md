@@ -11,6 +11,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 - **Telefoon: vraag naar de extra voorraad.** Sla je een kolom op, dan vraagt de app eerst of je de extra voorraad in de bovenste of onderste lade hebt gecontroleerd. Bij *Nog niet* wordt er niets opgeslagen en kun je de doosjes er nog bij zetten.
 
+### Hersteld
+
+- **Esc sluit een venster altijd.** Drukte je er heel snel op nadat het venster verscheen, dan gebeurde er soms niets.
+
 ## [1.3.0] – 2026-12-29
 
 ### Toegevoegd

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { X } from 'lucide-preact';
 import { onDataChanged } from '../lib/db';
 import { vervalStatus, type VervalStatus } from '../lib/expiry';
@@ -30,7 +30,8 @@ export function useVerval(): (expiry?: string) => VervalStatus {
 }
 
 export function Sheet(props: { titel: string; onSluit: () => void; children: ComponentChildren; sub?: ComponentChildren }) {
-  useEffect(() => {
+  // meteen bij het verschijnen: met useEffect ging een snelle Esc verloren
+  useLayoutEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && props.onSluit();
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
