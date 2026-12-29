@@ -348,7 +348,7 @@ export interface Lade {
   kaderInFoto?: [FotoPunt, FotoPunt, FotoPunt, FotoPunt];
   /** altijd precies 2 */
   kolommen: [Kolom, Kolom];
-  /** per kolom de telling waarin hij is gefilmd, of als leeg is aangemerkt */
+  /** per kolom de telling waarin hij is gefilmd (tot en met 1.1 ook: als leeg is aangemerkt) */
   geteldIn?: [string | null, string | null];
 }
 

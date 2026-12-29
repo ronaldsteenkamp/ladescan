@@ -124,7 +124,7 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 
 **Een lade is pas klaar als beide kolommen geteld zijn.** Heb je er één gefilmd, dan telt de lade voor een half mee in de voortgang (vier halve zijn twee hele) en staat hij op *Half geteld*: een halve groene stip, aan de kant die klaar is. In de lade zie je welke kolom nog moet.
 
-**Ligt er niets in een kolom?** Tik in de lade op **Rechterkolom is leeg** (of **Linkerkolom is leeg**). Is de hele lade leeg, open dan een kolom, tik op **Kolom klaar** en kies **Kolom is leeg**; de andere kolom doe je daarna in de lade. Vergist? Tik op **Toch niet leeg**.
+Een kolom die je niet filmt, blijft *nog niet geteld*.
 
 <img src="afbeeldingen/03-kolom-filmen.png" alt="Kolom filmen: groene vinkjes op de herkende doosjes en onderin de tellers" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Open lade met per middel een vak, een vervallen doosje en de knop 1 doosje nog tellen" width="200">
 

@@ -2,10 +2,9 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { ChevronRight, Sparkles, Video } from 'lucide-preact';
-import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, zetKolomLeeg, type LadeStand, type VakStand } from '../../lib/kast';
+import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand, type VakStand } from '../../lib/kast';
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
-import { getInstellingen } from '../../lib/settings';
 import { afmakenHash, nogAfmaken } from '../../lib/nogafmaken';
 import type { Lade, LadeVak } from '../../lib/types';
 import { wensenInVak } from '../../lib/wensartikel';
@@ -76,16 +75,6 @@ export function LadeOpen(props: {
     return <VakTegel key={s.vak.id} stand={s} wens={tekst} onClick={() => openVak(s.vak)} />;
   }
 
-  async function zetLeeg(kolom: 0 | 1, leeg: boolean) {
-    const tid = getInstellingen().actieveTellingId;
-    if (!tid) return;
-    try {
-      await zetKolomLeeg(lade.id, kolom, tid, leeg);
-    } catch (e) {
-      meldFout('het aanmerken van de lege kolom', e);
-    }
-  }
-
   // alleen opnieuw opbouwen als de telling of indeling verandert, niet bij het openen en sluiten zelf
   const vakken = useMemo(() => {
     const kolommen: [ComponentChildren[], ComponentChildren[]] = heeftIndeling
@@ -138,33 +127,16 @@ export function LadeOpen(props: {
             </button>
           )}
           {!nietGeteld &&
-            ([0, 1] as const).map((k) => {
-              const naam = k ? 'Rechterkolom' : 'Linkerkolom';
-              const ietsIn = stand.kolommen[k].some((s) => s.dozen.length);
-              if (stand.leeg[k])
-                return (
-                  <div key={k} class="lade-voorstel">
-                    <p>{naam} is leeg.</p>
-                    <Pil soort="zacht" onClick={() => void zetLeeg(k, false)}>
-                      Toch niet leeg
-                    </Pil>
-                  </div>
-                );
-              return (
+            ([0, 1] as const).map(
+              (k) =>
                 !stand.helften[k] && (
                   <div key={k} class="lade-voorstel">
                     <p>
-                      <strong>{naam} nog niet geteld.</strong> {ietsIn ? 'Film hem nog.' : 'Film hem, of ligt er niets in?'}
+                      <strong>{k ? 'Rechterkolom' : 'Linkerkolom'} nog niet geteld.</strong> Film hem nog.
                     </p>
-                    {!ietsIn && (
-                      <Pil soort="zacht" onClick={() => void zetLeeg(k, true)}>
-                        {naam} is leeg
-                      </Pil>
-                    )}
                   </div>
-                )
-              );
-            })}
+                ),
+            )}
           {!nietGeteld && <VakLegenda />}
           <div class="lade-film" role="group" aria-label="Kolom live filmen">
             {([0, 1] as const).map((k) => (

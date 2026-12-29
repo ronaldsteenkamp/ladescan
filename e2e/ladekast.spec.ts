@@ -434,21 +434,19 @@ test('een half getelde lade telt voor een half, en is pas klaar als beide kolomm
   await expect(page.getByText('0,5 van 6 lades geteld', { exact: true })).toBeVisible();
   await verwachtToegankelijk(page, 'ladekast met een half getelde lade', VAK_LABEL);
 
-  // in de rechterkolom ligt niets; vergist kan ook
+  // vragen of er niets in ligt hoeft niet: de andere kolom gewoon filmen
   await front(page, 'A-02').click();
   await animatiesKlaar(page);
-  await open.getByRole('button', { name: 'Rechterkolom is leeg' }).click();
-  await open.getByRole('button', { name: 'Toch niet leeg' }).click();
-  await open.getByRole('button', { name: 'Rechterkolom is leeg' }).click();
-  await expect(open).toContainText('Rechterkolom is leeg.');
+  await expect(open.getByRole('button', { name: /leeg/i })).toHaveCount(0);
+  await expect(open).not.toContainText(/leeg/i);
   await page.goto('#/kast');
   await opPlek(page);
   await page.reload();
-  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Tes, geteld');
-  await expect(page.getByText('1 van 6 lades geteld', { exact: true })).toBeVisible();
+  await expect(front(page, 'A-02')).toHaveAccessibleName('Lade A-02, Tes, half geteld');
+  await expect(page.getByText('0,5 van 6 lades geteld', { exact: true })).toBeVisible();
 });
 
-test('een lege kolom kun je bij het filmen als leeg opslaan', async ({ page }) => {
+test('niets herkend bij het filmen: niets op te slaan, de kolom blijft nog niet geteld', async ({ page }) => {
   // geen codes in beeld
   const leeg = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="#ddd"/></svg>';
   await nepCamera(page, `data:image/svg+xml;base64,${Buffer.from(leeg).toString('base64')}`);
@@ -456,10 +454,11 @@ test('een lege kolom kun je bij het filmen als leeg opslaan', async ({ page }) =
   await page.goto('#/kast/film/A-03/1');
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
   await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
-  await page.getByRole('button', { name: 'Kolom is leeg' }).click();
-  await expect(page).toHaveURL(/#\/kast\/lade\/A-03$/);
-  await expect(lade(page, 'A-03')).toContainText('Rechterkolom is leeg.');
-  await expect(lade(page, 'A-03')).toContainText('Linkerkolom nog niet geteld.');
+  await expect(page.getByText('Geen doosjes herkend. Film de kolom nog een keer.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kolom opslaan' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /leeg/i })).toHaveCount(0);
+  await page.goto('#/kast');
+  await expect(front(page, 'A-03')).toHaveAccessibleName(/nog niet geteld$/);
 });
 
 for (const lukt of [true, false])

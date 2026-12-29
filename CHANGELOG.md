@@ -11,6 +11,10 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 - **Pc: gewenste voorraad vanuit *Niet geteld*.** Klik op een artikel om een wens in te vullen of te wijzigen, net als bij *Gelijk* en *Verwerkt*. Aan de voorraad verandert niets.
 
+### Verwijderd
+
+- **Telefoon: een kolom als leeg aanmerken.** De knop en de melding *Linkerkolom/Rechterkolom is leeg* zijn weg, in de lade en na het filmen. Een kolom die je niet filmt, blijft *nog niet geteld*. Wat al als leeg was aangemerkt, blijft geteld.
+
 ## [1.1.1] – 2026-12-29
 
 ### Hersteld

@@ -5,7 +5,7 @@ import { zetDoos } from '../test/doos';
 import { dozenInTelling, nieuweTelling, nieuwVak, rondTellingAf, TellingAfgerondFout } from './counting';
 import { resetDbForTests } from './db';
 import type { Gs1Data } from './gs1';
-import { bewaarLade, getLade, ladenVan, ladeStand, maakKast, nieuwLadeVak, zetKolomLeeg } from './kast';
+import { bewaarLade, getLade, ladenVan, ladeStand, maakKast, nieuwLadeVak } from './kast';
 import type { Lade, LadeVak } from './types';
 import { zetVoorraad } from './voorraad';
 
@@ -49,12 +49,6 @@ describe('voorraad met de hand', () => {
     expect(await helften()).toEqual(['half', false, false]);
     await zetVoorraad(lade, tweede, tid, [], { vol: 0, open: [] });
     expect(await helften()).toEqual(['half', true, false]);
-    await zetKolomLeeg(lade.id, 1, tid, true);
-    expect(await helften()).toEqual(['geteld', true, true]);
-    await zetKolomLeeg(lade.id, 1, tid, false);
-    expect(await helften()).toEqual(['half', true, false]);
-    await rondTellingAf(tid);
-    await expect(zetKolomLeeg(lade.id, 1, tid, true)).rejects.toThrow(TellingAfgerondFout);
   });
   it('één minder vol en één aangebroken erbij is hetzelfde doosje; terug kan ook', async () => {
     const id = await scan('1', '2030-01-31');
