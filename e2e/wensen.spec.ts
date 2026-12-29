@@ -297,5 +297,16 @@ test.describe('met de vinger', () => {
       await page.keyboard.press('Backspace');
       await page.keyboard.type('5');
       await expect(minimum).toHaveValue('15');
+      // helemaal leegmaken: het veld blijft actief, zodat je meteen verder kunt typen
+      for (const veld of [minimum, tot]) {
+        await veld.tap();
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+        await expect(veld).toHaveValue('');
+        await expect(veld).toBeFocused();
+        await page.keyboard.type('27', { delay: 50 });
+        await expect(veld).toHaveValue('27');
+        await expect(veld).toBeFocused();
+      }
     });
 });
