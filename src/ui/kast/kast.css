@@ -52,19 +52,10 @@
   font-weight: 600;
   color: var(--benu-tekst-2);
 }
-/* placeholder voor het woordmerk: zelfde vlak als in de referentie (96 × 26) */
 .benu-logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 96px;
-  height: 26px;
-  border-radius: 7px;
-  background: var(--benu-lichtgroen);
-  font-size: var(--t-11);
-  font-weight: 700;
-  color: var(--benu-tekst-2);
-  line-height: 1;
+  height: auto;
 }
 /* alleen in de ladekast: elders (Kop in ds.tsx) is .kop-terug een tekstlink met pijl */
 .benu-scherm .kop-terug,
