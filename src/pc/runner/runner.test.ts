@@ -330,6 +330,25 @@ describe('de bestelvraag na een correctie', () => {
     expect(regelStand(t.log, 'P-T0001').nietBesteld).toBe('1 verp. bij XXX');
     expect(regelStand(t.log, 'P-T0002').nietBesteld).toBeUndefined();
   });
+  it('komt de vraag iets later dan het artikelscherm, dan gaat er tussendoor geen toets uit', async () => {
+    const t = metVraag();
+    await t.ronde('proef');
+    const echt = t.nep.scherm.bind(t.nep);
+    let n = 0;
+    t.nep.naToets = (x) => void (x === 'J' && (n = 0));
+    // de eerste drie keer staat het gewone artikelscherm er nog
+    t.nep.scherm = async () => {
+      const { nep } = t;
+      if (nep.soort !== 'bestelling' || nep.toetsen.at(-1) !== 'J' || n++ >= 3) return echt();
+      nep.soort = 'artikel';
+      const r = await echt();
+      nep.soort = 'bestelling';
+      return r;
+    };
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.besteld).toEqual([]);
+    expect(regelStand(t.log, 'P-T0001').nietBesteld).toBe('1 verp. bij XXX');
+  });
   it('maakt het weigeren ook de correctie ongedaan, dan stopt hij en is de regel onzeker', async () => {
     const t = metVraag();
     await t.ronde('proef');

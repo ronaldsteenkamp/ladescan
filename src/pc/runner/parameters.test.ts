@@ -132,13 +132,13 @@ describe('Stamgegevens herkennen', () => {
 });
 
 describe('instellen', () => {
-  it('leest eerst, wijzigt alleen wat afwijkt, slaat één keer op en leest terug', async () => {
+  it('opent meteen om te wijzigen, wijzigt alleen wat afwijkt, slaat één keer op en leest terug', async () => {
     const t = een();
     expect(await t.ronde()).toEqual({ einde: 'klaar' });
     expect(t.a.stam).toEqual({ ...REST, ...A(2, 5) });
     expect(t.nep.opgeslagen).toEqual(['T0001 2 A 5']);
     expect(t.nep.toetsen.join(' ')).toBe(
-      'T0001 {F10} {ENTER} {ENTER} {F10} {W} 12 0002 13 A {ENTER} 14 0005 {ENTER} {F8} {ESC} T0001 {F10} {ENTER} {ENTER} {ESC}',
+      'T0001 {F10} {W} 12 0002 13 A {ENTER} 14 0005 {ENTER} {F8} {ESC} T0001 {F10} {ENTER} {ENTER} {ESC}',
     );
     expect(t.log.map((l) => l.soort)).toEqual(['start', 'opslaan', 'regel', 'einde']);
     expect(t.log[2]).toMatchObject({ uitslag: 'ingesteld', oud: H(1, 2), nieuw: A(2, 5) });
@@ -158,8 +158,23 @@ describe('instellen', () => {
     expect((await t.ronde()).einde).toBe('klaar');
     expect(t.a.stam).toEqual({ ...REST, ...A(2, 5), gefixeerd: 'J' });
   });
-  it('staat het al goed, dan komt W er niet aan te pas', async () => {
+  it('blijkt het al goed te staan, dan gaat hij weg zonder iets in te vullen of op te slaan', async () => {
     const t = een(H(1, 2));
+    expect((await t.ronde()).einde).toBe('klaar');
+    expect(t.uitslagen()).toEqual(['al_goed']);
+    expect(t.nep.toetsen.join(' ')).toBe('T0001 {F10} {W} {ESC} {ESC}');
+    expect(t.nep.opgeslagen).toEqual([]);
+  });
+  it('staat het volgens het overzicht al goed, maar in Pharmacom niet: eerst lezen, dan wijzigen', async () => {
+    const a = art('T0001');
+    const t = opzet([regel(a, A(2, 5), { overzicht: A(2, 5) })], [a]);
+    expect((await t.ronde()).einde).toBe('klaar');
+    expect(t.nep.toetsen.join(' ')).toContain('T0001 {F10} {ENTER} {ENTER} {F10} {W} 12 0002');
+    expect(t.nep.opgeslagen).toEqual(['T0001 2 A 5']);
+  });
+  it('staat het volgens het overzicht al goed, dan komt W er niet aan te pas', async () => {
+    const a = art('T0001');
+    const t = opzet([regel(a, H(1, 2), { overzicht: H(1, 2) })], [a]);
     expect((await t.ronde()).einde).toBe('klaar');
     expect(t.uitslagen()).toEqual(['al_goed']);
     expect(t.nep.toetsen).not.toContain('{W}');
@@ -252,7 +267,9 @@ describe('storingen', () => {
     expect(t.log.some((l) => l.soort === 'opslaan')).toBe(false);
   };
   it.each([1, 2])('F10 nummer %i komt niet aan: W wordt nooit ingedrukt', async (hoeveelste) => {
-    const t = een();
+    const a = art('T0001');
+    // volgens het overzicht al goed: dan leest hij eerst, en is de tweede F10 die voor het wijzigen
+    const t = { a, ...opzet([regel(a, A(2, 5), { overzicht: A(2, 5) })], [a]) };
     let n = 0;
     t.nep.naToets = (x, nep) => void (x === '{F10}' && ++n === hoeveelste && (nep.soort = 'artikel'));
     await zonderOpslaan(t, 'de vraag na F10');

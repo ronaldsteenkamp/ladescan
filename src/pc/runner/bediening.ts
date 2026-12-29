@@ -124,7 +124,7 @@ export function classic(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'p
     ...v,
     zoeken,
     logIn,
-    naarZoeken: () => loop(p.starten.stappen, 'het openen van Voorraad per geneesmiddel'),
+    naarZoeken: () => loop(p.starten.stappen, 'het openen van Voorraad per geneesmiddel', 1),
     loop,
     naarHoofdmenu: () => terug(menus[0], [zoeken, ...menus.slice(1)], 'het hoofdmenu'),
     async sluitAf() {

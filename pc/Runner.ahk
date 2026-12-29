@@ -92,10 +92,12 @@ class Runner {
                 throw Error("techniek")
             this.Vlak := this.Hwnd
         }
-        if WinActive(this.Hwnd)
+        ; stond Pharmacom vooraan, dan heeft Windows even nodig om te wisselen
+        voor := WinActive(this.Hwnd)
+        if voor
             WinActivate Venster.Gui.Hwnd
         this.LaatLos()
-        Sleep 300
+        Sleep voor || gestart ? 300 : 30
         this.Nood := false
         this.Geraakt := false
         this.Vorige := ""
@@ -301,15 +303,15 @@ class Runner {
             if stand
                 caps := this.ZetShift(shift, precies ? 0 : -1)
             ; 15 is in het echte Pharmacom genoeg (gemeten op 27-12-2026); komt een toets toch niet aan, dan ziet het scherm dat
+            ; Windows houdt de volgorde vast: een volgende toets hoeft niet te wachten tot deze is losgelaten.
             this.Bericht(vk, true)
             Sleep 15
             this.Bericht(vk, false)
-            Sleep 15
         } finally {
-            if shift {
+            if shift
                 this.Bericht(0x10, false)
+            if stand
                 Sleep 15
-            }
             if stand {
                 this.ZetShift(false, caps)
                 DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)

@@ -29,6 +29,9 @@ global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoe
 global Bestel := { stap: 0, aantal: "1" }
 global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
 
+; voor de stand traag: toetsen die nog moeten, en of alleen de bovenste helft er staat
+global Rij := [], Half := false
+
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
 ; per scherm: welke toets naar welk scherm gaat; moet er zijn voordat het venster zich tekent
@@ -219,7 +222,6 @@ MenuRegels(r) {
     return r
 }
 
-global Rij := [], Half := false
 Heel() {
     global Half := false
     DllCall("InvalidateRect", "ptr", G.Hwnd, "ptr", 0, "int", 0)
