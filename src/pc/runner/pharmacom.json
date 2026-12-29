@@ -168,15 +168,15 @@
         },
         {
           "toets": "{ENTER}",
-          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
+          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ +Bij/Af/Her"
         },
         {
           "toets": "<los>",
-          "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her"
+          "wacht": "aangebr\\. : <los>_* +[A-Z]+ +Bij/Af/Her"
         },
         {
           "toets": "{ENTER}",
-          "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n"
+          "wacht": "aangebr\\. : *<losna> +[A-Z]+ +Bij/Af/Her +H *\\n"
         }
       ],
       "herkomst": [
@@ -196,7 +196,7 @@
       "klaar": [
         "Mutatie-reden +: HI Herinventarisatie +Rapp\\.code:_* *\\n",
         "hele verpakk\\. : *<verpna> +<verpakking> *\\n",
-        "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +H *\\n"
+        "aangebr\\. : *<losna> +[A-Z]+ +Bij/Af/Her +H *\\n"
       ],
       "vraag": "Akkoord \\(J/N\\)",
       "opslaan": "J"
@@ -217,15 +217,15 @@
         },
         {
           "toets": "{ENTER}",
-          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ Bij/Af/Her"
+          "wacht": "hele verpakk\\. : *<verpna> +<verpakking> *\\nMutatie-hoeveelheid aangebr\\. : _* +[A-Z]+ +Bij/Af/Her"
         },
         {
           "toets": "<los>",
-          "wacht": "aangebr\\. : <los>_* +[A-Z]+ Bij/Af/Her"
+          "wacht": "aangebr\\. : <los>_* +[A-Z]+ +Bij/Af/Her"
         },
         {
           "toets": "{ENTER}",
-          "wacht": "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her[ _]*\\n"
+          "wacht": "aangebr\\. : *<losna> +[A-Z]+ +Bij/Af/Her[ _]*\\n"
         },
         {
           "toets": "A",
@@ -243,7 +243,7 @@
       "klaar": [
         "Mutatie-reden +: VV Vervaldatum overschreden +Rapp\\.code:_* *\\n",
         "hele verpakk\\. : *<verpna> +<verpakking> *\\n",
-        "aangebr\\. : *<losna> +[A-Z]+ Bij/Af/Her +A *\\n",
+        "aangebr\\. : *<losna> +[A-Z]+ +Bij/Af/Her +A *\\n",
         "Afboeken per charge \\(J/N\\) +: N *\\nOntvangstdatum/tijd +:[ _]*\\nGroothandel \\(Bij retouren\\) +:[ _]*\\n"
       ],
       "vraag": "Akkoord \\(J/N\\)",

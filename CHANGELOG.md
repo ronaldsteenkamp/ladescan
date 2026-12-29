@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.1.1] – 2026-12-29
+
+### Hersteld
+
+- **Pc: verwerken stopte bij crèmes en zalven** (verpakking in G) met *Onverwacht scherm: boeking HI, stap 4 verscheen niet*. Er werd dan niets verkeerd geboekt. Correcties en vervallen artikelen in G worden nu gewoon verwerkt.
+
 ## [1.1.0] – 2026-12-29
 
 ### Toegevoegd

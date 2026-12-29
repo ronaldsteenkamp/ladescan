@@ -24,7 +24,7 @@ function regel(a: NepArtikel, doel: [number, number], boekingen: Boeking[], r: P
     regelnummer: `P-${a.nr}`,
     internNummer: a.nr,
     naam: a.naam,
-    verpakkingTekst: `${a.verpakking}ST`,
+    verpakkingTekst: `${a.verpakking}${a.eenheid ?? 'ST'}`,
     verpakking: a.verpakking,
     lokatie: 'LK',
     geteldOp: NU,
@@ -96,6 +96,16 @@ describe('gewone ronde', () => {
     // nog een keer starten boekt niets
     await t.ronde('echt');
     expect(t.nep.geboekt).toHaveLength(4);
+  });
+  it('crème in G: na een eenheid van één letter staat er een spatie extra (gezien op 29-12-2026)', async () => {
+    const t = opzet((a) => {
+      for (const x of a) x.eenheid = 'G';
+      return [regel(a[0], [2, 0], [HI(2)]), regel(a[1], [2, 5], [VV(1)]), regel(a[2], [9, 0], [HI(9)])];
+    });
+    await t.ronde('proef');
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.geboekt).toEqual(['T0001 HI 2+0', 'T0002 VV 1+0', 'T0003 HI 9+0']);
+    expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
   });
   it('zonder proefronde, met boeken uit, of met te veel regels start hij niet', async () => {
     const t = opzet();
