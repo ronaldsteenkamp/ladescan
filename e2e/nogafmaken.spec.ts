@@ -86,6 +86,7 @@ test('later tellen: via de lade afmaken, daarna zijn de badge en de kaart weg', 
   await deel.getByRole('button', { name: 'Later tellen' }).click();
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
   await page.getByRole('button', { name: 'Later tellen' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);

@@ -58,6 +58,7 @@ test('schermafbeeldingen handleiding', async ({ page }) => {
   await deel.getByRole('button', { name: 'Later tellen' }).click();
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await page.getByRole('button', { name: 'Later tellen' }).click();
   await expect(page.getByRole('button', { name: '1 doosje nog tellen' })).toBeVisible();
   await animatiesKlaar(page);
