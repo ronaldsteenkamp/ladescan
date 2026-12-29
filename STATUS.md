@@ -3,6 +3,6 @@ status: bezig
 laatst_gewerkt: 2026-12-29
 live_url: https://ronaldsteenkamp.github.io/ladescan/
 ---
-Laatste resultaat: Versie 0.9.0: op de pc vul je vanuit de telling (Gelijk, Verwerkt) een gewenste voorraad in. Versie 0.8.0: de autorunner stelt Gewenste voorraad voor meer artikelen achter elkaar in, zonder maximum. Met één artikel is controleren en instellen in de apotheek gelukt, en de waarden klopten. Nieuw is ook afwijzen per middel bij een telling op de pc.
-Volgende stap: in de apotheek 3 tot 5 artikelen tegelijk laten instellen en die zelf nakijken in Pharmacom.
-Wacht op: uitslag van de eerste ronde met meer artikelen in de apotheek
+Laatste resultaat: Versie 0.10.0: de autorunner werkt veel sneller. Hij leest alleen wat op het scherm verandert, typt sneller en slaat dubbele stappen over; elk scherm wordt nog steeds gecontroleerd. Getest op een nagemaakt Pharmacom, ook traag en met half getekende schermen; nog niet in de apotheek. Versie 0.9.0: gewenste voorraad invullen vanuit de telling.
+Volgende stap: in de apotheek eerst een proefronde met 0.10.0 doen, en daarna 3 tot 5 artikelen tegelijk laten instellen en zelf nakijken in Pharmacom.
+Wacht op: uitslag van de eerste proefronde met 0.10.0 in de apotheek
