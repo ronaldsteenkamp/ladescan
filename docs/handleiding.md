@@ -319,6 +319,8 @@ De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De *
 4. Onder **Uitslag per regel** zie je wat klopte. *Tussendoor veranderd, opnieuw tellen* betekent dat de voorraad op het M-scherm niet meer gelijk is aan je overzicht.
 5. Klopt alles, klik dan op **Start**. De autorunner boekt **HI** met de nieuwe stand en **VV** met het vervallen aantal, meteen na het interne nummer en M. Hij leest de voorraad na de laatste boeking niet terug. Bij VV laat hij *Afboeken per charge* op **N** staan en de groothandel leeg.
 
+Komt een artikel door een correctie onder zijn minimum, dan kan Pharmacom vragen *Bestelling akkoord (J/N)*. De autorunner bestelt nooit: hij antwoordt N, zet het aantal op 0 en drukt pas op J als Pharmacom zelf *NIET bestellen!!* zegt. Daarna gaat hij verder. Onder *Pharmacom wilde dit bestellen* staat welke artikelen dat waren; bestel zelf wat nodig is.
+
 Pharmacom vraagt aan het eind *Akkoord (J/N)*. De autorunner drukt alleen op J als die vraag onderin staat en alle ingevulde aantallen kloppen. Staat er bij een regel *Niet zeker of dit is geboekt*, zoek het artikel dan zelf op in Pharmacom. Die regel voert hij niet nog een keer uit.
 
 Stopt hij halverwege, kijk dan welk scherm er in Pharmacom openstaat. Sluit een open boeking met Esc, niet met J. De autorunner drukt na het stoppen zelf niets meer in.

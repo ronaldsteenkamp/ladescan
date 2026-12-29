@@ -286,6 +286,77 @@ describe('de boekingsschermen van Pharmacom', () => {
   });
 });
 
+describe('de bestelvraag na een correctie', () => {
+  const metVraag = () => {
+    const t = opzet();
+    for (const nr of ['T0001', 'T0003']) t.nep.artikelen.get(nr)!.bestelt = true;
+    return t;
+  };
+  it('altijd weigeren met aantal 0, daarna één keer nakijken, en de ronde gaat door', async () => {
+    const t = metVraag();
+    await t.ronde('proef');
+    const van = t.nep.toetsen.length;
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.besteld).toEqual([]);
+    expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
+    expect(t.stand('T0001')).toEqual([2, 7]);
+    const toetsen = t.nep.toetsen.slice(van);
+    expect(toetsen.slice(toetsen.indexOf('J'), toetsen.indexOf('T0002'))).toEqual([
+      'J',
+      'N',
+      '3',
+      '{ENTER}',
+      '0',
+      '{ENTER}',
+      '{ENTER}',
+      'J',
+      'M',
+      '{ESC}',
+      '{ESC}',
+    ]);
+    expect(regelStand(t.log, 'P-T0001').nietBesteld).toBe('1 verp. bij XXX');
+    expect(regelStand(t.log, 'P-T0002').nietBesteld).toBeUndefined();
+  });
+  it('maakt het weigeren ook de correctie ongedaan, dan stopt hij en is de regel onzeker', async () => {
+    const t = metVraag();
+    await t.ronde('proef');
+    t.nep.naToets = (x, n) => void (x === '3' && n.open!.nr === 'T0001' && (n.open!.verp = 4));
+    expect(await t.ronde('echt')).toMatchObject({ einde: 'gestopt', tekst: expect.stringContaining('bestelvraag') });
+    expect(t.staat()).toEqual(['onzeker', 'open', 'open']);
+    expect(t.nep.toetsen.at(-1)).toBe('M');
+  });
+  it('zegt Pharmacom niet zelf "NIET bestellen!!" met aantal 0, dan nooit J', async () => {
+    for (const [regel, van, naar] of [
+      [20, 'NIET bestellen!!', ''],
+      [17, '03.Aantal: 0', '03.Aantal: 10'],
+    ] as const) {
+      const t = metVraag();
+      await t.ronde('proef');
+      const van0 = t.nep.toetsen.length;
+      const echt = t.nep.scherm.bind(t.nep);
+      t.nep.scherm = async () => (await echt()).map((x, k) => (k === regel && t.nep.soort === 'bestelling' ? x.replace(van, naar) : x));
+      expect((await t.ronde('echt')).einde).toBe('gestopt');
+      expect(t.staat()).toEqual(['onzeker', 'open', 'open']);
+      // de enige J is die van de correctie zelf
+      expect(t.nep.toetsen.slice(van0).filter((x) => x === 'J')).toHaveLength(1);
+      expect(regelStand(t.log, 'P-T0001').nietBesteld).toBeUndefined();
+    }
+  });
+  it('past het scherm niet precies, dan drukt hij niets in', async () => {
+    const t = metVraag();
+    await t.ronde('proef');
+    await t.ronde('echt', { verzoek: () => (t.nep.soort === 'bestelling' ? 'stop' : undefined) });
+    const goed = await t.nep.scherm();
+    expect(herken(goed)).toMatchObject({ soort: 'bestelling', internNummer: 'T0001', groothandel: 'XXX', aantal: 1, stap: 'vraag' });
+    const anders = (n: number, van: string, naar: string) => herken(goed.map((x, k) => (k === n ? x.replace(van, naar) : x))).soort;
+    expect(anders(15, 'T0001', 'T0002')).not.toBe('bestelling');
+    expect(anders(16, 'BESTELLING', 'RETOUR')).not.toBe('bestelling');
+    expect(anders(20, 'Bestelling akkoord', 'Bestelling wissen')).not.toBe('bestelling');
+    expect(anders(17, '02.Datum', '02.D\uFFFDtum')).not.toBe('bestelling');
+    expect(t.nep.toetsen.at(-1)).toBe('J');
+  });
+});
+
 describe('afwijkingen: niets boeken, de rest gaat door', () => {
   it.each<[string, (n: NepPharmacom) => void, string, string]>([
     ['voorraad veranderd', (n) => void n.artikelen.get('T0001')!.verp--, 'veranderd', 'opnieuw tellen'],

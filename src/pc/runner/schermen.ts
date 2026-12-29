@@ -1,6 +1,17 @@
 /** Herkent de schermen van Pharmacom Classic uit 24 regels tekst. Wat niet precies past, is 'onbekend'. */
 import { ONLEESBAAR } from './schermlezer';
 
+/** Waar de bestelvraag staat. N weigert niet, maar vraagt welke rubriek anders moet; met aantal 0 zegt Pharmacom zelf "NIET bestellen!!". */
+export type BestelStap = 'vraag' | 'rubriek' | 'gekozen' | 'geweigerd' | 'akkoord';
+const BESTEL_STAPPEN: Record<string, BestelStap | undefined> = {
+  'Bestelling akkoord (J/N)': 'vraag',
+  'Bestelling akkoord (J/N) _': 'vraag',
+  'Bestelling akkoord (J/N) N Rubriek __': 'rubriek',
+  'Bestelling akkoord (J/N) N Rubriek 3_': 'gekozen',
+  'Bestelling akkoord (J/N) N NIET bestellen!! Rubriek __': 'geweigerd',
+  'Bestelling akkoord (J/N) _ NIET bestellen!! Rubriek __': 'akkoord',
+};
+
 export interface Artikel {
   internNummer: string;
   naam: string;
@@ -14,6 +25,8 @@ export type Scherm =
    * herkomst: de lege velden charge-nummer, verval-datum en groothandel staan er (als de voorraad omhoog gaat)
    */
   | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; herkomst?: true; extra: string } & Artikel)
+  /** na een correctie: Pharmacom stelt een bestelling voor (gezien op 29-12-2026) */
+  | ({ soort: 'bestelling'; groothandel: string; aantal: number; stap: BestelStap } & Artikel)
   | { soort: 'onbekend' };
 
 const ONBEKEND: Scherm = { soort: 'onbekend' };
@@ -33,6 +46,18 @@ export function herken(r: string[]): Scherm {
   // wat er onder de velden staat: een melding
   const meldingen = (van: number) => [...r.slice(van, 19), r[23]].map((x) => x.trim()).filter(Boolean);
   if (keuze && leeg(r, 3, 19) && !meldingen(7).length) return { soort: 'artikel', ...artikel };
+
+  // onder de correctie; het artikel staat er twee keer in en moet hetzelfde zijn
+  const b = /^01\.Groothandel: (.*?) +02\.Datum: [-\d]{10} 03\.Aantal: +(\d+) *$/.exec(r[17]);
+  const stap = BESTEL_STAPPEN[r[20].replace(/\s+/g, ' ').trim()];
+  if (
+    b &&
+    stap &&
+    r[4].startsWith('Mutatie-reden ') &&
+    / Bestel: ([0-9A-Z]{5}) /.exec(r[15])?.[1] === m[1] &&
+    r[16].startsWith('*** BESTELLING ***')
+  )
+    return { soort: 'bestelling', ...artikel, groothandel: b[1].trim(), aantal: Number(b[2]), stap };
 
   const t = new RegExp(`Voorraad:\\s+(-?\\d+) \\(\\s*${G}\\)\\s*$`).exec(r[3]);
   if (
