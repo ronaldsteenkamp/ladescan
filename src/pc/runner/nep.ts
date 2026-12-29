@@ -9,6 +9,8 @@ export interface NepArtikel {
   verpakking: number;
   verp: number;
   los: number;
+  /** gaat de voorraad omlaag, dan stelt Pharmacom een bestelling voor */
+  bestelt?: boolean;
   /** rubrieken van Stamgegevens; ontbreekt = de gewone */
   stam?: NepStam;
 }
@@ -17,7 +19,7 @@ const VRAAG = 7;
 export class NepPharmacom implements Machine {
   artikelen: Map<string, NepArtikel>;
   open?: NepArtikel;
-  soort: 'zoeken' | 'artikel' | 'muteren' | 'funktie' | 'stam' | 'website' = 'zoeken';
+  soort: 'zoeken' | 'artikel' | 'muteren' | 'bestelling' | 'funktie' | 'stam' | 'website' = 'zoeken';
   stam?: NepStamStand;
   /** elke keer dat Stamgegevens met F8 is opgeslagen */
   opgeslagen: string[] = [];
@@ -29,6 +31,8 @@ export class NepPharmacom implements Machine {
   toetsen: string[] = [];
   /** elke keer dat er echt is opgeslagen */
   geboekt: string[] = [];
+  /** bestellingen die met J zijn geplaatst; hoort altijd leeg te blijven */
+  besteld: string[] = [];
   /** vlak voor een toets: hier zit de storing in */
   voorToets: (t: string, nep: NepPharmacom) => void = () => {};
   naToets: (t: string, nep: NepPharmacom) => void = () => {};
@@ -103,6 +107,9 @@ export class NepPharmacom implements Machine {
         const w = { ...(this.open!.stam ??= nepStam()) };
         [this.soort, this.stam] = ['stam', { modus: t === '{W}' ? 'W' : 'R', veld: '', getypt: '', rubriek: '', w }];
       } else if (t === '{ESC}' || t === '{F8}') this.soort = 'artikel';
+    } else if (this.soort === 'bestelling') {
+      if (t === 'J') this.besteld.push(this.open!.nr);
+      if (t === 'J' || t === 'N') this.soort = 'artikel';
     } else if (this.soort === 'stam') this.stamgegevens(t);
     else if (t === '{ESC}') this.soort = 'artikel';
     else this.boeking(t);
@@ -138,14 +145,19 @@ export class NepPharmacom implements Machine {
   private opslaan() {
     const a = this.open!;
     const [reden, , verp, los] = this.waarde;
+    const eerst = [a.verp, a.los];
     if (reden === 'HI') [a.verp, a.los] = [Number(verp), Number(los)];
     else {
       const rest = a.verp * a.verpakking + a.los - Number(verp) * a.verpakking - Number(los);
       [a.verp, a.los] = [Math.floor(rest / a.verpakking), rest % a.verpakking];
     }
     this.geboekt.push(`${a.nr} ${reden} ${verp}+${los}`);
-    this.soort = 'artikel';
+    const minder = a.verp * a.verpakking + a.los < eerst[0] * a.verpakking + eerst[1];
+    this.eerst = eerst;
+    this.soort = a.bestelt && minder ? 'bestelling' : 'artikel';
   }
+  /** de bestelvraag laat bovenin nog de voorraad van vóór de correctie zien */
+  private eerst = [0, 0];
 
   private menu(r: string[]) {
     const s = this.sessie!;
@@ -199,10 +211,11 @@ export class NepPharmacom implements Machine {
       r[2] = `Intern nr.  ${a.nr} ${a.naam.padEnd(50)}${`${a.verpakking}ST`.padStart(9)}`;
       r[22] = 'Keuze :   M:Muteren, R:Recente historie, W:Website,  F8:Einde';
     }
-    if (this.soort === 'muteren' && a) {
+    if ((this.soort === 'muteren' || this.soort === 'bestelling') && a) {
       const w = this.waarde;
+      const [verp, los] = this.soort === 'bestelling' ? this.eerst : [a.verp, a.los];
       const naam = { HI: 'Herinventarisatie', VV: 'Vervaldatum overschreden' }[w[0]] ?? '';
-      r[3] = `${' '.repeat(49)}Voorraad:    ${a.verp} (    ${(a.verp * a.verpakking + a.los).toFixed(2)})`;
+      r[3] = `${' '.repeat(49)}Voorraad:    ${verp} (    ${(verp * a.verpakking + los).toFixed(2)})`;
       // tijdens het typen links met streepjes erachter, na Enter rechts; een 0 wordt leeg
       const veld = (n: number, breed: number) =>
         this.veld < n ? '' : this.veld === n ? w[n].padEnd(breed, '_') : (Number(w[n]) ? w[n] : '').padStart(breed);
@@ -219,7 +232,16 @@ export class NepPharmacom implements Machine {
         r[8] = `Verval-datum                 : ${this.veld === 9 ? w[9].padEnd(8, '_') : w[9]}`;
         r[9] = `Groothandel                  : ${w[10]}`;
       }
-      if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
+      if (this.soort === 'bestelling') {
+        const streep = '\uFFFD'.repeat(21);
+        r[15] = `${streep} Bestel: ${a.nr} ${a.naam.slice(0, 22)} `.padEnd(80, '\uFFFD');
+        r[16] = '*** BESTELLING ***  Lst.aflev.: 04-12-2026 Ontv.: 08-12-2026 Tot.recept :';
+        r[17] = `${'01.Groothandel: XXX'.padEnd(41)}02.Datum: 23-12-2026 03.Aantal:    1`;
+        r[18] = `${'04.Besteltekst:'.padEnd(38)}${a.naam.slice(0, 22).padEnd(26)}${a.verpakking}ST  (       1)`;
+        r[19] = '05.Ind. CITO  :';
+        r[20] = 'Bestelling akkoord (J/N) _';
+        r[22] = '\uFFFD'.repeat(80);
+      } else if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
     }
     // de rest van het scherm is dan nog gelijk aan het artikelscherm
     if (this.soort === 'funktie') r[22] = 'Keuze : _ M:Muteren, R:RecentFunktie (R/W/V)  R      F8:Einde';

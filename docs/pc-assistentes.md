@@ -56,8 +56,9 @@ Opiaten boek je altijd zelf.
 
 1. Klik op **Start**. Nu wordt er echt geboekt.
 2. Laat Pharmacom Classic op de achtergrond staan. Stoppen kan altijd met de toets **Pause** of met **Stop**.
-3. Verwerkte regels verdwijnen uit *Verschillen* en staan bij **Verwerkt**.
-4. Controleer de eerste keren een paar artikelen zelf in Pharmacom.
+3. Staat er *Pharmacom wilde dit bestellen*? Ladescan bestelt nooit zelf. Bestel wat nodig is.
+4. Verwerkte regels verdwijnen uit *Verschillen* en staan bij **Verwerkt**.
+5. Controleer de eerste keren een paar artikelen zelf in Pharmacom.
 
 Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzicht en een nieuwe opdracht.
 

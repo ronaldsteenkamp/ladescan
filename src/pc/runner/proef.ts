@@ -97,6 +97,7 @@ export async function runnerProef(): Promise<object> {
       proef,
       echt,
       regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
+      nietBesteld: opdracht.regels.map((r) => regelStand(log, r.regelnummer).nietBesteld).filter(Boolean),
       ...(echt?.einde === 'klaar'
         ? {}
         : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),

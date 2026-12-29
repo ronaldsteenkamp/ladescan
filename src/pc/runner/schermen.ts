@@ -14,6 +14,8 @@ export type Scherm =
    * herkomst: de lege velden charge-nummer, verval-datum en groothandel staan er (als de voorraad omhoog gaat)
    */
   | ({ soort: 'muteren'; verp: number; totaal: number; vraag: string; charge?: string; herkomst?: true; extra: string } & Artikel)
+  /** na een correctie: Pharmacom stelt een bestelling voor (gezien op 29-12-2026) */
+  | ({ soort: 'bestelling'; groothandel: string; aantal: number } & Artikel)
   | { soort: 'onbekend' };
 
 const ONBEKEND: Scherm = { soort: 'onbekend' };
@@ -33,6 +35,17 @@ export function herken(r: string[]): Scherm {
   // wat er onder de velden staat: een melding
   const meldingen = (van: number) => [...r.slice(van, 19), r[23]].map((x) => x.trim()).filter(Boolean);
   if (keuze && leeg(r, 3, 19) && !meldingen(7).length) return { soort: 'artikel', ...artikel };
+
+  // onder de correctie; het artikel staat er twee keer in en moet hetzelfde zijn
+  const b = /^01\.Groothandel: (.*?) +02\.Datum: [-\d]{10} 03\.Aantal: +(\d+) *$/.exec(r[17]);
+  if (
+    b &&
+    r[4].startsWith('Mutatie-reden ') &&
+    / Bestel: ([0-9A-Z]{5}) /.exec(r[15])?.[1] === m[1] &&
+    r[16].startsWith('*** BESTELLING ***') &&
+    /^Bestelling akkoord \(J\/N\)[ _]*$/.test(r[20])
+  )
+    return { soort: 'bestelling', ...artikel, groothandel: b[1].trim(), aantal: Number(b[2]) };
 
   const t = new RegExp(`Voorraad:\\s+(-?\\d+) \\(\\s*${G}\\)\\s*$`).exec(r[3]);
   if (

@@ -1,8 +1,8 @@
 ---
 status: bezig
-laatst_gewerkt: 2026-12-28
+laatst_gewerkt: 2026-12-29
 live_url: https://ronaldsteenkamp.github.io/ladescan/
 ---
-Laatste resultaat: Versie 0.7.0 met Gewenste voorraad (fase 1 tot en met 4): vastleggen op telefoon en pc, goedkeuren op de pc, en instellen door de autorunner, voor één artikel tegelijk. Getest met een nagemaakt Pharmacom, ook op Windows; nog niet in het echte.
-Volgende stap: Ladescan op de pc in de apotheek bijwerken naar 0.7.0 en met één artikel Alleen controleren proberen, daarna Instellen.
+Laatste resultaat: Versie 0.7.1: vraagt Pharmacom na een correctie om een bestelling, dan antwoordt de autorunner N, gaat verder en zet het artikel in een lijstje. Versie 0.7.0 staat op de pc in de apotheek.
+Volgende stap: 0.7.1 op de pc in de apotheek zetten en een opdracht afmaken waarin de bestelvraag voorkomt; daarna met één artikel Alleen controleren van Gewenste voorraad proberen.
 Wacht op: uitslag van de eerste proef in de apotheek

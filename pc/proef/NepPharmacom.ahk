@@ -69,7 +69,7 @@ Regels() {
         r[23] := "Keuze : _ M:Muteren, R:RecentFunktie (R/W/V)  R      F8:Einde"
     if Soort = "stam"
         StamRegels(r)
-    if Soort = "muteren" {
+    if Soort = "muteren" || Soort = "bestelling" {
         naam := W[1] == "HI" ? "Herinventarisatie" : W[1] == "VV" ? "Vervaldatum overschreden" : ""
         r[4] := Format("{:49}Voorraad:    {} (    {}.00)", "", a.verp, a.verp * 30 + a.los)
         r[5] := Format("Mutatie-reden                : {:-35}{}", W[1] " " naam, Veld > 1 ? "Rapp.code:___" : "")
@@ -85,7 +85,15 @@ Regels() {
             r[9] := "Verval-datum                 : " (Veld = 10 ? SubStr(W[10] "________", 1, 8) : W[10])
             r[10] := "Groothandel                  : " W[11]
         }
-        if Veld = 8
+        if Soort = "bestelling" {
+            r[16] := Format("{:22}Bestel: {} {}", "", Nr, SubStr(a.naam, 1, 22))
+            r[17] := "*** BESTELLING ***  Lst.aflev.: 04-12-2026 Ontv.: 08-12-2026 Tot.recept :"
+            r[18] := "01.Groothandel: XXX                      02.Datum: 23-12-2026 03.Aantal:    1"
+            r[19] := Format("{:-38}{:-27}{}  (       1)", "04.Besteltekst:", SubStr(a.naam, 1, 22), "30ST")
+            r[20] := "05.Ind. CITO  :"
+            r[21] := "Bestelling akkoord (J/N) _"
+            r[23] := ""
+        } else if Veld = 8
             r[23] := "Akkoord (J/N) _"
     }
     return r
@@ -257,6 +265,11 @@ Toets(vk, lp, msg, hwnd) {
             Soort := "stam"
         } else if t = "ESC" || t = "F8"
             Soort := "artikel"
+    } else if Soort = "bestelling" {
+        if t == "J"
+            FileAppend "BESTELD`n", MapUit "\boekingen.txt"
+        if t == "J" || t == "N"
+            Soort := "artikel"
     } else if Soort = "stam" {
         StamToets(t)
     } else if t = "ESC"
@@ -303,8 +316,10 @@ Bewaar() {
         rest := a.verp * 30 + a.los - verp * 30 - los, a.verp := rest // 30, a.los := Mod(rest, 30)
     if Storing = "terug"
         a.los += 1
+    ; T0002 komt onder zijn minimum: dan stelt het echte een bestelling voor
+    bestelt := Nr = "T0002"
     FileAppend Nr " " W[1] " " verp "+" los "`n", MapUit "\boekingen.txt"
-    Soort := "artikel"
+    Soort := bestelt ? "bestelling" : "artikel"
 }
 
 Teken(wp, lp, msg, hwnd) {
@@ -328,6 +343,12 @@ Teken(wp, lp, msg, hwnd) {
         else if Stam.veld = "12" || Stam.veld = "14"
             Vlek(dc, Stam.veld = "12" ? 9 : 11, 24, 4, 0x808000)
     }
+    ; de bestelvraag heeft een blauwe balk en een blauwe besteltekst, en witte lijnen (gezien op 29-12-2026)
+    if Soort = "bestelling" {
+        Vlek(dc, 16, 0, 80, 0x800000), Vlek(dc, 18, 38, 31, 0x800000)
+        for x in [[15, 0, 21], [15, 58, 22], [22, 0, 80]]
+            Lijn(dc, x*)
+    }
     for y, regel in Regels()
         loop parse regel
             if A_LoopField != " " && (DllCall("SetTextColor", "ptr", dc, "uint", Wit(y - 1, A_Index - 1) ? 0xFFFFFF : 0xC0C0C0) || true)
@@ -337,7 +358,12 @@ Teken(wp, lp, msg, hwnd) {
     DllCall("EndPaint", "ptr", hwnd, "ptr", ps)
     return 0
 }
-Wit(y, x) => Soort = "stam" && (y = 6 || y = 22 || (y > 6 && y < 21 && x > 23 && x < 44))
+Wit(y, x) => Soort = "bestelling" && (y = 16 || (y = 18 && x > 37 && x < 69)) || Soort = "stam" && (y = 6 || y = 22 || (y > 6 && y < 21 && x > 23 && x < 44))
+Lijn(dc, y, x, n) {
+    b := DllCall("CreateSolidBrush", "uint", 0xFFFFFF, "ptr"), rc := Buffer(16)
+    NumPut("int", 10 + x * CB, "int", 10 + y * CH + CH // 2, "int", 10 + (x + n) * CB, "int", 11 + y * CH + CH // 2, rc)
+    DllCall("FillRect", "ptr", dc, "ptr", rc, "ptr", b), DllCall("DeleteObject", "ptr", b)
+}
 Vlek(dc, y, x, n, kleur) {
     b := DllCall("CreateSolidBrush", "uint", kleur, "ptr"), rc := Buffer(16)
     NumPut("int", 10 + x * CB, "int", 10 + y * CH, "int", 10 + (x + n) * CB, "int", 10 + (y + 1) * CH, rc)

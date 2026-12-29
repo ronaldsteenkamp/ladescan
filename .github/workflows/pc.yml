@@ -208,7 +208,7 @@ jobs:
             $boek = if (Test-Path "$map\boekingen.txt") { (Get-Content "$map\boekingen.txt") -join "|" } else { "" }
             Write-Host "::notice title=Autorunner $($s.naam)::$tekst / geboekt: $boek"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
-            if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($s.naam -eq "start" -and ($r.proef.tekst -or $r.echt.tekst)) -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek) {
+            if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($s.naam -eq "start" -and ($r.proef.tekst -or $r.echt.tekst)) -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek -or ($r.nietBesteld -join ",") -ne $(if ($s.boek) { "1 verp. bij XXX" } else { "" })) {
               Write-Host "::error::Autorunner $($s.naam): verwacht $($s.proef)/$($s.echt), $($s.regels), $($s.boek)"; $mis++
             }
           }

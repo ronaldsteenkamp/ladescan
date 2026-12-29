@@ -18,7 +18,7 @@ export interface LogRegel {
   opdracht: string;
   ronde: string;
   modus: Modus;
-  soort: 'start' | 'regel' | 'opslaan' | 'bevestigd' | 'einde';
+  soort: 'start' | 'regel' | 'opslaan' | 'bestelling' | 'bevestigd' | 'einde';
   regelnummer?: string;
   /** volgnummer van de boeking binnen de regel */
   boeking?: number;
@@ -32,6 +32,8 @@ export interface LogRegel {
 export type RegelStaat = 'open' | 'verwerkt' | 'veranderd' | 'handmatig' | 'onzeker';
 export interface RegelStand {
   staat: RegelStaat;
+  /** wat Pharmacom bij deze regel wilde bestellen; de autorunner antwoordt altijd N */
+  nietBesteld?: string;
   op?: number;
   tekst?: string;
   voor?: Hoeveelheid;
@@ -39,11 +41,19 @@ export interface RegelStand {
 }
 export function regelStand(log: LogRegel[], regelnummer: string): RegelStand {
   const l = log.filter((x) => x.regelnummer === regelnummer && x.modus === 'echt');
+  const vraag = l.filter((x) => x.soort === 'bestelling').at(-1)?.tekst;
+  const bestel = vraag ? { nietBesteld: vraag } : {};
   const klaar = l.find((x) => x.uitslag === 'verwerkt');
-  if (klaar) return { staat: 'verwerkt', op: klaar.op, voor: klaar.voor, na: klaar.na };
+  if (klaar) return { staat: 'verwerkt', ...bestel, op: klaar.op, voor: klaar.voor, na: klaar.na };
   const begonnen = l.filter((x) => x.soort === 'opslaan').at(-1);
   if (begonnen)
-    return { staat: 'onzeker', op: begonnen.op, voor: begonnen.voor, tekst: 'Niet zeker of dit is geboekt. Kijk het na in Pharmacom.' };
+    return {
+      staat: 'onzeker',
+      ...bestel,
+      op: begonnen.op,
+      voor: begonnen.voor,
+      tekst: 'Niet zeker of dit is geboekt. Kijk het na in Pharmacom.',
+    };
   const laatste = l.filter((x) => x.soort === 'regel').at(-1);
   if (laatste?.uitslag === 'veranderd' || laatste?.uitslag === 'handmatig')
     return { staat: laatste.uitslag, op: laatste.op, tekst: laatste.tekst, voor: laatste.voor };

@@ -56,6 +56,10 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
   const proef = geslaagdeProef(log, o.nummer);
   const eigen = ronde?.opdracht === o.nummer ? ronde : undefined;
   const start = (modus: 'proef' | 'echt') => void startRonde(o, modus, p.opiaten, p.uren);
+  const nietBesteld = o.regels.flatMap((r) => {
+    const wat = regelStand(log, r.regelnummer).nietBesteld;
+    return wat ? [{ ...r, wat }] : [];
+  });
   const inProef = (nr: string) => log.filter((l) => l.modus === 'proef' && l.soort === 'regel' && l.regelnummer === nr).at(-1);
 
   return (
@@ -117,6 +121,18 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
           )}
         </ul>
       )}
+      {nietBesteld.length > 0 && (
+        <Melding soort="info">
+          <b>Pharmacom wilde dit bestellen.</b> Ladescan heeft N geantwoord en niets besteld. Bestel zelf wat nodig is:
+          <ul aria-label="Niet besteld">
+            {nietBesteld.map((r) => (
+              <li key={r.regelnummer}>
+                {r.internNummer} {r.naam}: {r.wat}
+              </li>
+            ))}
+          </ul>
+        </Melding>
+      )}
       {log.length > 0 && (
         <details class="pc-uitslag">
           <summary>Uitslag per regel</summary>
@@ -174,7 +190,10 @@ export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
                   {r.internNummer} · regel {r.regelnummer}
                 </span>
               </td>
-              <td>{r.tekst ?? STAAT[r.staat]}</td>
+              <td>
+                {r.tekst ?? STAAT[r.staat]}
+                {r.nietBesteld && <span class="hint">Niet besteld: {r.nietBesteld}</span>}
+              </td>
               <td>{voorraad(r.voor)}</td>
               <td>{voorraad(r.na)}</td>
               <td>{r.op ? tijd(r.op) : '–'}</td>

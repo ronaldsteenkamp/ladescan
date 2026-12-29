@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.7.1] – 2026-12-29
+
+### Opgelost
+
+- **Pc: stelt Pharmacom na een correctie een bestelling voor, dan stopt de autorunner niet meer.** Hij antwoordt altijd **N**, bestelt dus nooit zelf, en kijkt daarna na of de correctie is geboekt. Wat Pharmacom wilde bestellen, staat in een lijstje bij de opdracht en bij *Verwerkt*.
+
 ## [0.7.0] – 2026-12-28
 
 ### Toegevoegd
