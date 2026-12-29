@@ -79,7 +79,7 @@ async function koppelNummers(pc: Page): Promise<void> {
   await pc.reload();
 }
 
-test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen', async ({ browser }) => {
+test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen', async ({ browser }, info) => {
   const { pcContext, naarBuiten } = await openPcContext(browser);
   const pc = await pcContext.newPage();
   const fouten: string[] = [];
@@ -115,6 +115,27 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await expect(pc.getByRole('row', { name: /NERGENSOL/ })).toContainText('4 verp.');
   await expect(pc.getByText('nooit vanzelf op 0 gezet')).toBeVisible();
   await tab('Verschillen').click();
+
+  // sorteren op voorraad in Pharmacom: hoogste, laagste, weer op naam; het blijft staan op een ander tabblad
+  const kop = pc.getByRole('columnheader', { name: /^Pharmacom/ });
+  const stand = async () =>
+    (await pc.getByRole('table', { name: 'Regels' }).locator('tbody tr td:nth-child(4)').allTextContents()).map((s) => parseInt(s, 10));
+  const opNaam = await stand();
+  const oplopend = [...opNaam].sort((a, b) => a - b);
+  expect(oplopend[0]).toBeLessThan(oplopend.at(-1)!);
+  await kop.getByRole('button').click();
+  await expect(kop).toHaveAttribute('aria-sort', 'descending');
+  expect(await stand()).toEqual([...oplopend].reverse());
+  await tab('Niet geteld').click();
+  await expect(kop).toHaveAttribute('aria-sort', 'descending');
+  await pc.screenshot({ path: info.outputPath('sorteren.png') });
+  await tab('Verschillen').click();
+  await kop.getByRole('button').click();
+  await expect(kop).toHaveAttribute('aria-sort', 'ascending');
+  expect(await stand()).toEqual(oplopend);
+  await kop.getByRole('button').click();
+  await expect(kop).not.toHaveAttribute('aria-sort');
+  expect(await stand()).toEqual(opNaam);
 
   // één regel goedkeuren; een nieuwe stand laat de goedkeuring vervallen, ook als het aantal daarna weer klopt
   const testamol = pc.getByRole('row', { name: /Testamol/ });

@@ -5,7 +5,11 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
-## [1.2.2] – 2026-12-29
+## [1.3.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: sorteren op voorraad in Pharmacom.** Klik bij *Controleren* op de kolomkop *Pharmacom*: de hoogste voorraad komt bovenaan, en van daaruit pas je de gewenste voorraad aan. Nog een klik zet de laagste bovenaan, daarna staat alles weer op naam.
 
 ### Hersteld
 

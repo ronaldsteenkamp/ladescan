@@ -12,6 +12,7 @@ import {
   isGoedTeKeuren,
   maakOpdracht,
   opiaten,
+  opVoorraad,
   rapportTijd,
   rapportWaarschuwingen,
   verlopenGoedkeuringen,
@@ -523,5 +524,26 @@ describe('geen internet', () => {
     dicht = false;
     await doel.fetch('https://w.example');
     expect(echt).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('sorteren op voorraad in Pharmacom', () => {
+  const rijen = [
+    { naam: 'A', stand: { vol: 2, los: 5 } },
+    { naam: 'B' },
+    { naam: 'C', stand: { vol: 10, los: 0 } },
+    { naam: 'D', stand: { vol: 2, los: 9 } },
+    { naam: 'E', stand: { vol: 0, los: 0 } },
+    { naam: 'F', stand: { vol: 10, los: 0 } },
+  ];
+  const namen = (v?: 'hoog' | 'laag') =>
+    opVoorraad(rijen, v, (r) => r.stand)
+      .map((r) => r.naam)
+      .join('');
+  it('hoog of laag bovenaan, bij gelijk op naam, en niet gevonden altijd onderaan', () => {
+    expect(namen()).toBe('ABCDEF');
+    expect(namen('hoog')).toBe('CFDAEB');
+    expect(namen('laag')).toBe('EADCFB');
+    expect(namen()).toBe('ABCDEF');
   });
 });

@@ -199,6 +199,20 @@
   font-size: var(--t-13);
   font-weight: 700;
 }
+.pc-sorteer {
+  margin: -10px -12px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pc-sorteer:hover,
+[aria-sort] .pc-sorteer {
+  color: var(--accent-tekst);
+}
 .pc-tabel tbody tr:last-child td {
   border-bottom: 0;
 }

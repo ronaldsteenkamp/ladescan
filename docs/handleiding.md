@@ -270,6 +270,8 @@ De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc]
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring. Wil je een middel niet laten boeken, klik dan op **Afwijzen**: het blijft in de lijst staan, maar komt niet in een opdracht. Met **Terugzetten** draai je dat terug. Verandert er iets aan de telling of de stand, dan beoordeel je het opnieuw.
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
+Klik op de kolomkop **Pharmacom** om op voorraad te sorteren: eerst staat de hoogste bovenaan, nog een klik en de laagste, daarna weer op naam. Zo vind je snel de middelen waarvan je te veel hebt.
+
 Wil je bij het nalopen meteen een **gewenste voorraad** vastleggen? Klik bij *Gelijk*, *Verrekend met recept*, *Niet geteld* of *Verwerkt* op het middel en vul het minimum en de hoeveelheid in. De wens komt bij **Gewenste voorraad** te staan; daar keur je hem goed. Is niet zeker om welk artikel het gaat, dan kan het hier niet.
 
 **Opiaten** gaan nooit mee in een opdracht. Lokatie **OW** staat bij **Instellingen → Opiaten** vanzelf aan. Staan er ook op een andere lokatie opiaten, wijs die daar dan aan of vul de interne nummers in. Staat een aangewezen lokatie niet in het overzicht, dan kun je geen opdracht maken: Ladescan raadt niet op naam.
