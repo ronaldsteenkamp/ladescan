@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.7.3] – 2026-12-29
+
+### Opgelost
+
+- **Telefoon: haal je bij *Gewenste voorraad* het hele getal weg, dan blijft het veld actief.** Je kunt meteen een nieuw getal typen.
+
 ## [0.7.2] – 2026-12-29
 
 ### Opgelost

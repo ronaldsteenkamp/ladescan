@@ -336,7 +336,7 @@ function WensVeld(props: { label: string; waarde?: number; onWaarde: (n?: number
       >
         <I als={Minus} maat={26} />
       </button>
-      <span key={waarde === undefined ? 'leeg' : 'vol'} class="wens-getal">
+      <span class="wens-getal">
         <input
           type="text"
           inputMode="numeric"
