@@ -122,7 +122,7 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 6. Tik op **Kolom opslaan**. De app maakt dan meteen zelf de [vakindeling](#vakindeling) van die kolom. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
 7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of kies **Zelf invullen** en vul het aantal in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je. In de lade staat dan bijvoorbeeld **2 doosjes nog tellen**, en bij *Telling* de kaart **Nog afmaken** (zie [Aangebroken doosjes](#4-aangebroken-doosjes)).
 
-**Een lade is pas klaar als beide kolommen geteld zijn.** Heb je er één gefilmd, dan telt de lade voor een half mee in de voortgang (vier halve zijn twee hele) en staat hij op *Half geteld*: een halve groene stip, aan de kant die klaar is. In de lade zie je welke kolom nog moet.
+**Een lade is pas klaar als beide kolommen geteld zijn.** Heb je er één gefilmd, dan telt de lade voor een half mee in de voortgang (vier halve zijn twee hele) en staat hij op *Half geteld*: een halve groene stip, aan de kant die klaar is.
 
 Een kolom die je niet filmt, blijft *nog niet geteld*.
 

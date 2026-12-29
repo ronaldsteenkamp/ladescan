@@ -126,17 +126,6 @@ export function LadeOpen(props: {
               <I als={ChevronRight} />
             </button>
           )}
-          {!nietGeteld &&
-            ([0, 1] as const).map(
-              (k) =>
-                !stand.helften[k] && (
-                  <div key={k} class="lade-voorstel">
-                    <p>
-                      <strong>{k ? 'Rechterkolom' : 'Linkerkolom'} nog niet geteld.</strong> Film hem nog.
-                    </p>
-                  </div>
-                ),
-            )}
           {!nietGeteld && <VakLegenda />}
           <div class="lade-film" role="group" aria-label="Kolom live filmen">
             {([0, 1] as const).map((k) => (

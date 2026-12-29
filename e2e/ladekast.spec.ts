@@ -425,7 +425,9 @@ test('een half getelde lade telt voor een half, en is pas klaar als beide kolomm
   await maakKast(page);
   await filmKolom(page, 'A-02', 0, 'vak1', 2);
   const open = lade(page, 'A-02');
-  await expect(open).toContainText('Rechterkolom nog niet geteld.');
+  // geen melding over de andere kolom; de knop om hem te filmen staat er wel
+  await expect(open).not.toContainText(/nog niet geteld|film hem/i);
+  await expect(open.getByRole('button', { name: 'Film rechterkolom' })).toBeVisible();
   await verwachtToegankelijk(page, 'half getelde lade', VAK_LABEL);
 
   await page.goto('#/kast');

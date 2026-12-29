@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.2.1] – 2026-12-29
+
+### Verwijderd
+
+- **Telefoon: de melding *Rechterkolom nog niet geteld. Film hem nog.*** (en die voor de linkerkolom) in de open lade. De halve stip in de ladekast laat nog steeds zien welke kant klaar is.
+
 ## [1.2.0] – 2026-12-29
 
 ### Toegevoegd
