@@ -5,6 +5,14 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.10.0] – 2026-12-29
+
+### Gewijzigd
+
+- **Pc: de autorunner werkt veel sneller.** Hij leest alleen het deel van het scherm dat is veranderd, gaat door zodra het volgende scherm er staat en typt sneller. Elk scherm wordt nog steeds gecontroleerd, en vlak voor en na het opslaan drie keer.
+- **Pc: *Gewenste voorraad* opent een artikel één keer minder.** Is er volgens het overzicht iets te wijzigen, dan opent Ladescan *Stamgegevens* meteen om te wijzigen. Staat het al goed, dan gaat hij weg met Esc, zonder iets in te vullen.
+- **Pc: na elke boeking kijkt Ladescan even of er nog een bestelvraag komt** voordat hij verdergaat.
+
 ## [0.9.0] – 2026-12-29
 
 ### Toegevoegd

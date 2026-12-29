@@ -41,6 +41,7 @@ export function venster(
   verzoek: () => 'stop' | 'pauze' | undefined,
   onleesbaar = 'Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.',
 ) {
+  let getoetst = false;
   const stopt = () => {
     if (verzoek() === 'stop') throw new Stop('Gestopt met de knop Stop.');
   };
@@ -49,6 +50,7 @@ export function venster(
     async toets(t: string) {
       stopt();
       await m.toets(t);
+      getoetst = true;
     },
     /**
      * Wacht tot het scherm `keer` keer achter elkaar goed is, met `peiling` ertussen; anders is het een onverwacht scherm.
@@ -58,7 +60,9 @@ export function venster(
     async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk, keer: 1 | 2 | 3 = 2): Promise<T> {
       let vorige: string | undefined;
       let gelijk = 0;
-      let ms = 0;
+      // na een toets meteen wachten tot er iets verandert
+      let ms = getoetst ? VERANDERING : 0;
+      getoetst = false;
       let leeg = false;
       const begin = Date.now();
       // het lezen van een scherm kost zelf ook tijd: daarom ook op de klok letten

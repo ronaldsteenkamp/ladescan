@@ -127,13 +127,18 @@ AlleenEigenScherm(wv, args) {
         args.Cancel := true
 }
 
+; Een eigen bericht komt meteen aan; een timer pas na 10 tot 16 ms, en dat telt op bij elke toets en elk scherm
+OnMessage(0x8001, (*) => (Runner.Doe(Runner.Rij.RemoveAt(1)), 0), 5)
+
 Bericht(wv, args) {
+    ; niets er tussendoor: ook een eigen bericht moet wachten tot dit bericht van WebView2 klaar is
+    Critical
     try tekst := args.TryGetWebMessageAsString()
     catch
         return
     ; buiten dit bericht om: wachten binnen een bericht van WebView2 laat het programma vastlopen
     if InStr(tekst, "runner ") = 1
-        SetTimer(() => Runner.Doe(tekst), -1)
+        Runner.Rij.Push(tekst), PostMessage(0x8001, 0, 0, , A_ScriptHwnd)
     else if Rooktest.Bestand != ""
         Rooktest.Bericht(tekst)
     else if tekst = "wissen"

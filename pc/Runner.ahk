@@ -12,7 +12,7 @@
 ; =====================================================================
 class Runner {
     static Exe := "Anita.exe", Hwnd := 0, Vlak := 0, Actief := false, Geraakt := false, Nood := false
-    static Haak := 0, Melder := 0, Vorige := ""
+    static Haak := 0, Melder := 0, Vorige := "", Rij := []
     static CodeNaam := "inlog.bin", Koppelingen := [A_Desktop "\Pharmacom Classic.lnk", A_DesktopCommon "\Pharmacom Classic.lnk"]
     static CodeBestand => AppMap "\" this.CodeNaam
 
@@ -43,7 +43,12 @@ class Runner {
             case "codewis": this.WisCode()
             case "einde": this.Einde()
             case "wacht":
-                Sleep Min(Max(Integer(rest), 0), 5000)
+                ms := Min(Max(Integer(rest), 0), 5000)
+                if ms > 100
+                    Sleep ms
+                else
+                    loop ms // 10
+                        this.Rust(10)
                 this.Controle()
             case "beeld", "beeldkleur":
                 if !RegExMatch(rest, "^(\d{1,9}) (\d{1,4})$", &m)
@@ -109,6 +114,7 @@ class Runner {
         if !this.Haak
             throw Error("techniek")
         this.Actief := true
+        DllCall("winmm\timeBeginPeriod", "uint", 1)
         this.Controle()
         Hotkey "*Pause", (*) => Runner.Nood := true, "On"
         return gestart
@@ -229,10 +235,17 @@ class Runner {
             DllCall("UnhookWinEvent", "ptr", this.Haak), this.Haak := 0
         if !was
             return
+        DllCall("winmm\timeEndPeriod", "uint", 1)
         try Hotkey "*Pause", "Off"
         ; niet naar voren springen: de gebruiker kan ergens anders aan het typen zijn
         if !WinActive(Venster.Gui.Hwnd)
             try Venster.Gui.Flash()
+    }
+
+    ; Sleep van AutoHotkey rondt af op 16 ms. Daarna komen de noodstop en Pharmacom dat naar voren komt meteen aan de beurt.
+    static Rust(ms) {
+        DllCall("Sleep", "uint", ms)
+        Sleep -1
     }
 
     static Controle() {
@@ -298,20 +311,20 @@ class Runner {
         try {
             if shift {
                 this.Bericht(0x10, true)
-                Sleep 15
+                this.Rust(15)
             }
             if stand
                 caps := this.ZetShift(shift, precies ? 0 : -1)
             ; 15 is in het echte Pharmacom genoeg (gemeten op 27-12-2026); komt een toets toch niet aan, dan ziet het scherm dat
             ; Windows houdt de volgorde vast: een volgende toets hoeft niet te wachten tot deze is losgelaten.
             this.Bericht(vk, true)
-            Sleep 15
+            this.Rust(15)
             this.Bericht(vk, false)
         } finally {
             if shift
                 this.Bericht(0x10, false)
             if stand
-                Sleep 15
+                this.Rust(15)
             if stand {
                 this.ZetShift(false, caps)
                 DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)
@@ -351,7 +364,7 @@ class Kijker {
             banden := this.Neem(hwnd, kleur, nr)
             if banden.Length || A_TickCount >= eind
                 return this.Antwoord(banden)
-            Sleep 10
+            Runner.Rust(10)
         }
     }
 

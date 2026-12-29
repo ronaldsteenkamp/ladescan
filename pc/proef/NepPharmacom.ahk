@@ -17,7 +17,7 @@
 
 ; groot: zo groot als schermvullend op een gewoon beeldscherm
 global Groot := A_Args.Length > 2 && A_Args[3] = "groot"
-global CB := Groot ? 23 : 11, CH := Groot ? 36 : 20, MapUit := A_Args[1], Storing := A_Args[2]
+global CB := Groot ? 20 : 11, CH := Groot ? 36 : 20, MapUit := A_Args[1], Storing := A_Args[2]
 global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0, min: 1, wijze: "H", hoev: 2, gefix: "N" },
     "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5, min: 2, wijze: "A", hoev: 4, gefix: "N" },
@@ -29,8 +29,8 @@ global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoe
 global Bestel := { stap: 0, aantal: "1" }
 global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
 
-; voor de stand traag: toetsen die nog moeten, en of alleen de bovenste helft er staat
-global Rij := [], Half := false
+; voor de stand traag: alleen de bovenste helft staat er
+global Half := false
 
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
@@ -237,7 +237,8 @@ Toets(vk, lp, msg, hwnd) {
         t := StrLower(t)
     if Storing != "traag"
         return Verwerk(t)
-    Rij.Push(t), SetTimer(() => Verwerk(Rij.RemoveAt(1)), -250)
+    ; elke toets zijn eigen wekker
+    SetTimer(Verwerk.Bind(t), -250)
     return 0
 }
 
