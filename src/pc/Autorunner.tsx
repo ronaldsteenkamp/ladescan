@@ -10,6 +10,8 @@ import { haalProfiel, heeftCode } from './runner/machine';
 import type { Profiel } from './runner/profiel';
 import { CODE_GEWIJZIGD } from './Inlogcode';
 import { startRonde, useOphaal, useRonde, vraagPauze, vraagStop } from './runner/ronde';
+import type { WensRegel } from './wens';
+import { WensKnop, wensRij } from './Wensen';
 
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'medium' });
 const voorraad = (v?: Hoeveelheid) => (v ? `${v.verp} verp.${v.los ? ` + ${getalTekst(v.los)} los` : ''}` : '–');
@@ -168,7 +170,7 @@ export function verwerkteRegels(opdrachten: Opdracht[], log: LogRegel[], telling
     )
     .filter((r) => r.staat !== 'open');
 }
-export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
+export function VerwerktTabel(p: { regels: VerwerkteRegel[]; wensen: WensRegel[]; onWens: (intnr: string, naam: string) => void }) {
   return (
     <div class="pc-schuif">
       <table class="pc-tabel" aria-label="Verwerkt">
@@ -179,11 +181,12 @@ export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
             <th>Was</th>
             <th>Is geworden</th>
             <th>Tijd</th>
+            <th>Gewenste voorraad</th>
           </tr>
         </thead>
         <tbody>
-          {regels.map((r) => (
-            <tr key={r.regelnummer}>
+          {p.regels.map((r) => (
+            <tr key={r.regelnummer} {...wensRij(() => p.onWens(r.internNummer, r.naam))}>
               <td>
                 <b class="pc-naam">{r.naam}</b>
                 <span class="hint">
@@ -197,6 +200,9 @@ export function VerwerktTabel({ regels }: { regels: VerwerkteRegel[] }) {
               <td>{voorraad(r.voor)}</td>
               <td>{voorraad(r.na)}</td>
               <td>{r.op ? tijd(r.op) : '–'}</td>
+              <td>
+                <WensKnop regels={p.wensen} intnr={r.internNummer} naam={r.naam} />
+              </td>
             </tr>
           ))}
         </tbody>

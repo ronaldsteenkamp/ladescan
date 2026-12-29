@@ -254,7 +254,14 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   await pc.getByRole('button', { name: 'Echt verwijderen?' }).click();
   await expect(pc.locator('summary', { hasText: /^Opdracht/ })).toHaveCount(0);
   await pc.getByRole('tab', { name: /^Verwerkt/ }).click();
-  await expect(pc.getByRole('table', { name: 'Verwerkt' })).toContainText('TESTAMOL');
+  const verwerkt = pc.getByRole('table', { name: 'Verwerkt' }).getByRole('row', { name: /TESTAMOL/ });
+  await verwerkt.getByText('TESTAMOL').click();
+  const wens = pc.getByRole('dialog', { name: 'TESTAMOL TABLET 500MG' });
+  await wens.getByLabel('Minimum').fill('1');
+  await wens.getByLabel('Aanvullen tot', { exact: true }).last().fill('3');
+  await wens.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(wens).toHaveCount(0);
+  await expect(verwerkt).toContainText('1–3Nieuw');
 
   // alles wissen; de stand Geen internet blijft
   await pc.getByText('Instellingen', { exact: true }).click();
@@ -268,6 +275,58 @@ test('zonder internet: controleren, goedkeuren, opdracht maken en alles wissen',
   // en in al die tijd is er geen enkel verzoek naar buiten gegaan
   expect(naarBuiten).toEqual([]);
   expect(fouten).toEqual([]);
+  await pcContext.close();
+});
+
+test('vanuit de telling een gewenste voorraad invullen en wijzigen', async ({ browser }, info) => {
+  const { pcContext, naarBuiten } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  await pc.goto(`${PC_HERKOMST}/`);
+  await koppelNummers(pc);
+  await pc.getByLabel('Inventarisatie-overzicht kiezen').setInputFiles({
+    name: 'LOG123',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(inventarisatieRapport(artikelen), 'latin1'),
+  });
+  await open(pc, 1, 1);
+  // bij Verschillen niet: daar gaat het eerst om de voorraad
+  await expect(pc.getByRole('row', { name: /Veelol/ })).toBeVisible();
+  await expect(pc.getByRole('columnheader', { name: 'Gewenste voorraad' })).toHaveCount(0);
+  await pc.getByRole('tab', { name: /^Gelijk/ }).click();
+  const rij = pc.getByRole('row', { name: /Testamol/ });
+  const venster = pc.getByRole('dialog', { name: 'TESTAMOL TABLET 500MG' });
+
+  // ergens op de regel klikken; annuleren bewaart niets
+  await rij.getByText('Testamol').click();
+  await expect(venster.getByText('Nu in Pharmacom:')).toBeVisible();
+  await venster.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(rij).toContainText('Invullen');
+
+  // met het toetsenbord kan het ook
+  await rij.getByRole('button', { name: /^Gewenste voorraad van Testamol.* invullen$/ }).press('Enter');
+  await venster.getByLabel('Minimum').fill('2');
+  await venster.getByLabel('Aanvullen tot', { exact: true }).last().fill('5');
+  await venster.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(venster).toHaveCount(0);
+  await expect(rij).toContainText('2–5Nieuw');
+  const axe = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await pc.screenshot({ path: info.outputPath('gelijk.png'), fullPage: true });
+
+  // nog een keer: dan de bestaande wens, en er komt geen tweede bij
+  await rij.getByText('Testamol').click();
+  await expect(venster.getByRole('button', { name: 'Wens intrekken' })).toBeVisible();
+  await venster.getByLabel('Minimum').fill('3');
+  await venster.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(rij).toContainText('3–5Nieuw');
+  await pc
+    .getByRole('navigation', { name: 'Onderdelen' })
+    .getByRole('button', { name: /^Gewenste voorraad/ })
+    .click();
+  const wensen = pc.getByRole('table', { name: 'Gewenste voorraad' });
+  await expect(wensen.getByRole('row')).toHaveCount(2);
+  await expect(wensen.getByRole('row', { name: /TESTAMOL/ })).toContainText('minimum 3aanvullen tot 5');
+  expect(naarBuiten.filter((u) => /testamol|T0001/i.test(u))).toEqual([]);
   await pcContext.close();
 });
 

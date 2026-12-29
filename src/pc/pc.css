@@ -205,6 +205,12 @@
 .pc-tabel tbody tr:hover {
   background: var(--papier);
 }
+.pc-tabel tbody .pc-rij-klik {
+  cursor: pointer;
+}
+.pc-tabel tbody .pc-rij-klik:hover {
+  background: var(--accent-zacht);
+}
 .pc-tabel .hint {
   display: block;
   margin: 2px 0 0;

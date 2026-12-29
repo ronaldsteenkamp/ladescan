@@ -112,10 +112,8 @@ export function PcApp() {
       },
     [gegevens, inst, dag, meta],
   );
-  const aandacht = useMemo(
-    () => (gegevens && wensGegevens ? wensRegels(gegevens.wensen, wensGegevens).filter(vraagtAandacht).length : 0),
-    [gegevens, wensGegevens],
-  );
+  const wensen = useMemo(() => (gegevens && wensGegevens ? wensRegels(gegevens.wensen, wensGegevens) : []), [gegevens, wensGegevens]);
+  const aandacht = wensen.filter(vraagtAandacht).length;
   useEffect(() => {
     // viel de pc uit tijdens een ronde, dan staan er nog wensen op In opdracht
     if (!rondeBezig())
@@ -365,6 +363,7 @@ export function PcApp() {
                   log={gegevens.log}
                   meta={meta}
                   inst={inst}
+                  wensen={{ regels: wensen, gegevens: wensGegevens! }}
                   nu={nu}
                 />
                 <Opdrachten opdrachten={gegevens.opdrachten} log={gegevens.log} opiaten={opiaat!} uren={inst.opdrachtUren} nu={nu} />
