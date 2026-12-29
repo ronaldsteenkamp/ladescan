@@ -15,7 +15,7 @@ import type { CSSProperties } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Ban, Clock, Plus } from 'lucide-preact';
 import { vervang } from '../../lib/terug';
-import { bereikVan, vrijeLetter, type LadeStand } from '../../lib/kast';
+import { bereikVan, geteldeLades, vrijeLetter, type LadeStand } from '../../lib/kast';
 import { setInstellingen } from '../../lib/settings';
 import type { Kast, Lade } from '../../lib/types';
 import { I } from '../ds';
@@ -202,8 +202,7 @@ function KastOverzicht(props: {
   onVingerWeg: () => void;
 }) {
   const { kast, laden, standen } = props;
-  const geteld = laden.filter((l) => standen.get(l.id)?.helften.every(Boolean)).length;
-  const half = laden.filter((l) => isHalf(standen.get(l.id))).length;
+  const geteld = geteldeLades(laden.map((l) => standen.get(l.id)));
   const pct = laden.length ? Math.round((geteld / laden.length) * 100) : 0;
   const fotoUrl = useMemo(
     () => (kast.foto ? URL.createObjectURL(new Blob([kast.foto], { type: kast.fotoType ?? 'image/jpeg' })) : undefined),
@@ -281,8 +280,7 @@ function KastOverzicht(props: {
       <div class="benu-kaart voortgang-kaart">
         <p>
           <strong>
-            {geteld} van {laden.length} lades geteld
-            {half > 0 && `, ${half} half`}
+            {geteld.toLocaleString('nl-NL')} van {laden.length} lades geteld
           </strong>
           <span class="voortgang-pct">{pct}%</span>
         </p>

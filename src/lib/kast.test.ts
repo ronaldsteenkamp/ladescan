@@ -5,6 +5,7 @@ import { nieuweTelling, nieuwVak, vakken } from './counting';
 import {
   alleKasten,
   bereikUitIndeling,
+  geteldeLades,
   getLade,
   hernoemKast,
   ladenVan,
@@ -17,6 +18,7 @@ import {
   vrijeLetter,
   wijzigRaster,
   type DoosProduct,
+  type LadeStand,
 } from './kast';
 import type { Doos, Lade } from './types';
 
@@ -301,5 +303,14 @@ describe('ladekast een eigen naam geven', () => {
     await hernoemKast(b.id, 'Achterkamer');
     await wijzigRaster(a.id, 2, 3, 'letter');
     expect((await alleKasten()).map((k) => k.naam)).toEqual(['Ladekast 7', 'Achterkamer']);
+  });
+});
+
+describe('geteldeLades', () => {
+  const stand = (...helften: [boolean, boolean]) => ({ helften }) as LadeStand;
+  it('vier halve lades zijn twee hele', () => {
+    const half = [stand(true, false), stand(false, true), stand(true, false), stand(false, true)];
+    expect(geteldeLades(half)).toBe(2);
+    expect(geteldeLades([...half.slice(1), stand(true, true), stand(false, false), undefined])).toBe(2.5);
   });
 });

@@ -3,6 +3,6 @@ status: bezig
 laatst_gewerkt: 2026-12-29
 live_url: https://ronaldsteenkamp.github.io/ladescan/
 ---
-Laatste resultaat: Versie 1.1.0: de RS-badge staat bij Hulp en contact en op het welkomstscherm. Versie 1.0.0: het BENU-logo staat in de kop van de app. Versie 0.10.0: de autorunner werkt veel sneller. Hij leest alleen wat op het scherm verandert, typt sneller en slaat dubbele stappen over; elk scherm wordt nog steeds gecontroleerd. Getest op een nagemaakt Pharmacom, ook traag en met half getekende schermen; nog niet in de apotheek.
+Laatste resultaat: Versie 1.1.0: de RS-badge staat bij Hulp en contact en op het welkomstscherm, en halve lades tellen voor een half mee in de voortgang. Versie 1.0.0: het BENU-logo staat in de kop van de app. Versie 0.10.0: de autorunner werkt veel sneller. Hij leest alleen wat op het scherm verandert, typt sneller en slaat dubbele stappen over; elk scherm wordt nog steeds gecontroleerd. Getest op een nagemaakt Pharmacom, ook traag en met half getekende schermen; nog niet in de apotheek.
 Volgende stap: in de apotheek eerst een proefronde met de nieuwste versie doen, en daarna 3 tot 5 artikelen tegelijk laten instellen en zelf nakijken in Pharmacom.
 Wacht op: uitslag van de eerste proefronde met de nieuwste versie in de apotheek
