@@ -3,16 +3,13 @@ import type { ComponentChildren, CSSProperties } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Minus, Plus, type LucideIcon } from 'lucide-preact';
 import { I } from '../ds';
+import benuLogo from '../../design/benu-logo.png';
 import { formatTht } from './tekst';
 import type { LadeStatus, VakStand } from '../../lib/kast';
 
-/** Placeholder voor het BENU-logo: het logo staat niet in de repo. Vervang door de SVG uit het merkpakket. */
+/** Het BENU-logo in de kop. De kop is altijd wit, ook in de donkere stand. */
 export function BenuLogo() {
-  return (
-    <span class="benu-logo" role="img" aria-label="BENU-logo (placeholder)" title="Placeholder: BENU-logo uit het merkpakket toevoegen">
-      <span aria-hidden="true">BENU-logo</span>
-    </span>
-  );
+  return <img class="benu-logo" src={benuLogo} alt="BENU" width={96} height={26} />;
 }
 
 /** Witte koptekst-kaart met onderhoeken van 22: logo boven de titel, actie rechts, eventueel iets eronder (segment). */

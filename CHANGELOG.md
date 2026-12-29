@@ -5,6 +5,14 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.0.0] – 2026-12-29
+
+De eerste volledige versie. Er verandert niets aan je gegevens of back-ups.
+
+### Toegevoegd
+
+- **Telefoon: het BENU-logo** staat in de kop van de ladekast.
+
 ## [0.10.0] – 2026-12-29
 
 ### Gewijzigd
