@@ -3,6 +3,7 @@ import type { CSSProperties } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, ChevronRight } from 'lucide-preact';
 import { KOLOMNAAM, maandJaar, nogTellen, scanBijTellen, telGroepen } from '../../lib/livekolom';
+import { artikelNaam } from '../../lib/kast';
 import { doosInvoer, leesInvoer } from '../../lib/invoer';
 import type { Lade } from '../../lib/types';
 import { signaal } from '../../scan/feedback';
@@ -31,7 +32,7 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
   const doos = dozen.find((d) => d.id === open);
   const naamVan = (id: string) => {
     const g = groepen.find((x) => x.dozen.some((d) => d.id === id))!;
-    return `${g.delen.middel} ${g.delen.sterkte}`.trim();
+    return artikelNaam(g, gegevens.productVan).naam;
   };
   const terug = () => (location.hash = `#/kast/lade/${encodeURIComponent(lade.nummer)}`);
   useEffect(() => window.scrollTo(0, 0), []);
@@ -79,13 +80,13 @@ export function StripsKolom(props: { lade: Lade; kolom: 0 | 1; gegevens: KastGeg
       />
       {dozen.length === 0 && <p class="benu-hint">Geen aangebroken doosjes in deze kolom.</p>}
       {groepen.map((g, i) => {
-        const naam = `${g.delen.middel} ${g.delen.sterkte}`.trim();
+        const { naam, merk } = artikelNaam(g, gegevens.productVan);
         const nog = g.dozen.filter(nogTellen).length;
         return (
           <section key={g.sleutel} class="benu-kaart na-vak" style={{ '--i': i } as CSSProperties} aria-label={naam}>
             <div class="na-vak-kop">
               <h2>{naam}</h2>
-              <p>{g.delen.merk || 'Merk onbekend'}</p>
+              {merk && <p>{merk}</p>}
             </div>
             <p class="strips-pak" role="status">
               {nog === 0 ? 'Alles geteld.' : nog === 1 ? 'Pak het aangebroken doosje op.' : `Pak de ${nog} aangebroken doosjes op.`}

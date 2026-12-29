@@ -271,6 +271,25 @@ export function delenVan(d: Doos, p?: DoosProduct): MiddelDelen {
 }
 
 /**
+ * De naam zoals op de pc: voluit uit de productlijst. De doosjes die er liggen gaan voor; anders wat het vak eerder heeft geleerd.
+ * Past geen productnaam bij het vak (onbekend, of zelf anders genoemd), dan middel en sterkte, met het merk apart.
+ */
+export function artikelNaam(
+  g: { delen: MiddelDelen; dozen: { gtin?: string }[]; vak?: { gtins: string[] } },
+  productVan: (d: Doos) => DoosProduct | undefined,
+): { naam: string; merk: string } {
+  const sleutel = middelSleutel(g.delen);
+  const namen = (gtins: (string | undefined)[]) => {
+    const l = gtins.map((gtin) => gtin && productVan({ gtin } as Doos)?.naam);
+    return [...new Set(l.filter((n): n is string => !!n && !n.startsWith('Onbekend') && middelSleutel(splitsProductnaam(n)) === sleutel))];
+  };
+  const hier = namen(g.dozen.map((d) => d.gtin));
+  const alle = hier.length ? hier : namen(g.vak?.gtins ?? []);
+  if (alle.length) return { naam: alle.length > 1 ? `${alle[0]} (+${alle.length - 1})` : alle[0], merk: '' };
+  return { naam: `${g.delen.middel} ${g.delen.sterkte}`.trim() || 'Middel?', merk: g.delen.merk || 'Merk onbekend' };
+}
+
+/**
  * Het vak in de indeling waar dit doosje hoort: GTIN, dan ZI, dan HPK, dan middel + sterkte + merk.
  * Een vak heeft één sterkte. Een vak dat eerder meerdere sterktes heeft geleerd, trekt die niet meer aan.
  */

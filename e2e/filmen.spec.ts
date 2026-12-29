@@ -111,14 +111,14 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await expect(testamol.getByRole('button', { name: /aangebroken, 7 tabletten/ })).toBeVisible();
   await expect(testamol).toContainText('Vroegste gescande datum: 03-2030');
   await expect(page.getByRole('region', { name: 'Fictivastatine 20 mg' })).toContainText('Vervallen');
-  await page.getByRole('button', { name: 'Testamol 500 mg: doosje erbij' }).click();
+  await page.getByRole('button', { name: 'Testamol 500 mg 30 tabletten: doosje erbij' }).click();
   await expect(testamol).toContainText('3 vol · 1 aangebroken');
   await toegankelijk(page, 'nakijken');
   // wat achterin en voorin ligt, en omdraaien voor wie aan de andere kant staat
   const richting = page.getByRole('region', { name: 'Volgorde in de lade' });
-  await expect(richting).toContainText(/Achterin\s*Testamol 500 mg\s*Voorin\s*Fictivastatine 20 mg/);
+  await expect(richting).toContainText(/Achterin\s*Testamol 500 mg 30 tabletten\s*Voorin\s*Fictivastatine 20 mg/);
   await richting.getByRole('button', { name: 'Omdraaien' }).click();
-  await expect(richting).toContainText(/Achterin\s*Fictivastatine 20 mg\s*Voorin\s*Testamol 500 mg/);
+  await expect(richting).toContainText(/Achterin\s*Fictivastatine 20 mg 30 tabletten\s*Voorin\s*Testamol 500 mg/);
   await richting.getByRole('button', { name: 'Omdraaien' }).click();
   await page.screenshot({ path: info.outputPath('nakijken.png'), fullPage: true });
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
@@ -128,7 +128,10 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await expect(page.locator('.lade-kolom').nth(0).locator('.vak').filter({ hasText: 'Testamol' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Vakindeling voorstellen' })).toHaveCount(0);
   // in de volgorde van de lade, niet op alfabet
-  await expect(page.locator('.lade-kolom').nth(0).locator('.vak-middel')).toHaveText(['Testamol', 'Fictivastatine']);
+  await expect(page.locator('.lade-kolom').nth(0).locator('.vak-titel')).toHaveText([
+    'Testamol 500 mg 30 tabletten',
+    'Fictivastatine 20 mg 30 tabletten',
+  ]);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/3 vol, 1 aangebroken/);
   await animatiesKlaar(page);
   await page.screenshot({ path: info.outputPath('lade.png') });

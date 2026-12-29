@@ -5,7 +5,7 @@ import { ChevronRight, Search } from 'lucide-preact';
 import { nieuweTelling, tellingen, updateDoos } from '../../lib/counting';
 import { meldFout, toon } from '../../lib/fouten';
 import { bewaarInvoer, leesInvoer } from '../../lib/invoer';
-import type { LadeStand } from '../../lib/kast';
+import { artikelNaam, type LadeStand } from '../../lib/kast';
 import { getInstellingen, setInstellingen } from '../../lib/settings';
 import { zetVoorraad, type OpenDoos } from '../../lib/voorraad';
 import { TweeTikKnop, vandaagNaam } from '../common';
@@ -119,6 +119,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; wens?: boolean; s
   const [bezig, setBezig] = useState(false);
   /** staat de GTIN van dit vak niet in het assortiment, dan kies je hier het product */
   const [koppel, setKoppel] = useState<string>();
+  const { naam, merk } = s ? artikelNaam({ ...s, delen: s.vak }, props.gegevens.productVan) : { naam: 'Vak', merk: '' };
   const onbekend = s?.vak.middel.startsWith('Onbekend') ? s.vak.gtins[0] : undefined;
 
   async function bewaar(naar: { vol: number; open: OpenDoos[] }): Promise<boolean> {
@@ -143,14 +144,13 @@ export function DoosDetail(props: { lade: Lade; vakId: string; wens?: boolean; s
 
   async function weggegooid() {
     if (!s || !(await bewaar({ vol: 0, open: [] }))) return;
-    toon(`${`${s.vak.middel} ${s.vak.sterkte}`.trim()}: weggegooid, de voorraad is 0.`);
+    toon(`${naam}: weggegooid, de voorraad is 0.`);
     terug();
   }
 
   const aangebrokenTotaal = s?.aangebroken.reduce((t, a) => t + (a.geschatAantal ?? 0), 0) ?? 0;
   const { aantal } = s ? aantalTekst(s) : { aantal: '0' };
   const wensen = s ? wensenInVak(s, props.gegevens.producten, props.gegevens.wensen) : [];
-  const product = s?.dozen[0] && props.gegevens.productVan(s.dozen[0]);
 
   return (
     <div class="detail-achter" onClick={(e) => e.target === e.currentTarget && stapTerug()}>
@@ -159,7 +159,7 @@ export function DoosDetail(props: { lade: Lade; vakId: string; wens?: boolean; s
         class="detail-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={s ? `${props.wens ? 'Gewenste voorraad, ' : ''}${s.vak.middel} ${s.vak.sterkte}, ${s.vak.merk}` : 'Vak'}
+        aria-label={`${props.wens ? 'Gewenste voorraad, ' : ''}${naam}`}
         style={{ viewTransitionName: 'vak-detail' } as CSSProperties}
       >
         <div class="sheet-greep" onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} aria-hidden="true">
@@ -180,13 +180,10 @@ export function DoosDetail(props: { lade: Lade; vakId: string; wens?: boolean; s
         ) : (
           <div key="vak" class={`detail-deel ${gewisseld.current ? 'modus-wissel van-links' : ''}`}>
             <div class="detail-kop">
-              <h2>
-                {s.vak.middel} <span class="detail-sterkte">{s.vak.sterkte}</span>
-              </h2>
+              <h2>{naam}</h2>
               <p class="detail-merk">
-                {s.vak.merk || 'Merk onbekend'} · Lade {props.lade.nummer}
+                {merk && `${merk} · `}Lade {props.lade.nummer}
               </p>
-              {product?.naam && <p class="detail-naam">{product.naam}</p>}
             </div>
             <div class="detail-status">
               {s.leeg ? (

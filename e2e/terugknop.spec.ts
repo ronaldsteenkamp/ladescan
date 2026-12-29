@@ -59,7 +59,7 @@ test('filmen: terugknop, app opnieuw geopend, verder filmen en opslaan', async (
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
   await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
   await expect(page.getByRole('heading', { name: 'Lade A-02 nakijken' })).toBeVisible();
-  await page.getByRole('button', { name: 'Testamol 500 mg: doosje erbij' }).click();
+  await page.getByRole('button', { name: 'Testamol 500 mg 30 tabletten: doosje erbij' }).click();
 
   // ook bij het nakijken, met wat daar is veranderd
   await page.goBack();

@@ -501,3 +501,41 @@ for (const lukt of [true, false])
     await page.getByRole('button', { name: 'Foto maken' }).click();
     await expect(page.getByText('Sleep de vier hoeken')).toBeVisible();
   });
+
+test('volledige artikelnaam in de lade en bij het vak, ook als die heel lang is op een smalle telefoon', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await maakKast(page);
+  const naam = 'FICTICILLINE/VERZONNENZUURTESTAAT SANDOZ TABLET FILMOMHULD 500/125MG';
+  const laden = await page.evaluate(
+    () =>
+      new Promise<{ nummer: string }[]>((ok) => {
+        const v = indexedDB.open('ladescan');
+        v.onsuccess = () => {
+          const r = v.result.transaction('laden').objectStore('laden').getAll();
+          r.onsuccess = () => (v.result.close(), ok(r.result));
+        };
+      }),
+  );
+  const vak = {
+    id: 'v1',
+    volgorde: 0,
+    middel: 'Ficticilline/verzonnenzuurtestaat',
+    sterkte: '500/125 mg',
+    merk: 'Sandoz',
+    gtins: ['08710000000017'],
+  };
+  await zetInDb(page, {
+    producten: [{ gtin: '08710000000017', naam }],
+    laden: [{ ...laden.find((l) => l.nummer === 'A-02')!, kolommen: [{ vakken: [vak] }, { vakken: [] }] }],
+  });
+  await page.goto('#/kast/lade/A-02');
+  await animatiesKlaar(page);
+  const past = (l: ReturnType<Page['locator']>) => l.evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
+  const tegel = page.getByRole('button', { name: `${naam}, nog niet geteld` });
+  await expect(tegel).toContainText(naam);
+  expect(await past(tegel.locator('.vak-titel'))).toBe(true);
+  await tegel.click();
+  const kop = page.getByRole('dialog', { name: naam }).getByRole('heading', { name: naam });
+  await expect(kop).toBeVisible();
+  expect(await past(kop)).toBe(true);
+});

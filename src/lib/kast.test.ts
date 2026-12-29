@@ -19,6 +19,7 @@ import {
   wijzigRaster,
   type DoosProduct,
   type LadeStand,
+  artikelNaam,
 } from './kast';
 import type { Doos, Lade } from './types';
 
@@ -312,5 +313,30 @@ describe('geteldeLades', () => {
     const half = [stand(true, false), stand(false, true), stand(true, false), stand(false, true)];
     expect(geteldeLades(half)).toBe(2);
     expect(geteldeLades([...half.slice(1), stand(true, true), stand(false, false), undefined])).toBe(2.5);
+  });
+});
+
+describe('artikelNaam: voluit, net als op de pc', () => {
+  const p: Record<string, string> = {
+    '1': 'TESTAMOL SANDOZ TABLET 500MG',
+    '2': 'TESTAMOL SDZ TABL 500MG',
+    '3': 'FICTIVA TEVA CAPSULE 20MG',
+    '4': 'Onbekend (GTIN 4)',
+  };
+  const productVan = (d: { gtin?: string }) => (d.gtin && p[d.gtin] ? { naam: p[d.gtin] } : undefined);
+  const delen = { middel: 'Testamol', sterkte: '500 mg', merk: 'Sandoz' };
+  const naam = (dozen: string[], gtins: string[] = [], d = delen) =>
+    artikelNaam({ delen: d, dozen: dozen.map((gtin) => ({ gtin })), vak: { gtins } }, productVan);
+  it('uit de productlijst, de doosjes die er liggen voor wat het vak eerder leerde', () => {
+    expect(naam(['1', '1'])).toEqual({ naam: 'TESTAMOL SANDOZ TABLET 500MG', merk: '' });
+    expect(naam([], ['1']).naam).toBe('TESTAMOL SANDOZ TABLET 500MG');
+    expect(naam(['2'], ['1', '2']).naam).toBe('TESTAMOL SDZ TABL 500MG');
+    expect(naam(['1', '2']).naam).toBe('TESTAMOL SANDOZ TABLET 500MG (+1)');
+  });
+  it('een product dat niet bij het vak past geeft het vak geen naam', () => {
+    const eigen = { naam: 'Testamol 500 mg', merk: 'Sandoz' };
+    expect(naam(['3', '4'], ['9'])).toEqual(eigen);
+    expect(naam([])).toEqual(eigen);
+    expect(naam([], [], { middel: '', sterkte: '', merk: '' })).toEqual({ naam: 'Middel?', merk: 'Merk onbekend' });
   });
 });

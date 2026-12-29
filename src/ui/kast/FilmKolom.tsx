@@ -19,6 +19,7 @@ import { dataChanged } from '../../lib/db';
 import { foutTekst, logRegel, meldFout, toon } from '../../lib/fouten';
 import { telStripsVoorlopig, type VoorlopigeTelling } from '../../lib/stripsfoto';
 import { werkIndelingBij } from '../../lib/indeling';
+import { artikelNaam } from '../../lib/kast';
 import {
   bewaarKolom,
   groepeer,
@@ -67,7 +68,6 @@ const WEG_MS = 2000;
  * dat nog in de lade ligt niet als aangebroken, ook al is het in beeld.
  */
 const OPGEPAKT = 1.3;
-const groepNaam = (g: LiveGroep) => `${g.delen.middel} ${g.delen.sterkte}`.trim();
 
 /** zo lang blijft de melding van een verlopen of bijna verlopen doosje staan bij het filmen */
 const THT_MS = 8000;
@@ -216,6 +216,7 @@ function Opname(props: FilmProps & { tellingId?: string; begin?: FilmConcept }) 
         kolom={kolom}
         volger={volger}
         groepen={groepen}
+        productVan={productVan}
         producten={props.gegevens.producten}
         terug={terug}
         onWijzig={ververs}
@@ -528,7 +529,7 @@ function FilmCamera(props: {
                 .map((g) => (
                   <li key={g.sleutel} class={g.bevestigd ? 'film-vak-klaar' : ''}>
                     {g.bevestigd && <I als={Check} maat={14} />}
-                    {g.delen.middel} {g.delen.sterkte}
+                    {artikelNaam(g, props.productVan).naam}
                     <span class="sr-only">{g.bevestigd ? ', herkend' : ', nog niet herkend'}</span>
                   </li>
                 ))}
@@ -596,10 +597,7 @@ function FilmCamera(props: {
                 {gelukt ? <I als={Check} maat={30} /> : props.nogOpen}
               </span>
               <div>
-                <h2>
-                  {doel.delen.middel} {doel.delen.sterkte}
-                </h2>
-                <p class="film-til-merk">{doel.delen.merk}</p>
+                <h2>{artikelNaam(doel, props.productVan).naam}</h2>
                 <p>{gelukt ? 'Code gelezen' : 'Til het voorste doosje op en houd de code voor de camera.'}</p>
               </div>
             </div>
@@ -793,6 +791,7 @@ function Teller(props: { n: number; tekst: string; soort: string }) {
 }
 
 function Nakijken(props: {
+  productVan: Parameters<typeof vakVan>[2];
   lade: Lade;
   kolom: 0 | 1;
   volger: KolomVolger;
@@ -886,9 +885,9 @@ function Nakijken(props: {
         <section class="benu-kaart na-richting" aria-label="Volgorde in de lade">
           <dl>
             <dt>Achterin</dt>
-            <dd>{groepNaam(geplaatst[0])}</dd>
+            <dd>{artikelNaam(geplaatst[0], props.productVan).naam}</dd>
             <dt>Voorin</dt>
-            <dd>{groepNaam(geplaatst[geplaatst.length - 1])}</dd>
+            <dd>{artikelNaam(geplaatst[geplaatst.length - 1], props.productVan).naam}</dd>
           </dl>
           <Pil soort="zacht" icoon={ArrowUpDown} onClick={keerOm}>
             Omdraaien
@@ -897,7 +896,7 @@ function Nakijken(props: {
       )}
       {groepen.length > 0 && <p class="benu-hint">Tik op een blokje om vol of aangebroken te kiezen.</p>}
       {groepen.map((g, i) => {
-        const naam = `${g.delen.middel} ${g.delen.sterkte}`.trim();
+        const { naam, merk } = artikelNaam(g, props.productVan);
         const v = verval(g.vroegste);
         const onbekend = g.dozen.find((d) => d.gtin && (props.producten.get(d.gtin)?.onbekend ?? true))?.gtin;
         const los = g.dozen.some((d) => d.soort !== 'code');
@@ -911,10 +910,7 @@ function Nakijken(props: {
           >
             <div class="na-vak-kop">
               <h2>{naam}</h2>
-              <p>
-                {g.delen.merk || 'Merk onbekend'}
-                {!g.vak && ' · nog geen vak'}
-              </p>
+              <p>{[merk, !g.vak && 'nog geen vak'].filter(Boolean).join(' · ')}</p>
             </div>
             {onbekend && (
               <Pil soort="zacht" icoon={Search} onClick={() => setKoppel(onbekend)}>

@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { ChevronRight, Sparkles, Video } from 'lucide-preact';
-import { bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand, type VakStand } from '../../lib/kast';
+import { artikelNaam, bereikVan, bewaarLade, nieuwLadeVak, voorstelIndeling, type LadeStand, type VakStand } from '../../lib/kast';
 import { KOLOMNAAM } from '../../lib/livekolom';
 import { meldFout } from '../../lib/fouten';
 import { afmakenHash, nogAfmaken } from '../../lib/nogafmaken';
@@ -72,7 +72,15 @@ export function LadeOpen(props: {
   function tegel(s: VakStand) {
     const w = wensenInVak(s, producten, wensen);
     const tekst = w.length > 1 ? `${w.length} producten` : w[0] && wensKort(w[0]);
-    return <VakTegel key={s.vak.id} stand={s} wens={tekst} onClick={() => openVak(s.vak)} />;
+    return (
+      <VakTegel
+        key={s.vak.id}
+        stand={s}
+        naam={artikelNaam({ ...s, delen: s.vak }, props.gegevens.productVan)}
+        wens={tekst}
+        onClick={() => openVak(s.vak)}
+      />
+    );
   }
 
   // alleen opnieuw opbouwen als de telling of indeling verandert, niet bij het openen en sluiten zelf
@@ -111,7 +119,7 @@ export function LadeOpen(props: {
             voorstellen.map((v, i) => (
               <div key={i} class="lade-voorstel">
                 <p>
-                  Nieuw in deze lade: <strong>{`${v.delen.middel} ${v.delen.sterkte}`.trim()}</strong> {v.delen.merk}
+                  Nieuw in deze lade: <strong>{artikelNaam(v, props.gegevens.productVan).naam}</strong>
                 </p>
                 <Pil soort="zacht" onClick={() => void voegVoorstelToe(i)}>
                   Vak toevoegen
