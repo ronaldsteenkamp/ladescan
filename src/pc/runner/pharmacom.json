@@ -133,7 +133,6 @@
   },
   "parameters": {
     "bekend": true,
-    "maxRegels": 1,
     "toetsen": {
       "stam": "{F10}",
       "lezen": "{ENTER}",

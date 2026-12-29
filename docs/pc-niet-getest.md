@@ -25,8 +25,8 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 
 ## Helemaal niet getest
 
-- **Gewenste voorraad instellen of controleren** met de autorunner in het echte Pharmacom. De schermen en toetsen zijn op 28-12-2026 met de hand bekeken, met Pharmacom vooraan. Niet geprobeerd is of **F10** en **W** goed aankomen terwijl Pharmacom op de achtergrond blijft, en of Ladescan het gekleurde scherm Stamgegevens goed leest. Daarom kan instellen voorlopig met één artikel tegelijk; begin met *Alleen controleren*. Gaat er iets mis, dan hoort hij te stoppen zonder op te slaan; dat is alleen met het nagemaakte Pharmacom getest.
-- **Gewenste voorraad** in de apotheek: alleen geprobeerd met verzonnen artikelen. Of de bewaking klopt met echte overzichten van na het instellen, is nog niet gezien.
+- **Meer artikelen achter elkaar instellen** bij Gewenste voorraad in het echte Pharmacom. Met één artikel is controleren en instellen op 29-12-2026 in het echt gedaan, en de waarden klopten. Begin met een paar artikelen en kijk ze zelf na.
+- De **bewaking** van Gewenste voorraad. Of de bewaking klopt met echte overzichten van na het instellen, is nog niet gezien.
 - Een **andere apotheek**, met andere rechten, menu's of instellingen in Pharmacom.
 - Een opdracht met **meer dan 5 regels** echt boeken in Pharmacom. Er is geen grens; met het nagemaakte Pharmacom is het met 300 regels getest.
 - Een proefronde met 10 regels in het echte Pharmacom.

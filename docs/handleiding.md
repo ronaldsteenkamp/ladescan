@@ -267,7 +267,7 @@ De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc]
    - **Niet geteld**: staat in Pharmacom, maar is niet gescand. Dit wordt nooit vanzelf 0.
    - **Handmatig bekijken**: Ladescan twijfelt; de reden staat erbij. Deze regels kun je niet goedkeuren.
    - **Verwerkt**: wat de autorunner in Pharmacom heeft geboekt, of waarvan je het zelf moet nakijken. Een geboekte regel verdwijnt uit *Verschillen*. Scan je daarna nog een doosje, of is er na een nieuw overzicht weer een verschil, dan komt hij terug.
-5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring.
+5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring. Wil je een middel niet laten boeken, klik dan op **Afwijzen**: het blijft in de lijst staan, maar komt niet in een opdracht. Met **Terugzetten** draai je dat terug. Verandert er iets aan de telling of de stand, dan beoordeel je het opnieuw.
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
 **Opiaten** gaan nooit mee in een opdracht. Lokatie **OW** staat bij **Instellingen → Opiaten** vanzelf aan. Staan er ook op een andere lokatie opiaten, wijs die daar dan aan of vul de interne nummers in. Staat een aangewezen lokatie niet in het overzicht, dan kun je geen opdracht maken: Ladescan raadt niet op naam.
@@ -298,10 +298,11 @@ Klik bovenaan op **Gewenste voorraad**. Dat kan ook zonder telling. Lees liefst 
 
 #### Laten instellen door de autorunner
 
-_Instellen kan voorlopig met één artikel tegelijk; vink het aan. Begin de eerste keer met **Alleen controleren** bij één artikel en kijk het zelf na in Pharmacom._
+_Je kunt zoveel artikelen tegelijk laten instellen als je wilt. Begin de eerste keer met een paar, en kijk die zelf na in Pharmacom._
 
 - **Instellen in Pharmacom** neemt de aangevinkte goedgekeurde regels, of alle goedgekeurde regels in beeld als er niets is aangevinkt. De autorunner past alleen het minimum, de bestelwijze en de bestelhoeveelheid aan, en alleen als ze afwijken. Van *Gefixeerd* blijft hij af. Een proefronde is hier niet nodig.
-- Na het opslaan opent hij het artikel opnieuw en leest hij de waarden terug. Pas dan staat het op *Ingesteld*, met wat er eerst stond. Zo kun je het zelf terugdraaien.
+- Na het opslaan opent hij het artikel opnieuw en leest hij de waarden terug. Pas dan staat het op *Ingesteld*, met wat er eerst stond. Zo kun je het zelf terugdraaien. Daarna gaat hij door met het volgende artikel.
+- Ziet hij iets onverwachts, dan stopt de hele ronde. Wat klaar is blijft staan, en wat nog niet aan de beurt was blijft *Goedgekeurd*. Klik dan nog een keer op **Instellen in Pharmacom** voor de rest.
 - **Opnieuw instellen** doet hetzelfde voor overschreven regels. Dat gebeurt nooit vanzelf.
 - **Alleen controleren** leest de waarden in Pharmacom en verandert niets. Handig, want de bestelhoeveelheid staat niet altijd in het overzicht.
 - Staat er *niet zeker of dit is opgeslagen*, klik dan op **Alleen controleren**: daarna weet je het.

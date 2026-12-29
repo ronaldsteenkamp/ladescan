@@ -8,7 +8,7 @@ import { dataChanged, DB_NAAM, getDb, type MetaWaarden } from '../lib/db';
 import { laatsteInventarisatie, wisInventarisatie } from '../lib/inventarisatie';
 import type { HuidigeInstelling } from '../lib/wensartikel';
 import { maakWens, trekIn, voegWensenSamen, type Wens, type WensArtikel, type WensWaarden } from '../lib/wensen';
-import { rapportTijd, type ControleRegel, type Goedkeuring, type Opdracht } from './controle';
+import { rapportTijd, type Afwijzing, type ControleRegel, type Goedkeuring, type Opdracht } from './controle';
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 import type { ParameterLog, ParameterOpdracht, ParameterRegel } from './runner/parameters';
 import { bewaak, pasLogToe, wensVinger, zelfIngesteld, type WensRecord } from './wens';
@@ -19,6 +19,8 @@ export interface TellingRecord {
   ontvangen: number;
   lokaties?: string[];
   goedkeuringen: Record<string, Goedkeuring>;
+  /** ontbreekt in tellingen van voor 0.8.0 */
+  afwijzingen?: Record<string, Afwijzing>;
 }
 export interface OpiaatRecord {
   intnr: string;
@@ -104,8 +106,19 @@ export const zetLokaties = (id: string, lokaties: string[]) => wijzig(id, (t) =>
 export const keurGoed = (id: string, regels: ControleRegel[], lokaties: string[], nu = Date.now()) =>
   wijzig(id, (t) => {
     t.lokaties ??= lokaties;
-    for (const r of regels) t.goedkeuringen[r.regel.sleutel] = { op: nu, vinger: r.vinger };
+    for (const r of regels) {
+      t.goedkeuringen[r.regel.sleutel] = { op: nu, vinger: r.vinger };
+      delete t.afwijzingen?.[r.regel.sleutel];
+    }
   });
+/** Dit middel komt niet in een opdracht. Een goedkeuring die er al was, vervalt. */
+export const wijsAf = (id: string, r: ControleRegel, lokaties: string[], nu = Date.now()) =>
+  wijzig(id, (t) => {
+    t.lokaties ??= lokaties;
+    t.afwijzingen = { ...t.afwijzingen, [r.regel.sleutel]: { op: nu, vinger: r.vinger } };
+    delete t.goedkeuringen[r.regel.sleutel];
+  });
+export const zetTerug = (id: string, sleutel: string) => wijzig(id, (t) => void delete t.afwijzingen?.[sleutel]);
 export const trekGoedkeuringIn = (id: string, sleutel: string) => wijzig(id, (t) => void delete t.goedkeuringen[sleutel]);
 export const markeerVervallen = (id: string, vingers: Map<string, string>) =>
   wijzig(id, (t) => {

@@ -127,7 +127,7 @@ De ronde in Pharmacom (`runner/parameters.ts`) staat los van de voorraadronde en
 - Op het artikelscherm betekent W iets anders (Website). Daarom twee sloten: `parameters.ts` wacht tot de vraag van F10 twee keer is gelezen, en `Runner.ahk` weigert `{W}` als F10 niet de vorige toets was. Een losse W mag nooit, en `{F10}` en `{W}` kunnen in `pharmacom.json` alleen onder `parameters` staan.
 - `leesStam` leest elke rubriek op nummer, naam en vaste plek, en het aantal eenheden tussen haakjes moet passen bij aantal × verpakking. Anders is het scherm onbekend en stopt de ronde. Alle andere velden worden alleen vergeleken, nooit bewaard.
 - Vlak voor F8 wordt in één transactie het logboek geschreven en de wens op `onzeker` gezet. Dat gaat er alleen af na teruglezen, met *Alleen controleren* of als iemand het zelf nakijkt. Een onzekere wens wordt nooit vanzelf opnieuw ingesteld.
-- `parameters.bekend` in `pharmacom.json` staat aan sinds de gebruiker de stappen bevestigde (28-12-2026). Op `false` zijn ook lezen en controleren uit. `maxRegels` (nu 1) geldt voor instellen. Ontbreekt `parameters` in een eigen bestand, dan staat het uit.
+- `parameters.bekend` in `pharmacom.json` staat aan sinds de gebruiker de stappen bevestigde (28-12-2026). Op `false` zijn ook lezen en controleren uit. `maxRegels` (niet ingevuld: geen maximum, sinds 29-12-2026) geldt voor instellen. Ontbreekt `parameters` in een eigen bestand, dan staat het uit.
 
 ### Migraties
 

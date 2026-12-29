@@ -325,9 +325,8 @@ test('de autorunner stelt in, controleert en stelt opnieuw in', async ({ browser
   await expect(knop('Instellen in Pharmacom (0)')).toBeDisabled();
   await pc.getByRole('checkbox', { name: 'Alles selecteren' }).check();
   await knop('Selectie goedkeuren (4)').click();
-  // het opiaat telt niet mee; en de eerste keer kan het maar met één tegelijk
-  await expect(knop('Instellen in Pharmacom (3)')).toBeDisabled();
-  await expect(pc.getByText(/hooguit 1 artikel tegelijk/)).toBeVisible();
+  // het opiaat telt niet mee
+  await expect(knop('Instellen in Pharmacom (3)')).toBeEnabled();
   await kies(/TESTAMOL/);
   await knop('Instellen in Pharmacom (1)').click();
   await expect(pc.getByText('1 artikel instellen in Pharmacom?')).toBeVisible();
@@ -389,6 +388,75 @@ test('de autorunner stelt in, controleert en stelt opnieuw in', async ({ browser
   await knop('Ja, 1 artikel controleren').click();
   await expect(rij(/VEELOL/)).toContainText('ingesteld door Ladescan', { timeout: 30_000 });
   expect(nep.opgeslagen).toHaveLength(3);
+  expect(naarBuiten).toEqual([]);
+  await pcContext.close();
+});
+
+test('meer artikelen tegelijk: stopt hij halverwege, dan blijft de rest goedgekeurd', async ({ browser }) => {
+  const { pcContext, naarBuiten } = await openPcContext(browser);
+  const pc = await pcContext.newPage();
+  const nep = await zetNepHost(
+    pc,
+    [
+      ['T0001', 'TESTAMOL TABLET 500MG'],
+      ['T0002', 'VEELOL TABLET 20MG'],
+    ].map(([nr, naam]) => ({ nr, naam, verpakking: 30, verp: 4, los: 0, stam: nepStam() })),
+  );
+  const profiel = JSON.parse(readFileSync('src/pc/runner/pharmacom.json', 'utf8')) as object;
+  nep.profiel = JSON.stringify({ ...profiel, uiterlijk: 3000 });
+  await pc.goto(`${PC_HERKOMST}/`);
+  await expect(pc.getByText('Er is nog geen telling.')).toBeVisible();
+  await zet(
+    pc,
+    'ladescan',
+    'assortiment',
+    [
+      { zi: '90000011', naam: 'Testamol', intnr: 'T0001' },
+      { zi: '90000021', naam: 'Veelol', intnr: 'T0002' },
+    ],
+    true,
+  );
+  await zet(pc, 'ladescan-pc', 'wensen', [wens('w1', '90000011', {}), wens('w2', '90000021', {})]);
+  await zet(pc, 'ladescan-pc', 'opiaten', [{ intnr: 'T0008', naam: 'KLUISOL' }]);
+  await pc.reload();
+  await pc
+    .getByRole('navigation', { name: 'Onderdelen' })
+    .getByRole('button', { name: /^Gewenste voorraad/ })
+    .click();
+  nep.overzicht = Buffer.from(inventarisatieRapport(artikelen), 'latin1');
+  await pc.getByRole('button', { name: 'Overzicht kiezen' }).click();
+  await expect(pc.getByText(/Vergeleken met het overzicht van/)).toBeVisible();
+  const rij = (n: RegExp) => pc.getByRole('table', { name: 'Gewenste voorraad' }).getByRole('row', { name: n });
+  const knop = (n: string) => pc.getByRole('button', { name: n });
+  const status = pc.getByRole('group', { name: 'Gewenste voorraad in Pharmacom' }).getByRole('status');
+  await pc.getByRole('checkbox', { name: 'Alles selecteren' }).check();
+  await knop('Selectie goedkeuren (2)').click();
+
+  // het tweede artikel loopt vast voordat er iets is ingevuld
+  let eerste = '';
+  nep.voorToets = (t) => {
+    if (!/^T000/.test(t)) return;
+    eerste ||= t;
+    if (t !== eerste) nep.melding = 'STORING';
+  };
+  await knop('Instellen in Pharmacom (2)').click();
+  await expect(pc.getByText('2 artikelen instellen in Pharmacom?')).toBeVisible();
+  await knop('Ja, 2 artikelen instellen').click();
+  await expect(status).toContainText('Gestopt', { timeout: 30_000 });
+  expect(nep.opgeslagen).toEqual([`${eerste} 2 A 5`]);
+  const [klaar, rest] = eerste === 'T0001' ? [/TESTAMOL/, /VEELOL/] : [/VEELOL/, /TESTAMOL/];
+  await expect(rij(klaar)).toContainText('ingesteld door Ladescan');
+  await expect(rij(rest)).toContainText('Goedgekeurd');
+
+  // daarna de rest: wat al klaar is, doet niet meer mee
+  nep.voorToets = () => {};
+  nep.melding = undefined;
+  nep.soort = 'zoeken';
+  await knop('Instellen in Pharmacom (1)').click();
+  await knop('Ja, 1 artikel instellen').click();
+  await expect(status).toHaveText('Klaar.', { timeout: 30_000 });
+  await expect(rij(rest)).toContainText('ingesteld door Ladescan');
+  expect(nep.opgeslagen).toHaveLength(2);
   expect(naarBuiten).toEqual([]);
   await pcContext.close();
 });

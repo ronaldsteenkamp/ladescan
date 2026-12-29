@@ -41,7 +41,7 @@ Boek ondertussen geen voorraad van deze lade in Pharmacom.
 
 ## 5. Goedkeuren
 
-1. Loop op de pc het tabblad **Verschillen** na en keur goed wat klopt.
+1. Loop op de pc het tabblad **Verschillen** na en keur goed wat klopt. Wil je een middel niet laten boeken, klik dan op **Afwijzen**.
 2. **Handmatig bekijken** en **Niet geteld** zoek je zelf uit. Niet gescand betekent niet nul.
 3. Klik op **Opdracht maken** en dan op **Vastleggen**. Het aantal regels is vrij; begin de eerste keren klein.
 
@@ -66,7 +66,7 @@ Een opdracht ouder dan 2 uur voert Ladescan niet uit. Maak dan een nieuw overzic
 
 1. Klik bovenaan op **Gewenste voorraad** en kijk na wat er bij **Nieuw** staat.
 2. Klopt het, klik dan op **Goedkeuren**.
-3. Vink één artikel aan, klik op **Instellen in Pharmacom** en daarna op **Ja**. Lukt dat niet? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.
+3. Vink aan wat je wilt instellen (niets aangevinkt is alles wat is goedgekeurd), klik op **Instellen in Pharmacom** en daarna op **Ja**. Lukt dat niet? Pas het dan zelf aan in Pharmacom en klik twee keer op **Zelf aangepast**.
 4. Staat er later *Overschreven*, dan heeft Pharmacom het weer veranderd. Wil je het nog zo, klik dan op **Opnieuw instellen** of doe het zelf.
 5. Staat er *niet zeker of dit is opgeslagen*, klik dan op **Alleen controleren**.
 

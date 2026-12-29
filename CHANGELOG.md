@@ -5,6 +5,13 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [0.8.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: *Gewenste voorraad* voor meer artikelen tegelijk instellen,** zonder maximum. Ladescan leest elk artikel na het opslaan terug voordat hij verdergaat. Bij iets onverwachts stopt de hele ronde: wat klaar is blijft staan, en de rest blijft *Goedgekeurd*. Staan er twee wensen voor hetzelfde artikel tussen, dan begint hij niet.
+- **Pc: bij een telling een middel afwijzen.** Het blijft bij *Verschillen* staan, maar komt niet in een opdracht. *Terugzetten* kan altijd. Verandert de telling of de stand in Pharmacom, dan beoordeel je het opnieuw.
+
 ## [0.7.3] – 2026-12-29
 
 ### Opgelost

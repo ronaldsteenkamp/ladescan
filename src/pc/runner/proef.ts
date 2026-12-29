@@ -110,10 +110,7 @@ export async function runnerProef(): Promise<object> {
 /** Gewenste voorraad: instellen en daarna alleen controleren. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
 export async function parameterProef(): Promise<object> {
   const nu = Date.now();
-  const profiel = {
-    ...STANDAARD_PROFIEL,
-    parameters: { ...STANDAARD_PROFIEL.parameters!, maxRegels: undefined },
-  };
+  const profiel = STANDAARD_PROFIEL;
   const regel = (nr: string, naam: string, minimum: number, wijze: 'A' | 'H', hoeveelheid: number) => ({
     regelnummer: `PROEF-${nu}-${nr}`,
     wens: nr,

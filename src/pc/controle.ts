@@ -30,6 +30,9 @@ export interface Goedkeuring {
   vervallen?: boolean;
 }
 
+/** Niet in een opdracht. Geldt alleen voor precies dit verschil: verandert er iets, dan beoordeelt de gebruiker het opnieuw. */
+export type Afwijzing = Pick<Goedkeuring, 'op' | 'vinger'>;
+
 /** Eén mutatie in Pharmacom, met de mutatiesoort die je daar intypt. In deze volgorde uitvoeren. */
 export type Boeking =
   /** herinventarisatie: de nieuwe stand */
@@ -93,6 +96,8 @@ export interface ControleRegel {
   goedgekeurd: boolean;
   /** was goedgekeurd, maar daarna is er iets veranderd */
   goedkeuringVervallen: boolean;
+  afgewezen: boolean;
+  afwijzingVervallen: boolean;
 }
 
 /** "16-12-2026 17:11" → tijdstip */
@@ -199,6 +204,7 @@ export function controleer(i: {
   /** leeg = de lokaties die bij de telling lijken te horen */
   lokaties?: string[];
   goedkeuringen: Record<string, Goedkeuring>;
+  afwijzingen?: Record<string, Afwijzing>;
   opiaten: Opiaten;
   opdrachten: Opdracht[];
   /** van de autorunner */
@@ -232,7 +238,10 @@ export function controleer(i: {
       const g = i.goedkeuringen[regel.sleutel];
       const opiaat = !!s?.artikelen.some((a) => i.opiaten.intnrs.has(a.intnr));
       const nr = s?.artikelen.flatMap((a) => s.lokaties.map((l) => inOpdracht.get(artikelSleutel(a.intnr, l)))).find(Boolean);
-      const geldig = !!g && !g.vervallen && g.vinger === vinger && tab === 'verschillen' && !opiaat && !nr;
+      const teBeoordelen = tab === 'verschillen' && !opiaat && !nr;
+      const af = i.afwijzingen?.[regel.sleutel];
+      const afgewezen = !!af && af.vinger === vinger && teBeoordelen;
+      const geldig = !!g && !g.vervallen && g.vinger === vinger && teBeoordelen && !afgewezen;
       return {
         regel,
         tab,
@@ -242,6 +251,8 @@ export function controleer(i: {
         inOpdracht: nr,
         goedgekeurd: geldig,
         goedkeuringVervallen: !!g && !geldig && !nr,
+        afgewezen,
+        afwijzingVervallen: !!af && !afgewezen && teBeoordelen,
       };
     });
   const alleenOp = new Map<string, number>();
@@ -255,7 +266,7 @@ export function controleer(i: {
   return { regels, vergelijking, lokaties, alleenOp };
 }
 
-export const isGoedTeKeuren = (r: ControleRegel) => r.tab === 'verschillen' && !r.opiaat && !r.inOpdracht && !r.goedgekeurd;
+export const isGoedTeKeuren = (r: ControleRegel) => r.tab === 'verschillen' && !r.opiaat && !r.inOpdracht && !r.goedgekeurd && !r.afgewezen;
 
 /** Goedkeuringen die niet meer kloppen. Ze blijven vervallen, ook als het aantal later weer hetzelfde wordt. */
 export function verlopenGoedkeuringen(regels: ControleRegel[], goedkeuringen: Record<string, Goedkeuring>): string[] {

@@ -27,7 +27,17 @@ import {
 } from './controle';
 import type { PcInstellingen } from './instellingen';
 import { Stap } from './Stap';
-import { bewaarOpdracht, keurGoed, markeerVervallen, trekGoedkeuringIn, verwijderTelling, zetLokaties, type TellingRecord } from './opslag';
+import {
+  bewaarOpdracht,
+  keurGoed,
+  markeerVervallen,
+  trekGoedkeuringIn,
+  verwijderTelling,
+  wijsAf,
+  zetLokaties,
+  zetTerug,
+  type TellingRecord,
+} from './opslag';
 
 interface Props {
   tellingen: TellingRecord[];
@@ -86,6 +96,7 @@ function Telling(p: Props & { t: TellingRecord }) {
         assortiment: p.assortiment,
         lokaties: t.lokaties,
         goedkeuringen: t.goedkeuringen,
+        afwijzingen: t.afwijzingen,
         opiaten: p.opiaten,
         opdrachten: p.opdrachten,
         log: p.log,
@@ -190,6 +201,12 @@ function Telling(p: Props & { t: TellingRecord }) {
           }
           keur={(r) => keur([r])}
           trekIn={(r) => probeer('het intrekken', trekGoedkeuringIn(t.id, r.regel.sleutel))}
+          wijsAf={(r) => {
+            // anders staat het vinkje er na terugzetten nog
+            if (selectie.has(r.regel.sleutel)) wissel(r.regel.sleutel);
+            probeer('het afwijzen', wijsAf(t.id, r, c.lokaties));
+          }}
+          zetTerug={(r) => probeer('het terugzetten', zetTerug(t.id, r.regel.sleutel))}
         />
       ) : (
         <Leeg>{tab === 'verwerkt' ? 'Hier komt wat de autorunner in Pharmacom heeft verwerkt.' : 'Geen regels.'}</Leeg>
@@ -245,6 +262,8 @@ function Tabel(props: {
   kies?: { selectie: Set<string>; wissel: (k: string) => void; teKeuren: ControleRegel[]; alles: (aan: boolean) => void };
   keur: (r: ControleRegel) => void;
   trekIn: (r: ControleRegel) => void;
+  wijsAf: (r: ControleRegel) => void;
+  zetTerug: (r: ControleRegel) => void;
 }) {
   const { kies } = props;
   return (
@@ -277,7 +296,7 @@ function Tabel(props: {
             const s = regel.pharmacom;
             const b = s?.berekening;
             return (
-              <tr key={regel.sleutel}>
+              <tr key={regel.sleutel} class={r.afgewezen ? 'pc-afgewezen' : undefined}>
                 {kies && (
                   <td>
                     <input
@@ -323,22 +342,43 @@ function Tabel(props: {
                       <span class="pc-label">in opdracht {r.inOpdracht}</span>
                     ) : r.opiaat ? (
                       <span class="pc-label">Opiaat: zelf verwerken</span>
-                    ) : r.goedgekeurd ? (
-                      <button
-                        type="button"
-                        class="pc-klein goed"
-                        title="Klik om de goedkeuring in te trekken"
-                        aria-label={`Goedkeuring van ${regel.naam} intrekken`}
-                        onClick={() => props.trekIn(r)}
-                      >
-                        ✓ Goedgekeurd
-                      </button>
+                    ) : r.afgewezen ? (
+                      <div class="pc-keuze">
+                        <span class="pc-label">Afgewezen</span>
+                        <button type="button" class="pc-klein" aria-label={`${regel.naam} terugzetten`} onClick={() => props.zetTerug(r)}>
+                          Terugzetten
+                        </button>
+                      </div>
                     ) : (
                       <>
-                        <button type="button" class="pc-klein" aria-label={`${regel.naam} goedkeuren`} onClick={() => props.keur(r)}>
-                          Goedkeuren
-                        </button>
+                        <div class="pc-keuze">
+                          {r.goedgekeurd ? (
+                            <button
+                              type="button"
+                              class="pc-klein goed"
+                              title="Klik om de goedkeuring in te trekken"
+                              aria-label={`Goedkeuring van ${regel.naam} intrekken`}
+                              onClick={() => props.trekIn(r)}
+                            >
+                              ✓ Goedgekeurd
+                            </button>
+                          ) : (
+                            <button type="button" class="pc-klein" aria-label={`${regel.naam} goedkeuren`} onClick={() => props.keur(r)}>
+                              Goedkeuren
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            class="pc-klein"
+                            title="Komt niet in een opdracht"
+                            aria-label={`${regel.naam} afwijzen`}
+                            onClick={() => props.wijsAf(r)}
+                          >
+                            Afwijzen
+                          </button>
+                        </div>
                         {r.goedkeuringVervallen && <span class="hint pc-let-op">Goedkeuring vervallen: er is iets veranderd</span>}
+                        {r.afwijzingVervallen && <span class="hint pc-let-op">Was afgewezen, maar er is iets veranderd: kijk opnieuw</span>}
                       </>
                     )}
                   </td>
