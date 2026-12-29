@@ -68,6 +68,11 @@ describe('schermlezer', () => {
   it('kleur naar grijs: blauw telt weinig, groen veel', () => {
     expect([...naarGrijs(Uint8Array.from([255, 0, 0, 9, 0, 255, 0, 9, 0, 0, 255, 9, 200, 200, 200, 9]))]).toEqual([28, 150, 76, 200]);
   });
+  it('een bijna wit beeldpunt in de rand van een letter blijft fel; Windows maakt er zwart van (gemeten op 29-12-2026)', () => {
+    // DBFFFF, B6FFFF en A5C0C0 staan in de stok van een echte 1; blauw staat vooraan
+    const px = [0xdbffff, 0xb6ffff, 0xa5c0c0].flatMap((v) => [v & 255, (v >> 8) & 255, v >> 16, 0]);
+    for (const v of naarGrijs(Uint8Array.from(px))) expect(v).toBeGreaterThan(180);
+  });
   it('geen tekstvlak, of een maat die niet past: niets', () => {
     expect(vindRaster({ breed: 300, hoog: 200, px: new Uint8Array(60_000).fill(128) })).toBeUndefined();
     const b = nepVenster(['x']);

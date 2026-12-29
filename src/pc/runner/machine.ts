@@ -16,9 +16,8 @@ interface Antwoord {
   /** nummer van dit beeld, en welke stroken anders zijn dan in het vorige; alleen die staan in px */
   nr?: number;
   banden?: number[];
+  /** in kleur: 4 bytes per beeldpunt */
   px?: string;
-  /** px is in kleur: 4 bytes per beeldpunt */
-  kleur?: boolean;
   gestart?: boolean;
   code?: boolean;
   naam?: string;
@@ -108,14 +107,13 @@ export function maakBeeld(breed: number, hoog: number, stap: number, ruw: Uint8A
   for (let y = 0; y < hoog; y++) px.set(ruw.subarray(y * stap, y * stap + breed), y * breed);
   return { breed, hoog, px };
 }
-/** Blauw, groen, rood en een ongebruikte byte per beeldpunt, naar helderheid. */
+/** Blauw, groen, rood en een ongebruikte byte per beeldpunt, naar helderheid. Windows doet dit zelf te grof, zie pc/Runner.ahk. */
 export function naarGrijs(ruw: Uint8Array): Uint8Array {
   const uit = new Uint8Array(ruw.length / 4);
   for (let i = 0, k = 0; i < uit.length; i++, k += 4) uit[i] = (ruw[k] * 11 + ruw[k + 1] * 59 + ruw[k + 2] * 30) / 100;
   return uit;
 }
-const beeldVan = (a: Antwoord) =>
-  a.kleur ? maakBeeld(a.breed!, a.hoog!, a.stap! / 4, naarGrijs(bytes(a.px!))) : maakBeeld(a.breed!, a.hoog!, a.stap!, bytes(a.px!));
+const beeldVan = (a: Antwoord) => maakBeeld(a.breed!, a.hoog!, a.stap! / 4, naarGrijs(bytes(a.px!)));
 
 export async function haalProfiel(): Promise<Profiel> {
   if (!heeftHost()) return STANDAARD_PROFIEL;
@@ -136,8 +134,6 @@ export class Pharmacom implements Machine {
     private readonly profiel: Profiel,
     /** alleen voor de proef op het nagemaakte Pharmacom: het beeld waar de tekst uit komt */
     private readonly kijk?: (b: Beeld, r: Raster, l: Letters) => void,
-    /** Stamgegevens heeft gekleurde vlakken; Windows' eigen grijs maakt letters daarop onleesbaar (gemeten op 28-12-2026) */
-    private readonly inKleur = false,
   ) {}
   async begin() {
     return !!(await vraag('begin', 40_000)).gestart;
@@ -159,15 +155,14 @@ export class Pharmacom implements Machine {
   }
   async scherm(ms = 0) {
     const v = this.vorig;
-    const a = await vraag(`${this.inKleur ? 'beeldkleur' : 'beeld'} ${v?.nr ?? 0} ${Math.round(ms)}`);
+    const a = await vraag(`beeld ${v?.nr ?? 0} ${Math.round(ms)}`);
     if (v && v.nr === a.nr && !a.banden!.length) return v.tekst;
-    const ruw = bytes(a.px!);
     const b = werkBij(v?.beeld, {
       breed: a.breed!,
       hoog: a.hoog!,
-      stap: a.kleur ? a.stap! / 4 : a.stap!,
+      stap: a.stap! / 4,
       banden: a.banden!,
-      ruw: a.kleur ? naarGrijs(ruw) : ruw,
+      ruw: naarGrijs(bytes(a.px!)),
     });
     const tekst = await this.lees(b);
     this.vorig = { nr: a.nr!, beeld: b, tekst };
@@ -177,10 +172,7 @@ export class Pharmacom implements Machine {
     const r = vindRaster(b);
     if (!r) return []; // nog niet helemaal getekend, of te klein; de runner wacht even
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
-      this.letters = leesLetters(
-        beeldVan(await vraag(`letters${this.inKleur ? 'kleur' : ''} ${r.cb} ${r.ch} ${this.profiel.lettertype}`)),
-        r.ch,
-      );
+      this.letters = leesLetters(beeldVan(await vraag(`letters ${r.cb} ${r.ch} ${this.profiel.lettertype}`)), r.ch);
     this.kijk?.(b, r, this.letters);
     return leesScherm(b, r, this.letters);
   }

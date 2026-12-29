@@ -50,14 +50,14 @@ class Runner {
                     loop ms // 10
                         this.Rust(10)
                 this.Controle()
-            case "beeld", "beeldkleur":
+            case "beeld":
                 if !RegExMatch(rest, "^(\d{1,9}) (\d{1,4})$", &m)
                     throw Error("techniek")
-                return Kijker.Kijk(this.Hwnd, wat = "beeldkleur", Integer(m[1]), Min(Integer(m[2]), 1000))
-            case "letters", "letterskleur":
+                return Kijker.Kijk(this.Hwnd, Integer(m[1]), Min(Integer(m[2]), 1000))
+            case "letters":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
-                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3], , , wat = "letterskleur")
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[3])
             case "toets": this.Toets(rest)
             case "overzichtbegin": Nieuw.Begin()
             case "overzichtklaar": return Nieuw.Klaar()
@@ -354,14 +354,14 @@ class Runner {
 ; Kijkt mee met het venster en geeft alleen door wat er is veranderd, in stroken van 16 beeldpunten hoog (BAND in
 ; src/pc/runner/schermlezer.ts). Een heel venster in kleur is 8 MB; dat elke keer doorgeven en uitpakken kostte ruim een halve seconde.
 class Kijker {
-    static Band := 16, Nr := 0, W := 0, H := 0, Kleur := false, Dc := 0, Dg := 0, Bk := 0, Bg := 0, Pk := 0, Pg := 0, Vorig := 0
+    static Band := 16, Nr := 0, W := 0, H := 0, Dc := 0, Bk := 0, Pk := 0, Vorig := 0
 
     ; nr: het laatste beeld dat het scherm heeft; ms: zo lang wachten tot er iets verandert
-    static Kijk(hwnd, kleur, nr, ms) {
+    static Kijk(hwnd, nr, ms) {
         eind := A_TickCount + ms
         loop {
             Runner.Controle()
-            banden := this.Neem(hwnd, kleur, nr)
+            banden := this.Neem(hwnd, nr)
             if banden.Length || A_TickCount >= eind
                 return this.Antwoord(banden)
             Runner.Rust(10)
@@ -369,17 +369,16 @@ class Kijker {
     }
 
     ; Neemt het venster over en geeft de stroken die anders zijn dan in beeld nr; kent hij dat niet, dan alle
-    static Neem(hwnd, kleur, nr) {
+    static Neem(hwnd, nr) {
         rc := Buffer(16)
         if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)
             throw Error("weg")
         w := NumGet(rc, 8, "int") - NumGet(rc, 0, "int"), h := NumGet(rc, 12, "int") - NumGet(rc, 4, "int")
         if w < 100 || h < 100 || w > 8000 || h > 5000
             throw Error("techniek")
-        alles := !nr || nr != this.Nr || w != this.W || h != this.H || kleur != this.Kleur || !this.Dc
+        alles := !nr || nr != this.Nr || w != this.W || h != this.H || !this.Dc
         if w != this.W || h != this.H || !this.Dc
             this.Maak(w, h)
-        this.Kleur := kleur
         ; Overnemen wat Windows al van het venster heeft, ook als er iets overheen ligt. Niet PrintWindow: dan tekent
         ; Pharmacom zich elke keer opnieuw en knippert het.
         bron := DllCall("GetWindowDC", "ptr", hwnd, "ptr")
@@ -400,59 +399,52 @@ class Kijker {
     }
 
     static Antwoord(banden) {
-        w := this.W, stap := this.Kleur ? w * 4 : (w + 3) & ~3, lijst := "", totaal := 0
+        w := this.W, stap := w * 4, lijst := "", totaal := 0
         for b in banden
             lijst .= (A_Index > 1 ? "," : "") b, totaal += Min(this.Band, this.H - b * this.Band)
         tekst := ""
         if totaal {
-            if !this.Kleur {
-                for b in banden
-                    if !DllCall("BitBlt", "ptr", this.Dg, "int", 0, "int", b * this.Band, "int", w, "int", Min(this.Band, this.H - b * this.Band), "ptr", this.Dc, "int", 0, "int", b * this.Band, "uint", 0xCC0020)
-                        throw Error("beeld")
-                DllCall("GdiFlush")
-            }
             uit := Buffer(totaal * stap), k := 0
             for b in banden {
                 y := b * this.Band, n := Min(this.Band, this.H - y)
-                DllCall("RtlMoveMemory", "ptr", uit.Ptr + k, "ptr", (this.Kleur ? this.Pk : this.Pg) + y * stap, "uptr", n * stap)
-                DllCall("RtlMoveMemory", "ptr", this.Vorig.Ptr + y * w * 4, "ptr", this.Pk + y * w * 4, "uptr", n * w * 4)
+                DllCall("RtlMoveMemory", "ptr", uit.Ptr + k, "ptr", this.Pk + y * stap, "uptr", n * stap)
+                DllCall("RtlMoveMemory", "ptr", this.Vorig.Ptr + y * stap, "ptr", this.Pk + y * stap, "uptr", n * stap)
                 k += n * stap
             }
             tekst := Beeld.Base64(uit.Ptr, uit.Size), this.Nr++
         }
-        return ',"nr":' this.Nr ',"breed":' w ',"hoog":' this.H ',"stap":' stap (this.Kleur ? ',"kleur":true' : "") ',"banden":[' lijst '],"px":"' tekst '"'
+        return ',"nr":' this.Nr ',"breed":' w ',"hoog":' this.H ',"stap":' stap ',"banden":[' lijst '],"px":"' tekst '"'
     }
 
     static Maak(w, h) {
         this.Weg()
         scherm := DllCall("GetDC", "ptr", 0, "ptr")
-        this.Dc := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), this.Dg := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
+        this.Dc := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
         DllCall("ReleaseDC", "ptr", 0, "ptr", scherm)
-        this.Bk := Beeld.Dib(w, h, 32, &pk), this.Bg := Beeld.Dib(w, h, 8, &pg)
-        if !this.Bk || !this.Bg {
+        this.Bk := Beeld.Dib(w, h, &pk)
+        if !this.Bk {
             this.Weg()
             throw Error("techniek")
         }
-        DllCall("SelectObject", "ptr", this.Dc, "ptr", this.Bk, "ptr"), DllCall("SelectObject", "ptr", this.Dg, "ptr", this.Bg, "ptr")
-        this.Pk := pk, this.Pg := pg, this.W := w, this.H := h, this.Vorig := Buffer(w * h * 4, 0)
+        DllCall("SelectObject", "ptr", this.Dc, "ptr", this.Bk, "ptr")
+        this.Pk := pk, this.W := w, this.H := h, this.Vorig := Buffer(w * h * 4, 0)
     }
 
     ; Er blijft geen beeld van Pharmacom in het geheugen staan als de ronde klaar is
     static Weg() {
-        for d in [this.Dc, this.Dg]
-            if d
-                DllCall("DeleteDC", "ptr", d)
-        for b in [this.Bk, this.Bg]
-            if b
-                DllCall("DeleteObject", "ptr", b)
-        this.Dc := this.Dg := this.Bk := this.Bg := this.Pk := this.Pg := this.Vorig := this.W := this.H := 0
+        if this.Dc
+            DllCall("DeleteDC", "ptr", this.Dc)
+        if this.Bk
+            DllCall("DeleteObject", "ptr", this.Bk)
+        this.Dc := this.Bk := this.Pk := this.Vorig := this.W := this.H := 0
     }
 }
 
-; Beelden in grijstinten, als tekst voor het scherm
+; Beelden in kleur, als tekst voor het scherm; dat rekent zelf om naar grijs. Windows doet dat te grof: felle beeldpunten in de rand van
+; een letter (DBFFFF, bijna wit) worden dan zwart. Een 1 was daardoor soms onleesbaar en een + leek soms een - (gemeten op 29-12-2026).
 class Beeld {
     ; Het hele venster in één keer; voor Pharmacom Nieuw
-    static Venster(hwnd, kleur := false) {
+    static Venster(hwnd) {
         rc := Buffer(16)
         if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)
             throw Error("weg")
@@ -465,7 +457,7 @@ class Beeld {
         if !bron
             throw Error("beeld")
         try
-            return this.Maak(w, h, (dc) => DllCall("BitBlt", "ptr", dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020), kleur)
+            return this.Maak(w, h, (dc) => DllCall("BitBlt", "ptr", dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020))
         finally
             DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
     }
@@ -473,7 +465,7 @@ class Beeld {
     ; van ! tot en met ~ naast elkaar op zwart. Pharmacom Nieuw tekent vette letters van een vaste maat op een grondlijn.
     ; Voor Classic vier stroken onder elkaar: wit en lichtgrijs zoals Windows het zelf doet, en wit met gewone en met
     ; ClearType-randen. Windows maakt lichtgrijs anders glad dan wit; zonder die stroken was een D of n soms onleesbaar.
-    static Letters(cb, ch, naam, maat := 0, grondlijn := 0, inKleur := false) {
+    static Letters(cb, ch, naam, maat := 0, grondlijn := 0) {
         soorten := maat ? [[4, 0xFFFFFF]] : [[0, 0xFFFFFF], [0, 0xC0C0C0], [4, 0xFFFFFF], [5, 0xFFFFFF]]
         teken(dc) {
             DllCall("SetBkMode", "ptr", dc, "int", 1)
@@ -491,39 +483,33 @@ class Beeld {
             }
             return true
         }
-        return this.Maak(cb * 94, ch * soorten.Length, teken, inKleur)
+        return this.Maak(cb * 94, ch * soorten.Length, teken)
     }
 
-    ; Windows rekent kleur maar grof om naar grijs: een gekleurde regel van Pharmacom Nieuw of Stamgegevens is dan niet te lezen. Met
-    ; inKleur gaat het beeld in kleur door (4 bytes per beeldpunt) en rekent het scherm het zelf om.
-    static Maak(w, h, teken, inKleur := false) {
+    static Maak(w, h, teken) {
         scherm := DllCall("GetDC", "ptr", 0, "ptr")
-        kleur := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), grijs := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
-        bk := this.Dib(w, h, 32, &pk), bg := this.Dib(w, h, 8, &pg)
+        dc := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), bk := this.Dib(w, h, &pk)
         try {
-            if !bk || !bg
+            if !bk
                 throw Error("techniek")
-            ok := DllCall("SelectObject", "ptr", kleur, "ptr", bk, "ptr"), og := DllCall("SelectObject", "ptr", grijs, "ptr", bg, "ptr")
-            gelukt := teken(kleur) && DllCall("BitBlt", "ptr", grijs, "int", 0, "int", 0, "int", w, "int", h, "ptr", kleur, "int", 0, "int", 0, "uint", 0xCC0020)
+            oud := DllCall("SelectObject", "ptr", dc, "ptr", bk, "ptr")
+            gelukt := teken(dc)
             DllCall("GdiFlush")
-            stap := inKleur ? w * 4 : (w + 3) & ~3
-            tekst := gelukt ? this.Base64(inKleur ? pk : pg, stap * h) : ""
-            DllCall("SelectObject", "ptr", kleur, "ptr", ok), DllCall("SelectObject", "ptr", grijs, "ptr", og)
+            tekst := gelukt ? this.Base64(pk, w * 4 * h) : ""
+            DllCall("SelectObject", "ptr", dc, "ptr", oud)
             if !gelukt
                 throw Error("beeld")
-            return ',"breed":' w ',"hoog":' h ',"stap":' stap (inKleur ? ',"kleur":true' : "") ',"px":"' tekst '"'
+            return ',"breed":' w ',"hoog":' h ',"stap":' w * 4 ',"px":"' tekst '"'
         } finally {
-            DllCall("DeleteObject", "ptr", bk), DllCall("DeleteObject", "ptr", bg)
-            DllCall("DeleteDC", "ptr", kleur), DllCall("DeleteDC", "ptr", grijs)
+            DllCall("DeleteObject", "ptr", bk), DllCall("DeleteDC", "ptr", dc)
             DllCall("ReleaseDC", "ptr", 0, "ptr", scherm)
         }
     }
 
-    static Dib(w, h, bits, &p) {
-        bi := Buffer(40 + 1024, 0)
-        NumPut("uint", 40, "int", w, "int", -h, "ushort", 1, "ushort", bits, bi)
-        loop 256
-            NumPut("uint", (A_Index - 1) * 0x010101, bi, 36 + A_Index * 4)
+    ; 4 bytes per beeldpunt, van boven naar beneden
+    static Dib(w, h, &p) {
+        bi := Buffer(40, 0)
+        NumPut("uint", 40, "int", w, "int", -h, "ushort", 1, "ushort", 32, bi)
         return DllCall("CreateDIBSection", "ptr", 0, "ptr", bi, "uint", 0, "ptr*", &p := 0, "ptr", 0, "uint", 0, "ptr")
     }
 

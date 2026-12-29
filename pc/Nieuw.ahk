@@ -12,11 +12,11 @@ class Nieuw {
             case "nieuwopen": this.Open()
             case "nieuwbeeld":
                 this.Controle()
-                return Beeld.Venster(this.Hwnd, true)
+                return Beeld.Venster(this.Hwnd)
             case "nieuwletters":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) (\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
-                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[5], Integer(m[3]), Integer(m[4]), true)
+                return Beeld.Letters(Integer(m[1]), Integer(m[2]), m[5], Integer(m[3]), Integer(m[4]))
             case "nieuwtoets": this.Toets(rest)
             case "nieuwwacht": Sleep Min(Max(Integer(rest), 0), 5000)
             case "nieuwdicht":
