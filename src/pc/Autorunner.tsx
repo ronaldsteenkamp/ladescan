@@ -123,7 +123,7 @@ export function Autorunner(p: { opdracht: Opdracht; log: LogRegel[]; opiaten: Op
       )}
       {nietBesteld.length > 0 && (
         <Melding soort="info">
-          <b>Pharmacom wilde dit bestellen.</b> Ladescan heeft N geantwoord en niets besteld. Bestel zelf wat nodig is:
+          <b>Pharmacom wilde dit bestellen.</b> Ladescan heeft het aantal op 0 gezet en niets besteld. Bestel zelf wat nodig is:
           <ul aria-label="Niet besteld">
             {nietBesteld.map((r) => (
               <li key={r.regelnummer}>

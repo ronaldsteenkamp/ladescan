@@ -9,7 +9,7 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
 ### Opgelost
 
-- **Pc: stelt Pharmacom na een correctie een bestelling voor, dan stopt de autorunner niet meer.** Hij antwoordt altijd **N**, bestelt dus nooit zelf, en kijkt daarna na of de correctie is geboekt. Wat Pharmacom wilde bestellen, staat in een lijstje bij de opdracht en bij *Verwerkt*.
+- **Pc: stelt Pharmacom na een correctie een bestelling voor, dan stopt de autorunner niet meer.** Hij zet het aantal op 0, bestelt dus nooit zelf, en kijkt daarna na of de correctie is geboekt. Wat Pharmacom wilde bestellen, staat in een lijstje bij de opdracht en bij *Verwerkt*.
 
 ## [0.7.0] – 2026-12-28
 

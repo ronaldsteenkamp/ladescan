@@ -108,8 +108,17 @@ export class NepPharmacom implements Machine {
         [this.soort, this.stam] = ['stam', { modus: t === '{W}' ? 'W' : 'R', veld: '', getypt: '', rubriek: '', w }];
       } else if (t === '{ESC}' || t === '{F8}') this.soort = 'artikel';
     } else if (this.soort === 'bestelling') {
-      if (t === 'J') this.besteld.push(this.open!.nr);
-      if (t === 'J' || t === 'N') this.soort = 'artikel';
+      const b = this.bestel;
+      if (t === 'J' && (b.stap === 'vraag' || b.stap === 'akkoord')) {
+        if (b.stap === 'vraag' || b.aantal !== '0') this.besteld.push(this.open!.nr);
+        this.soort = 'artikel';
+      } else if (t === 'N' && b.stap === 'vraag') b.stap = 'rubriek';
+      else if (t === '3' && b.stap === 'rubriek') b.stap = 'gekozen';
+      else if (t === '{ENTER}' && b.stap === 'gekozen') b.stap = 'aantal';
+      else if (/^\d$/.test(t) && b.stap === 'aantal') b.aantal = t;
+      else if (t === '{ENTER}' && b.stap === 'aantal') b.stap = 'geweigerd';
+      else if (t === '{ENTER}' && b.stap === 'geweigerd') b.stap = 'akkoord';
+      else throw new Error(`Toets ${t} hoort niet bij de bestelvraag (${b.stap})`);
     } else if (this.soort === 'stam') this.stamgegevens(t);
     else if (t === '{ESC}') this.soort = 'artikel';
     else this.boeking(t);
@@ -154,10 +163,12 @@ export class NepPharmacom implements Machine {
     this.geboekt.push(`${a.nr} ${reden} ${verp}+${los}`);
     const minder = a.verp * a.verpakking + a.los < eerst[0] * a.verpakking + eerst[1];
     this.eerst = eerst;
+    this.bestel = { stap: 'vraag', aantal: '1' };
     this.soort = a.bestelt && minder ? 'bestelling' : 'artikel';
   }
   /** de bestelvraag laat bovenin nog de voorraad van vóór de correctie zien */
   private eerst = [0, 0];
+  private bestel = { stap: 'vraag', aantal: '1' };
 
   private menu(r: string[]) {
     const s = this.sessie!;
@@ -233,13 +244,16 @@ export class NepPharmacom implements Machine {
         r[9] = `Groothandel                  : ${w[10]}`;
       }
       if (this.soort === 'bestelling') {
+        const { stap, aantal } = this.bestel;
         const streep = '\uFFFD'.repeat(21);
         r[15] = `${streep} Bestel: ${a.nr} ${a.naam.slice(0, 22)} `.padEnd(80, '\uFFFD');
         r[16] = '*** BESTELLING ***  Lst.aflev.: 04-12-2026 Ontv.: 08-12-2026 Tot.recept :';
-        r[17] = `${'01.Groothandel: XXX'.padEnd(41)}02.Datum: 23-12-2026 03.Aantal:    1`;
+        r[17] = `${'01.Groothandel: XXX'.padEnd(41)}02.Datum: 23-12-2026 03.Aantal: ${['vraag', 'rubriek', 'gekozen'].includes(stap) ? '   1' : aantal}`;
         r[18] = `${'04.Besteltekst:'.padEnd(38)}${a.naam.slice(0, 22).padEnd(26)}${a.verpakking}ST  (       1)`;
         r[19] = '05.Ind. CITO  :';
-        r[20] = 'Bestelling akkoord (J/N) _';
+        const niet = stap === 'geweigerd' || stap === 'akkoord';
+        r[20] = `Bestelling akkoord (J/N) ${stap === 'vraag' || stap === 'akkoord' ? '_' : 'N'}   ${niet ? 'NIET bestellen!!' : ''}`;
+        if (stap !== 'vraag') r[20] = `${r[20].padEnd(59)}Rubriek ${stap === 'gekozen' || stap === 'aantal' ? '3_' : '__'}`;
         r[22] = '\uFFFD'.repeat(80);
       } else if (this.veld === VRAAG) r[22] = 'Akkoord (J/N) _';
     }

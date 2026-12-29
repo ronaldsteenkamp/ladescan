@@ -6,7 +6,7 @@
  */
 import type { Boeking, Opdracht, OpdrachtRegel } from '../controle';
 import { geslaagdeProef, regelStand, type Einde, type Hoeveelheid, type LogRegel, type Modus } from './logboek';
-import { herken, zelfdeArtikel, type Scherm } from './schermen';
+import { herken, zelfdeArtikel, type Scherm, type BestelStap } from './schermen';
 import type { Profiel } from './profiel';
 import { classic, Stop, type Machine } from './bediening';
 
@@ -119,15 +119,36 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     });
     eigen(na, r);
     if (na.soort === 'artikel') return false;
-    // bestellen doet de apotheek zelf: altijd N (afgesproken op 29-12-2026)
+    if (na.stap !== 'vraag') throw new Stop(`De bestelvraag bij ${r.internNummer} ziet er anders uit dan verwacht.`);
+    // Bestellen doet de apotheek zelf, dus altijd weigeren: aantal op 0 (zo gedaan en bekeken op 29-12-2026). De J aan het eind
+    // sluit het venster en mag alleen als Pharmacom zelf "NIET bestellen!!" zegt en het aantal 0 is.
+    const bestel = async (t: string, stap: BestelStap, aantal: number) => {
+      await toets(t);
+      const s = await wachtOp('het weigeren van de bestelling', (regels) => {
+        const x = herken(regels);
+        return x.soort === 'bestelling' && x.stap === stap && x.aantal === aantal ? x : undefined;
+      });
+      eigen(s, r);
+    };
+    await bestel('N', 'rubriek', na.aantal);
+    await bestel('3', 'gekozen', na.aantal);
+    await toets('{ENTER}');
+    // het aantal schuift naar links zodra de cursor in het veld staat; pas dan mag de 0
+    await wachtOp('het aantal van de bestelling', (regels) => {
+      const x = herken(regels);
+      return x.soort === 'bestelling' && x.stap === 'gekozen' && regels[17].includes(`03.Aantal: ${na.aantal}`) ? x : undefined;
+    });
+    await bestel('0', 'gekozen', 0);
+    await bestel('{ENTER}', 'geweigerd', 0);
+    await bestel('{ENTER}', 'akkoord', 0);
+    await toets('J');
+    eigen(await wachtSoort('artikel', 'het artikelscherm na de bestelvraag'), r);
     await log({
       soort: 'bestelling',
       regelnummer: r.regelnummer,
       boeking: n,
       tekst: `${na.aantal} verp.${na.groothandel ? ` bij ${na.groothandel}` : ''}`,
     });
-    await toets('N');
-    eigen(await wachtSoort('artikel', 'het artikelscherm na de bestelvraag'), r);
     return true;
   }
 
@@ -175,7 +196,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
       }
       const gevraagd = await boek(r, b, n, stand, a.verpakking);
       if (gevraagd && n === boekingen.length - 1) {
-        // N mag alleen de bestelling weigeren, niet de correctie: één keer nakijken
+        // alleen de bestelling is geweigerd, niet de correctie: één keer nakijken
         const nu = await openMuteren(r);
         if (nu.verp !== standen[n].verp || !gelijk(nu.totaal, totaal(standen[n])))
           throw new Stop(`Na de bestelvraag bij ${r.internNummer} klopt de voorraad in Pharmacom niet.`);

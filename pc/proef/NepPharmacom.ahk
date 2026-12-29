@@ -22,6 +22,8 @@ global Artikelen := Map(
 global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg(), Velden := 0
 
 ; Stamgegevens: R of W, het veld met de cursor, wat er al is getypt, het rubrieknummer en de nieuwe waarden
+; hoever het weigeren van een bestelling is, en het aantal
+global Bestel := { stap: 0, aantal: "1" }
 global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
 
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
@@ -88,10 +90,11 @@ Regels() {
         if Soort = "bestelling" {
             r[16] := Format("{:22}Bestel: {} {}", "", Nr, SubStr(a.naam, 1, 22))
             r[17] := "*** BESTELLING ***  Lst.aflev.: 04-12-2026 Ontv.: 08-12-2026 Tot.recept :"
-            r[18] := "01.Groothandel: XXX                      02.Datum: 23-12-2026 03.Aantal:    1"
+            r[18] := "01.Groothandel: XXX                      02.Datum: 23-12-2026 03.Aantal: " (Bestel.stap < 3 ? "   1" : Bestel.aantal)
             r[19] := Format("{:-38}{:-27}{}  (       1)", "04.Besteltekst:", SubStr(a.naam, 1, 22), "30ST")
             r[20] := "05.Ind. CITO  :"
-            r[21] := "Bestelling akkoord (J/N) _"
+            r[21] := Format("Bestelling akkoord (J/N) {}   {:-30}{}", Bestel.stap = 0 || Bestel.stap = 5 ? "_" : "N",
+                Bestel.stap > 3 ? "NIET bestellen!!" : "", Bestel.stap = 0 ? "" : "Rubriek " (Bestel.stap = 2 || Bestel.stap = 3 ? "3_" : "__"))
             r[23] := ""
         } else if Veld = 8
             r[23] := "Akkoord (J/N) _"
@@ -266,10 +269,17 @@ Toets(vk, lp, msg, hwnd) {
         } else if t = "ESC" || t = "F8"
             Soort := "artikel"
     } else if Soort = "bestelling" {
-        if t == "J"
-            FileAppend "BESTELD`n", MapUit "\boekingen.txt"
-        if t == "J" || t == "N"
+        ; N, 3, Enter, 0, Enter, Enter, J: zo weiger je in het echte een bestelling
+        if t == "J" && (Bestel.stap = 0 || Bestel.stap = 5) {
+            if Bestel.stap = 0 || Bestel.aantal != "0"
+                FileAppend "BESTELD`n", MapUit "\boekingen.txt"
             Soort := "artikel"
+        } else if Bestel.stap = 3 && t ~= "^\d$"
+            Bestel.aantal := t
+        else if t = ["N", "3", "ENTER", "ENTER", "ENTER", "-"][Bestel.stap + 1]
+            Bestel.stap++
+        else
+            FileAppend "Bestelvraag: " t " bij stap " Bestel.stap "`n", MapUit "\boekingen.txt"
     } else if Soort = "stam" {
         StamToets(t)
     } else if t = "ESC"
@@ -320,6 +330,7 @@ Bewaar() {
     ; controle na de bestelvraag de fout al vinden, en die tussen HI en VV niet meer aan de beurt komen
     bestelt := Nr = "T0002" && Storing != "terug"
     FileAppend Nr " " W[1] " " verp "+" los "`n", MapUit "\boekingen.txt"
+    Bestel.stap := 0, Bestel.aantal := "1"
     Soort := bestelt ? "bestelling" : "artikel"
 }
 

@@ -32,7 +32,7 @@ export interface LogRegel {
 export type RegelStaat = 'open' | 'verwerkt' | 'veranderd' | 'handmatig' | 'onzeker';
 export interface RegelStand {
   staat: RegelStaat;
-  /** wat Pharmacom bij deze regel wilde bestellen; de autorunner antwoordt altijd N */
+  /** wat Pharmacom bij deze regel wilde bestellen; de autorunner weigert dat altijd */
   nietBesteld?: string;
   op?: number;
   tekst?: string;
