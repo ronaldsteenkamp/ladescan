@@ -12,7 +12,7 @@
 ; =====================================================================
 class Runner {
     static Exe := "Anita.exe", Hwnd := 0, Vlak := 0, Actief := false, Geraakt := false, Nood := false
-    static Haak := 0, Melder := 0, Vorige := ""
+    static Haak := 0, Melder := 0, Vorige := "", Rij := []
     static CodeNaam := "inlog.bin", Koppelingen := [A_Desktop "\Pharmacom Classic.lnk", A_DesktopCommon "\Pharmacom Classic.lnk"]
     static CodeBestand => AppMap "\" this.CodeNaam
 
@@ -43,11 +43,17 @@ class Runner {
             case "codewis": this.WisCode()
             case "einde": this.Einde()
             case "wacht":
-                Sleep Min(Max(Integer(rest), 0), 5000)
+                ms := Min(Max(Integer(rest), 0), 5000)
+                if ms > 100
+                    Sleep ms
+                else
+                    loop ms // 10
+                        this.Rust(10)
                 this.Controle()
             case "beeld", "beeldkleur":
-                this.Controle()
-                return Beeld.Venster(this.Hwnd, wat = "beeldkleur")
+                if !RegExMatch(rest, "^(\d{1,9}) (\d{1,4})$", &m)
+                    throw Error("techniek")
+                return Kijker.Kijk(this.Hwnd, wat = "beeldkleur", Integer(m[1]), Min(Integer(m[2]), 1000))
             case "letters", "letterskleur":
                 if !RegExMatch(rest, "^(\d{1,2}) (\d{1,2}) ([\w ]{1,40})$", &m)
                     throw Error("techniek")
@@ -91,10 +97,12 @@ class Runner {
                 throw Error("techniek")
             this.Vlak := this.Hwnd
         }
-        if WinActive(this.Hwnd)
+        ; stond Pharmacom vooraan, dan heeft Windows even nodig om te wisselen
+        voor := WinActive(this.Hwnd)
+        if voor
             WinActivate Venster.Gui.Hwnd
         this.LaatLos()
-        Sleep 300
+        Sleep voor || gestart ? 300 : 30
         this.Nood := false
         this.Geraakt := false
         this.Vorige := ""
@@ -106,6 +114,7 @@ class Runner {
         if !this.Haak
             throw Error("techniek")
         this.Actief := true
+        DllCall("winmm\timeBeginPeriod", "uint", 1)
         this.Controle()
         Hotkey "*Pause", (*) => Runner.Nood := true, "On"
         return gestart
@@ -221,14 +230,22 @@ class Runner {
     static Einde() {
         was := this.Actief
         this.Actief := false
+        Kijker.Weg()
         if this.Haak
             DllCall("UnhookWinEvent", "ptr", this.Haak), this.Haak := 0
         if !was
             return
+        DllCall("winmm\timeEndPeriod", "uint", 1)
         try Hotkey "*Pause", "Off"
         ; niet naar voren springen: de gebruiker kan ergens anders aan het typen zijn
         if !WinActive(Venster.Gui.Hwnd)
             try Venster.Gui.Flash()
+    }
+
+    ; Sleep van AutoHotkey rondt af op 16 ms. Daarna komen de noodstop en Pharmacom dat naar voren komt meteen aan de beurt.
+    static Rust(ms) {
+        DllCall("Sleep", "uint", ms)
+        Sleep -1
     }
 
     static Controle() {
@@ -294,19 +311,20 @@ class Runner {
         try {
             if shift {
                 this.Bericht(0x10, true)
-                Sleep 15
+                this.Rust(15)
             }
             if stand
                 caps := this.ZetShift(shift, precies ? 0 : -1)
+            ; 15 is in het echte Pharmacom genoeg (gemeten op 27-12-2026); komt een toets toch niet aan, dan ziet het scherm dat
+            ; Windows houdt de volgorde vast: een volgende toets hoeft niet te wachten tot deze is losgelaten.
             this.Bericht(vk, true)
-            Sleep 30
+            this.Rust(15)
             this.Bericht(vk, false)
-            Sleep 30
         } finally {
-            if shift {
+            if shift
                 this.Bericht(0x10, false)
-                Sleep 15
-            }
+            if stand
+                this.Rust(15)
             if stand {
                 this.ZetShift(false, caps)
                 DllCall("AttachThreadInput", "uint", ik, "uint", hun, "int", false)
@@ -333,8 +351,107 @@ class Runner {
     }
 }
 
+; Kijkt mee met het venster en geeft alleen door wat er is veranderd, in stroken van 16 beeldpunten hoog (BAND in
+; src/pc/runner/schermlezer.ts). Een heel venster in kleur is 8 MB; dat elke keer doorgeven en uitpakken kostte ruim een halve seconde.
+class Kijker {
+    static Band := 16, Nr := 0, W := 0, H := 0, Kleur := false, Dc := 0, Dg := 0, Bk := 0, Bg := 0, Pk := 0, Pg := 0, Vorig := 0
+
+    ; nr: het laatste beeld dat het scherm heeft; ms: zo lang wachten tot er iets verandert
+    static Kijk(hwnd, kleur, nr, ms) {
+        eind := A_TickCount + ms
+        loop {
+            Runner.Controle()
+            banden := this.Neem(hwnd, kleur, nr)
+            if banden.Length || A_TickCount >= eind
+                return this.Antwoord(banden)
+            Runner.Rust(10)
+        }
+    }
+
+    ; Neemt het venster over en geeft de stroken die anders zijn dan in beeld nr; kent hij dat niet, dan alle
+    static Neem(hwnd, kleur, nr) {
+        rc := Buffer(16)
+        if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)
+            throw Error("weg")
+        w := NumGet(rc, 8, "int") - NumGet(rc, 0, "int"), h := NumGet(rc, 12, "int") - NumGet(rc, 4, "int")
+        if w < 100 || h < 100 || w > 8000 || h > 5000
+            throw Error("techniek")
+        alles := !nr || nr != this.Nr || w != this.W || h != this.H || kleur != this.Kleur || !this.Dc
+        if w != this.W || h != this.H || !this.Dc
+            this.Maak(w, h)
+        this.Kleur := kleur
+        ; Overnemen wat Windows al van het venster heeft, ook als er iets overheen ligt. Niet PrintWindow: dan tekent
+        ; Pharmacom zich elke keer opnieuw en knippert het.
+        bron := DllCall("GetWindowDC", "ptr", hwnd, "ptr")
+        if !bron
+            throw Error("beeld")
+        gelukt := DllCall("BitBlt", "ptr", this.Dc, "int", 0, "int", 0, "int", w, "int", h, "ptr", bron, "int", 0, "int", 0, "uint", 0xCC0020)
+        DllCall("ReleaseDC", "ptr", hwnd, "ptr", bron)
+        DllCall("GdiFlush")
+        if !gelukt
+            throw Error("beeld")
+        banden := []
+        loop (h + this.Band - 1) // this.Band {
+            y := (A_Index - 1) * this.Band, n := Min(this.Band, h - y) * w * 4
+            if alles || DllCall("ntdll\RtlCompareMemory", "ptr", this.Pk + y * w * 4, "ptr", this.Vorig.Ptr + y * w * 4, "uptr", n, "uptr") != n
+                banden.Push(A_Index - 1)
+        }
+        return banden
+    }
+
+    static Antwoord(banden) {
+        w := this.W, stap := this.Kleur ? w * 4 : (w + 3) & ~3, lijst := "", totaal := 0
+        for b in banden
+            lijst .= (A_Index > 1 ? "," : "") b, totaal += Min(this.Band, this.H - b * this.Band)
+        tekst := ""
+        if totaal {
+            if !this.Kleur {
+                for b in banden
+                    if !DllCall("BitBlt", "ptr", this.Dg, "int", 0, "int", b * this.Band, "int", w, "int", Min(this.Band, this.H - b * this.Band), "ptr", this.Dc, "int", 0, "int", b * this.Band, "uint", 0xCC0020)
+                        throw Error("beeld")
+                DllCall("GdiFlush")
+            }
+            uit := Buffer(totaal * stap), k := 0
+            for b in banden {
+                y := b * this.Band, n := Min(this.Band, this.H - y)
+                DllCall("RtlMoveMemory", "ptr", uit.Ptr + k, "ptr", (this.Kleur ? this.Pk : this.Pg) + y * stap, "uptr", n * stap)
+                DllCall("RtlMoveMemory", "ptr", this.Vorig.Ptr + y * w * 4, "ptr", this.Pk + y * w * 4, "uptr", n * w * 4)
+                k += n * stap
+            }
+            tekst := Beeld.Base64(uit.Ptr, uit.Size), this.Nr++
+        }
+        return ',"nr":' this.Nr ',"breed":' w ',"hoog":' this.H ',"stap":' stap (this.Kleur ? ',"kleur":true' : "") ',"banden":[' lijst '],"px":"' tekst '"'
+    }
+
+    static Maak(w, h) {
+        this.Weg()
+        scherm := DllCall("GetDC", "ptr", 0, "ptr")
+        this.Dc := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr"), this.Dg := DllCall("CreateCompatibleDC", "ptr", scherm, "ptr")
+        DllCall("ReleaseDC", "ptr", 0, "ptr", scherm)
+        this.Bk := Beeld.Dib(w, h, 32, &pk), this.Bg := Beeld.Dib(w, h, 8, &pg)
+        if !this.Bk || !this.Bg {
+            this.Weg()
+            throw Error("techniek")
+        }
+        DllCall("SelectObject", "ptr", this.Dc, "ptr", this.Bk, "ptr"), DllCall("SelectObject", "ptr", this.Dg, "ptr", this.Bg, "ptr")
+        this.Pk := pk, this.Pg := pg, this.W := w, this.H := h, this.Vorig := Buffer(w * h * 4, 0)
+    }
+
+    ; Er blijft geen beeld van Pharmacom in het geheugen staan als de ronde klaar is
+    static Weg() {
+        for d in [this.Dc, this.Dg]
+            if d
+                DllCall("DeleteDC", "ptr", d)
+        for b in [this.Bk, this.Bg]
+            if b
+                DllCall("DeleteObject", "ptr", b)
+        this.Dc := this.Dg := this.Bk := this.Bg := this.Pk := this.Pg := this.Vorig := this.W := this.H := 0
+    }
+}
+
 ; Beelden in grijstinten, als tekst voor het scherm
 class Beeld {
+    ; Het hele venster in één keer; voor Pharmacom Nieuw
     static Venster(hwnd, kleur := false) {
         rc := Buffer(16)
         if !DllCall("GetWindowRect", "ptr", hwnd, "ptr", rc)

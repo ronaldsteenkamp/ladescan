@@ -78,9 +78,12 @@ export async function runnerProef(): Promise<object> {
   let laatste: Parameters<typeof leesVak> | undefined;
   const machine = new Pharmacom(PROEF_PROFIEL, (b, r, l) => void (laatste = [b, r, 0, 0, l]));
   const lees = machine.scherm.bind(machine);
-  machine.scherm = async () => (scherm = await lees());
-  const ronde = async (modus: 'proef' | 'echt') =>
-    voerUit({
+  machine.scherm = async (ms) => (scherm = await lees(ms));
+  /** hoe lang elke ronde duurt, in ms */
+  const duur: number[] = [];
+  const ronde = async (modus: 'proef' | 'echt') => {
+    const begin = performance.now();
+    const uit = await voerUit({
       opdracht,
       modus,
       log: await logVan(opdracht.nummer),
@@ -89,11 +92,15 @@ export async function runnerProef(): Promise<object> {
       schrijf: bewaarLog,
       verzoek: () => undefined,
     });
+    duur.push(Math.round(performance.now() - begin));
+    return uit;
+  };
   try {
     const proef = await ronde('proef');
     const echt = proef.einde === 'klaar' ? await ronde('echt') : undefined;
     const log = await logVan(opdracht.nummer);
     return {
+      duur,
       proef,
       echt,
       regels: opdracht.regels.map((r) => regelStand(log, r.regelnummer).staat),
@@ -135,9 +142,10 @@ export async function parameterProef(): Promise<object> {
   let laatste: Parameters<typeof leesVak> | undefined;
   const machine = new Pharmacom(profiel, (b, r, l) => void (laatste = [b, r, 0, 0, l]), true);
   const lees = machine.scherm.bind(machine);
-  machine.scherm = async () => (scherm = await lees());
+  machine.scherm = async (ms) => (scherm = await lees(ms));
   const ronde = async (modus: ParameterModus) => {
     const log: ParameterLog[] = [];
+    const begin = performance.now();
     const uit = await voerParametersUit({
       opdracht: opdracht(modus),
       profiel,
@@ -146,7 +154,11 @@ export async function parameterProef(): Promise<object> {
       geldig: async () => true,
       verzoek: () => undefined,
     });
-    return { ...uit, regels: log.filter((l) => l.soort === 'regel' || l.soort === 'opslaan').map((l) => l.uitslag ?? 'opslaan') };
+    return {
+      ...uit,
+      duur: Math.round(performance.now() - begin),
+      regels: log.filter((l) => l.soort === 'regel' || l.soort === 'opslaan').map((l) => l.uitslag ?? 'opslaan'),
+    };
   };
   try {
     const geweigerd: string[] = [];

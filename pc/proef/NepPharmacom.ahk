@@ -5,6 +5,7 @@
 ;   terug:   na het opslaan klopt de voorraad niet; dat blijkt bij de volgende boeking op hetzelfde artikel
 ;   venster: tijdens het boeken komt Pharmacom naar voren, alsof iemand het aanklikt
 ;   doof:    F10 doet niets
+;   traag:   reageert pas na 250 ms en tekent dan eerst de bovenste helft
 ;   vast:    Stamgegevens opslaan met F8 lukt niet, maar dat is niet te zien
 ; Stamgegevens komt bij het opslaan in <map>\stam.txt
 ;   hoofd:   begint op het hoofdmenu; bij 8, B, 3 en J maakt het een overzicht (<map>\gemaakt.txt)
@@ -14,7 +15,9 @@
 #SingleInstance Force
 #NoTrayIcon
 
-global CB := 11, CH := 20, MapUit := A_Args[1], Storing := A_Args[2]
+; groot: zo groot als schermvullend op een gewoon beeldscherm
+global Groot := A_Args.Length > 2 && A_Args[3] = "groot"
+global CB := Groot ? 20 : 11, CH := Groot ? 36 : 20, MapUit := A_Args[1], Storing := A_Args[2]
 global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0, min: 1, wijze: "H", hoev: 2, gefix: "N" },
     "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5, min: 2, wijze: "A", hoev: 4, gefix: "N" },
@@ -25,6 +28,9 @@ global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoe
 ; hoever het weigeren van een bestelling is, en het aantal
 global Bestel := { stap: 0, aantal: "1" }
 global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
+
+; voor de stand traag: alleen de bovenste helft staat er
+global Half := false
 
 Leeg() => ["", "", "", "", "", "", "", "", "", "", ""]
 
@@ -49,7 +55,7 @@ OnMessage 0x100, Toets
 OnMessage 0x104, Toets
 G.OnEvent("Close", (*) => ExitApp())
 ; Net als het echte als Windows het op de achtergrond houdt: niet vooraan, maar zelf denkt het van wel
-G.Show("x20 y20 w" 80 * CB + 20 " h" 24 * CH + 20 (Storing = "start" || Storing = "hoofd" ? " NoActivate" : ""))
+G.Show((Groot ? "x0 y0 w" : "x20 y20 w") 80 * CB + 20 " h" 24 * CH + 20 (Storing = "start" || Storing = "hoofd" ? " NoActivate" : ""))
 if Storing = "start" || Storing = "hoofd"
     DllCall("SetActiveWindow", "ptr", G.Hwnd)
 
@@ -216,8 +222,12 @@ MenuRegels(r) {
     return r
 }
 
+Heel() {
+    global Half := false
+    DllCall("InvalidateRect", "ptr", G.Hwnd, "ptr", 0, "int", 0)
+}
+
 Toets(vk, lp, msg, hwnd) {
-    global Soort, Invoer, Nr, Veld, Omhoog, W, Velden, Stam
     shift := DllCall("GetKeyState", "int", 0x10, "short") < 0
     t := vk = 13 ? "ENTER" : vk = 27 ? "ESC" : vk = 121 ? "F10" : vk = 119 ? "F8" : vk = 113 && shift ? "F12" : (vk >= 48 && vk <= 57) || (vk >= 65 && vk <= 90) ? Chr(vk) : ""
     if t = ""
@@ -225,6 +235,15 @@ Toets(vk, lp, msg, hwnd) {
     ; net als het echte: zonder Shift is het een kleine letter
     if StrLen(t) = 1 && shift = (DllCall("GetKeyState", "int", 0x14, "short") & 1)
         t := StrLower(t)
+    if Storing != "traag"
+        return Verwerk(t)
+    ; elke toets zijn eigen wekker
+    SetTimer(Verwerk.Bind(t), -250)
+    return 0
+}
+
+Verwerk(t) {
+    global Soort, Invoer, Nr, Veld, Omhoog, W, Velden, Stam, Half
     if Menukaart.Has(Soort) {
         if Soort = "overzicht" && (t = "J") != (Velden = 11)
             FileAppend "Toets " t " op de verkeerde plek`n", MapUit "\boekingen.txt"
@@ -286,6 +305,8 @@ Toets(vk, lp, msg, hwnd) {
         Soort := "artikel"
     else
         Boek(t)
+    if Storing = "traag"
+        Half := true, SetTimer(Heel, -60)
     DllCall("InvalidateRect", "ptr", G.Hwnd, "ptr", 0, "int", 0)
     return 0
 }
@@ -362,7 +383,7 @@ Teken(wp, lp, msg, hwnd) {
             Lijn(dc, x*)
     }
     for y, regel in Regels()
-        loop parse regel
+        loop parse Half && y > 12 ? "" : regel
             if A_LoopField != " " && (DllCall("SetTextColor", "ptr", dc, "uint", Wit(y - 1, A_Index - 1) ? 0xFFFFFF : 0xC0C0C0) || true)
                 DllCall("TextOutW", "ptr", dc, "int", 10 + (A_Index - 1) * CB, "int", 10 + (y - 1) * CH, "wstr", A_LoopField, "int", 1)
     DllCall("SelectObject", "ptr", dc, "ptr", oud)

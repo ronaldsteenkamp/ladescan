@@ -10,7 +10,8 @@ export interface Machine {
   /** J op de afsluitvraag, en wachten tot het venster weg is */
   sluit(): Promise<void>;
   einde(): Promise<void>;
-  scherm(): Promise<string[]>;
+  /** `ms`: wacht zo lang tot er iets op het scherm verandert; zonder verandering komt hetzelfde scherm terug */
+  scherm(ms?: number): Promise<string[]>;
   toets(t: string): Promise<void>;
   wacht(ms: number): Promise<void>;
 }
@@ -25,6 +26,8 @@ export class Stop extends Error {
 }
 /** Pharmacom starten en verbinding maken duurt langer dan een gewoon scherm */
 const STARTTIJD = 30_000;
+/** zo lang wacht het Windows-programma per keer op een verandering; daartussen kan de gebruiker stoppen */
+const VERANDERING = 100;
 
 export const past = (patroon: string) => {
   const re = new RegExp(patroon);
@@ -38,6 +41,7 @@ export function venster(
   verzoek: () => 'stop' | 'pauze' | undefined,
   onleesbaar = 'Het tekstvlak van Pharmacom is niet te vinden. Maak het venster zo groot mogelijk.',
 ) {
+  let getoetst = false;
   const stopt = () => {
     if (verzoek() === 'stop') throw new Stop('Gestopt met de knop Stop.');
   };
@@ -46,24 +50,39 @@ export function venster(
     async toets(t: string) {
       stopt();
       await m.toets(t);
+      getoetst = true;
     },
     /**
-     * Wacht tot het scherm twee keer achter elkaar goed is; anders is het een onverwacht scherm. `keer` 1 is sneller en mag
-     * als een half getekend scherm geen kwaad kan: er wordt niets geboekt en later wordt alles nog eens nagekeken.
+     * Wacht tot het scherm `keer` keer achter elkaar goed is, met `peiling` ertussen; anders is het een onverwacht scherm.
+     * 1 mag als een half getekend scherm geen kwaad kan: er wordt niets geboekt en later wordt alles nog eens nagekeken.
+     * 3 is voor waar het op aankomt: aantallen lezen, vlak voor het opslaan en vlak erna.
      */
-    async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk, keer: 1 | 2 = 2): Promise<T> {
+    async wachtOp<T>(wat: string, f: (r: string[]) => T | undefined, uiterlijk = p.uiterlijk, keer: 1 | 2 | 3 = 2): Promise<T> {
       let vorige: string | undefined;
+      let gelijk = 0;
+      // na een toets meteen wachten tot er iets verandert
+      let ms = getoetst ? VERANDERING : 0;
+      getoetst = false;
       let leeg = false;
       const begin = Date.now();
       // het lezen van een scherm kost zelf ook tijd: daarom ook op de klok letten
-      for (let t = 0; t <= uiterlijk && Date.now() - begin < uiterlijk * 1.5; t += p.peiling) {
+      for (let t = 0; t <= uiterlijk && Date.now() - begin < uiterlijk * 1.5;) {
         stopt();
-        const regels = await m.scherm();
+        const regels = await m.scherm(ms);
         leeg = !regels.length;
         const v = leeg ? undefined : f(regels);
-        const s = v === undefined ? undefined : JSON.stringify(v);
-        if (v !== undefined && (keer === 1 || s === vorige)) return v;
+        if (v === undefined) {
+          vorige = undefined;
+          gelijk = 0;
+          t += ms = VERANDERING;
+          continue;
+        }
+        const s = JSON.stringify(v);
+        gelijk = s === vorige ? gelijk + 1 : 1;
+        if (gelijk >= keer) return v;
         vorige = s;
+        ms = 0;
+        t += p.peiling;
         await m.wacht(p.peiling);
       }
       if (leeg) throw new Stop(onleesbaar);
@@ -109,7 +128,7 @@ export function classic(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'p
     ...v,
     zoeken,
     logIn,
-    naarZoeken: () => loop(p.starten.stappen, 'het openen van Voorraad per geneesmiddel'),
+    naarZoeken: () => loop(p.starten.stappen, 'het openen van Voorraad per geneesmiddel', 1),
     loop,
     naarHoofdmenu: () => terug(menus[0], [zoeken, ...menus.slice(1)], 'het hoofdmenu'),
     async sluitAf() {

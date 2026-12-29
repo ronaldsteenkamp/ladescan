@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { maakBeeld, naarGrijs } from './machine';
+import { maakBeeld, naarGrijs, werkBij } from './machine';
 import type { Beeld } from './schermlezer';
 import { CB, CH, nepLetters, nepVenster, nepVensterNieuw } from './nepbeeld';
-import { leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster, vindRasterNieuw } from './schermlezer';
+import { BAND, leesLetters, leesScherm, leesVak, ONLEESBAAR, TEKENS, vindRaster, vindRasterNieuw } from './schermlezer';
 
 const letters = leesLetters(nepLetters());
 const lees = (b: Beeld) => leesScherm(b, vindRaster(b)!, letters);
@@ -95,5 +95,26 @@ describe('meer tekenwijzen onder elkaar', () => {
   });
   it('een halve strook wordt geweigerd', () => {
     expect(() => leesLetters({ ...een, px: een.px }, 15)).toThrow('voorbeeldletters');
+  });
+});
+
+describe('alleen de veranderde stroken', () => {
+  const [breed, hoog, stap] = [3, BAND * 2 + 1, 4];
+  const strook = (banden: number[], waarde: number) => {
+    const rijen = banden.reduce((n, b) => n + Math.min(BAND, hoog - b * BAND), 0);
+    return { breed, hoog, stap, banden, ruw: new Uint8Array(rijen * stap).fill(waarde) };
+  };
+  it('zet ze op hun plek en laat het vorige beeld heel', () => {
+    const een = werkBij(undefined, strook([0, 1, 2], 1));
+    const twee = werkBij(een, strook([2], 9));
+    expect([...twee.px]).toEqual([...Array<number>(BAND * 2 * breed).fill(1), 9, 9, 9]);
+    expect(een.px.every((x) => x === 1)).toBe(true);
+  });
+  it('mist er iets, dan is het geen beeld', () => {
+    const een = werkBij(undefined, strook([0, 1, 2], 1));
+    expect(() => werkBij(undefined, strook([0, 2], 1))).toThrow('niet compleet');
+    expect(() => werkBij({ ...een, breed: 4 }, strook([1], 1))).toThrow('niet compleet');
+    expect(() => werkBij(een, { ...strook([1], 1), ruw: new Uint8Array(5) })).toThrow('niet compleet');
+    expect(() => werkBij(een, { ...strook([], 1), banden: [3] })).toThrow('niet compleet');
   });
 });

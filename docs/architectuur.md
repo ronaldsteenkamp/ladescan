@@ -123,11 +123,19 @@ De pc heeft daarnaast `ladescan-pc` (versie 3), met onder andere een eigen store
 
 De ronde in Pharmacom (`runner/parameters.ts`) staat los van de voorraadronde en heeft een eigen opdrachtsoort `parameters`; een opdracht zonder soort is een voorraadopdracht. De twee komen nooit in één opdracht en er loopt er hooguit één.
 
-- Volgorde per artikel: openen, naam en verpakking controleren, F10 en Enter om te **lezen**. Wijkt er iets af, dan F10 en W om te wijzigen, alleen de afwijkende rubrieken invullen, het hele scherm vergelijken, `opslaan` in het logboek, F8, en het artikel opnieuw openen en lezen. Pas dan is het *Ingesteld*. Het scherm na F8 en na Esc is hetzelfde, dus alleen opnieuw lezen bewijst iets.
+- Volgorde per artikel: openen en naam en verpakking controleren. Is er volgens het overzicht iets te wijzigen, dan meteen F10 en W: de waarden van nu staan daar ook, en staat het al goed, dan Esc. Anders eerst F10 en Enter om te **lezen**, en alleen bij een verschil F10 en W. Daarna alleen de afwijkende rubrieken invullen, het hele scherm vergelijken, `opslaan` in het logboek, F8, en het artikel opnieuw openen en lezen. Pas dan is het *Ingesteld*. Het scherm na F8 en na Esc is hetzelfde, dus alleen opnieuw lezen bewijst iets.
 - Op het artikelscherm betekent W iets anders (Website). Daarom twee sloten: `parameters.ts` wacht tot de vraag van F10 twee keer is gelezen, en `Runner.ahk` weigert `{W}` als F10 niet de vorige toets was. Een losse W mag nooit, en `{F10}` en `{W}` kunnen in `pharmacom.json` alleen onder `parameters` staan.
 - `leesStam` leest elke rubriek op nummer, naam en vaste plek, en het aantal eenheden tussen haakjes moet passen bij aantal × verpakking. Anders is het scherm onbekend en stopt de ronde. Alle andere velden worden alleen vergeleken, nooit bewaard.
 - Vlak voor F8 wordt in één transactie het logboek geschreven en de wens op `onzeker` gezet. Dat gaat er alleen af na teruglezen, met *Alleen controleren* of als iemand het zelf nakijkt. Een onzekere wens wordt nooit vanzelf opnieuw ingesteld.
 - `parameters.bekend` in `pharmacom.json` staat aan sinds de gebruiker de stappen bevestigde (28-12-2026). Op `false` zijn ook lezen en controleren uit. `maxRegels` (niet ingevuld: geen maximum, sinds 29-12-2026) geldt voor instellen. Ontbreekt `parameters` in een eigen bestand, dan staat het uit.
+
+### Snelheid van de autorunner
+
+- `Kijker` in `pc/Runner.ahk` vergelijkt het venster met het vorige beeld en stuurt alleen de veranderde stroken van 16 beeldpunten (`BAND` in `schermlezer.ts`). `werkBij` in `machine.ts` zet ze in het vorige beeld en weigert alles wat niet compleet is. Na de ronde wist `Kijker.Weg` het beeld uit het geheugen.
+- `scherm(ms)` wacht in het Windows-programma tot er iets verandert, in plaats van op vaste tijden te kijken.
+- `wachtOp` eist een aantal gelijke lezingen achter elkaar: 1 voor een tussenstap die later nog wordt nagekeken, 2 voor een nieuw artikel en voor de vraag van F10, en 3 voor aantallen en vlak voor en na het opslaan.
+- Na het opslaan van een boeking blijft hij nog 0,4 seconde kijken of er een bestelvraag komt (`BESTELVRAAG`).
+- De proef in `pc.yml` meet elke ronde (`duur`, in ms). `groot` is een venster zo groot als in de apotheek, `traag` reageert pas na 250 ms en tekent dan in twee delen.
 
 ### Migraties
 

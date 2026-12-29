@@ -177,7 +177,7 @@ class Nieuw {
     ; Het bestand dat erbij kwam, zodra het niet meer groeit en niemand het nog open heeft
     static Klaar() {
         vorige := ""
-        loop 300 {
+        loop 600 {
             for naam, stand in this.Lijst() {
                 if this.Bestaand.Get(naam, "") == stand
                     continue
@@ -195,7 +195,7 @@ class Nieuw {
                 this.Bestaand[naam] := stand
                 return ',"naam":"' RegExReplace(naam, "[^\w. -]", "_") '","inhoud":"' (b.Size ? Beeld.Base64(b.Ptr, b.Size) : "") '"'
             }
-            Sleep 100
+            Sleep 50
         }
         return ""
     }

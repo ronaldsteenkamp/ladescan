@@ -7,6 +7,8 @@
  */
 export const KOLOMMEN = 80;
 export const REGELS = 24;
+/** hoogte van een strook in beeldpunten; hetzelfde getal staat in pc/Runner.ahk */
+export const BAND = 16;
 export const ONLEESBAAR = '\uFFFD';
 /** alle tekens waarvan het Windows-programma een voorbeeld tekent, in deze volgorde */
 export const TEKENS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');
@@ -188,6 +190,28 @@ function haalLijnWeg(vak: Float32Array, r: Raster): boolean {
   return gevonden;
 }
 
+/**
+ * Wat een vakje is, hangt alleen af van zijn eigen beeldpunten. Precies dezelfde beeldpunten hoeven dus maar één keer te worden
+ * vergeleken met alle letters.
+ */
+const gezien = new WeakMap<Letters, Map<string, string>>();
+const latin = new TextDecoder('latin1');
+function leesVakSnel(b: Beeld, r: Raster, kolom: number, regel: number, l: Letters): string {
+  let per = gezien.get(l);
+  if (!per) gezien.set(l, (per = new Map()));
+  const punten = new Uint8Array(r.cb * r.ch);
+  const begin = (r.y + regel * r.ch) * b.breed + r.x + kolom * r.cb;
+  for (let y = 0; y < r.ch; y++) punten.set(b.px.subarray(begin + y * b.breed, begin + y * b.breed + r.cb), y * r.cb);
+  const k = latin.decode(punten);
+  let teken = per.get(k);
+  if (teken === undefined) {
+    teken = leesVak(b, r, kolom, regel, l).teken;
+    if (per.size > 5000) per.clear();
+    per.set(k, teken);
+  }
+  return teken;
+}
+
 /** Het vorige beeld per stel letters: een vakje waarvan elk beeldpunt gelijk bleef, is hetzelfde teken. */
 const vorige = new WeakMap<Letters, { b: Beeld; r: Raster; tekst: string[] }>();
 function vakGelijk(a: Beeld, b: Beeld, r: Raster, kolom: number, regel: number): boolean {
@@ -203,7 +227,7 @@ export function leesScherm(b: Beeld, r: Raster, l: Letters): string[] {
   const oud = v && v.b.breed === b.breed && v.b.hoog === b.hoog && v.r.x === r.x && v.r.y === r.y ? v : undefined;
   const tekst = Array.from({ length: r.regels ?? REGELS }, (_, regel) =>
     Array.from({ length: KOLOMMEN }, (_, k) =>
-      oud && vakGelijk(oud.b, b, r, k, regel) ? oud.tekst[regel][k] : leesVak(b, r, k, regel, l).teken,
+      oud && vakGelijk(oud.b, b, r, k, regel) ? oud.tekst[regel][k] : leesVakSnel(b, r, k, regel, l),
     ).join(''),
   );
   vorige.set(l, { b, r, tekst });

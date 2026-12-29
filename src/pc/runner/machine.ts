@@ -3,7 +3,7 @@ import { heeftHost, vanHost, vraagHost } from '../host';
 import { leesProfiel, STANDAARD_PROFIEL, type Profiel } from './profiel';
 import { Stop, type Machine } from './bediening';
 import type { Bestand, Nieuw } from './overzicht';
-import { leesLetters, leesScherm, vindRaster, vindRasterNieuw, type Beeld, type Letters, type Raster } from './schermlezer';
+import { BAND, leesLetters, leesScherm, vindRaster, vindRasterNieuw, type Beeld, type Letters, type Raster } from './schermlezer';
 
 interface Antwoord {
   runner: number;
@@ -13,6 +13,9 @@ interface Antwoord {
   breed?: number;
   hoog?: number;
   stap?: number;
+  /** nummer van dit beeld, en welke stroken anders zijn dan in het vorige; alleen die staan in px */
+  nr?: number;
+  banden?: number[];
   px?: string;
   /** px is in kleur: 4 bytes per beeldpunt */
   kleur?: boolean;
@@ -74,7 +77,29 @@ async function vraag(wat: string, wachttijd = 20_000): Promise<Antwoord> {
   if (!a.ok) throw new Stop(FOUTEN[a.fout ?? ''] ?? 'Er ging iets mis bij het lezen van Pharmacom.', a.fout === 'aangeraakt');
   return a;
 }
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+function bytes(b64: string) {
+  const tekst = atob(b64);
+  const uit = new Uint8Array(tekst.length);
+  for (let i = 0; i < uit.length; i++) uit[i] = tekst.charCodeAt(i);
+  return uit;
+}
+/** Het vorige beeld met de veranderde stroken erin. `oud` ontbreekt bij het eerste beeld: dan moeten alle stroken er zijn. */
+export function werkBij(
+  oud: Beeld | undefined,
+  a: Pick<Beeld, 'breed' | 'hoog'> & { stap: number; banden: number[]; ruw: Uint8Array },
+): Beeld {
+  const { breed, hoog, stap, banden, ruw } = a;
+  const past = oud?.breed === breed && oud.hoog === hoog;
+  const rijen = banden.map((b) => Math.min(BAND, hoog - b * BAND));
+  const klopt = rijen.every((r) => r > 0) && stap >= breed && ruw.length === stap * rijen.reduce((x, y) => x + y, 0);
+  if (!klopt || (!past && new Set(banden).size !== Math.ceil(hoog / BAND))) throw new Stop('Het beeld van Pharmacom is niet compleet.');
+  // een nieuw beeld: het lezen vergelijkt het met het vorige
+  const px = past ? oud.px.slice() : new Uint8Array(breed * hoog);
+  let k = 0;
+  for (const [n, b] of banden.entries())
+    for (let y = 0; y < rijen[n]; y++, k += stap) px.set(ruw.subarray(k, k + breed), (b * BAND + y) * breed);
+  return { breed, hoog, px };
+}
 
 /** Het Windows-programma levert regels met opvulling tot een veelvoud van vier. */
 export function maakBeeld(breed: number, hoog: number, stap: number, ruw: Uint8Array): Beeld {
@@ -106,6 +131,7 @@ export const wisCode = async () => void (await vraag('codewis'));
 
 export class Pharmacom implements Machine {
   private letters?: Letters;
+  private vorig?: { nr: number; beeld: Beeld; tekst: string[] };
   constructor(
     private readonly profiel: Profiel,
     /** alleen voor de proef op het nagemaakte Pharmacom: het beeld waar de tekst uit komt */
@@ -131,8 +157,23 @@ export class Pharmacom implements Machine {
   async toets(t: string) {
     await vraag(`toets ${t}`);
   }
-  async scherm() {
-    const b = beeldVan(await vraag(this.inKleur ? 'beeldkleur' : 'beeld'));
+  async scherm(ms = 0) {
+    const v = this.vorig;
+    const a = await vraag(`${this.inKleur ? 'beeldkleur' : 'beeld'} ${v?.nr ?? 0} ${Math.round(ms)}`);
+    if (v && v.nr === a.nr && !a.banden!.length) return v.tekst;
+    const ruw = bytes(a.px!);
+    const b = werkBij(v?.beeld, {
+      breed: a.breed!,
+      hoog: a.hoog!,
+      stap: a.kleur ? a.stap! / 4 : a.stap!,
+      banden: a.banden!,
+      ruw: a.kleur ? naarGrijs(ruw) : ruw,
+    });
+    const tekst = await this.lees(b);
+    this.vorig = { nr: a.nr!, beeld: b, tekst };
+    return tekst;
+  }
+  private async lees(b: Beeld): Promise<string[]> {
     const r = vindRaster(b);
     if (!r) return []; // nog niet helemaal getekend, of te klein; de runner wacht even
     if (this.letters?.cb !== r.cb || this.letters.ch !== r.ch)
@@ -148,6 +189,7 @@ export class Pharmacom implements Machine {
 /** De Print- en filemanager van Pharmacom Nieuw. */
 export class PharmacomNieuw implements Nieuw {
   private letters?: Letters;
+  private tekst?: string[];
   /** voor de proef: het laatste beeld */
   beeld?: Beeld;
   constructor(private readonly profiel: Profiel) {}
@@ -166,7 +208,16 @@ export class PharmacomNieuw implements Nieuw {
   async toets(t: string) {
     await vraag(`nieuwtoets ${t}`);
   }
-  async scherm() {
+  async scherm(ms = 0) {
+    const eind = Date.now() + ms;
+    const eerst = this.tekst;
+    for (;;) {
+      this.tekst = await this.lees();
+      if (Date.now() >= eind || this.tekst.join('\n') !== eerst?.join('\n')) return this.tekst;
+      await this.wacht(this.profiel.peiling);
+    }
+  }
+  private async lees() {
     const { naam, maat, grondlijn, vakje } = this.profiel.overzicht.nieuw.letter;
     const b = (this.beeld = beeldVan(await vraag('nieuwbeeld')));
     const r = vindRasterNieuw(b, vakje);

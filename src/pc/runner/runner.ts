@@ -27,6 +27,8 @@ export interface Ronde {
 }
 type Soort<S extends Scherm['soort']> = Extract<Scherm, { soort: S }>;
 
+/** zo lang blijft hij na het opslaan nog kijken of er een bestelvraag komt */
+const BESTELVRAAG = 400;
 const gelijk = (a: number, b: number) => Math.abs(a - b) < 0.005;
 const letterlijk = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -38,11 +40,16 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...r });
 
   const { toets, wachtOp, logIn, naarZoeken: naarZoekscherm, sluitAf } = classic(machine, p, i.verzoek);
-  const wachtSoort = <S extends Scherm['soort']>(soort: S, wat: string) =>
-    wachtOp(wat, (r) => {
-      const s = herken(r);
-      return s.soort === soort ? (s as Soort<S>) : undefined;
-    });
+  const wachtSoort = <S extends Scherm['soort']>(soort: S, wat: string, keer: 1 | 2 = 2) =>
+    wachtOp(
+      wat,
+      (r) => {
+        const s = herken(r);
+        return s.soort === soort ? (s as Soort<S>) : undefined;
+      },
+      undefined,
+      keer,
+    );
   const eigen = (s: { internNummer: string }, r: OpdrachtRegel) => {
     if (s.internNummer !== r.internNummer)
       throw new Stop(`Er staat een ander artikel open: ${s.internNummer} in plaats van ${r.internNummer}.`);
@@ -51,16 +58,21 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
   /** Opent het boekingsscherm; daar staat ook de voorraad van nu. Er is dan nog niets ingevuld. */
   async function openMuteren(r: OpdrachtRegel) {
     await toets(p.toetsen.muteren);
-    const s = await wachtOp('het boekingsscherm', (regels) => {
-      const x = herken(regels);
-      return x.soort === 'muteren' && !x.vraag && !x.extra && x.charge === undefined && !x.herkomst ? x : undefined;
-    });
+    const s = await wachtOp(
+      'het boekingsscherm',
+      (regels) => {
+        const x = herken(regels);
+        return x.soort === 'muteren' && !x.vraag && !x.extra && x.charge === undefined && !x.herkomst ? x : undefined;
+      },
+      undefined,
+      3,
+    );
     eigen(s, r);
     return s;
   }
   async function naarZoeken() {
     await toets(p.toetsen.terug);
-    await wachtSoort('zoeken', 'het zoekscherm');
+    await wachtSoort('zoeken', 'het zoekscherm', 1);
   }
 
   /** Vult het geopende boekingsscherm in en slaat op. True: Pharmacom wilde daarna bestellen, en dat is geweigerd. */
@@ -77,17 +89,23 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     const dialoog = p.boeken[b.soort];
     const totaal = voor.verp * r.verpakking + voor.los;
     const vraag = new RegExp(`^(?:${vul(dialoog.vraag)})$`);
+    // Tussenstappen één keer lezen: vlak voor het opslaan wordt alles wat is ingevuld nog drie keer nagekeken.
     /** Precies de verwachte velden, en de vraag om op te slaan alleen waar `hoort` die goedkeurt; al het andere is onverwacht. */
-    const opMuteren = (wat: string, patronen: string[], hoort: (akkoord: boolean, herkomst: boolean) => boolean) =>
-      wachtOp(wat, (regels) => {
-        const s = herken(regels);
-        const tekst = regels.join('\n');
-        if (s.soort !== 'muteren' || !patronen.every((x) => new RegExp(vul(x)).test(tekst))) return undefined;
-        // een J bij "Afboeken per charge" betekent iets heel anders dan opslaan
-        if (s.extra || (s.charge !== undefined && (b.soort !== 'VV' || s.charge !== 'N'))) return undefined;
-        const akkoord = vraag.test(s.vraag);
-        return (akkoord || !s.vraag) && hoort(akkoord, !!s.herkomst) ? s : undefined;
-      });
+    const opMuteren = (wat: string, patronen: string[], hoort: (akkoord: boolean, herkomst: boolean) => boolean, keer: 1 | 3) =>
+      wachtOp(
+        wat,
+        (regels) => {
+          const s = herken(regels);
+          const tekst = regels.join('\n');
+          if (s.soort !== 'muteren' || !patronen.every((x) => new RegExp(vul(x)).test(tekst))) return undefined;
+          // een J bij "Afboeken per charge" betekent iets heel anders dan opslaan
+          if (s.extra || (s.charge !== undefined && (b.soort !== 'VV' || s.charge !== 'N'))) return undefined;
+          const akkoord = vraag.test(s.vraag);
+          return (akkoord || !s.vraag) && hoort(akkoord, !!s.herkomst) ? s : undefined;
+        },
+        undefined,
+        keer,
+      );
     const controleer = (s: Soort<'muteren'>) => {
       eigen(s, r);
       if (s.verp !== voor.verp || !gelijk(s.totaal, totaal))
@@ -100,8 +118,8 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
       const laatste = k === stappen.length - 1;
       // na de laatste stap: alles wat is ingevuld nog een keer, met onderin de vraag om op te slaan of eerst de velden voor de herkomst
       const m = laatste
-        ? await opMuteren('de vraag om op te slaan', [s.wacht, ...klaar], (ja, h) => ja !== h && (!h || herkomst.length > 0))
-        : await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht], (ja, h) => !ja && !h);
+        ? await opMuteren('de vraag om op te slaan', [s.wacht, ...klaar], (ja, h) => ja !== h && (!h || herkomst.length > 0), 3)
+        : await opMuteren(`boeking ${b.soort}, stap ${k + 1}`, [s.wacht], (ja, h) => !ja && !h, 1);
       controleer(m);
       velden = !!m.herkomst;
     }
@@ -109,14 +127,20 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
       await toets(vul(s.toets));
       const laatste = k === herkomst.length - 1;
       const wat = laatste ? 'de vraag om op te slaan' : `boeking ${b.soort}, leeg veld ${k + 1}`;
-      controleer(await opMuteren(wat, [s.wacht, ...klaar], (ja, h) => h && ja === laatste));
+      controleer(await opMuteren(wat, [s.wacht, ...klaar], (ja, h) => h && ja === laatste, laatste ? 3 : 1));
     }
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, boeking: n, voor });
     await toets(dialoog.opslaan);
-    const na = await wachtOp('het artikelscherm na het opslaan', (regels) => {
+    const naOpslaan = (regels: string[]) => {
       const s = herken(regels);
       return s.soort === 'artikel' || s.soort === 'bestelling' ? s : undefined;
-    });
+    };
+    let na = await wachtOp('het artikelscherm na het opslaan', naOpslaan, undefined, 3);
+    if (na.soort === 'artikel') {
+      // de bestelvraag kan iets later komen dan het artikelscherm; dan mag er nog geen Esc uit
+      await machine.scherm(BESTELVRAAG);
+      na = await wachtOp('het artikelscherm na het opslaan', naOpslaan);
+    }
     eigen(na, r);
     if (na.soort === 'artikel') return false;
     if (na.stap !== 'vraag') throw new Stop(`De bestelvraag bij ${r.internNummer} ziet er anders uit dan verwacht.`);
@@ -124,10 +148,15 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     // sluit het venster en mag alleen als Pharmacom zelf "NIET bestellen!!" zegt en het aantal 0 is.
     const bestel = async (t: string, stap: BestelStap, aantal: number) => {
       await toets(t);
-      const s = await wachtOp('het weigeren van de bestelling', (regels) => {
-        const x = herken(regels);
-        return x.soort === 'bestelling' && x.stap === stap && x.aantal === aantal ? x : undefined;
-      });
+      const s = await wachtOp(
+        'het weigeren van de bestelling',
+        (regels) => {
+          const x = herken(regels);
+          return x.soort === 'bestelling' && x.stap === stap && x.aantal === aantal ? x : undefined;
+        },
+        undefined,
+        stap === 'akkoord' ? 3 : 2,
+      );
       eigen(s, r);
     };
     await bestel('N', 'rubriek', na.aantal);
@@ -153,7 +182,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
   }
 
   async function doeRegel(r: OpdrachtRegel) {
-    await wachtSoort('zoeken', 'het zoekscherm');
+    await wachtSoort('zoeken', 'het zoekscherm', 1);
     await toets(r.internNummer);
     const a = await wachtSoort('artikel', `artikel ${r.internNummer}`);
     eigen(a, r);
@@ -181,7 +210,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
     if (veranderd || modus === 'proef') {
       // er is niets ingevuld, dus Esc laat alles zoals het was
       await toets(p.toetsen.terug);
-      eigen(await wachtSoort('artikel', 'het artikelscherm'), r);
+      eigen(await wachtSoort('artikel', 'het artikelscherm', 1), r);
       return veranderd ? klaar('veranderd', 'Tussendoor veranderd, opnieuw tellen.', voor) : klaar('klopt', undefined, voor);
     }
 
@@ -201,7 +230,7 @@ export async function voerUit(i: Ronde): Promise<{ einde: Einde; tekst?: string 
         if (nu.verp !== standen[n].verp || !gelijk(nu.totaal, totaal(standen[n])))
           throw new Stop(`Na de bestelvraag bij ${r.internNummer} klopt de voorraad in Pharmacom niet.`);
         await toets(p.toetsen.terug);
-        eigen(await wachtSoort('artikel', 'het artikelscherm'), r);
+        eigen(await wachtSoort('artikel', 'het artikelscherm', 1), r);
       }
     }
     // eerst vastleggen, dan pas terug: anders lijkt een geslaagde boeking onzeker

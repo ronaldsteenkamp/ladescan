@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { NepNieuw, NepPharmacom, type NepArtikel } from '../src/pc/runner/nep';
 import { nepLetters, nepVenster, nepVensterNieuw } from '../src/pc/runner/nepbeeld';
-import type { Beeld } from '../src/pc/runner/schermlezer';
+import { BAND, type Beeld } from '../src/pc/runner/schermlezer';
 
 /** profiel: inhoud van een eigen pharmacom.json op de pc */
 type NepHost = NepPharmacom & {
@@ -22,6 +22,18 @@ export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<Nep
   // zoals het Windows-programma het in kleur stuurt: 4 bytes per beeldpunt
   const inKleur = (b: Beeld) =>
     `,"breed":${b.breed},"hoog":${b.hoog},"stap":${b.breed * 4},"kleur":true,"px":"${Buffer.from(Uint8Array.from({ length: b.px.length * 4 }, (_, i) => b.px[i >> 2])).toString('base64')}"`;
+  // net als het Windows-programma: alleen de stroken die anders zijn dan in het vorige beeld
+  let laatste: { nr: number; b: Beeld } | undefined;
+  let teller = 0;
+  const stroken = (b: Beeld, rest: string, kleur: boolean) => {
+    const v = laatste && Number(rest.split(' ')[0]) === laatste.nr ? laatste.b : undefined;
+    const rij = (x: Beeld, n: number) => Buffer.from(x.px.subarray(n * BAND * x.breed, (n + 1) * BAND * x.breed));
+    const banden = Array.from({ length: Math.ceil(b.hoog / BAND) }, (_, n) => n).filter((n) => !v || !rij(v, n).equals(rij(b, n)));
+    if (banden.length) laatste = { nr: ++teller, b };
+    const px = new Uint8Array(Buffer.concat(banden.map((n) => rij(b, n))));
+    const deel = { breed: b.breed, hoog: b.hoog, px };
+    return `${kleur ? inKleur(deel) : beeld(deel)},"nr":${teller},"banden":[${banden.join()}]`;
+  };
   await pc.exposeFunction('nepHost', async (s: string) => {
     if (s === 'overzicht kiezen') return nep.overzicht ? `{"overzicht":"${nep.overzicht.toString('base64')}","naam":"LOG123"}` : '';
     if (s.startsWith('programma ')) {
@@ -34,8 +46,8 @@ export async function zetNepHost(pc: Page, artikelen: NepArtikel[]): Promise<Nep
     if (nep.fout && wat === 'begin') return `{"runner":${nr},"ok":false,"fout":"${nep.fout}"}`;
     let extra = '';
     if (wat === 'profiel') extra = `,"profiel":"${Buffer.from(nep.profiel ?? '').toString('base64')}"`;
-    if (wat === 'beeld') extra = beeld(nepVenster(await nep.scherm()));
-    if (wat === 'beeldkleur') extra = inKleur(nepVenster(await nep.scherm()));
+    if (wat === 'beeld') extra = stroken(nepVenster(await nep.scherm()), rest, false);
+    if (wat === 'beeldkleur') extra = stroken(nepVenster(await nep.scherm()), rest, true);
     if (wat === 'letterskleur') extra = inKleur(nepLetters());
     if (wat === 'letters') extra = beeld(nepLetters());
     if (wat === 'codebewaar') nep.code = rest;

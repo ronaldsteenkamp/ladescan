@@ -102,22 +102,28 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...l }, r);
 
   const { toets, wachtOp, logIn, naarZoeken: naarZoekscherm, sluitAf } = classic(machine, p, i.verzoek);
-  const zoekscherm = () => wachtOp('het zoekscherm', (r) => herken(r).soort === 'zoeken' || undefined);
+  const zoekscherm = () => wachtOp('het zoekscherm', (r) => herken(r).soort === 'zoeken' || undefined, undefined, 1);
   const eigen = (nr: string, r: ParameterRegel) => {
     if (nr !== r.internNummer) throw new Stop(`Er staat een ander artikel open: ${nr} in plaats van ${r.internNummer}.`);
   };
-  async function artikel(r: ParameterRegel, wat: string): Promise<Artikel> {
-    const a = await wachtOp(wat, (x) => {
-      const h = herken(x);
-      return h.soort === 'artikel' ? h : undefined;
-    });
+  async function artikel(r: ParameterRegel, wat: string, keer: 1 | 2 = 1): Promise<Artikel> {
+    const a = await wachtOp(
+      wat,
+      (x) => {
+        const h = herken(x);
+        return h.soort === 'artikel' ? h : undefined;
+      },
+      undefined,
+      keer,
+    );
     eigen(a.internNummer, r);
     return a;
   }
   async function open(r: ParameterRegel): Promise<Artikel> {
     await zoekscherm();
     await toets(r.internNummer);
-    return artikel(r, `artikel ${r.internNummer}`);
+    // naam en verpakking worden hierna vergeleken
+    return artikel(r, `artikel ${r.internNummer}`, 2);
   }
   async function dicht() {
     await toets(p.toetsen.terug);
@@ -134,13 +140,18 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     });
     eigen(nr, r);
   }
-  async function wachtStam(r: ParameterRegel, wat: string, onder: string, klopt: (x: StamScherm) => boolean = () => true) {
+  async function wachtStam(r: ParameterRegel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 1 | 3) {
     const re = new RegExp(onder);
-    const uit = await wachtOp(wat, (x) => {
-      if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
-      const b = leesStam(x, r.verpakking!);
-      return b && klopt(b) ? b : undefined;
-    });
+    const uit = await wachtOp(
+      wat,
+      (x) => {
+        if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
+        const b = leesStam(x, r.verpakking!);
+        return b && klopt(b) ? b : undefined;
+      },
+      undefined,
+      keer,
+    );
     eigen(uit.internNummer, r);
     return uit;
   }
@@ -148,10 +159,17 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
   async function lees(r: ParameterRegel): Promise<StamScherm> {
     await vraagStam(r);
     await toets(s!.toetsen.lezen);
-    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek);
+    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek, 3);
     await toets(s!.toetsen.sluit);
     await artikel(r, 'het artikelscherm na Stamgegevens');
     return b;
+  }
+
+  /** Opent Stamgegevens om te wijzigen; er is dan nog niets ingevuld. */
+  async function openWijzigen(r: ParameterRegel): Promise<StamScherm> {
+    await vraagStam(r);
+    await toets(s!.toetsen.wijzig);
+    return wachtStam(r, 'Stamgegevens om te wijzigen', s!.wijzigen, (x) => !x.rubriek, 3);
   }
 
   /** Past alleen aan wat afwijkt. Er is dan nog niets opgeslagen. */
@@ -164,11 +182,10 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
       x.wijze === stand.wijze &&
       (rubriek === '12' || x.minimum === stand.minimum) &&
       (rubriek === '14' || x.hoeveelheid === stand.hoeveelheid);
-    const wacht = (wat: string, rubriek: string, invoer?: (t: string) => boolean) =>
-      wachtStam(r, wat, s!.wijzigen, (x) => past(x, rubriek) && (!invoer || invoer(x.invoer ?? '')));
+    const wacht = (wat: string, rubriek: string, invoer?: (t: string) => boolean, keer: 1 | 3 = 1) =>
+      wachtStam(r, wat, s!.wijzigen, (x) => past(x, rubriek) && (!invoer || invoer(x.invoer ?? '')), keer);
     const getal = (n: number) => String(n).padStart(4, '0');
 
-    await wacht('Stamgegevens om te wijzigen', '');
     for (const veld of ['minimum', 'wijze', 'hoeveelheid'] as const) {
       if (stand[veld] === doel[veld]) continue;
       const nr = s!.rubrieken[veld];
@@ -195,7 +212,7 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     }
     if (!zelfdeInstelling(stand, doel)) throw new Stop('De waarden kloppen niet met de wens.');
     // het hele scherm nog een keer, vlak voor het opslaan
-    await wacht('het ingevulde scherm', '');
+    await wacht('het ingevulde scherm', '', undefined, 3);
   }
 
   async function doeRegel(r: ParameterRegel) {
@@ -214,18 +231,30 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
 
     if (!zelfdeArtikel(await open(r), r))
       return klaar({ uitslag: 'handmatig', tekst: 'Naam of verpakking is in Pharmacom anders dan in het overzicht.' });
-    const was = await lees(r);
-    const oud = waardenVan(was);
+    // Is er volgens het overzicht iets te wijzigen, dan meteen openen om te wijzigen; de waarden van nu staan daar ook.
     const o = r.overzicht;
+    const wijzig = modus === 'instellen' && doel && !(o && zelfdeInstelling({ ...doel, ...(o as Partial<Instelling>) }, doel));
+    let was: StamScherm;
+    if (wijzig) was = await openWijzigen(r);
+    else was = await lees(r);
+    const oud = waardenVan(was);
     const anders =
       o && (o.minimum !== oud.minimum || (o.wijze ?? oud.wijze) !== oud.wijze || (o.hoeveelheid ?? oud.hoeveelheid) !== oud.hoeveelheid);
     const gelezen = { oud, ...(anders && { overzicht: o }) };
     if (modus === 'controleren') return klaar({ uitslag: 'gelezen', ...gelezen });
     if (!doel) throw new Stop('Deze wens is niet compleet.');
-    if (zelfdeInstelling(oud, doel)) return klaar({ uitslag: 'al_goed', ...gelezen });
-
-    await vraagStam(r);
-    await toets(s!.toetsen.wijzig);
+    if (zelfdeInstelling(oud, doel)) {
+      if (wijzig) {
+        await toets(p.toetsen.terug); // Esc; er is niets ingevuld
+        await artikel(r, 'het artikelscherm');
+      }
+      return klaar({ uitslag: 'al_goed', ...gelezen });
+    }
+    if (!wijzig) {
+      const nu = await openWijzigen(r);
+      if (nu.rest !== was.rest || !zelfdeInstelling(waardenVan(nu), oud))
+        throw new Stop(`De waarden van ${r.internNummer} veranderden tussendoor.`);
+    }
     await vulIn(r, was, doel);
     if (!(await i.geldig(r))) {
       await toets(p.toetsen.terug); // Esc gaat weg zonder op te slaan

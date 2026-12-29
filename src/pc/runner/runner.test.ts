@@ -163,11 +163,24 @@ describe('Pharmacom zelf openen en afsluiten', () => {
     expect(uit.tekst).toContain('niet vanzelf afgesloten');
     expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
   });
+  it('de vraag om op te slaan staat er maar even: dan gaat er geen J uit', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    const echt = t.nep.scherm.bind(t.nep);
+    // nooit drie keer achter elkaar hetzelfde
+    let n = 0;
+    t.nep.scherm = async () => {
+      const r = await echt();
+      return r[22].startsWith('Akkoord (J/N)') && ++n % 3 === 0 ? r.map((x, i) => (i === 22 ? '' : x)) : r;
+    };
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.geboekt).toEqual([]);
+  });
   it('een half getekend scherm: even wachten, en pas na lang wachten stoppen', async () => {
     const t = opzet();
     const echt = t.nep.scherm.bind(t.nep);
     let n = 0;
-    t.nep.scherm = async () => (n++ % 3 === 0 ? [] : echt());
+    t.nep.scherm = async () => (n++ % 5 === 0 ? [] : echt());
     expect((await t.ronde('proef')).einde).toBe('klaar');
     t.nep.scherm = async () => [];
     expect((await t.ronde('proef')).tekst).toContain('tekstvlak');
@@ -316,6 +329,25 @@ describe('de bestelvraag na een correctie', () => {
     ]);
     expect(regelStand(t.log, 'P-T0001').nietBesteld).toBe('1 verp. bij XXX');
     expect(regelStand(t.log, 'P-T0002').nietBesteld).toBeUndefined();
+  });
+  it('komt de vraag iets later dan het artikelscherm, dan gaat er tussendoor geen toets uit', async () => {
+    const t = metVraag();
+    await t.ronde('proef');
+    const echt = t.nep.scherm.bind(t.nep);
+    let n = 0;
+    t.nep.naToets = (x) => void (x === 'J' && (n = 0));
+    // de eerste drie keer staat het gewone artikelscherm er nog
+    t.nep.scherm = async () => {
+      const { nep } = t;
+      if (nep.soort !== 'bestelling' || nep.toetsen.at(-1) !== 'J' || n++ >= 3) return echt();
+      nep.soort = 'artikel';
+      const r = await echt();
+      nep.soort = 'bestelling';
+      return r;
+    };
+    expect(await t.ronde('echt')).toEqual({ einde: 'klaar' });
+    expect(t.nep.besteld).toEqual([]);
+    expect(regelStand(t.log, 'P-T0001').nietBesteld).toBe('1 verp. bij XXX');
   });
   it('maakt het weigeren ook de correctie ongedaan, dan stopt hij en is de regel onzeker', async () => {
     const t = metVraag();
