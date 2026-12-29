@@ -22,7 +22,11 @@ jobs:
     name: Nieuwe versie?
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      run: ${{ steps.eerder.outputs.run }}
       maken: ${{ steps.versie.outputs.maken }}
       tag: ${{ steps.versie.outputs.tag }}
     steps:
@@ -66,10 +70,26 @@ jobs:
           name: releasetekst
           path: ${{ runner.temp }}/release.md
 
-  # opnieuw bouwen en testen, van precies deze commit
+      # Is Ladescan.exe op de tak al van precies deze bestanden gebouwd en getest, dan komt die in de uitgave
+      - name: Al gebouwd en getest?
+        id: eerder
+        if: steps.versie.outputs.maken == 'ja'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(bash .github/eerder-getest.sh pc.yml)
+          if [ -n "$run" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=ladescan-voor-pc" \
+              --jq '[.artifacts[] | select(.expired | not)] | length') || n=0
+            if [ "$n" != 1 ]; then run=''; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then echo "::notice title=Al gebouwd en getest::Ladescan.exe komt uit run $run"; fi
+
+  # anders hier bouwen en testen, van precies deze commit
   bouw:
     needs: versie
-    if: needs.versie.outputs.maken == 'ja'
+    if: needs.versie.outputs.maken == 'ja' && !needs.versie.outputs.run
     uses: ./.github/workflows/pc.yml
     with:
       commit: ${{ github.event.workflow_run.head_sha }}
@@ -77,15 +97,26 @@ jobs:
   release:
     name: Tag en release
     needs: [versie, bouw]
+    if: >-
+      ${{ !cancelled() && needs.versie.result == 'success' && needs.versie.outputs.maken == 'ja' &&
+      (needs.bouw.result == 'success' || (needs.bouw.result == 'skipped' && needs.versie.outputs.run)) }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read # Ladescan.exe uit de eerdere run ophalen
       contents: write
       id-token: write # herkomstbewijs
       attestations: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          path: bijlagen
+          name: releasetekst
+          path: bijlagen/releasetekst
+      - uses: actions/download-artifact@v8
+        with:
+          name: ladescan-voor-pc
+          path: bijlagen/ladescan-voor-pc
+          run-id: ${{ needs.versie.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Controlewaarde en versie nakijken
         env:
@@ -95,6 +126,7 @@ jobs:
           echo "$(cat Ladescan.exe.sha256)  Ladescan.exe" | sha256sum --check
           test "$(cat versie.txt)" = "${TAG#v} $(cat Ladescan.exe.sha256)"
 
+      # het bestand is door GitHub gebouwd, in deze run of eerder uit precies dezelfde bestanden
       - name: Herkomstbewijs
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

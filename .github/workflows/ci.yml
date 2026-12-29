@@ -14,6 +14,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  eerder:
+    name: Al getest op de tak?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.eerder.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: eerder
+        # alleen op main: op een tak wordt altijd alles getest
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(bash .github/eerder-getest.sh ci.yml)
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          if [ -n "$run" ]; then echo "::notice title=E2e overgeslagen::Dezelfde code is al getest in run $run"; fi
+
   controle:
     name: Lint, typecheck, unittests, Worker-tests, build
     runs-on: ubuntu-latest
@@ -47,6 +69,9 @@ jobs:
 
   e2e:
     name: E2e (Chromium en WebKit) en toegankelijkheid ${{ matrix.deel }}/4
+    needs: eerder
+    # overslaan mag alleen als precies deze code al is getest; lukte het nakijken niet, dan gewoon testen
+    if: ${{ !cancelled() && !needs.eerder.outputs.run }}
     runs-on: ubuntu-latest
     # alle tests, verdeeld over vier computers tegelijk
     strategy:
@@ -73,9 +98,12 @@ jobs:
 
   deploy:
     name: Deploy naar GitHub Pages
-    # alleen op main, en alleen als alle controles groen zijn
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [controle, e2e]
+    # alleen op main, en alleen als alle controles groen zijn, hier of eerder op dezelfde code
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.controle.result == 'success' &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.eerder.outputs.run)) }}
+    needs: [eerder, controle, e2e]
     runs-on: ubuntu-latest
     permissions:
       pages: write
