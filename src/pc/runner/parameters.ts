@@ -134,13 +134,18 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     });
     eigen(nr, r);
   }
-  async function wachtStam(r: ParameterRegel, wat: string, onder: string, klopt: (x: StamScherm) => boolean = () => true) {
+  async function wachtStam(r: ParameterRegel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 2 | 3 = 2) {
     const re = new RegExp(onder);
-    const uit = await wachtOp(wat, (x) => {
-      if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
-      const b = leesStam(x, r.verpakking!);
-      return b && klopt(b) ? b : undefined;
-    });
+    const uit = await wachtOp(
+      wat,
+      (x) => {
+        if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
+        const b = leesStam(x, r.verpakking!);
+        return b && klopt(b) ? b : undefined;
+      },
+      undefined,
+      keer,
+    );
     eigen(uit.internNummer, r);
     return uit;
   }
@@ -148,7 +153,7 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
   async function lees(r: ParameterRegel): Promise<StamScherm> {
     await vraagStam(r);
     await toets(s!.toetsen.lezen);
-    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek);
+    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek, 3);
     await toets(s!.toetsen.sluit);
     await artikel(r, 'het artikelscherm na Stamgegevens');
     return b;
@@ -164,8 +169,8 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
       x.wijze === stand.wijze &&
       (rubriek === '12' || x.minimum === stand.minimum) &&
       (rubriek === '14' || x.hoeveelheid === stand.hoeveelheid);
-    const wacht = (wat: string, rubriek: string, invoer?: (t: string) => boolean) =>
-      wachtStam(r, wat, s!.wijzigen, (x) => past(x, rubriek) && (!invoer || invoer(x.invoer ?? '')));
+    const wacht = (wat: string, rubriek: string, invoer?: (t: string) => boolean, keer: 2 | 3 = 2) =>
+      wachtStam(r, wat, s!.wijzigen, (x) => past(x, rubriek) && (!invoer || invoer(x.invoer ?? '')), keer);
     const getal = (n: number) => String(n).padStart(4, '0');
 
     await wacht('Stamgegevens om te wijzigen', '');
@@ -195,7 +200,7 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     }
     if (!zelfdeInstelling(stand, doel)) throw new Stop('De waarden kloppen niet met de wens.');
     // het hele scherm nog een keer, vlak voor het opslaan
-    await wacht('het ingevulde scherm', '');
+    await wacht('het ingevulde scherm', '', undefined, 3);
   }
 
   async function doeRegel(r: ParameterRegel) {

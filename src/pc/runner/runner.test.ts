@@ -163,11 +163,24 @@ describe('Pharmacom zelf openen en afsluiten', () => {
     expect(uit.tekst).toContain('niet vanzelf afgesloten');
     expect(t.staat()).toEqual(['verwerkt', 'verwerkt', 'verwerkt']);
   });
+  it('de vraag om op te slaan staat er maar even: dan gaat er geen J uit', async () => {
+    const t = opzet();
+    await t.ronde('proef');
+    const echt = t.nep.scherm.bind(t.nep);
+    // nooit drie keer achter elkaar hetzelfde
+    let n = 0;
+    t.nep.scherm = async () => {
+      const r = await echt();
+      return r[22].startsWith('Akkoord (J/N)') && ++n % 3 === 0 ? r.map((x, i) => (i === 22 ? '' : x)) : r;
+    };
+    expect((await t.ronde('echt')).einde).toBe('gestopt');
+    expect(t.nep.geboekt).toEqual([]);
+  });
   it('een half getekend scherm: even wachten, en pas na lang wachten stoppen', async () => {
     const t = opzet();
     const echt = t.nep.scherm.bind(t.nep);
     let n = 0;
-    t.nep.scherm = async () => (n++ % 3 === 0 ? [] : echt());
+    t.nep.scherm = async () => (n++ % 5 === 0 ? [] : echt());
     expect((await t.ronde('proef')).einde).toBe('klaar');
     t.nep.scherm = async () => [];
     expect((await t.ronde('proef')).tekst).toContain('tekstvlak');

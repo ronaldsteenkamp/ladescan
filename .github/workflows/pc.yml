@@ -185,19 +185,23 @@ jobs:
           $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in pc\proef\NepPharmacom.ahk /out `"$nep`" /base `"$env:RUNNER_TEMP\ahk\AutoHotkey64.exe`" /silent verbose" -PassThru -Wait -NoNewWindow
           if ($p.ExitCode -ne 0 -or !(Test-Path $nep)) { Write-Host "::error::Nagemaakt Pharmacom compileren mislukt"; exit 1 }
           $mis = 0
+          # "groot" is 1860 x 884; wat buiten het scherm valt, tekent Windows niet
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           foreach ($s in @(
+            @{ naam = "goed"; maat = "groot"; proef = "klaar"; echt = "klaar"; regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" },
+            @{ naam = "traag";   proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" },
             @{ naam = "goed";    proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" },
             @{ naam = "terug";   proef = "klaar"; echt = "gestopt";  regels = "verwerkt,verwerkt,onzeker"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0" },
             @{ naam = "venster"; proef = "klaar"; echt = "gepauzeerd";  regels = "open,open,open"; boek = "" },
             @{ naam = "start";   proef = "klaar"; echt = "klaar";    regels = "verwerkt,verwerkt,verwerkt"; boek = "T0001 HI 2+7|T0002 VV 1+0|T0003 HI 9+0|T0003 VV 2+0" })) {
-            $map = "$env:RUNNER_TEMP\nep-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
+            $map = "$env:RUNNER_TEMP\nep-$($s.naam)$($s.maat)"; New-Item -ItemType Directory $map | Out-Null
             $extra = ""
             if ($s.naam -eq "start") {
               # Ladescan opent het zelf, logt in, en sluit het na elke ronde
               $k = (New-Object -ComObject WScript.Shell).CreateShortcut("$map\Nep.lnk")
               $k.TargetPath = $nep; $k.Arguments = "`"$map`" start"; $k.Save()
               $extra = " `"$map\Nep.lnk`""
-            } else { $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3 }
+            } else { $n = Start-Process $nep -ArgumentList "`"$map`" $($s.naam) $($s.maat)" -PassThru; Start-Sleep 3 }
             $uit = "$map\uitslag.txt"
             $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /runner$extra" -PassThru
             if (!$l.WaitForExit(170000)) { $l.Kill() }
@@ -206,7 +210,7 @@ jobs:
             $open | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
             $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
             $boek = if (Test-Path "$map\boekingen.txt") { (Get-Content "$map\boekingen.txt") -join "|" } else { "" }
-            Write-Host "::notice title=Autorunner $($s.naam)::$tekst / geboekt: $boek"
+            Write-Host "::notice title=Autorunner $($s.naam) $($s.maat)::$tekst / geboekt: $boek"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
             if (!$r -or $r.proef.einde -ne $s.proef -or $r.echt.einde -ne $s.echt -or ($s.naam -eq "start" -and ($r.proef.tekst -or $r.echt.tekst)) -or ($r.regels -join ",") -ne $s.regels -or $boek -ne $s.boek -or ($r.nietBesteld -join ",") -ne $(if ($s.echt -eq "klaar") { "1 verp. bij XXX" } else { "" })) {
               Write-Host "::error::Autorunner $($s.naam): verwacht $($s.proef)/$($s.echt), $($s.regels), $($s.boek)"; $mis++
@@ -219,18 +223,20 @@ jobs:
         run: |
           $mis = 0
           foreach ($s in @(
+            @{ naam = "goed"; maat = "groot"; einde = "klaar"; regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J" },
+            @{ naam = "traag"; einde = "klaar";  regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J" },
             @{ naam = "goed"; einde = "klaar";   regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J" },
             @{ naam = "doof"; einde = "gestopt"; regels = ""; stam = "" },
             @{ naam = "vast"; einde = "gestopt"; regels = "opslaan"; stam = "T0001 2 A 5 N" })) {
-            $map = "$env:RUNNER_TEMP\stam-$($s.naam)"; New-Item -ItemType Directory $map | Out-Null
-            $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" $($s.naam)" -PassThru; Start-Sleep 3
+            $map = "$env:RUNNER_TEMP\stam-$($s.naam)$($s.maat)"; New-Item -ItemType Directory $map | Out-Null
+            $n = Start-Process "$env:RUNNER_TEMP\NepPharmacom.exe" -ArgumentList "`"$map`" $($s.naam) $($s.maat)" -PassThru; Start-Sleep 3
             $uit = "$map\uitslag.txt"
             $l = Start-Process pc\bouw\Ladescan.exe -ArgumentList "/rooktest `"$uit`" /parameters" -PassThru
             if (!$l.WaitForExit(170000)) { $l.Kill() }
             $n | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
             $tekst = if (Test-Path $uit) { Get-Content $uit -Raw } else { "geen uitslag" }
             $stam = if (Test-Path "$map\stam.txt") { (Get-Content "$map\stam.txt") -join "|" } else { "" }
-            Write-Host "::notice title=Gewenste voorraad $($s.naam)::$tekst / opgeslagen: $stam"
+            Write-Host "::notice title=Gewenste voorraad $($s.naam) $($s.maat)::$tekst / opgeslagen: $stam"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
             $na = if ($s.einde -eq "klaar") { "gelezen,gelezen,gelezen" } else { "" }
             if (!$r -or !$r.slot -or $r.instellen.einde -ne $s.einde -or ($r.instellen.regels -join ",") -ne $s.regels -or ($r.controleren.regels -join ",") -ne $na -or $stam -ne $s.stam) {
