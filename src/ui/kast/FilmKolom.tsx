@@ -45,7 +45,7 @@ import { getInstellingen, setInstellingen, useInstellingen } from '../../lib/set
 import type { Doos, Lade } from '../../lib/types';
 import { signaal } from '../../scan/feedback';
 import { useCamera } from '../../scan/useCamera';
-import { TweeTikKnop, useVerval, vandaagNaam } from '../common';
+import { Sheet, TweeTikKnop, useVerval, vandaagNaam } from '../common';
 import { I } from '../ds';
 import { ProductFormulier } from '../product';
 import { TelWijzeKeuze, useTelWijze } from '../TelWijze';
@@ -811,6 +811,8 @@ function Nakijken(props: {
   const groepen = opPlek(props.groepen, richting);
   const geplaatst = groepen.filter((g) => g.dozen.some((d) => !d.zonderPlek));
   const [bezig, setBezig] = useState(false);
+  /** eerst vragen naar de extra voorraad: die ligt niet in deze lade en is dan nog mee te tellen */
+  const [vraag, setVraag] = useState(false);
   /** onbekende GTIN die nu aan een artikel uit het assortiment wordt gekoppeld */
   const [koppel, setKoppel] = useState<string>();
   const aantal = volger.dozen.filter((d) => d.telt).length;
@@ -969,8 +971,24 @@ function Nakijken(props: {
           onKlaar={() => setKoppel(undefined)}
         />
       )}
+      {vraag && (
+        <Sheet titel="Extra voorraad gecontroleerd?" onSluit={() => setVraag(false)}>
+          <p class="sheet-tekst">
+            Kijk of er van deze middelen nog doosjes in de bovenste of onderste lade liggen. Die tel je mee met <b>+</b> bij het middel, of
+            met <b>Verder filmen</b>.
+          </p>
+          <div class="knoppen">
+            <button type="button" class="knop-tweede" onClick={() => setVraag(false)}>
+              Nog niet
+            </button>
+            <button type="button" class="knop" onClick={() => (setVraag(false), void opslaan())}>
+              Ja, gecontroleerd
+            </button>
+          </div>
+        </Sheet>
+      )}
       <div class="benu-actie benu-stapel-knoppen na-acties">
-        <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => void opslaan()}>
+        <Pil breed icoon={Check} disabled={bezig || !aantal} onClick={() => setVraag(true)}>
           {strips ? 'Opslaan en strips tellen' : 'Kolom opslaan'}
         </Pil>
         <Pil breed soort="zacht" disabled={bezig} onClick={props.onFilmen}>

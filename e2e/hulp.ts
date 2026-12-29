@@ -404,6 +404,7 @@ export async function filmKolom(page: Page, nummer: string, kolom: 0 | 1, naam: 
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
   await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page).toHaveURL(new RegExp(`#/kast/lade/${nummer}$`));
   await animatiesKlaar(page);
 }

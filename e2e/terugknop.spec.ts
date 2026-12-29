@@ -69,6 +69,7 @@ test('filmen: terugknop, app opnieuw geopend, verder filmen en opslaan', async (
   await page.getByRole('button', { name: 'Verder gaan' }).click();
   await expect(page.getByRole('region', { name: 'Testamol 500 mg' })).toContainText('4 vol');
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await animatiesKlaar(page);
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/4 vol/);
@@ -95,6 +96,7 @@ test('ingevulde aantallen blijven staan, en opnieuw beginnen kan ook', async ({ 
     .first()
     .click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
 
   // Strips tellen: 12 ingevuld en dan terug
   await page.getByRole('button', { name: 'Tellen starten' }).click();
@@ -129,6 +131,7 @@ test('de terugknop opent niets opnieuw wat al gesloten is', async ({ page }) => 
   await page.getByRole('button', { name: 'Kolom klaar' }).click();
   await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await animatiesKlaar(page);
 

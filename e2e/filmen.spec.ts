@@ -121,7 +121,17 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await expect(richting).toContainText(/Achterin\s*Fictivastatine 20 mg 30 tabletten\s*Voorin\s*Testamol 500 mg/);
   await richting.getByRole('button', { name: 'Omdraaien' }).click();
   await page.screenshot({ path: info.outputPath('nakijken.png'), fullPage: true });
+  // eerst de vraag naar de extra voorraad; bij "Nog niet" is er niets opgeslagen en kan er nog een doosje bij
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  const extra = page.getByRole('dialog', { name: 'Extra voorraad gecontroleerd?' });
+  await expect(extra).toContainText('bovenste of onderste lade');
+  await animatiesKlaar(page);
+  await page.screenshot({ path: info.outputPath('extra.png') });
+  await extra.getByRole('button', { name: 'Nog niet' }).click();
+  await expect(extra).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Lade A-02 nakijken' })).toBeVisible();
+  await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page).toHaveURL(/#\/kast\/lade\/A-02$/);
   await animatiesKlaar(page);
   // de vakindeling is er meteen na het opslaan, in de kolom die gefilmd is
@@ -154,6 +164,7 @@ test('kolom filmen: vinkjes, aangebroken aanwijzen, opslaan en opnieuw filmen', 
   await page.getByRole('button', { name: 'Geen aangebroken doosjes' }).click();
   await expect(page.getByRole('heading', { name: 'Lade A-02 nakijken' })).toBeVisible();
   await page.getByRole('button', { name: 'Kolom opslaan' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await animatiesKlaar(page);
   // Testamol: 3 met code blijven staan, het toegevoegde doosje is nu niet gezien. Fictivastatine: 2 + het opgetilde.
   await expect(page.locator('.vak').filter({ hasText: 'Testamol' })).toHaveAccessibleName(/2 vol, 1 aangebroken/);
@@ -259,6 +270,7 @@ test('tabletten tellen: meteen na het aanwijzen met een foto, of later in Strips
   await zetCamerabeeld(page, 'strips');
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
 
   await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
   await expect(page.getByText('1 van 2 geteld')).toBeVisible();

@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.4.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Telefoon: vraag naar de extra voorraad.** Sla je een kolom op, dan vraagt de app eerst of je de extra voorraad in de bovenste of onderste lade hebt gecontroleerd. Bij *Nog niet* wordt er niets opgeslagen en kun je de doosjes er nog bij zetten.
+
 ## [1.3.0] – 2026-12-29
 
 ### Toegevoegd

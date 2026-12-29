@@ -83,6 +83,7 @@ test('van productimport tot back-up', async ({ page }, info) => {
   await deel.getByRole('button', { name: 'Later tellen' }).click();
   await page.getByRole('button', { name: 'Klaar met aangebroken' }).click();
   await page.getByRole('button', { name: 'Opslaan en strips tellen' }).click();
+  await page.getByRole('button', { name: 'Ja, gecontroleerd' }).click();
   await expect(page.getByRole('heading', { name: 'Strips tellen' })).toBeVisible();
 
   // 4. Telling zegt wat er nog openstaat
