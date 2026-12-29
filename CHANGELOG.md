@@ -5,6 +5,22 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.2.1] – 2026-12-29
+
+### Verwijderd
+
+- **Telefoon: de melding *Rechterkolom nog niet geteld. Film hem nog.*** (en die voor de linkerkolom) in de open lade. De halve stip in de ladekast laat nog steeds zien welke kant klaar is.
+
+## [1.2.0] – 2026-12-29
+
+### Toegevoegd
+
+- **Pc: gewenste voorraad vanuit *Niet geteld*.** Klik op een artikel om een wens in te vullen of te wijzigen, net als bij *Gelijk* en *Verwerkt*. Aan de voorraad verandert niets.
+
+### Verwijderd
+
+- **Telefoon: een kolom als leeg aanmerken.** De knop en de melding *Linkerkolom/Rechterkolom is leeg* zijn weg, in de lade en na het filmen. Een kolom die je niet filmt, blijft *nog niet geteld*. Wat al als leeg was aangemerkt, blijft geteld.
+
 ## [1.1.1] – 2026-12-29
 
 ### Hersteld

@@ -117,7 +117,8 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Host "::error::Proefversie compileren mislukt"; exit 1 }
           $h = (Get-FileHash "$web\download\v99.0.0\Ladescan.exe" -Algorithm SHA256).Hash.ToLower()
           $server = Start-Process python -ArgumentList "pc\proef\uitgave.py `"$web`"" -RedirectStandardError $log -RedirectStandardOutput "$log.uit" -PassThru -NoNewWindow
-          Start-Sleep 2
+          # wachten tot hij echt luistert: Python start op deze machine soms traag
+          foreach ($i in 1..60) { try { [Net.Sockets.TcpClient]::new("127.0.0.1", 8099).Dispose(); break } catch { Start-Sleep -Milliseconds 500 } }
           $vast = "$env:LOCALAPPDATA\Ladescan\programma\Ladescan.exe"
           # staat nog aan van de vorige stap
           Remove-Item "$env:LOCALAPPDATA\Ladescan\geen-internet.txt" -ErrorAction SilentlyContinue

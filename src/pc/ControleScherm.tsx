@@ -192,7 +192,12 @@ function Telling(p: Props & { t: TellingRecord }) {
         />
       )}
       {tab === 'niet_geteld' ? (
-        <NietGeteldTabel regels={c.vergelijking.nietGeteld} opRecept={c.vergelijking.alleenOpRecept.length} />
+        <NietGeteldTabel
+          regels={c.vergelijking.nietGeteld}
+          opRecept={c.vergelijking.alleenOpRecept.length}
+          wensen={p.wensen.regels}
+          onWens={openWens}
+        />
       ) : tab === 'verwerkt' && verwerkt.length ? (
         <VerwerktTabel regels={verwerkt} wensen={p.wensen.regels} onWens={openWens} />
       ) : rijen.length ? (
@@ -412,7 +417,17 @@ function Tabel(props: {
   );
 }
 
-function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept: number }) {
+function NietGeteldTabel({
+  regels,
+  opRecept,
+  wensen,
+  onWens,
+}: {
+  regels: NietGeteld[];
+  opRecept: number;
+  wensen: WensenBijTelling['regels'];
+  onWens: (intnr: string, naam: string) => void;
+}) {
   return (
     <>
       <p class="hint">
@@ -428,11 +443,12 @@ function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept:
                 <th>Verpakking</th>
                 <th>Lokatie</th>
                 <th>Pharmacom</th>
+                <th>Gewenste voorraad</th>
               </tr>
             </thead>
             <tbody>
               {regels.map((n) => (
-                <tr key={n.intnr}>
+                <tr key={n.intnr} {...wensRij(() => onWens(n.intnr, n.naam))}>
                   <td>
                     <b class="pc-naam">{n.naam}</b>
                     <span class="hint">{n.intnr}</span>
@@ -441,6 +457,9 @@ function NietGeteldTabel({ regels, opRecept }: { regels: NietGeteld[]; opRecept:
                   <td>{n.lokaties.join(', ')}</td>
                   <td>
                     {n.vol} verp.{n.los ? ` + ${getalTekst(n.los)} los` : ''}
+                  </td>
+                  <td>
+                    <WensKnop regels={wensen} intnr={n.intnr} naam={n.naam} />
                   </td>
                 </tr>
               ))}

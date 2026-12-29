@@ -3,7 +3,6 @@
  * De tellingen zelf blijven in de bestaande stores (tellingen/vakken/dozen): de scan-vakken van een lade heten
  * "Lade A-14 – vak N" (zie lade.ts). Deze module koppelt de gescande doosjes aan de vakken van de indeling.
  */
-import { TellingAfgerondFout } from './counting';
 import { dataChanged, getDb, uid } from './db';
 import { vervalStatus } from './expiry';
 import { leesVakNaam, vakNaam } from './lade';
@@ -371,24 +370,8 @@ function kolommenVan(d: Doos): (0 | 1)[] {
   return k === undefined ? [0, 1] : [k];
 }
 
-/**
- * Een kolom zonder doosjes als leeg (en dus geteld) aanmerken, of dat terugdraaien. Een lege kolom kun je niet filmen, en zonder dit
- * zou zo'n lade nooit af zijn.
- */
-export async function zetKolomLeeg(ladeId: string, kolom: 0 | 1, tellingId: string, leeg: boolean): Promise<void> {
-  const tx = (await getDb()).transaction(['tellingen', 'laden'], 'readwrite');
-  if ((await tx.objectStore('tellingen').get(tellingId))?.afgerond) {
-    tx.abort();
-    await tx.done.catch(() => {});
-    throw new TellingAfgerondFout();
-  }
-  const l = await tx.objectStore('laden').get(ladeId);
-  if (l) await tx.objectStore('laden').put(metGeteld(l, kolom, leeg ? tellingId : null));
-  await tx.done;
-  dataChanged();
-}
-
-export function metGeteld(lade: Lade, kolom: 0 | 1, tellingId: string | null): Lade {
+/** Deze kolom is geteld in deze telling. */
+export function metGeteld(lade: Lade, kolom: 0 | 1, tellingId: string): Lade {
   const geteldIn: [string | null, string | null] = [...(lade.geteldIn ?? [null, null])];
   geteldIn[kolom] = tellingId;
   return { ...lade, geteldIn };

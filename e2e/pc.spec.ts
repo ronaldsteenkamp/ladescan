@@ -319,12 +319,35 @@ test('vanuit de telling een gewenste voorraad invullen en wijzigen', async ({ br
   await venster.getByLabel('Minimum').fill('3');
   await venster.getByRole('button', { name: 'Opslaan' }).click();
   await expect(rij).toContainText('3–5Nieuw');
+
+  // wat niet geteld is, kan net zo goed een andere voorraad nodig hebben
+  const nietGeteld = pc.getByRole('tab', { name: /^Niet geteld/ });
+  const aantal = await nietGeteld.textContent();
+  await nietGeteld.click();
+  const nergens = pc.getByRole('row', { name: /NERGENSOL/ });
+  const ander = pc.getByRole('dialog', { name: 'NERGENSOL TABLET 5MG' });
+  await nergens.getByText('NERGENSOL').click();
+  await ander.getByLabel('Minimum').fill('1');
+  await ander.getByLabel('Aanvullen tot', { exact: true }).last().fill('4');
+  await ander.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(ander).toHaveCount(0);
+  await expect(nergens).toContainText('1–4Nieuw');
+  // het blijft niet geteld, met de voorraad van Pharmacom
+  await expect(nergens).toContainText('4 verp.');
+  await expect(nietGeteld).toHaveText(aantal!);
+  const axeNiet = await new AxeBuilder({ page: pc }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(axeNiet.violations.map((v) => v.id)).toEqual([]);
+  await pc.screenshot({ path: info.outputPath('nietgeteld.png') });
+  await nergens.getByRole('button', { name: /^Gewenste voorraad van NERGENSOL.* bekijken of wijzigen$/ }).press('Enter');
+  await expect(ander.getByRole('button', { name: 'Wens intrekken' })).toBeVisible();
+  await pc.keyboard.press('Escape');
+  await expect(ander).toHaveCount(0);
   await pc
     .getByRole('navigation', { name: 'Onderdelen' })
     .getByRole('button', { name: /^Gewenste voorraad/ })
     .click();
   const wensen = pc.getByRole('table', { name: 'Gewenste voorraad' });
-  await expect(wensen.getByRole('row')).toHaveCount(2);
+  await expect(wensen.getByRole('row')).toHaveCount(3);
   await expect(wensen.getByRole('row', { name: /TESTAMOL/ })).toContainText('minimum 3aanvullen tot 5');
   expect(naarBuiten.filter((u) => /testamol|T0001/i.test(u))).toEqual([]);
   await pcContext.close();

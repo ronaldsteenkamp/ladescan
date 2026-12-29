@@ -122,9 +122,9 @@ Ga naar **Instellingen → Producten** en tik bij **Exporteren** op **Productlij
 6. Tik op **Kolom opslaan**. De app maakt dan meteen zelf de [vakindeling](#vakindeling) van die kolom. Zijn er aangebroken doosjes waarvan je de tabletten nog niet hebt geteld, dan heet deze knop **Opslaan en strips tellen**.
 7. Alleen als er nog doosjes te tellen zijn: pak ze op en tik op **Tellen starten**. Houd eerst de code van het doosje voor de camera, één doosje tegelijk: de app kiest dan zelf het juiste doosje. Leg daarna de strips neer en tik op **Foto maken**, of kies **Zelf invullen** en vul het aantal in. Tik op **Opslaan, volgende**. Met **Later tellen** stop je. In de lade staat dan bijvoorbeeld **2 doosjes nog tellen**, en bij *Telling* de kaart **Nog afmaken** (zie [Aangebroken doosjes](#4-aangebroken-doosjes)).
 
-**Een lade is pas klaar als beide kolommen geteld zijn.** Heb je er één gefilmd, dan telt de lade voor een half mee in de voortgang (vier halve zijn twee hele) en staat hij op *Half geteld*: een halve groene stip, aan de kant die klaar is. In de lade zie je welke kolom nog moet.
+**Een lade is pas klaar als beide kolommen geteld zijn.** Heb je er één gefilmd, dan telt de lade voor een half mee in de voortgang (vier halve zijn twee hele) en staat hij op *Half geteld*: een halve groene stip, aan de kant die klaar is.
 
-**Ligt er niets in een kolom?** Tik in de lade op **Rechterkolom is leeg** (of **Linkerkolom is leeg**). Is de hele lade leeg, open dan een kolom, tik op **Kolom klaar** en kies **Kolom is leeg**; de andere kolom doe je daarna in de lade. Vergist? Tik op **Toch niet leeg**.
+Een kolom die je niet filmt, blijft *nog niet geteld*.
 
 <img src="afbeeldingen/03-kolom-filmen.png" alt="Kolom filmen: groene vinkjes op de herkende doosjes en onderin de tellers" width="200"> <img src="afbeeldingen/15-lade-open.png" alt="Open lade met per middel een vak, een vervallen doosje en de knop 1 doosje nog tellen" width="200">
 
@@ -270,7 +270,7 @@ De pc-versie installeren en bijwerken staat in de [korte handleiding voor de pc]
 5. Keur regels één voor één goed, of vink ze aan en klik op **Selectie goedkeuren**. Bij meer dan 3 verpakkingen verschil vraagt Ladescan het nog een keer. Verandert daarna de telling of de stand in Pharmacom, dan vervalt de goedkeuring. Wil je een middel niet laten boeken, klik dan op **Afwijzen**: het blijft in de lijst staan, maar komt niet in een opdracht. Met **Terugzetten** draai je dat terug. Verandert er iets aan de telling of de stand, dan beoordeel je het opnieuw.
 6. Klik op **Opdracht maken**. De goedgekeurde regels worden vastgelegd op de pc. Per regel staat erbij hoe je boekt: **HI** met de nieuwe stand en **VV** met het aantal dat vervallen is (volle verpakkingen, losse stuks, dan **A** van Af). Staan ze er allebei, doe dan eerst HI. In Pharmacom verandert er nog niets.
 
-Wil je bij het nalopen meteen een **gewenste voorraad** vastleggen? Klik bij *Gelijk*, *Verrekend met recept* of *Verwerkt* op het middel en vul het minimum en de hoeveelheid in. De wens komt bij **Gewenste voorraad** te staan; daar keur je hem goed. Is niet zeker om welk artikel het gaat, dan kan het hier niet.
+Wil je bij het nalopen meteen een **gewenste voorraad** vastleggen? Klik bij *Gelijk*, *Verrekend met recept*, *Niet geteld* of *Verwerkt* op het middel en vul het minimum en de hoeveelheid in. De wens komt bij **Gewenste voorraad** te staan; daar keur je hem goed. Is niet zeker om welk artikel het gaat, dan kan het hier niet.
 
 **Opiaten** gaan nooit mee in een opdracht. Lokatie **OW** staat bij **Instellingen → Opiaten** vanzelf aan. Staan er ook op een andere lokatie opiaten, wijs die daar dan aan of vul de interne nummers in. Staat een aangewezen lokatie niet in het overzicht, dan kun je geen opdracht maken: Ladescan raadt niet op naam.
 
