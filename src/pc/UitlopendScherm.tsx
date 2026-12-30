@@ -11,7 +11,7 @@ import { Sheet, TweeTikKnop } from '../ui/common';
 import { I, Kopieer, Leeg, Melding, Tabs } from '../ui/ds';
 import type { Opiaten } from './controle';
 import { heeftHost } from './host';
-import { haalUitlopendWeg, voegUitlopendToe } from './opslag';
+import { haalUitlopendWeg, keurUitlopendGoed, trekUitlopendIn, voegUitlopendToe } from './opslag';
 import { haalProfiel } from './runner/machine';
 import type { Profiel } from './runner/profiel';
 import { startUitlopend, useOphaal, useRonde, vraagPauze, vraagStop } from './runner/ronde';
@@ -28,6 +28,8 @@ import { Zoek } from './Wensen';
 
 const artikelen = (n: number) => `${n} ${n === 1 ? 'artikel' : 'artikelen'}`;
 const tijd = (t: number) => new Date(t).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
+/** de letters die er nu staan, zoals: T of N */
+const letters = (l: UitlopendRij[]) => [...new Set(l.map((r) => r.record.gelezen!.waarde))].sort().join(' of ');
 type Filter = 'alle' | UitlopendStatus;
 
 export function Uitlopend(p: {
@@ -57,6 +59,12 @@ export function Uitlopend(p: {
       if (!n.delete(id)) n.add(id);
       return n;
     });
+
+  const goedTeKeuren = (gekozen.length ? gekozen : gekozenFilter === 'handmatig' ? zicht : []).filter((r) => r.goedTeKeuren);
+  const keur = (l: UitlopendRij[]) =>
+    void keurUitlopendGoed(l.map((r) => ({ id: r.record.id, intnr: r.artikel!.internNummer, waarde: r.record.gelezen!.waarde }))).catch(
+      (e: unknown) => meldFout('het goedkeuren', e, { bewaard: false }),
+    );
 
   async function open(f: File) {
     setMelding(undefined);
@@ -131,20 +139,34 @@ export function Uitlopend(p: {
               opiaten={p.opiaten}
               klaar={() => setSelectie(new Set())}
             />
-            {gekozen.length > 0 && !bezig && (
+            {(gekozen.length > 0 || goedTeKeuren.length > 0) && !bezig && (
               <div class="pc-acties">
-                <TweeTikKnop
-                  class="knop-tweede"
-                  label={`Uit de lijst halen (${gekozen.length})`}
-                  aria={`${artikelen(gekozen.length)} uit de lijst halen`}
-                  bevestig="Zeker? In Pharmacom verandert niets"
-                  onBevestig={() => {
-                    setSelectie(new Set());
-                    void haalUitlopendWeg(gekozen.map((r) => r.record.id)).catch((e: unknown) =>
-                      meldFout('het weghalen uit de lijst', e, { bewaard: false }),
-                    );
-                  }}
-                />
+                {goedTeKeuren.length > 0 && (
+                  <TweeTikKnop
+                    class="knop-tweede"
+                    label={`Goedkeuren (${goedTeKeuren.length})`}
+                    aria={`${artikelen(goedTeKeuren.length)} goedkeuren`}
+                    bevestig={`Zeker? ${letters(goedTeKeuren)} mag U worden`}
+                    onBevestig={() => {
+                      setSelectie(new Set());
+                      keur(goedTeKeuren);
+                    }}
+                  />
+                )}
+                {gekozen.length > 0 && (
+                  <TweeTikKnop
+                    class="knop-tweede"
+                    label={`Uit de lijst halen (${gekozen.length})`}
+                    aria={`${artikelen(gekozen.length)} uit de lijst halen`}
+                    bevestig="Zeker? In Pharmacom verandert niets"
+                    onBevestig={() => {
+                      setSelectie(new Set());
+                      void haalUitlopendWeg(gekozen.map((r) => r.record.id)).catch((e: unknown) =>
+                        meldFout('het weghalen uit de lijst', e, { bewaard: false }),
+                      );
+                    }}
+                  />
+                )}
               </div>
             )}
             <div class="pc-schuif">
@@ -167,7 +189,14 @@ export function Uitlopend(p: {
                 </thead>
                 <tbody>
                   {zicht.map((r) => (
-                    <Rij key={r.record.id} r={r} bezig={bezig} gekozen={selectie.has(r.record.id)} wissel={() => wissel(r.record.id)} />
+                    <Rij
+                      key={r.record.id}
+                      r={r}
+                      bezig={bezig}
+                      gekozen={selectie.has(r.record.id)}
+                      wissel={() => wissel(r.record.id)}
+                      keur={() => keur([r])}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -208,7 +237,7 @@ const KLEUR: Record<UitlopendStatus, string> = {
   onbekend: 'ws-afgewezen',
 };
 
-function Rij(p: { r: UitlopendRij; bezig: boolean; gekozen: boolean; wissel: () => void }) {
+function Rij(p: { r: UitlopendRij; bezig: boolean; gekozen: boolean; wissel: () => void; keur: () => void }) {
   const { r } = p;
   const { gelezen, gezet, onzeker, zi } = r.record;
   const nr = r.artikel?.internNummer;
@@ -245,6 +274,22 @@ function Rij(p: { r: UitlopendRij; bezig: boolean; gekozen: boolean; wissel: () 
         {r.status === 'klaar' && gelezen?.waarde === '' && (
           <span class="hint">nog geen assortimentsgegevens; die maakt Ladescan dan aan</span>
         )}
+        {r.goedTeKeuren && !p.bezig && (
+          <button type="button" class="pc-klein goed" aria-label={`${r.naam} goedkeuren`} onClick={p.keur}>
+            Goedkeuren
+          </button>
+        )}
+        {r.goedgekeurd && r.status === 'klaar' && <span class="hint">goedgekeurd: {gelezen!.waarde} wordt U</span>}
+        {r.goedgekeurd && r.status === 'klaar' && !p.bezig && (
+          <button
+            type="button"
+            class="pc-klein"
+            aria-label={`Goedkeuring van ${r.naam} intrekken`}
+            onClick={() => void trekUitlopendIn(r.record.id).catch((e: unknown) => meldFout('het intrekken', e, { bewaard: false }))}
+          >
+            Intrekken
+          </button>
+        )}
         {r.status === 'uitlopend' && gezet && <span class="hint">gezet door Ladescan op {tijd(gezet.op)}</span>}
       </td>
     </tr>
@@ -279,6 +324,7 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
   const kan = (modus: UitlopendModus) => !ophalen && !ronde?.bezig && !!profiel && per[modus].length > 0 && !mis(modus).length;
   const redenen = [...new Set([...mis('uitlopend_kijken'), ...mis('uitlopend_zetten')])];
   const n = vraag ? per[vraag].length : 0;
+  const anders = per.uitlopend_zetten.filter((r) => r.goedgekeurd);
   const leeg = per.uitlopend_zetten.filter((r) => r.record.gelezen?.waarde === '').length;
 
   if (eigen?.bezig)
@@ -313,8 +359,9 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
           <p>
             {vraag === 'uitlopend_zetten' ? (
               <>
-                <b>{artikelen(n)} op uitlopend zetten in Pharmacom?</b> Ladescan verandert alleen rubriek 10 van J in U, en leest daarna
-                terug of het zo is opgeslagen.
+                <b>{artikelen(n)} op uitlopend zetten in Pharmacom?</b> Ladescan verandert alleen rubriek 10 in U, en leest daarna terug of
+                het zo is opgeslagen.
+                {anders.length > 0 && ` Bij ${artikelen(anders.length)} staat er nu ${letters(anders)}; dat heb je goedgekeurd.`}
                 {leeg > 0 &&
                   ` Bij ${artikelen(leeg)} zijn er nog geen assortimentsgegevens. Die maakt Ladescan aan met wat Pharmacom zelf voorstelt: bestelhoeveelheid 0, groothandel en lokatie 000.`}
               </>
@@ -374,7 +421,8 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
         ))}
         <li>
           <I als={Info} maat={16} />
-          Controleer eerst. Wat dan nog op J staat of nog geen assortimentsgegevens heeft, kan daarna op uitlopend.
+          Controleer eerst. Wat dan nog op J staat of nog geen assortimentsgegevens heeft, kan daarna op uitlopend. Een andere letter mag
+          pas nadat je die bij Handmatig bekijken hebt goedgekeurd.
         </li>
       </ul>
     </div>

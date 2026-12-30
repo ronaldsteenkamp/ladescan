@@ -319,7 +319,7 @@ Klik bovenaan op **Uitlopend**. Lees eerst een nieuw overzicht in; ook het assor
 
 1. Klik op **Lijst openen** en kies een Excel-bestand (.xlsx) met op het eerste blad een kolom *ZI-nummer*. Andere kolommen mogen erin staan. Eén los artikel voeg je toe met **Artikel toevoegen**.
 2. Klik op **Alleen controleren**. Ladescan leest per artikel rubriek 10 (*Assortiments-indik.*) en verandert niets.
-3. Klik op **Op uitlopend zetten**. Dat kan alleen met artikelen die zijn gecontroleerd en op J staan. Ladescan zet rubriek 10 op U, slaat op en leest het terug. Verandert er nog iets anders op het scherm, dan stopt hij zonder op te slaan.
+3. Klik op **Op uitlopend zetten**. Dat kan alleen met artikelen die zijn gecontroleerd en op J staan, of die je hebt goedgekeurd. Ladescan zet rubriek 10 op U, slaat op en leest het terug. Verandert er nog iets anders op het scherm, dan stopt hij zonder op te slaan.
 
 | Status | Betekenis |
 | --- | --- |
@@ -332,6 +332,8 @@ Klik bovenaan op **Uitlopend**. Lees eerst een nieuw overzicht in; ook het assor
 Heeft een artikel nog geen assortimentsgegevens, dan maakt Ladescan ze aan: rubriek 10 op U, en overal wat Pharmacom zelf voorstelt (bestelhoeveelheid 0, groothandel en lokatie 000). Het artikel staat daarna in jullie assortiment. Stelt Pharmacom iets anders voor, dan slaat Ladescan niets op en komt het artikel bij *Handmatig bekijken*.
 
 Heeft een artikel voorraad 0, dan gooit Pharmacom de assortimentsgegevens weg zodra er U staat. Ladescan maakt ze dan meteen op dezelfde manier opnieuw aan, met U. De oude lokatie wordt daarbij 000.
+
+Staat er een andere letter dan J of U, zoals T, dan beslis jij. Klik bij *Handmatig bekijken* op **Goedkeuren**, per artikel of voor alles tegelijk. Het artikel komt dan bij *Kan op uitlopend*. Staat er in Pharmacom intussen een andere letter, dan verandert Ladescan niets. Opiaten, en artikelen waarvan niet zeker is welk artikel het is, kun je niet goedkeuren. Is niet zeker of iets is opgeslagen, controleer het dan eerst opnieuw.
 
 Begin de eerste keer met één artikel, en kijk dat zelf na in Pharmacom.
 

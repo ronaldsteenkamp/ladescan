@@ -69,6 +69,13 @@ describe('op uitlopend zetten', () => {
     expect(t.uitslagen()).toEqual(['stond_al', 'handmatig', 'gezet']);
     expect(t.nep.opgeslagen).toEqual(['T0003 1 H 2 U']);
   });
+  it('een andere letter alleen als die is goedgekeurd en er nog staat', async () => {
+    const l = [art('T0001', { indikatie: 'T' }), art('T0002', { indikatie: 'N' }), art('T0003'), art('T0004', { indikatie: 'T' })];
+    const t = opzet(l, 'uitlopend_zetten', [regel(l[0], { van: 'T' }), regel(l[1], { van: 'T' }), regel(l[2], { van: 'T' }), regel(l[3])]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(['gezet', 'handmatig', 'handmatig', 'handmatig']);
+    expect(t.nep.opgeslagen).toEqual(['T0001 1 H 2 U']);
+  });
   it('een oud artikel met lege velden: lezen en zetten gaan gewoon', async () => {
     const oud = { gefixeerd: '' as const, lokaties: '' };
     const kijk = opzet([art('T0001', { ...oud, indikatie: 'T' }), art('T0002', oud)], 'uitlopend_kijken');

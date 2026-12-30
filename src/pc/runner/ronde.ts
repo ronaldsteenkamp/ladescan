@@ -187,6 +187,7 @@ export async function startUitlopend(rijen: UitlopendRij[], modus: UitlopendModu
       id: r.record.id,
       ...r.artikel!,
       ...(modus === 'uitlopend_zetten' && r.record.gelezen?.waarde === '' && { nieuw: true }),
+      ...(modus === 'uitlopend_zetten' && r.goedgekeurd && { van: r.record.gelezen!.waarde }),
     })),
   };
   const basis: Ronde = { opdracht: nummer, modus, bezig: true, n: 0, van: 0 };

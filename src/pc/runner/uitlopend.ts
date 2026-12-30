@@ -1,5 +1,6 @@
 /**
- * De ronde voor uitlopende artikelen: per artikel rubriek 10 (Assortiments-indik.) lezen, of van J op U zetten. Aan de andere
+ * De ronde voor uitlopende artikelen: per artikel rubriek 10 (Assortiments-indik.) lezen, of van J op U zetten. Een andere letter
+ * wordt alleen U als de gebruiker dat voor dit artikel heeft goedgekeurd. Aan de andere
  * rubrieken komt hij niet; verandert er toch iets anders, dan stopt hij zonder op te slaan. Staat er iets anders dan J of U,
  * dan is het voor de gebruiker: wat die letter betekent, raden we niet.
  *
@@ -29,6 +30,8 @@ export interface UitlopendRegel {
   eenheid?: Eenheid;
   /** er waren bij het lezen geen assortimentsgegevens */
   nieuw?: boolean;
+  /** andere letter dan J die de gebruiker heeft goedgekeurd */
+  van?: string;
 }
 export interface UitlopendOpdracht {
   soort: 'uitlopend';
@@ -187,7 +190,8 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     const was = await wijzig(r);
     const oud = was.indikatie;
     if (oud === u!.naar) return weg({ uitslag: 'stond_al', oud });
-    if (oud !== u!.van) return weg({ uitslag: 'handmatig', oud, tekst: `Rubriek 10 staat op "${oud.trim()}", niet op ${u!.van}.` });
+    const van = r.van ?? u!.van;
+    if (oud !== van) return weg({ uitslag: 'handmatig', oud, tekst: `Rubriek 10 staat op "${oud.trim()}", niet op ${van}.` });
     if (!leesbaar(was)) return weg({ uitslag: 'handmatig', oud, tekst: 'Niet alles op het scherm Stamgegevens is te lezen.' });
     await vulIn(r, was);
     if (!(await i.geldig(r))) return weg(veranderd);
