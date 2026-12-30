@@ -167,5 +167,6 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     start: () => log({ soort: 'start' }),
     klaar: (x) => log({ soort: 'einde', ...x }),
     doeRegel,
+    handmatig: (r, tekst) => log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'handmatig', tekst }, r),
   });
 }

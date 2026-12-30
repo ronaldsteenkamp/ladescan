@@ -9,12 +9,15 @@ import { classic, Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { herken, type Artikel } from './schermen';
-import { leesStam, type StamScherm } from './stamscherm';
+import { leegStam, leesStam, type StamScherm } from './stamscherm';
 
 export interface StamArtikel {
   internNummer: string;
   verpakking?: number;
 }
+
+/** Het artikel heeft in Pharmacom geen assortimentsgegevens; het artikelscherm staat weer open en er is niets aangemaakt. */
+class GeenGegevens extends Error {}
 
 export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'pauze' | undefined) {
   const s = p.parameters;
@@ -46,16 +49,24 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
     await toets(p.toetsen.terug);
     await zoekscherm();
   }
-  /** De vraag lezen of wijzigen; staat die er niet zeker, dan gaat er geen toets meer uit. */
+  async function geenGegevens(r: StamArtikel, sluit: string): Promise<never> {
+    await toets(sluit);
+    await artikel(r, 'het artikelscherm');
+    throw new GeenGegevens('Dit artikel heeft in Pharmacom nog geen assortimentsgegevens (F10).');
+  }
+  /** De vraag lezen of wijzigen; staat die er niet zeker, dan gaat er geen toets meer uit. Uit een leeg formulier gaat hij weg met Esc. */
   async function vraagStam(r: StamArtikel) {
     await toets(s!.toetsen.stam);
     const funktie = new RegExp(s!.funktie);
-    const nr = await wachtOp('de vraag na F10', (x) => {
+    const { nr, nieuw } = await wachtOp('de vraag na F10', (x) => {
+      const zonder = leegStam(x);
+      if (zonder) return { nr: zonder, nieuw: true };
       const m = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(x[2]);
       const leeg = x.slice(3, 19).every((y) => !y.trim()) && !x[23].trim();
-      return m && leeg && funktie.test(x[22]) ? m[1] : undefined;
+      return m && leeg && funktie.test(x[22]) ? { nr: m[1], nieuw: false } : undefined;
     });
     eigen(nr, r);
+    if (nieuw) await geenGegevens(r, p.toetsen.terug);
   }
   async function wachtStam(r: StamArtikel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 1 | 3) {
     const re = new RegExp(onder);
@@ -76,7 +87,20 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
   async function lees(r: StamArtikel): Promise<StamScherm> {
     await vraagStam(r);
     await toets(s!.toetsen.lezen);
-    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek, 3);
+    const re = new RegExp(s!.lezen);
+    const b = await wachtOp(
+      'Stamgegevens',
+      (x) => {
+        const nr = leegStam(x);
+        if (nr) return { internNummer: nr, leeg: true as const };
+        const y = re.test(`${x[22]}\n${x[23]}`) ? leesStam(x, r.verpakking!) : undefined;
+        return y && !y.rubriek ? y : undefined;
+      },
+      undefined,
+      3,
+    );
+    eigen(b.internNummer, r);
+    if ('leeg' in b) return geenGegevens(r, s!.toetsen.sluit);
     await toets(s!.toetsen.sluit);
     await artikel(r, 'het artikelscherm na Stamgegevens');
     return b;
@@ -104,6 +128,8 @@ export async function stamronde<R>(i: {
   start(): Promise<void>;
   klaar(u: { einde: Einde; tekst?: string }): Promise<void>;
   doeRegel(r: R): Promise<void>;
+  /** de regel kan niet; er is niets gewijzigd en de ronde gaat door */
+  handmatig(r: R, tekst: string): Promise<void>;
 }): Promise<{ einde: Einde; tekst?: string }> {
   const { machine, stam } = i;
   await i.start();
@@ -118,7 +144,13 @@ export async function stamronde<R>(i: {
       const v = i.verzoek();
       if (v) throw new Stop(v === 'pauze' ? 'Gepauzeerd.' : 'Gestopt met de knop Stop.', v === 'pauze');
       i.bezig?.(n + 1, i.regels.length);
-      await i.doeRegel(r);
+      try {
+        await i.doeRegel(r);
+      } catch (e) {
+        if (!(e instanceof GeenGegevens) || i.onzeker()) throw e;
+        await stam.dicht();
+        await i.handmatig(r, e.message);
+      }
     }
     if (gestart)
       await stam.sluitAf().catch((e: unknown) => {

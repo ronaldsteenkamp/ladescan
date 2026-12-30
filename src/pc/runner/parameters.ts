@@ -220,5 +220,6 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     start: () => log({ soort: 'start' }),
     klaar: (u) => log({ soort: 'einde', ...u }),
     doeRegel,
+    handmatig: (r, tekst) => log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'handmatig', tekst }, r),
   });
 }

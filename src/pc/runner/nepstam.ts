@@ -26,7 +26,10 @@ export const nepStam = (r: Partial<NepStam> = {}): NepStam => ({
 /** waar de cursor staat: bij Rubriek ('') of in een veld; 10b is Samenvoeg, 13b is Gefixeerd */
 export type NepVeld = '' | '10' | '10b' | '12' | '13' | '13b' | '14';
 export interface NepStamStand {
-  modus: 'R' | 'W';
+  /** N is het lege formulier van een artikel zonder gegevens */
+  modus: 'R' | 'W' | 'N';
+  /** lezen terwijl er geen gegevens zijn */
+  leeg?: boolean;
   veld: NepVeld;
   getypt: string;
   rubriek: string;
@@ -96,7 +99,14 @@ export function stamRegels(r: string[], s: NepStamStand, verpakking: number): vo
   rechts(10, 27, 'Aantal labels/per', '1/  1');
   rechts(11, 28, 'Prijs op sticker', 'N');
   zet(21, 52, '[L-mut.: 28-12-2026/XX]');
-  if (s.modus === 'R') {
+  if (s.modus === 'N' || s.leeg) {
+    for (const y of [9, 11]) zet(y, 24, ' '.repeat(20));
+    zet(10, 24, ' ');
+    zet(10, 38, ' ');
+    zet(21, 52, ' '.repeat(26));
+    r[22] = `Keuze : ${s.modus} N,W,R,V,P,[F7]:Info`;
+    r[23] = s.leeg ? "Niet in assortiment. Toets 'RETURN'" : '';
+  } else if (s.modus === 'R') {
     r[22] = 'Keuze : R N,W,R,V,P,[F7]:Info';
     r[23] = `${' '.repeat(59)}Toets 'RETURN'`;
   } else {

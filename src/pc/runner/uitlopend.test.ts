@@ -97,6 +97,22 @@ it('alleen controleren leest en verandert niets, ook als het zetten nog op slot 
   expect(t.nep.opgeslagen).toEqual([]);
 });
 
+it.each<UitlopendModus>(['uitlopend_kijken', 'uitlopend_zetten'])('%s: artikel zonder assortimentsgegevens overslaan', async (modus) => {
+  const t = opzet([{ ...art('T0001'), stam: null }, art('T0002')], modus);
+  expect(await t.ronde()).toEqual({ einde: 'klaar' });
+  expect(t.uitslagen()).toEqual(['handmatig', modus === 'uitlopend_kijken' ? 'gelezen' : 'gezet']);
+  expect(t.log[1].tekst).toContain('geen assortimentsgegevens');
+  expect(t.nep.toetsen.slice(0, 4)).toEqual(['T0001', '{F10}', '{ESC}', '{ESC}']);
+});
+
+it('is het lege formulier al eens weggehaald, dan meldt lezen "Niet in assortiment"', async () => {
+  const t = opzet([{ ...art('T0001'), stam: null }, art('T0002')], 'uitlopend_kijken');
+  t.nep.weggehaald = true;
+  expect(await t.ronde()).toEqual({ einde: 'klaar' });
+  expect(t.uitslagen()).toEqual(['handmatig', 'gelezen']);
+  expect(t.nep.toetsen.slice(0, 5)).toEqual(['T0001', '{F10}', '{ENTER}', '{ENTER}', '{ESC}']);
+});
+
 describe('storingen', () => {
   it.each<[string, Partial<NepStam>]>([
     ['Samenvoeg', { samenvoeg: 'T0009' }],
@@ -115,6 +131,12 @@ describe('storingen', () => {
     t.nep.naToets = (x, n) => void (x === 'U' && (n.melding = 'ZEKER WETEN'));
     expect((await t.ronde()).einde).toBe('gestopt');
     expect(t.nep.toetsen.at(-1)).toBe('U');
+  });
+  it('na het opslaan zijn de gegevens weg: gestopt en onzeker', async () => {
+    const t = opzet([art('T0001'), art('T0002')]);
+    t.nep.naToets = (x, n) => void (x === '{F8}' && (n.open!.stam = null));
+    expect((await t.ronde()).einde).toBe('gestopt');
+    expect(t.log.map((l) => l.soort)).toEqual(['start', 'opslaan', 'einde']);
   });
   it('het opslaan lukte niet: gestopt en onzeker', async () => {
     const t = opzet([art('T0001'), art('T0002')]);

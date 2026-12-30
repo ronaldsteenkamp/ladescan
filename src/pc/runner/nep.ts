@@ -13,8 +13,8 @@ export interface NepArtikel {
   los: number;
   /** gaat de voorraad omlaag, dan stelt Pharmacom een bestelling voor */
   bestelt?: boolean;
-  /** rubrieken van Stamgegevens; ontbreekt = de gewone */
-  stam?: NepStam;
+  /** rubrieken van Stamgegevens; ontbreekt = de gewone, null = er zijn er geen */
+  stam?: NepStam | null;
 }
 const LEEG = () => Array.from({ length: 11 }, () => '');
 const VRAAG = 7;
@@ -23,6 +23,8 @@ export class NepPharmacom implements Machine {
   open?: NepArtikel;
   soort: 'zoeken' | 'artikel' | 'muteren' | 'bestelling' | 'funktie' | 'stam' | 'website' = 'zoeken';
   stam?: NepStamStand;
+  /** het lege formulier is al eens weggehaald: dan komt de vraag wel */
+  weggehaald = false;
   /** elke keer dat Stamgegevens met F8 is opgeslagen */
   opgeslagen: string[] = [];
   veld = 0;
@@ -102,12 +104,16 @@ export class NepPharmacom implements Machine {
     } else if (this.soort === 'artikel') {
       if (t === '{ESC}') this.soort = 'zoeken';
       else if (t === 'M') [this.soort, this.veld, this.waarde] = ['muteren', 0, LEEG()];
+      else if (t === '{F10}' && this.open!.stam === null && !this.weggehaald)
+        [this.soort, this.stam] = ['stam', { modus: 'N', veld: '10', getypt: '', rubriek: '', w: nepStam() }];
       else if (t === '{F10}') this.soort = 'funktie';
       else if (t === 'W' || t === '{W}') this.soort = 'website';
     } else if (this.soort === 'funktie') {
       if (t === '{ENTER}' || t === '{W}') {
-        const w = { ...(this.open!.stam ??= nepStam()) };
-        [this.soort, this.stam] = ['stam', { modus: t === '{W}' ? 'W' : 'R', veld: '', getypt: '', rubriek: '', w }];
+        const leeg = this.open!.stam === null;
+        if (leeg && t === '{W}') throw new Error('W zonder gegevens is nooit bekeken');
+        const w = leeg ? nepStam() : { ...(this.open!.stam ??= nepStam()) };
+        [this.soort, this.stam] = ['stam', { modus: t === '{W}' ? 'W' : 'R', leeg, veld: '', getypt: '', rubriek: '', w }];
       } else if (t === '{ESC}' || t === '{F8}') this.soort = 'artikel';
     } else if (this.soort === 'bestelling') {
       const b = this.bestel;
@@ -128,6 +134,7 @@ export class NepPharmacom implements Machine {
   private stamgegevens(t: string) {
     const s = this.stam!;
     if (t === '{ESC}' || (s.modus === 'R' && t === '{ENTER}')) this.soort = 'artikel';
+    else if (s.modus === 'N') throw new Error(`Toets ${t} zou gegevens aanmaken`);
     else if (s.modus === 'W' && t === '{F8}') {
       const a = this.open!;
       a.stam = s.w;

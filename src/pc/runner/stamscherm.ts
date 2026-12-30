@@ -50,6 +50,22 @@ function aantal(regel: string, verpakking: number): number | undefined {
   return Math.abs(Number(m[2]) - n * verpakking) < 0.005 ? n : undefined;
 }
 
+/**
+ * Een artikel zonder assortimentsgegevens: na F10 komt er geen vraag, maar meteen een leeg formulier om ze aan te maken
+ * (bekeken op 30-12-2026). Ging iemand daar met Esc uit, dan komt de vraag de volgende keer wel, en meldt lezen
+ * "Niet in assortiment". Geeft het interne nummer.
+ */
+export function leegStam(r: string[]): string | undefined {
+  const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
+  if (
+    !nr ||
+    VAST.some(([y, x, t]) => !r[y].startsWith(t, x)) ||
+    !(/^Keuze : N N,W,R,V,P/.test(r[22]) ? !r[23].trim() : /^Niet in assortiment\./.test(r[23]))
+  )
+    return undefined;
+  return r[10][24] === ' ' && [9, 11].every((y) => !r[y].slice(24, 44).trim()) ? nr[1] : undefined;
+}
+
 export function leesStam(r: string[], verpakking: number): StamScherm | undefined {
   const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
   if (!nr || !/^Pharmacom CE\s+Voorraad per geneesmiddel\s/.test(r[0])) return undefined;
