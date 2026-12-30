@@ -2,6 +2,9 @@
  * De ronde voor uitlopende artikelen: per artikel rubriek 10 (Assortiments-indik.) lezen, of van J op U zetten. Aan de andere
  * rubrieken komt hij niet; verandert er toch iets anders, dan stopt hij zonder op te slaan. Staat er iets anders dan J of U,
  * dan is het voor de gebruiker: wat die letter betekent, raden we niet.
+ *
+ * Heeft het artikel nog geen assortimentsgegevens, dan zet hij U en loopt met Enter door het lege formulier; Pharmacom vult de
+ * andere velden zelf in. Dat gebeurt alleen als bij het lezen al bleek dat er geen gegevens zijn.
  */
 import { leesInkoophoeveelheid } from '../../lib/assortiment';
 import type { Eenheid } from '../../lib/types';
@@ -10,8 +13,8 @@ import { Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { zelfdeArtikel, type Artikel } from './schermen';
-import { stamBediening, stamronde } from './stamronde';
-import { waardenVan, type StamScherm } from './stamscherm';
+import { GeenGegevens, stamBediening, stamronde } from './stamronde';
+import { NIEUW_ENTERS, NIEUW_WAARDEN, nieuwGevuld, nieuwKlopt, waardenVan, type StamScherm } from './stamscherm';
 
 export type UitlopendModus = 'uitlopend_zetten' | 'uitlopend_kijken';
 export interface UitlopendRegel {
@@ -24,6 +27,8 @@ export interface UitlopendRegel {
   /** uit het overzicht; ontbreekt als het artikel alleen in het assortiment staat, dan tellen aantal en eenheid */
   verpakkingTekst?: string;
   eenheid?: Eenheid;
+  /** er waren bij het lezen geen assortimentsgegevens: die mogen worden aangemaakt */
+  nieuw?: boolean;
 }
 export interface UitlopendOpdracht {
   soort: 'uitlopend';
@@ -44,7 +49,7 @@ export interface UitlopendLog {
   uitslag?: UitlopendUitslag;
   einde?: Einde;
   tekst?: string;
-  /** rubriek 10 zoals die er stond */
+  /** rubriek 10 zoals die er stond; leeg = er waren geen assortimentsgegevens */
   oud?: string;
 }
 
@@ -97,7 +102,7 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
   const log = (l: Omit<UitlopendLog, 'op' | 'opdracht' | 'ronde' | 'modus'>, r?: UitlopendRegel) =>
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...l }, r);
   const stam = stamBediening(machine, p, i.verzoek);
-  const { toets, artikel, open, dicht, wachtStam, lees, openWijzigen } = stam;
+  const { toets, artikel, open, dicht, wachtStam, wachtNieuw, vraagStam, wijzig, lees, openWijzigen } = stam;
 
   /** Alles buiten rubriek 10 is precies zoals het was. */
   const restGelijk = (x: StamScherm, was: StamScherm) =>
@@ -117,6 +122,26 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     await wacht('het ingevulde scherm', '', naar, 3);
   }
 
+  /** Het lege formulier invullen tot en met het laatste veld. Geeft false als er iets anders staat dan verwacht; opgeslagen is er niets. */
+  async function vulNieuw(r: UitlopendRegel): Promise<boolean> {
+    const { naar } = u!;
+    await toets(naar);
+    let { regels } = await wachtNieuw(r, 'de nieuwe assortiments-indikatie', (x) => x.indikatie === naar && !x.akkoord, 3);
+    for (let n = 1; n <= NIEUW_ENTERS; n++) {
+      const vorige = regels;
+      await toets(s!.toetsen.bevestig);
+      // hetzelfde scherm komt als hetzelfde object terug: ook een cursor die alleen verspringt, telt als verandering
+      const x = await wachtNieuw(
+        r,
+        `veld ${n} van het nieuwe formulier`,
+        (y) => y.regels !== vorige && y.indikatie === naar && !y.akkoord && nieuwGevuld(y.regels, n),
+      );
+      regels = x.regels;
+    }
+    const vol = await wachtNieuw(r, 'het ingevulde formulier', (x) => x.indikatie === naar && !x.akkoord, 3);
+    return nieuwKlopt(vol.regels, r.verpakking);
+  }
+
   async function doeRegel(r: UitlopendRegel) {
     const regel = (l: Omit<UitlopendLog, 'op' | 'opdracht' | 'ronde' | 'modus' | 'soort'>) =>
       log({ soort: 'regel', regelnummer: r.regelnummer, ...l }, r);
@@ -134,9 +159,29 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     if (!(await i.geldig(r))) return regel(veranderd);
     if (!klopt(await open(r), r))
       return klaar({ uitslag: 'handmatig', tekst: 'Naam of verpakking is in Pharmacom anders dan in het overzicht of assortiment.' });
-    if (modus === 'uitlopend_kijken') return klaar({ uitslag: 'gelezen', oud: (await lees(r)).indikatie });
+    if (modus === 'uitlopend_kijken') {
+      const oud = await lees(r).then(
+        (x) => x.indikatie,
+        (e: unknown) => {
+          if (e instanceof GeenGegevens) return '';
+          throw e;
+        },
+      );
+      return klaar({ uitslag: 'gelezen', oud });
+    }
+    if (r.nieuw && (await vraagStam(r))) {
+      if (!(await vulNieuw(r)))
+        return weg({ uitslag: 'handmatig', oud: '', tekst: 'Pharmacom stelt in het nieuwe formulier iets anders voor dan verwacht.' });
+      if (!(await i.geldig(r))) return weg(veranderd);
+      await toets(s!.toetsen.bevestig);
+      await wachtNieuw(r, 'de vraag om akkoord', (x) => x.akkoord && x.indikatie === u!.naar && nieuwKlopt(x.regels, r.verpakking), 3);
+      await log({ soort: 'opslaan', regelnummer: r.regelnummer, oud: '' }, r);
+      opgeslagen = true;
+      await toets('J');
+      return leesTerug(r, '', (na) => zelfdeInstelling(waardenVan(na), NIEUW_WAARDEN));
+    }
 
-    const was = await openWijzigen(r);
+    const was = await (r.nieuw ? wijzig(r) : openWijzigen(r));
     const oud = was.indikatie;
     if (oud === u!.naar) return weg({ uitslag: 'stond_al', oud });
     if (oud !== u!.van) return weg({ uitslag: 'handmatig', oud, tekst: `Rubriek 10 staat op "${oud.trim()}", niet op ${u!.van}.` });
@@ -145,14 +190,18 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, oud }, r);
     opgeslagen = true;
     await toets(s!.toetsen.opslaan);
+    await leesTerug(r, oud, (na) => restGelijk(na, was));
+  }
+
+  async function leesTerug(r: UitlopendRegel, oud: string, klopt: (na: StamScherm) => boolean) {
     await artikel(r, 'het artikelscherm na het opslaan');
     // alleen opnieuw openen en lezen bewijst dat het is opgeslagen
     await dicht();
     await open(r);
     const na = await lees(r);
     if (na.indikatie !== u!.naar) throw new Stop(`Na het opslaan van ${r.internNummer} staat rubriek 10 niet op ${u!.naar}.`);
-    if (!restGelijk(na, was)) throw new Stop(`Na het opslaan van ${r.internNummer} is er ook een ander veld veranderd.`);
-    await regel({ uitslag: 'gezet', oud });
+    if (!klopt(na)) throw new Stop(`Na het opslaan van ${r.internNummer} is er ook een ander veld veranderd.`);
+    await log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'gezet', oud }, r);
     opgeslagen = false;
     await dicht();
   }
@@ -167,5 +216,6 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     start: () => log({ soort: 'start' }),
     klaar: (x) => log({ soort: 'einde', ...x }),
     doeRegel,
+    handmatig: (r, tekst) => log({ soort: 'regel', regelnummer: r.regelnummer, uitslag: 'handmatig', tekst }, r),
   });
 }

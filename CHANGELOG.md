@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.5.1] – 2026-12-30
+
+### Hersteld
+
+- **Pc: de ronde stopte bij een artikel zonder assortimentsgegevens.** Pharmacom opent dan na F10 een leeg formulier. *Alleen controleren* sluit dat met Esc en gaat door. *Op uitlopend zetten* vult het in: U bij rubriek 10, en met Enter overal wat Pharmacom zelf voorstelt. Staat er iets anders dan verwacht, dan slaat Ladescan niets op. *Gewenste voorraad* slaat zo'n artikel over.
+
 ## [1.5.0] – 2026-12-30
 
 ### Toegevoegd

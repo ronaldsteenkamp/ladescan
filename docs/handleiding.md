@@ -323,11 +323,13 @@ Klik bovenaan op **Uitlopend**. Lees eerst een nieuw overzicht in; ook het assor
 
 | Status | Betekenis |
 | --- | --- |
-| Kan op uitlopend | Gecontroleerd; rubriek 10 staat op J. |
+| Kan op uitlopend | Gecontroleerd; rubriek 10 staat op J, of het artikel heeft nog geen assortimentsgegevens (*Leeg*). |
 | Nog te controleren | Rubriek 10 is nog niet gelezen. |
 | Handmatig bekijken | Niet zeker, een opiaat, of er staat iets anders dan J of U; de reden staat erbij. |
 | Uitlopend | Rubriek 10 staat op U. |
 | Niet in assortiment | Het ZI-nummer staat niet met een intern nummer in jullie assortiment. Ladescan doet er niets mee. |
+
+Heeft een artikel nog geen assortimentsgegevens, dan maakt Ladescan ze aan: rubriek 10 op U, en overal wat Pharmacom zelf voorstelt (bestelhoeveelheid 0, groothandel en lokatie 000). Het artikel staat daarna in jullie assortiment. Stelt Pharmacom iets anders voor, dan slaat Ladescan niets op en komt het artikel bij *Handmatig bekijken*.
 
 Begin de eerste keer met één artikel, en kijk dat zelf na in Pharmacom.
 

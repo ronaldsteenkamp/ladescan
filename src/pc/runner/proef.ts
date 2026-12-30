@@ -115,7 +115,7 @@ export async function runnerProef(): Promise<object> {
   }
 }
 
-/** Gewenste voorraad: instellen en daarna alleen controleren; dan de drie artikelen op uitlopend. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
+/** Gewenste voorraad: instellen en daarna alleen controleren; dan de drie artikelen op uitlopend, en een vierde zonder assortimentsgegevens. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
 export async function parameterProef(): Promise<object> {
   const nu = Date.now();
   const profiel = STANDAARD_PROFIEL;
@@ -170,7 +170,18 @@ export async function parameterProef(): Promise<object> {
         nummer: `PROEF-${nu}`,
         gemaakt: nu,
         modus: 'uitlopend_zetten',
-        regels: opdracht('instellen').regels.map((r) => ({ ...r, id: r.wens, verpakking: 30 })),
+        regels: [
+          ...opdracht('instellen').regels.map((r) => ({ ...r, id: r.wens, verpakking: 30 })),
+          {
+            regelnummer: `PROEF-${nu}-T0004`,
+            id: 'T0004',
+            internNummer: 'T0004',
+            naam: 'LEEGOL TABLET 10MG',
+            verpakkingTekst: '30ST',
+            verpakking: 30,
+            nieuw: true,
+          },
+        ],
       },
       profiel,
       machine,

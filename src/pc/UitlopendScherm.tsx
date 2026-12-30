@@ -232,7 +232,7 @@ function Rij(p: { r: UitlopendRij; bezig: boolean; gekozen: boolean; wissel: () 
       <td>
         {gelezen && gelezen.intnr === nr ? (
           <>
-            <b>{gelezen.waarde}</b>
+            <b>{gelezen.waarde || 'Leeg'}</b>
             <span class="hint">gelezen op {tijd(gelezen.op)}</span>
           </>
         ) : (
@@ -242,6 +242,9 @@ function Rij(p: { r: UitlopendRij; bezig: boolean; gekozen: boolean; wissel: () 
       <td>
         <span class={`pc-wens-status ${loopt ? 'ws-nieuw' : KLEUR[r.status]}`}>{loopt ? 'Bezig' : UITLOPEND_STATUS[r.status]}</span>
         {!loopt && r.reden && <span class="hint">{r.reden}</span>}
+        {r.status === 'klaar' && gelezen?.waarde === '' && (
+          <span class="hint">nog geen assortimentsgegevens; die maakt Ladescan dan aan</span>
+        )}
         {r.status === 'uitlopend' && gezet && <span class="hint">gezet door Ladescan op {tijd(gezet.op)}</span>}
       </td>
     </tr>
@@ -276,6 +279,7 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
   const kan = (modus: UitlopendModus) => !ophalen && !ronde?.bezig && !!profiel && per[modus].length > 0 && !mis(modus).length;
   const redenen = [...new Set([...mis('uitlopend_kijken'), ...mis('uitlopend_zetten')])];
   const n = vraag ? per[vraag].length : 0;
+  const leeg = per.uitlopend_zetten.filter((r) => r.record.gelezen?.waarde === '').length;
 
   if (eigen?.bezig)
     return (
@@ -311,6 +315,8 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
               <>
                 <b>{artikelen(n)} op uitlopend zetten in Pharmacom?</b> Ladescan verandert alleen rubriek 10 van J in U, en leest daarna
                 terug of het zo is opgeslagen.
+                {leeg > 0 &&
+                  ` Bij ${artikelen(leeg)} zijn er nog geen assortimentsgegevens. Die maakt Ladescan aan met wat Pharmacom zelf voorstelt: bestelhoeveelheid 0, groothandel en lokatie 000.`}
               </>
             ) : (
               <>
@@ -368,7 +374,7 @@ function Knoppen(p: { rijen: UitlopendRij[]; gekozen: boolean; opiaten: Opiaten;
         ))}
         <li>
           <I als={Info} maat={16} />
-          Controleer eerst. Wat dan nog op J staat, kan daarna op uitlopend.
+          Controleer eerst. Wat dan nog op J staat of nog geen assortimentsgegevens heeft, kan daarna op uitlopend.
         </li>
       </ul>
     </div>

@@ -224,9 +224,9 @@ jobs:
         run: |
           $mis = 0
           foreach ($s in @(
-            @{ naam = "goed"; maat = "groot"; einde = "klaar"; regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U" },
-            @{ naam = "traag"; einde = "klaar";  regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U" },
-            @{ naam = "goed"; einde = "klaar";   regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U" },
+            @{ naam = "goed"; maat = "groot"; einde = "klaar"; regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U|T0004 nieuw U" },
+            @{ naam = "traag"; einde = "klaar";  regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U|T0004 nieuw U" },
+            @{ naam = "goed"; einde = "klaar";   regels = "opslaan,ingesteld,al_goed,opslaan,ingesteld"; stam = "T0001 2 A 5 N|T0003 3 H 2 J|T0001 2 A 5 N U|T0002 2 A 4 N U|T0003 3 H 2 J U|T0004 nieuw U" },
             @{ naam = "doof"; einde = "gestopt"; regels = ""; stam = "" },
             @{ naam = "vast"; einde = "gestopt"; regels = "opslaan"; stam = "T0001 2 A 5 N" })) {
             $map = "$env:RUNNER_TEMP\stam-$($s.naam)$($s.maat)"; New-Item -ItemType Directory $map | Out-Null
@@ -240,7 +240,7 @@ jobs:
             Write-Host "::notice title=Gewenste voorraad $($s.naam) $($s.maat)::$tekst / opgeslagen: $stam"
             $r = try { $tekst | ConvertFrom-Json } catch { $null }
             $na = if ($s.einde -eq "klaar") { "gelezen,gelezen,gelezen" } else { "" }
-            $op = if ($s.einde -eq "klaar") { "gezet,gezet,gezet" } else { "" }
+            $op = if ($s.einde -eq "klaar") { "gezet,gezet,gezet,gezet" } else { "" }
             if (!$r -or !$r.slot -or $r.instellen.einde -ne $s.einde -or ($r.instellen.regels -join ",") -ne $s.regels -or ($r.controleren.regels -join ",") -ne $na -or ($r.uitlopend.regels -join ",") -ne $op -or $stam -ne $s.stam) {
               Write-Host "::error::Gewenste voorraad $($s.naam): verwacht $($s.einde), $($s.regels), $($s.stam)"; $mis++
             }

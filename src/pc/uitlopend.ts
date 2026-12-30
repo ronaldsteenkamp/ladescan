@@ -18,7 +18,7 @@ export interface UitlopendArtikel {
 }
 export interface UitlopendRecord extends UitlopendArtikel {
   toegevoegd: number;
-  /** het laatst in Pharmacom gelezen */
+  /** het laatst in Pharmacom gelezen; waarde leeg = het artikel heeft daar nog geen assortimentsgegevens */
   gelezen?: { op: number; intnr: string; waarde: string };
   /** door Ladescan op U gezet */
   gezet?: { op: number; intnr: string };
@@ -136,7 +136,7 @@ export function uitlopendRijen(records: UitlopendRecord[], g: UitlopendGegevens)
         (record.onzeker
           ? 'niet zeker of dit is opgeslagen; kijk het na met Alleen controleren'
           : record.mislukt?.tekst.replace(/\.$/, '')) ??
-        (waarde === undefined || waarde === 'J' || waarde === 'U' ? undefined : `rubriek 10 staat op "${waarde.trim()}"`);
+        (waarde === undefined || waarde === '' || waarde === 'J' || waarde === 'U' ? undefined : `rubriek 10 staat op "${waarde.trim()}"`);
       return {
         record,
         naam,
@@ -144,15 +144,15 @@ export function uitlopendRijen(records: UitlopendRecord[], g: UitlopendGegevens)
         verpakking: inv?.verpakkingTekst ?? (art?.verpakking ? `${art.verpakking} ${art.eenheid ?? ''}`.trim() : undefined),
         reden,
         leesbaar: !vast,
-        status: reden ? 'handmatig' : waarde === 'U' ? 'uitlopend' : waarde === 'J' ? 'klaar' : 'controleren',
+        status: reden ? 'handmatig' : waarde === 'U' ? 'uitlopend' : waarde === 'J' || waarde === '' ? 'klaar' : 'controleren',
       };
     })
     .sort((a, b) => a.naam.localeCompare(b.naam, 'nl') || (a.record.id < b.record.id ? -1 : 1));
 }
 
-/** Pas te zetten nadat hij is gelezen en er J stond. */
-export const magOpUitlopend = (r: UitlopendRecord | undefined, intnr: string): boolean =>
-  !!r && !r.onzeker && !r.mislukt && r.gelezen?.intnr === intnr && r.gelezen.waarde === 'J';
+/** Pas te zetten nadat hij is gelezen en er J stond, of er geen gegevens waren en dat ook zo in de opdracht staat. */
+export const magOpUitlopend = (r: UitlopendRecord | undefined, regel: Pick<UitlopendRegel, 'internNummer' | 'nieuw'>): boolean =>
+  !!r && !r.onzeker && !r.mislukt && r.gelezen?.intnr === regel.internNummer && r.gelezen.waarde === (regel.nieuw ? '' : 'J');
 
 /** Wat een logboekregel voor het artikel in de lijst betekent. Vlak voor het opslaan wordt het onzeker, tot het is teruggelezen. */
 export function pasUitlopendToe(r: UitlopendRecord, l: UitlopendLog, regel: Pick<UitlopendRegel, 'internNummer'>): UitlopendRecord {

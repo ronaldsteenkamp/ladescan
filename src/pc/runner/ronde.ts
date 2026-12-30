@@ -182,7 +182,12 @@ export async function startUitlopend(rijen: UitlopendRij[], modus: UitlopendModu
     nummer,
     gemaakt,
     modus,
-    regels: rijen.map((r, n) => ({ regelnummer: `${nummer}-${n + 1}`, id: r.record.id, ...r.artikel! })),
+    regels: rijen.map((r, n) => ({
+      regelnummer: `${nummer}-${n + 1}`,
+      id: r.record.id,
+      ...r.artikel!,
+      ...(modus === 'uitlopend_zetten' && r.record.gelezen?.waarde === '' && { nieuw: true }),
+    })),
   };
   const basis: Ronde = { opdracht: nummer, modus, bezig: true, n: 0, van: 0 };
   zet(basis);

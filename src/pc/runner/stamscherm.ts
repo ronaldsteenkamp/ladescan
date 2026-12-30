@@ -50,6 +50,68 @@ function aantal(regel: string, verpakking: number): number | undefined {
   return Math.abs(Number(m[2]) - n * verpakking) < 0.005 ? n : undefined;
 }
 
+/** Het formulier waarmee Pharmacom assortimentsgegevens aanmaakt; elke Enter vult een veld met wat Pharmacom voorstelt. */
+export interface NieuwScherm {
+  internNummer: string;
+  indikatie: string;
+  /** alle velden zijn langs geweest en Pharmacom vraagt om akkoord */
+  akkoord: boolean;
+  regels: string[];
+}
+export function leesNieuw(r: string[]): NieuwScherm | undefined {
+  const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
+  const vraag = /^Keuze : N N,W,R,V,P\S*(.*)$/.exec(r[22]);
+  if (!nr || !vraag || r[23].trim() || VAST.some(([y, x, t]) => !r[y].startsWith(t, x))) return undefined;
+  const akkoord = /^ +Akkoord \(J\/N\)[ _]*$/.test(vraag[1]);
+  return akkoord || !vraag[1].trim() ? { internNummer: nr[1], indikatie: r[7][24], akkoord, regels: r } : undefined;
+}
+/**
+ * Een artikel zonder assortimentsgegevens: na F10 komt er geen vraag, maar meteen een leeg formulier om ze aan te maken
+ * (bekeken op 30-12-2026). Ging iemand daar met Esc uit, dan komt de vraag de volgende keer wel, en meldt lezen
+ * "Niet in assortiment". Geeft het interne nummer.
+ */
+export function leegStam(r: string[]): string | undefined {
+  const melding = /^Niet in assortiment\./.test(r[23]);
+  const x = leesNieuw(melding ? [...r.slice(0, 22), 'Keuze : N N,W,R,V,P', ''] : r);
+  return x && !x.akkoord && r[10][24] === ' ' && [9, 11].every((y) => !r[y].slice(24, 44).trim()) ? x.internNummer : undefined;
+}
+
+/** zoveel keer Enter van Samenvoeg tot het laatste veld; daarna nog één tot de vraag om akkoord */
+export const NIEUW_ENTERS = 31;
+/** na de zoveelste Enter staat hier een waarde: [schermregel, begin, wat Pharmacom voorstelt] (bekeken op 30-12-2026) */
+const NIEUW_VELDEN: Record<number, [number, number, string]> = {
+  1: [8, 24, 'N'],
+  2: [8, 38, 'J'],
+  4: [10, 24, 'H'],
+  5: [10, 38, 'N'],
+  7: [12, 24, 'J'],
+  8: [12, 42, 'J'],
+  9: [13, 24, '000'],
+  11: [14, 24, '000'],
+  19: [7, 68, 'N'],
+  20: [8, 68, 'N'],
+  21: [9, 68, 'N'],
+  30: [18, 68, 'N'],
+};
+/** Is de cursor na deze Enter bij het volgende veld? Bij velden die leeg blijven, is dat niet te zien. */
+export function nieuwGevuld(r: string[], enter: number): boolean {
+  const v = NIEUW_VELDEN[enter];
+  return !v || !!kaal(r[v[0]].slice(v[1], v[1] + v[2].length));
+}
+/** Staat overal precies wat Pharmacom bij een uitlopend artikel zelf voorstelt? */
+export function nieuwKlopt(r: string[], verpakking: number): boolean {
+  const l = r.map((x) => x.replaceAll('_', ' ').padEnd(80));
+  return (
+    Object.values(NIEUW_VELDEN).every(([y, x, t]) => l[y].slice(x, x + t.length) === t) &&
+    [9, 11].every((y) => aantal(l[y], verpakking) === 0) &&
+    l[10].slice(68, 80).replaceAll(' ', '') === '1/1' &&
+    !l[7].slice(38, 44).trim() &&
+    [15, 16, 17, 18, 19, 20].every((y) => !l[y].slice(24, 44).trim())
+  );
+}
+/** zo staat het daarna in de leesstand */
+export const NIEUW_WAARDEN: Instelling = { minimum: 0, wijze: 'H', hoeveelheid: 0 };
+
 export function leesStam(r: string[], verpakking: number): StamScherm | undefined {
   const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
   if (!nr || !/^Pharmacom CE\s+Voorraad per geneesmiddel\s/.test(r[0])) return undefined;
