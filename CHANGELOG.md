@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.5.3] – 2026-12-30
+
+### Hersteld
+
+- **Pc: Uitlopend stopte bij artikelen met voorraad 0.** Pharmacom gooit de assortimentsgegevens van zo'n artikel weg zodra rubriek 10 op U staat; daarna staat er alleen nog een J in een leeg formulier. Ladescan zet er dan opnieuw U neer en loopt met Enter door de rest, zodat de U blijft staan. De lokatie wordt daarbij 000, zoals Pharmacom voorstelt.
+
 ## [1.5.2] – 2026-12-30
 
 ### Hersteld

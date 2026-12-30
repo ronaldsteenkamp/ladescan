@@ -91,7 +91,10 @@ export function stamBediening<S extends { internNummer: string; rubriek: string 
   }
   /** Alleen lezen, en terug naar het artikelscherm. */
   async function lees(r: StamArtikel): Promise<S> {
-    if (await vraagStam(r)) return geenGegevens(r, p.toetsen.terug);
+    return (await vraagStam(r)) ? geenGegevens(r, p.toetsen.terug) : leesVerder(r);
+  }
+  /** De vraag na F10 staat er. */
+  async function leesVerder(r: StamArtikel): Promise<S> {
     await toets(s!.toetsen.lezen);
     const re = new RegExp(s!.lezen);
     const b = await wachtOp(
@@ -137,7 +140,22 @@ export function stamBediening<S extends { internNummer: string; rubriek: string 
     return uit;
   }
 
-  return { toets, artikel, open, dicht, wachtStam, wachtNieuw, vraagStam, wijzig, lees, openWijzigen, logIn, naarZoeken, sluitAf };
+  return {
+    toets,
+    artikel,
+    open,
+    dicht,
+    wachtStam,
+    wachtNieuw,
+    vraagStam,
+    wijzig,
+    lees,
+    leesVerder,
+    openWijzigen,
+    logIn,
+    naarZoeken,
+    sluitAf,
+  };
 }
 
 /** Alle regels na elkaar. Bij iets onverwachts stopt de hele ronde. */

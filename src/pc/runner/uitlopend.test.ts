@@ -135,12 +135,34 @@ describe('artikel zonder assortimentsgegevens', () => {
     expect(t.log.filter((l) => l.soort === 'regel').map((l) => l.oud)).toEqual(['', 'J']);
     expect(t.nep.toetsen.slice(0, 5)).toEqual(['T0001', '{F10}', '{ENTER}', '{ENTER}', '{ESC}']);
   });
-  it('niet verwacht: overslaan en niets aanmaken', async () => {
+  it('ook als er bij het controleren nog wel gegevens waren', async () => {
     const t = opzet([leeg('T0001'), art('T0002')]);
     expect(await t.ronde()).toEqual({ einde: 'klaar' });
-    expect(t.uitslagen()).toEqual(['handmatig', 'gezet']);
-    expect(t.log[1].tekst).toContain('geen assortimentsgegevens');
-    expect(t.nep.opgeslagen).toEqual(['T0002 1 H 2 U']);
+    expect(t.uitslagen()).toEqual(['gezet', 'gezet']);
+    expect(t.nep.opgeslagen).toEqual(['T0001 nieuw U', 'T0002 1 H 2 U']);
+  });
+  describe('voorraad 0: Pharmacom gooit de gegevens na de U weg', () => {
+    const nul = () => ({ ...art('T0001'), verp: 0 });
+    it('dan met Enter door het lege formulier, en teruglezen', async () => {
+      const t = opzet([nul(), art('T0002')]);
+      let n = 0;
+      // na het eerste opslaan staat het artikel in de lijst als onzeker
+      const geldig = async (r: UitlopendRegel) => r.internNummer !== 'T0001' || ++n <= 2;
+      expect(await t.ronde({ geldig })).toEqual({ einde: 'klaar' });
+      expect(t.nep.toetsen.join(' ')).toContain(
+        `{F8} {ESC} T0001 {F10} U ${'{ENTER} '.repeat(32)}J {ESC} T0001 {F10} {ENTER} {ENTER} {ESC} T0002`,
+      );
+      expect(t.nep.opgeslagen).toEqual(['T0001 1 H 2 U', 'T0001 nieuw U', 'T0002 1 H 2 U']);
+      expect(t.log.map((l) => l.uitslag ?? l.soort)).toEqual(['start', 'opslaan', 'opslaan', 'gezet', 'opslaan', 'gezet', 'einde']);
+      expect(t.nep.artikelen.get('T0001')!.stam).toMatchObject({ indikatie: 'U', lokaties: '000' });
+    });
+    it('blijven ze daarna nog steeds weg, dan één keer proberen en stoppen', async () => {
+      const t = opzet([nul(), art('T0002')]);
+      t.nep.naToets = (x, n) => void (x === 'J' && (n.open!.stam = null));
+      expect(await t.ronde()).toMatchObject({ einde: 'gestopt', tekst: expect.stringContaining('bewaart') });
+      expect(t.nep.toetsen.filter((x) => x === 'J')).toHaveLength(1);
+      expect(t.uitslagen()).toEqual([]);
+    });
   });
   it('wel verwacht: U, met Enter door het formulier, J, en teruglezen', async () => {
     const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_zetten', [nieuw('T0001'), regel(art('T0002'))]);
@@ -203,12 +225,6 @@ describe('storingen', () => {
     t.nep.naToets = (x, n) => void (x === 'U' && (n.melding = 'ZEKER WETEN'));
     expect((await t.ronde()).einde).toBe('gestopt');
     expect(t.nep.toetsen.at(-1)).toBe('U');
-  });
-  it('na het opslaan zijn de gegevens weg: gestopt en onzeker', async () => {
-    const t = opzet([art('T0001'), art('T0002')]);
-    t.nep.naToets = (x, n) => void (x === '{F8}' && (n.open!.stam = null));
-    expect((await t.ronde()).einde).toBe('gestopt');
-    expect(t.log.map((l) => l.soort)).toEqual(['start', 'opslaan', 'einde']);
   });
   it('het opslaan lukte niet: gestopt en onzeker', async () => {
     const t = opzet([art('T0001'), art('T0002')]);

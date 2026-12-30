@@ -144,7 +144,8 @@ export class NepPharmacom implements Machine {
       } else throw new Error(`Toets ${t} hoort niet in het nieuwe formulier`);
     } else if (s.modus === 'W' && t === '{F8}') {
       const a = this.open!;
-      a.stam = s.w;
+      // een uitlopend artikel zonder voorraad raakt zijn gegevens kwijt
+      a.stam = s.w.indikatie === 'U' && !a.verp && !a.los ? null : s.w;
       this.opgeslagen.push(`${a.nr} ${s.w.minimum} ${s.w.wijze} ${s.w.hoeveelheid}${s.w.indikatie === 'J' ? '' : ` ${s.w.indikatie}`}`);
       this.soort = 'artikel';
     } else if (s.modus === 'W') for (const c of t.startsWith('{') ? [t] : t) stamToets(s, c);
