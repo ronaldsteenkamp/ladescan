@@ -150,7 +150,7 @@
       "hoeveelheid": "14"
     },
     "uitlopend": {
-      "bekend": false,
+      "bekend": true,
       "rubriek": "10",
       "van": "J",
       "naar": "U"

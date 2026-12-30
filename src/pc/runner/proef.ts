@@ -8,7 +8,7 @@ import { regelStand } from './logboek';
 import { Pharmacom, PharmacomNieuw } from './machine';
 import { haalOverzicht } from './overzicht';
 import { voerParametersUit, type ParameterLog, type ParameterModus, type ParameterOpdracht } from './parameters';
-import { STANDAARD_PROFIEL, type Profiel } from './profiel';
+import { STANDAARD_PROFIEL } from './profiel';
 import { voerUitlopendUit, type UitlopendLog } from './uitlopend';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR } from './schermlezer';
@@ -163,8 +163,6 @@ export async function parameterProef(): Promise<object> {
   };
   const zetUitlopend = async () => {
     const log: UitlopendLog[] = [];
-    const { parameters } = profiel;
-    const open: Profiel = { ...profiel, parameters: { ...parameters!, uitlopend: { ...parameters!.uitlopend!, bekend: true } } };
     const begin = performance.now();
     const uit = await voerUitlopendUit({
       opdracht: {
@@ -174,7 +172,7 @@ export async function parameterProef(): Promise<object> {
         modus: 'uitlopend_zetten',
         regels: opdracht('instellen').regels.map((r) => ({ ...r, id: r.wens, verpakking: 30 })),
       },
-      profiel: open,
+      profiel,
       machine,
       schrijf: async (l) => void log.push(l),
       geldig: async () => true,

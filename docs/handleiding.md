@@ -329,6 +329,8 @@ Klik bovenaan op **Uitlopend**. Lees eerst een nieuw overzicht in; ook het assor
 | Uitlopend | Rubriek 10 staat op U. |
 | Niet in assortiment | Het ZI-nummer staat niet met een intern nummer in jullie assortiment. Ladescan doet er niets mee. |
 
+Begin de eerste keer met één artikel, en kijk dat zelf na in Pharmacom.
+
 Een nieuwe lijst komt bij de vorige. Weghalen kan door regels aan te vinken en op **Uit de lijst halen** te klikken; in Pharmacom verandert daardoor niets.
 
 ### De autorunner

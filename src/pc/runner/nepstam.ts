@@ -6,6 +6,7 @@ export interface NepStam {
   gefixeerd: 'J' | 'N';
   /** rubriek 10; U is uitlopend */
   indikatie: string;
+  /** leeg of een intern nummer */
   samenvoeg: string;
   /** vrije tekst; mag nooit in het logboek komen */
   tekst: string;
@@ -17,7 +18,7 @@ export const nepStam = (r: Partial<NepStam> = {}): NepStam => ({
   hoeveelheid: 2,
   gefixeerd: 'N',
   indikatie: 'J',
-  samenvoeg: 'N',
+  samenvoeg: '',
   tekst: 'GEHEIME TEKST',
   lokaties: 'LK',
   ...r,
@@ -46,7 +47,7 @@ export function stamToets(s: NepStamStand, t: string): void {
     if (t === '{ENTER}') s.veld = '10b';
     else if (/^[JNU]$/.test(t)) [w.indikatie, s.veld] = [t, '10b'];
   } else if (s.veld === '10b') {
-    if (t === 'J' || t === 'N') w.samenvoeg = t;
+    if (t !== '{ENTER}') throw new Error(`Toets ${t} zou Samenvoeg invullen`);
     terug();
   } else if (s.veld === '13') {
     if (t === '{ENTER}') s.veld = '13b';
@@ -75,7 +76,7 @@ export function stamRegels(r: string[], s: NepStamStand, verpakking: number): vo
   const getal = (nr: string, n: number) =>
     `${s.veld === nr ? veldTekst(s, n).padEnd(5) : `${String(n).padStart(4)} `} (${(n * verpakking).toFixed(2).padStart(10)})`;
   zet(6, 33, 'ASSORTIMENT');
-  rij(7, 10, 'Assortiments-indik.', `${w.indikatie}  Samenvoeg: ${w.samenvoeg}`);
+  rij(7, 10, 'Assortiments-indik.', `${w.indikatie}  Samenvoeg: ${s.veld === '10b' ? w.samenvoeg.padEnd(5, '_') : w.samenvoeg}`);
   rij(8, 11, 'Uitvulverpakking', 'N  Aanbreken: J');
   rij(9, 12, 'Minimum voorraad', getal('12', w.minimum));
   rij(10, 13, 'Bestel-wijze', `${w.wijze}  Gefixeerd: ${w.gefixeerd}`);

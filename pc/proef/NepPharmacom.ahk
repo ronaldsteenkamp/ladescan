@@ -113,7 +113,7 @@ StamRegels(r) {
     rij(nr, label, waarde, rechts := "") => Format("{:-44}{}", Format("{} {:-19}: {}", nr, label, waarde), rechts)
     getal(nr, n) => Format("{:-5} ({:10})", s.veld = nr ? SubStr(StamTekst(n) "____", 1, 4) : Format("{:4}", n), Format("{:.2f}", n * 30))
     r[7] := Format("{:33}ASSORTIMENT", "")
-    r[8] := rij(10, "Assortiments-indik.", s.indik "  Samenvoeg: N", "24 Evenredig bestellen: N")
+    r[8] := rij(10, "Assortiments-indik.", s.indik "  Samenvoeg: " (s.veld = "10b" ? "_____" : ""), "24 Evenredig bestellen: N")
     r[9] := rij(11, "Uitvulverpakking", "N  Aanbreken: J", "25 Kritische vervaldat:")
     r[10] := rij(12, "Minimum voorraad", getal("12", s.min), "26 Gedeeltelijk aflev.: J")
     r[11] := rij(13, "Bestel-wijze", s.wijze "  Gefixeerd: " s.gefix, "27 Aantal labels/per  : 1/  1")

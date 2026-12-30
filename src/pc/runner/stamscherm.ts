@@ -72,7 +72,8 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
       .slice(2, 21)
       .map((s, i) => {
         const y = i + 2;
-        if (y === 7 && zonder10) return wis(s, 24, 25);
+        // Samenvoeg is leeg of een nummer van 5 tekens; met de cursor erin staan er streepjes in de lege plaatsen
+        if (y === 7 && zonder10) return wis(s, 24, 25).slice(0, 38) + s.slice(38, 43).replaceAll('_', ' ') + s.slice(43);
         if (y === 6) return ''; // een getekende lijn, geen tekst
         if (y === 9) return wis(s, 24, 42);
         if (y === 10) return wis(s, 24, 25);

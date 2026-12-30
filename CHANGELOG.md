@@ -10,7 +10,6 @@ De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 ### Toegevoegd
 
 - **Pc: onderdeel *Uitlopend*.** Open een Excel-lijst met ZI-nummers of voeg zelf een artikel toe. Ladescan zoekt het artikel in Pharmacom op en leest wat er bij rubriek 10 staat. Wat op J staat, kan daarna op U. Aan de voorraad en de bestelwaarden verandert niets. Artikelen buiten het assortiment, twijfelgevallen en opiaten doen niet mee.
-- Het zetten op U staat nog op slot tot de stappen in het echte Pharmacom zijn bekeken. Controleren kan al wel.
 
 ## [1.4.0] – 2026-12-29
 

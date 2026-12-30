@@ -53,10 +53,10 @@ function opzet(l: NepArtikel[], modus: UitlopendModus = 'uitlopend_zetten', rege
 
 describe('op uitlopend zetten', () => {
   it('verandert alleen rubriek 10, slaat één keer op en leest terug', async () => {
-    const a = art('T0001', { samenvoeg: 'J', gefixeerd: 'J' });
+    const a = art('T0001', { samenvoeg: 'T0009', gefixeerd: 'J' });
     const t = opzet([a]);
     expect(await t.ronde()).toEqual({ einde: 'klaar' });
-    expect(a.stam).toEqual(nepStam({ samenvoeg: 'J', gefixeerd: 'J', indikatie: 'U' }));
+    expect(a.stam).toEqual(nepStam({ samenvoeg: 'T0009', gefixeerd: 'J', indikatie: 'U' }));
     expect(t.nep.toetsen.join(' ')).toBe('T0001 {F10} {W} 10 U {ENTER} {F8} {ESC} T0001 {F10} {ENTER} {ENTER} {ESC}');
     expect(t.nep.opgeslagen).toEqual(['T0001 1 H 2 U']);
     expect(t.log.map((l) => l.uitslag ?? l.soort)).toEqual(['start', 'opslaan', 'gezet', 'einde']);
@@ -99,7 +99,7 @@ it('alleen controleren leest en verandert niets, ook als het zetten nog op slot 
 
 describe('storingen', () => {
   it.each<[string, Partial<NepStam>]>([
-    ['Samenvoeg', { samenvoeg: 'J' }],
+    ['Samenvoeg', { samenvoeg: 'T0009' }],
     ['het minimum', { minimum: 9 }],
     ['de lokatie', { lokaties: 'OW' }],
   ])('verandert ook %s, dan slaat hij niet op', async (_, anders) => {
