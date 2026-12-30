@@ -105,6 +105,8 @@ const schema = z
         lezen: regex.min(1),
         wijzigen: regex.min(1),
         rubrieken: z.object({ minimum: z.literal('12'), wijze: z.literal('13'), hoeveelheid: z.literal('14') }),
+        /** rubriek 10 (Assortiments-indik.) op uitlopend zetten; lezen mag ook als dit nog niet bekend is */
+        uitlopend: z.object({ bekend: z.boolean(), rubriek: z.literal('10'), van: z.literal('J'), naar: z.literal('U') }).optional(),
       })
       .optional(),
     boeken: z.object({ bekend: z.boolean(), maxRegels: z.number().int().min(1).optional(), HI: boeking, VV: boeking }),

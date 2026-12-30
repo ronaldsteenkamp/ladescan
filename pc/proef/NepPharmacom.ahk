@@ -27,7 +27,7 @@ global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoe
 ; Stamgegevens: R of W, het veld met de cursor, wat er al is getypt, het rubrieknummer en de nieuwe waarden
 ; hoever het weigeren van een bestelling is, en het aantal
 global Bestel := { stap: 0, aantal: "1" }
-global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "" }
+global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "", indik: "J" }
 
 ; voor de stand traag: alleen de bovenste helft staat er
 global Half := false
@@ -113,7 +113,7 @@ StamRegels(r) {
     rij(nr, label, waarde, rechts := "") => Format("{:-44}{}", Format("{} {:-19}: {}", nr, label, waarde), rechts)
     getal(nr, n) => Format("{:-5} ({:10})", s.veld = nr ? SubStr(StamTekst(n) "____", 1, 4) : Format("{:4}", n), Format("{:.2f}", n * 30))
     r[7] := Format("{:33}ASSORTIMENT", "")
-    r[8] := rij(10, "Assortiments-indik.", "J  Samenvoeg: N", "24 Evenredig bestellen: N")
+    r[8] := rij(10, "Assortiments-indik.", s.indik "  Samenvoeg: " (s.veld = "10b" ? "_____" : ""), "24 Evenredig bestellen: N")
     r[9] := rij(11, "Uitvulverpakking", "N  Aanbreken: J", "25 Kritische vervaldat:")
     r[10] := rij(12, "Minimum voorraad", getal("12", s.min), "26 Gedeeltelijk aflev.: J")
     r[11] := rij(13, "Bestel-wijze", s.wijze "  Gefixeerd: " s.gefix, "27 Aantal labels/per  : 1/  1")
@@ -138,18 +138,25 @@ StamToets(t) {
         return
     else if t = "F8" {
         if Storing != "vast"
-            a.min := s.min, a.wijze := s.wijze, a.hoev := s.hoev, a.gefix := s.gefix
-        FileAppend Nr " " s.min " " s.wijze " " s.hoev " " s.gefix "`n", MapUit "\stam.txt"
+            a.min := s.min, a.wijze := s.wijze, a.hoev := s.hoev, a.gefix := s.gefix, a.indik := s.indik
+        FileAppend Nr " " s.min " " s.wijze " " s.hoev " " s.gefix (s.indik == "J" ? "" : " " s.indik) "`n", MapUit "\stam.txt"
         Soort := "artikel"
     } else if s.veld = "" {
         if IsDigit(t)
             s.rubriek .= t
         if StrLen(s.rubriek) = 2 {
-            if s.rubriek = "12" || s.rubriek = "13" || s.rubriek = "14"
+            if s.rubriek = "10" || s.rubriek = "12" || s.rubriek = "13" || s.rubriek = "14"
                 s.veld := s.rubriek, s.getypt := ""
             else
                 FileAppend "Rubriek " s.rubriek " open`n", MapUit "\stam.txt"
         }
+    } else if s.veld = "10" {
+        if t == "J" || t == "N" || t == "U"
+            s.indik := t, s.veld := "10b"
+        else if t = "ENTER"
+            s.veld := "10b"
+    } else if s.veld = "10b" {
+        s.veld := "", s.rubriek := ""
     } else if s.veld = "13" {
         if t == "A" || t == "H"
             s.wijze := t, s.veld := "13b"
@@ -283,7 +290,7 @@ Verwerk(t) {
     } else if Soort = "funktie" {
         if t = "ENTER" || t == "W" {
             a := Artikelen[Nr]
-            Stam := { modus: t == "W" ? "W" : "R", veld: "", getypt: "", rubriek: "", min: a.min, wijze: a.wijze, hoev: a.hoev, gefix: a.gefix }
+            Stam := { modus: t == "W" ? "W" : "R", veld: "", getypt: "", rubriek: "", min: a.min, wijze: a.wijze, hoev: a.hoev, gefix: a.gefix, indik: a.HasProp("indik") ? a.indik : "J" }
             Soort := "stam"
         } else if t = "ESC" || t = "F8"
             Soort := "artikel"

@@ -520,6 +520,7 @@
   white-space: nowrap;
 }
 .ws-goedgekeurd,
+.ws-uitlopend,
 .ws-in_opdracht,
 .ws-ingesteld {
   background: var(--accent-zacht);

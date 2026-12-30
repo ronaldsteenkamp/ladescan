@@ -1,19 +1,31 @@
-/** De ronde die nu loopt. Er is er hooguit één, voor voorraad of voor Gewenste voorraad, en hij begint alleen met een klik. */
+/** De ronde die nu loopt. Er is er hooguit één, voor voorraad, Gewenste voorraad of uitlopende artikelen, en hij begint alleen met een klik. */
 import { useEffect, useState } from 'preact/hooks';
 import type { Opdracht, Opiaten } from '../controle';
 import { importeerInventarisatieBestand } from '../../lib/inventarisatie';
 import { heeftHost } from '../host';
-import { bewaarLog, bewaarParameterLog, bewaarParameterOpdracht, logVan, maakWensenVrij, wensNogGoed } from '../opslag';
+import {
+  bewaarLog,
+  bewaarParameterLog,
+  bewaarParameterOpdracht,
+  bewaarUitlopendLog,
+  bewaarUitlopendOpdracht,
+  logVan,
+  maakWensenVrij,
+  uitlopendNogGoed,
+  wensNogGoed,
+} from '../opslag';
+import type { UitlopendRij } from '../uitlopend';
 import { volledig, type WensRegel } from '../wens';
 import { bezwaren, type Einde, type Modus } from './logboek';
 import { haalProfiel, Pharmacom, PharmacomNieuw } from './machine';
 import { haalOverzicht } from './overzicht';
 import { parameterBezwaren, voerParametersUit, type ParameterModus, type ParameterOpdracht } from './parameters';
 import { voerUit } from './runner';
+import { uitlopendBezwaren, voerUitlopendUit, type UitlopendModus, type UitlopendOpdracht } from './uitlopend';
 
 export interface Ronde {
   opdracht: string;
-  modus: Modus | ParameterModus;
+  modus: Modus | ParameterModus | UitlopendModus;
   bezig: boolean;
   n: number;
   van: number;
@@ -156,5 +168,42 @@ export async function startParameters(regels: WensRegel[], modus: ParameterModus
     uit = { einde: 'gestopt', tekst: (e as Error).message };
   }
   await maakWensenVrij().catch(() => {});
+  zet({ ...ronde!, bezig: false, ...uit });
+}
+
+/** Rubriek 10 lezen, of op U zetten. Maakt de opdracht en begint meteen. */
+export async function startUitlopend(rijen: UitlopendRij[], modus: UitlopendModus, opiaten: Opiaten): Promise<void> {
+  if (ronde?.bezig || ophaal?.bezig || !rijen.length) return;
+  verzoek = undefined;
+  const gemaakt = Date.now();
+  const nummer = `U${gemaakt}`;
+  const opdracht: UitlopendOpdracht = {
+    soort: 'uitlopend',
+    nummer,
+    gemaakt,
+    modus,
+    regels: rijen.map((r, n) => ({ regelnummer: `${nummer}-${n + 1}`, id: r.record.id, ...r.artikel! })),
+  };
+  const basis: Ronde = { opdracht: nummer, modus, bezig: true, n: 0, van: 0 };
+  zet(basis);
+  let uit: Pick<Ronde, 'einde' | 'tekst'>;
+  try {
+    if (!heeftHost()) throw new Error('Dit werkt alleen in het programma Ladescan voor pc.');
+    const profiel = await haalProfiel();
+    const mis = uitlopendBezwaren({ modus, regels: opdracht.regels, opiaten, parameters: profiel.parameters });
+    if (mis.length) throw new Error(mis[0]);
+    await bewaarUitlopendOpdracht(opdracht);
+    uit = await voerUitlopendUit({
+      opdracht,
+      profiel,
+      machine: new Pharmacom(profiel),
+      schrijf: bewaarUitlopendLog,
+      geldig: (r) => uitlopendNogGoed(r, modus),
+      verzoek: () => verzoek,
+      bezig: (n, van) => zet({ ...basis, n, van }),
+    });
+  } catch (e) {
+    uit = { einde: 'gestopt', tekst: (e as Error).message };
+  }
   zet({ ...ronde!, bezig: false, ...uit });
 }

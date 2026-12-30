@@ -23,6 +23,7 @@ import {
   alleOpdrachten,
   alleOpiaten,
   alleTellingen,
+  alleUitlopend,
   alleWensRecords,
   bewaarStand,
   heelLogboek,
@@ -35,6 +36,7 @@ import { ProgrammaMelding } from './ProgrammaMelding';
 import { qrPlaatje } from './qr';
 import { rondeBezig } from './runner/ronde';
 import { Stap } from './Stap';
+import { Uitlopend } from './UitlopendScherm';
 import { wensRegels, type WensGegevens } from './wens';
 import { useWensBewaking, vraagtAandacht, Wensen } from './Wensen';
 
@@ -74,7 +76,7 @@ export function PcApp() {
   // undefined = nog aan het laden; dan nog niets beoordelen, anders vervallen goedkeuringen onterecht
   const gegevens = useQuery(
     async () => {
-      const [inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen] = await Promise.all([
+      const [inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen, uitlopend] = await Promise.all([
         alleInventarisRegels(),
         intnrNaarZi(),
         alleTellingen(),
@@ -83,8 +85,9 @@ export function PcApp() {
         heelLogboek(),
         alleWensRecords(),
         alleArtikelen(),
+        alleUitlopend(),
       ]);
-      return { inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen };
+      return { inventaris, assortiment, tellingen, opdrachten, lijst, log, wensen, artikelen, uitlopend };
     },
     [],
     undefined,
@@ -97,7 +100,7 @@ export function PcApp() {
       inst.opiaatLokaties,
       gegevens.lijst.map((o) => o.intnr),
     );
-  const [deel, setDeel] = useState<'telling' | 'wensen'>('telling');
+  const [deel, setDeel] = useState<'telling' | 'wensen' | 'uitlopend'>('telling');
   useWensBewaking(meta?.rapportDatum, gegevens?.wensen);
   const dag = new Date(nu).setHours(0, 0, 0, 0);
   const wensGegevens = useMemo(
@@ -255,6 +258,9 @@ export function PcApp() {
               </span>
             )}
           </button>
+          <button type="button" aria-current={deel === 'uitlopend' ? 'page' : undefined} onClick={() => setDeel('uitlopend')}>
+            Uitlopend
+          </button>
         </nav>
         <ProgrammaMelding p={programma} />
         {dicht && (
@@ -352,6 +358,8 @@ export function PcApp() {
           <>
             {deel === 'wensen' ? (
               <Wensen records={gegevens.wensen} gegevens={wensGegevens!} opiaten={opiaat!} rapportDatum={meta?.rapportDatum} />
+            ) : deel === 'uitlopend' ? (
+              <Uitlopend records={gegevens.uitlopend} inventaris={gegevens.inventaris} assortiment={gegevens.artikelen} opiaten={opiaat!} />
             ) : (
               <>
                 <Controle

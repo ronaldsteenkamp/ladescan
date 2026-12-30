@@ -131,7 +131,7 @@ export class NepPharmacom implements Machine {
     else if (s.modus === 'W' && t === '{F8}') {
       const a = this.open!;
       a.stam = s.w;
-      this.opgeslagen.push(`${a.nr} ${s.w.minimum} ${s.w.wijze} ${s.w.hoeveelheid}`);
+      this.opgeslagen.push(`${a.nr} ${s.w.minimum} ${s.w.wijze} ${s.w.hoeveelheid}${s.w.indikatie === 'J' ? '' : ` ${s.w.indikatie}`}`);
       this.soort = 'artikel';
     } else if (s.modus === 'W') for (const c of t.startsWith('{') ? [t] : t) stamToets(s, c);
   }

@@ -11,6 +11,8 @@ import { maakWens, trekIn, voegWensenSamen, type Wens, type WensArtikel, type We
 import { rapportTijd, type Afwijzing, type ControleRegel, type Goedkeuring, type Opdracht } from './controle';
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 import type { ParameterLog, ParameterOpdracht, ParameterRegel } from './runner/parameters';
+import type { UitlopendLog, UitlopendOpdracht, UitlopendRegel } from './runner/uitlopend';
+import { magOpUitlopend, pasUitlopendToe, type UitlopendArtikel, type UitlopendRecord } from './uitlopend';
 import { bewaak, pasLogToe, wensVinger, zelfIngesteld, type WensRecord } from './wens';
 
 export interface TellingRecord {
@@ -26,21 +28,25 @@ export interface OpiaatRecord {
   intnr: string;
   toegevoegd: number;
 }
+type ElkeOpdracht = Opdracht | ParameterOpdracht | UitlopendOpdracht;
+type ElkLog = LogRegel | ParameterLog | UitlopendLog;
 interface PcDB extends DBSchema {
   tellingen: { key: string; value: TellingRecord };
   /** zonder `soort`: een voorraadopdracht */
-  opdrachten: { key: string; value: Opdracht | ParameterOpdracht };
+  opdrachten: { key: string; value: ElkeOpdracht };
   opiaten: { key: string; value: OpiaatRecord };
-  logboek: { key: number; value: LogRegel | ParameterLog };
+  logboek: { key: number; value: ElkLog };
   wensen: { key: string; value: WensRecord };
+  uitlopend: { key: string; value: UitlopendRecord };
 }
 export const PC_DB = 'ladescan-pc';
 const DAG = 86_400_000;
 
 let open: Promise<IDBPDatabase<PcDB>> | undefined;
 function db(): Promise<IDBPDatabase<PcDB>> {
-  open ??= openDB<PcDB>(PC_DB, 3, {
+  open ??= openDB<PcDB>(PC_DB, 4, {
     upgrade(d, oud) {
+      if (oud < 4) d.createObjectStore('uitlopend', { keyPath: 'id' });
       if (oud < 3) d.createObjectStore('wensen', { keyPath: 'id' });
       if (oud < 2) d.createObjectStore('logboek', { keyPath: 'id', autoIncrement: true });
       if (oud >= 1) return;
@@ -61,9 +67,9 @@ function db(): Promise<IDBPDatabase<PcDB>> {
 
 export const alleTellingen = async (): Promise<TellingRecord[]> =>
   (await (await db()).getAll('tellingen')).sort((a, b) => b.ontvangen - a.ontvangen);
-const isVoorraad = (o: Opdracht | ParameterOpdracht): o is Opdracht => !('soort' in o);
-const isVoorraadLog = (l: LogRegel | ParameterLog): l is LogRegel => l.modus === 'proef' || l.modus === 'echt';
-/** De voorraadopdrachten; die van Gewenste voorraad staan er niet bij. */
+const isVoorraad = (o: ElkeOpdracht): o is Opdracht => !('soort' in o);
+const isVoorraadLog = (l: ElkLog): l is LogRegel => l.modus === 'proef' || l.modus === 'echt';
+/** De voorraadopdrachten; die van Gewenste voorraad en Uitlopend staan er niet bij. */
 export const alleOpdrachten = async (): Promise<Opdracht[]> =>
   (await (await db()).getAll('opdrachten')).filter(isVoorraad).sort((a, b) => b.gemaakt - a.gemaakt);
 export const alleOpiaten = async (): Promise<OpiaatRecord[]> => (await db()).getAll('opiaten');
@@ -274,10 +280,56 @@ export async function bewaarParameterLog(l: ParameterLog, regel?: ParameterRegel
 export async function laatsteParameterRonde(): Promise<{ opdracht: ParameterOpdracht; log: ParameterLog[] } | undefined> {
   const tx = (await db()).transaction(['opdrachten', 'logboek']);
   const [opdrachten, log] = await Promise.all([tx.objectStore('opdrachten').getAll(), tx.objectStore('logboek').getAll()]);
-  const [opdracht] = opdrachten.filter((o): o is ParameterOpdracht => !isVoorraad(o)).sort((a, b) => b.gemaakt - a.gemaakt);
+  const [opdracht] = opdrachten
+    .filter((o): o is ParameterOpdracht => 'soort' in o && o.soort === 'parameters')
+    .sort((a, b) => b.gemaakt - a.gemaakt);
   if (!opdracht) return undefined;
-  return { opdracht, log: log.filter((l): l is ParameterLog => !isVoorraadLog(l) && l.opdracht === opdracht.nummer) };
+  return { opdracht, log: log.filter((l): l is ParameterLog => l.opdracht === opdracht.nummer) };
 }
+// ---- uitlopende artikelen ----
+
+export const alleUitlopend = async (): Promise<UitlopendRecord[]> => (await db()).getAll('uitlopend');
+/** Voegt toe aan de lijst. Wat er al in stond, blijft zoals het is. Geeft het aantal nieuwe. */
+export async function voegUitlopendToe(artikelen: UitlopendArtikel[], nu = Date.now()): Promise<number> {
+  const tx = (await db()).transaction('uitlopend', 'readwrite');
+  const er = new Set(await tx.store.getAllKeys());
+  const nieuw = artikelen.filter((a) => !er.has(a.id));
+  for (const a of nieuw) void tx.store.put({ ...a, toegevoegd: nu });
+  await tx.done;
+  if (nieuw.length) dataChanged();
+  return nieuw.length;
+}
+export async function haalUitlopendWeg(ids: string[]): Promise<void> {
+  const tx = (await db()).transaction('uitlopend', 'readwrite');
+  for (const id of ids) void tx.store.delete(id);
+  await tx.done;
+  dataChanged();
+}
+export async function bewaarUitlopendOpdracht(o: UitlopendOpdracht): Promise<void> {
+  const tx = (await db()).transaction(['opdrachten', 'uitlopend'], 'readwrite');
+  if (o.modus === 'uitlopend_zetten') {
+    const records = await Promise.all(o.regels.map((r) => tx.objectStore('uitlopend').get(r.id)));
+    if (records.some((r, n) => !magOpUitlopend(r, o.regels[n].internNummer)))
+      throw new Error('De lijst is net veranderd. Kijk hem nog een keer na.');
+  }
+  await tx.objectStore('opdrachten').add(o);
+  await tx.done;
+  dataChanged();
+}
+export async function uitlopendNogGoed(r: UitlopendRegel, modus: UitlopendOpdracht['modus']): Promise<boolean> {
+  const er = await (await db()).get('uitlopend', r.id);
+  return modus === 'uitlopend_kijken' ? !!er : magOpUitlopend(er, r.internNummer);
+}
+/** Logboek en lijst in één keer: klaar als het op de schijf staat, en pas daarna mag er in Pharmacom worden opgeslagen. */
+export async function bewaarUitlopendLog(l: UitlopendLog, regel?: UitlopendRegel): Promise<void> {
+  const tx = (await db()).transaction(['logboek', 'uitlopend'], 'readwrite', { durability: 'strict' });
+  const r = regel && (await tx.objectStore('uitlopend').get(regel.id));
+  if (r) void tx.objectStore('uitlopend').put(pasUitlopendToe(r, l, regel));
+  await tx.objectStore('logboek').add(l);
+  await tx.done;
+  dataChanged();
+}
+
 /** Er loopt geen ronde (meer): wat niet aan de beurt kwam, is weer gewoon goedgekeurd. */
 export const maakWensenVrij = () =>
   wijzigWensen((r) => {

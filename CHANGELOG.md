@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.5.0] – 2026-12-30
+
+### Toegevoegd
+
+- **Pc: onderdeel *Uitlopend*.** Open een Excel-lijst met ZI-nummers of voeg zelf een artikel toe. Ladescan zoekt het artikel in Pharmacom op en leest wat er bij rubriek 10 staat. Wat op J staat, kan daarna op U. Aan de voorraad en de bestelwaarden verandert niets. Artikelen buiten het assortiment, twijfelgevallen en opiaten doen niet mee.
+
 ## [1.4.0] – 2026-12-29
 
 ### Toegevoegd

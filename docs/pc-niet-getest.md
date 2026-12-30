@@ -25,6 +25,7 @@ Doe deze de eerste keer met één regel en kijk het daarna zelf na in Pharmacom.
 
 ## Helemaal niet getest
 
+- **Uitlopend** opslaan in het echte Pharmacom. Invullen van rubriek 10 en weggaan met Esc is op 30-12-2026 bij één artikel bekeken, en Ladescan las die schermen goed. Begin met één artikel en kijk het zelf na.
 - **Meer artikelen achter elkaar instellen** bij Gewenste voorraad in het echte Pharmacom. Met één artikel is controleren en instellen op 29-12-2026 in het echt gedaan, en de waarden klopten. Begin met een paar artikelen en kijk ze zelf na.
 - De **bewaking** van Gewenste voorraad. Of de bewaking klopt met echte overzichten van na het instellen, is nog niet gezien.
 - Een **andere apotheek**, met andere rechten, menu's of instellingen in Pharmacom.

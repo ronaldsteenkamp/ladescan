@@ -69,8 +69,8 @@ const een = (doel: Instelling | undefined = A(2, 5), stam: Partial<NepStam> = {}
   const a = art('T0001', stam);
   return { a, ...opzet([regel(a, doel)], [a], modus) };
 };
-const { gefixeerd, tekst, lokaties } = nepStam();
-const REST = { gefixeerd, tekst, lokaties };
+const { gefixeerd, tekst, lokaties, indikatie, samenvoeg } = nepStam();
+const REST = { gefixeerd, tekst, lokaties, indikatie, samenvoeg };
 
 describe('Stamgegevens herkennen', () => {
   const scherm = async (stam: Partial<NepStam> = {}, toetsen = ['{F10}', '{ENTER}']) => {
