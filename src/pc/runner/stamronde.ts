@@ -9,7 +9,7 @@ import { classic, Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { herken, type Artikel } from './schermen';
-import { leegStam, leesNieuw, leesStam, type NieuwScherm, type StamScherm } from './stamscherm';
+import { leegStam, leesNieuw, type NieuwScherm } from './stamscherm';
 
 export interface StamArtikel {
   internNummer: string;
@@ -19,7 +19,13 @@ export interface StamArtikel {
 /** Het artikel heeft in Pharmacom geen assortimentsgegevens; het artikelscherm staat weer open en er is niets aangemaakt. */
 export class GeenGegevens extends Error {}
 
-export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'pauze' | undefined) {
+/** `leesScherm` leest Stamgegevens zoals de ronde het nodig heeft; undefined = dit scherm is het niet. */
+export function stamBediening<S extends { internNummer: string; rubriek: string }>(
+  machine: Machine,
+  p: Profiel,
+  verzoek: () => 'stop' | 'pauze' | undefined,
+  leesScherm: (x: string[], r: StamArtikel) => S | undefined,
+) {
   const s = p.parameters;
   const { toets, wachtOp, logIn, naarZoeken, sluitAf } = classic(machine, p, verzoek);
   const zoekscherm = () => wachtOp('het zoekscherm', (r) => herken(r).soort === 'zoeken' || undefined, undefined, 1);
@@ -68,13 +74,13 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
     eigen(nr, r);
     return nieuw;
   }
-  async function wachtStam(r: StamArtikel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 1 | 3) {
+  async function wachtStam(r: StamArtikel, wat: string, onder: string, klopt: (x: S) => boolean, keer: 1 | 3) {
     const re = new RegExp(onder);
     const uit = await wachtOp(
       wat,
       (x) => {
         if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
-        const b = leesStam(x, r.verpakking!);
+        const b = leesScherm(x, r);
         return b && klopt(b) ? b : undefined;
       },
       undefined,
@@ -84,7 +90,7 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
     return uit;
   }
   /** Alleen lezen, en terug naar het artikelscherm. */
-  async function lees(r: StamArtikel): Promise<StamScherm> {
+  async function lees(r: StamArtikel): Promise<S> {
     if (await vraagStam(r)) return geenGegevens(r, p.toetsen.terug);
     await toets(s!.toetsen.lezen);
     const re = new RegExp(s!.lezen);
@@ -93,7 +99,7 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
       (x) => {
         const nr = leegStam(x);
         if (nr) return { internNummer: nr, leeg: true as const };
-        const y = re.test(`${x[22]}\n${x[23]}`) ? leesStam(x, r.verpakking!) : undefined;
+        const y = re.test(`${x[22]}\n${x[23]}`) ? leesScherm(x, r) : undefined;
         return y && !y.rubriek ? y : undefined;
       },
       undefined,
@@ -107,12 +113,12 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
   }
 
   /** Opent Stamgegevens om te wijzigen; er is dan nog niets ingevuld. */
-  async function openWijzigen(r: StamArtikel): Promise<StamScherm> {
+  async function openWijzigen(r: StamArtikel): Promise<S> {
     if (await vraagStam(r)) return geenGegevens(r, p.toetsen.terug);
     return wijzig(r);
   }
   /** De vraag na F10 staat er. */
-  async function wijzig(r: StamArtikel): Promise<StamScherm> {
+  async function wijzig(r: StamArtikel): Promise<S> {
     await toets(s!.toetsen.wijzig);
     return wachtStam(r, 'Stamgegevens om te wijzigen', s!.wijzigen, (x) => !x.rubriek, 3);
   }
@@ -137,7 +143,7 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
 /** Alle regels na elkaar. Bij iets onverwachts stopt de hele ronde. */
 export async function stamronde<R>(i: {
   machine: Machine;
-  stam: ReturnType<typeof stamBediening>;
+  stam: Pick<ReturnType<typeof stamBediening>, 'logIn' | 'naarZoeken' | 'sluitAf' | 'dicht'>;
   regels: R[];
   verzoek(): 'stop' | 'pauze' | undefined;
   bezig?(n: number, van: number): void;

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { NepPharmacom, type NepArtikel } from './nep';
 import { nepStam, type NepStam } from './nepstam';
+import { ONLEESBAAR } from './schermlezer';
 import { leesProfiel, STANDAARD_PROFIEL, type Profiel } from './profiel';
 import {
   uitlopendBezwaren,
@@ -67,6 +68,26 @@ describe('op uitlopend zetten', () => {
     expect(await t.ronde()).toEqual({ einde: 'klaar' });
     expect(t.uitslagen()).toEqual(['stond_al', 'handmatig', 'gezet']);
     expect(t.nep.opgeslagen).toEqual(['T0003 1 H 2 U']);
+  });
+  it('een oud artikel met lege velden: lezen en zetten gaan gewoon', async () => {
+    const oud = { gefixeerd: '' as const, lokaties: '' };
+    const kijk = opzet([art('T0001', { ...oud, indikatie: 'T' }), art('T0002', oud)], 'uitlopend_kijken');
+    expect(await kijk.ronde()).toEqual({ einde: 'klaar' });
+    expect(kijk.log.filter((l) => l.soort === 'regel').map((l) => l.oud)).toEqual(['T', 'J']);
+    const t = opzet([art('T0001', { ...oud, indikatie: 'T' }), art('T0002', oud)]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(['handmatig', 'gezet']);
+    expect(t.nep.artikelen.get('T0002')!.stam).toEqual(nepStam({ ...oud, indikatie: 'U' }));
+  });
+  it('een onleesbaar teken ergens anders: wel controleren, niet zetten', async () => {
+    const vaag = { tekst: `X${ONLEESBAAR}X` };
+    const kijk = opzet([art('T0001', vaag)], 'uitlopend_kijken');
+    expect(await kijk.ronde()).toEqual({ einde: 'klaar' });
+    expect(kijk.uitslagen()).toEqual(['gelezen']);
+    const t = opzet([art('T0001', vaag), art('T0002')]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(['handmatig', 'gezet']);
+    expect(t.nep.opgeslagen).toEqual(['T0002 1 H 2 U']);
   });
   it('ander artikel dan verwacht: handmatig', async () => {
     const [a, b, c, d] = ['T0001', 'T0002', 'T0003', 'T0004'].map((n) => art(n));

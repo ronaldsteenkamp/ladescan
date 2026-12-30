@@ -17,12 +17,8 @@ export interface StamScherm {
   hoeveelheid?: number;
   /** wat er letterlijk staat in het veld waar de cursor in staat (rubriek 12 of 14) */
   invoer?: string;
-  /** rubriek 10, zoals hij er staat: J of U (uitlopend); hij staat ook in `rest` */
-  indikatie: string;
   /** al het andere op het scherm, ook Gefixeerd; zonder "L-mut." */
   rest: string;
-  /** `rest` zonder rubriek 10 */
-  restZonder10: string;
 }
 
 /** [schermregel, begin, tekst] die er altijd staan */
@@ -109,8 +105,9 @@ export function nieuwKlopt(r: string[], verpakking: number): boolean {
     [15, 16, 17, 18, 19, 20].every((y) => !l[y].slice(24, 44).trim())
   );
 }
-/** zo staat het daarna in de leesstand */
-export const NIEUW_WAARDEN: Instelling = { minimum: 0, wijze: 'H', hoeveelheid: 0 };
+/** Staat in de leesstand wat er is aangemaakt? */
+export const nieuwOpgeslagen = (s: IndikatieScherm, verpakking: number): boolean =>
+  [9, 11].every((y) => aantal(s.rest[y - 2], verpakking) === 0) && s.rest[8][24] === 'H';
 
 export function leesStam(r: string[], verpakking: number): StamScherm | undefined {
   const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
@@ -129,19 +126,16 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
   if ((minimum === undefined && rubriek !== '12') || (hoeveelheid === undefined && rubriek !== '14')) return undefined;
 
   const wis = (s: string, van: number, tot: number) => s.slice(0, van) + ' '.repeat(tot - van) + s.slice(tot);
-  const maakRest = (zonder10: boolean) =>
-    r
-      .slice(2, 21)
-      .map((s, i) => {
-        const y = i + 2;
-        // Samenvoeg is leeg of een nummer van 5 tekens; met de cursor erin staan er streepjes in de lege plaatsen
-        if (y === 7 && zonder10) return wis(s, 24, 25).slice(0, 38) + s.slice(38, 43).replaceAll('_', ' ') + s.slice(43);
-        if (y === 6) return ''; // een getekende lijn, geen tekst
-        if (y === 9) return wis(s, 24, 42);
-        if (y === 10) return wis(s, 24, 25);
-        return y === 11 ? wis(s, 3, 42) : s;
-      })
-      .join('\n');
+  const rest = r
+    .slice(2, 21)
+    .map((s, i) => {
+      const y = i + 2;
+      if (y === 6) return ''; // een getekende lijn, geen tekst
+      if (y === 9) return wis(s, 24, 42);
+      if (y === 10) return wis(s, 24, 25);
+      return y === 11 ? wis(s, 3, 42) : s;
+    })
+    .join('\n');
   return {
     internNummer: nr[1],
     rubriek,
@@ -150,9 +144,34 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
     hoeveelheid,
     ...(rubriek === '12' && { invoer: kaal(r[9].slice(24, 28)) }),
     ...(rubriek === '14' && { invoer: kaal(r[11].slice(24, 29)) }),
-    indikatie: r[7][24],
-    rest: maakRest(false),
-    restZonder10: maakRest(true),
+    rest,
   };
 }
+
+/** Stamgegevens, maar alleen rubriek 10. Oude artikelen hebben soms velden die leeg zijn; dat maakt hier niet uit. */
+export interface IndikatieScherm {
+  internNummer: string;
+  /** '10' als de cursor daar of bij Samenvoeg staat; leeg = Pharmacom wacht op een rubrieknummer */
+  rubriek: string;
+  indikatie: string;
+  /** al het andere, letterlijk; zonder "L-mut." */
+  rest: string[];
+}
+export function leesIndikatie(r: string[]): IndikatieScherm | undefined {
+  const nr = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(r[2]);
+  if (!nr || !/^Pharmacom CE\s+Voorraad per geneesmiddel\s/.test(r[0]) || r.slice(3, 6).some((x) => x.trim())) return undefined;
+  if (VAST.some(([y, x, t]) => !r[y].startsWith(t, x)) || !Object.values(LABEL14).some((t) => r[11].startsWith(t))) return undefined;
+  const plek = r[22].slice(49, 80);
+  const rubriek = plek.startsWith('Rubriek') ? kaal(plek.slice(7)) : '';
+  const indikatie = r[7][24];
+  if ((rubriek && rubriek !== '10') || indikatie === ONLEESBAAR) return undefined;
+  const rest = r.slice(2, 21);
+  rest[4] = ''; // een getekende lijn, geen tekst
+  // Samenvoeg is leeg of een nummer van 5 tekens; met de cursor erin staan er streepjes in de lege plaatsen
+  rest[5] = `${r[7].slice(0, 24)} ${r[7].slice(25, 38)}${r[7].slice(38, 43).replaceAll('_', ' ')}${r[7].slice(43)}`;
+  return { internNummer: nr[1], rubriek, indikatie, rest };
+}
+/** Is alles op dit scherm te lezen? Zo niet, dan is niet te zien of er iets anders verandert. */
+export const leesbaar = (s: IndikatieScherm) => !s.rest.some((x) => x.includes(ONLEESBAAR));
+
 export const waardenVan = (s: StamScherm): Instelling => ({ minimum: s.minimum!, wijze: s.wijze, hoeveelheid: s.hoeveelheid! });

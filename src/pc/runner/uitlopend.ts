@@ -8,13 +8,12 @@
  */
 import { leesInkoophoeveelheid } from '../../lib/assortiment';
 import type { Eenheid } from '../../lib/types';
-import { zelfdeInstelling } from '../wens';
 import { Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { zelfdeArtikel, type Artikel } from './schermen';
 import { GeenGegevens, stamBediening, stamronde } from './stamronde';
-import { NIEUW_ENTERS, NIEUW_WAARDEN, nieuwGevuld, nieuwKlopt, waardenVan, type StamScherm } from './stamscherm';
+import { leesbaar, leesIndikatie, NIEUW_ENTERS, nieuwGevuld, nieuwKlopt, nieuwOpgeslagen, type IndikatieScherm } from './stamscherm';
 
 export type UitlopendModus = 'uitlopend_zetten' | 'uitlopend_kijken';
 export interface UitlopendRegel {
@@ -101,15 +100,14 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
   let opgeslagen = false;
   const log = (l: Omit<UitlopendLog, 'op' | 'opdracht' | 'ronde' | 'modus'>, r?: UitlopendRegel) =>
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...l }, r);
-  const stam = stamBediening(machine, p, i.verzoek);
+  const stam = stamBediening(machine, p, i.verzoek, leesIndikatie);
   const { toets, artikel, open, dicht, wachtStam, wachtNieuw, vraagStam, wijzig, lees, openWijzigen } = stam;
 
   /** Alles buiten rubriek 10 is precies zoals het was. */
-  const restGelijk = (x: StamScherm, was: StamScherm) =>
-    x.restZonder10 === was.restZonder10 && zelfdeInstelling(waardenVan(x), waardenVan(was));
+  const restGelijk = (x: IndikatieScherm, was: IndikatieScherm) => x.rest.join('\n') === was.rest.join('\n');
 
   /** Er is hierna nog niets opgeslagen. */
-  async function vulIn(r: UitlopendRegel, was: StamScherm) {
+  async function vulIn(r: UitlopendRegel, was: IndikatieScherm) {
     const { rubriek, naar } = u!;
     const wacht = (wat: string, veld: string, letter: string, keer: 1 | 3 = 1) =>
       wachtStam(r, wat, s!.wijzigen, (x) => x.rubriek === veld && x.indikatie === letter && restGelijk(x, was), keer);
@@ -178,13 +176,14 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
       await log({ soort: 'opslaan', regelnummer: r.regelnummer, oud: '' }, r);
       opgeslagen = true;
       await toets('J');
-      return leesTerug(r, '', (na) => zelfdeInstelling(waardenVan(na), NIEUW_WAARDEN));
+      return leesTerug(r, '', (na) => nieuwOpgeslagen(na, r.verpakking));
     }
 
     const was = await (r.nieuw ? wijzig(r) : openWijzigen(r));
     const oud = was.indikatie;
     if (oud === u!.naar) return weg({ uitslag: 'stond_al', oud });
     if (oud !== u!.van) return weg({ uitslag: 'handmatig', oud, tekst: `Rubriek 10 staat op "${oud.trim()}", niet op ${u!.van}.` });
+    if (!leesbaar(was)) return weg({ uitslag: 'handmatig', oud, tekst: 'Niet alles op het scherm Stamgegevens is te lezen.' });
     await vulIn(r, was);
     if (!(await i.geldig(r))) return weg(veranderd);
     await log({ soort: 'opslaan', regelnummer: r.regelnummer, oud }, r);
@@ -193,7 +192,7 @@ export async function voerUitlopendUit(i: UitlopendRonde): Promise<{ einde: Eind
     await leesTerug(r, oud, (na) => restGelijk(na, was));
   }
 
-  async function leesTerug(r: UitlopendRegel, oud: string, klopt: (na: StamScherm) => boolean) {
+  async function leesTerug(r: UitlopendRegel, oud: string, klopt: (na: IndikatieScherm) => boolean) {
     await artikel(r, 'het artikelscherm na het opslaan');
     // alleen opnieuw openen en lezen bewijst dat het is opgeslagen
     await dicht();

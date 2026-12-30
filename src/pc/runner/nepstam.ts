@@ -3,7 +3,7 @@ export interface NepStam {
   minimum: number;
   wijze: 'A' | 'H';
   hoeveelheid: number;
-  gefixeerd: 'J' | 'N';
+  gefixeerd: 'J' | 'N' | '';
   /** rubriek 10; U is uitlopend */
   indikatie: string;
   /** leeg of een intern nummer */

@@ -11,7 +11,7 @@ import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { zelfdeArtikel } from './schermen';
 import { stamBediening, stamronde } from './stamronde';
-import { waardenVan, type StamScherm } from './stamscherm';
+import { leesStam, waardenVan, type StamScherm } from './stamscherm';
 
 export type ParameterModus = 'instellen' | 'controleren';
 export interface ParameterRegel {
@@ -101,7 +101,7 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
   const log = (l: Omit<ParameterLog, 'op' | 'opdracht' | 'ronde' | 'modus'>, r?: ParameterRegel) =>
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...l }, r);
 
-  const stam = stamBediening(machine, p, i.verzoek);
+  const stam = stamBediening(machine, p, i.verzoek, (x, r) => leesStam(x, r.verpakking!));
   const { toets, artikel, open, dicht, wachtStam, lees, openWijzigen } = stam;
 
   /** Past alleen aan wat afwijkt. Er is dan nog niets opgeslagen. */

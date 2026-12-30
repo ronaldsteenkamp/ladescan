@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.5.2] – 2026-12-30
+
+### Hersteld
+
+- **Pc: Uitlopend stopte bij oude artikelen met lege velden**, zoals *Gefixeerd*. Ladescan leest nu alleen rubriek 10, en kijkt van de rest alleen of die gelijk blijft.
+
 ## [1.5.1] – 2026-12-30
 
 ### Hersteld
