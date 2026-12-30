@@ -75,6 +75,7 @@ describe('status', () => {
   });
   it.each([
     ['J', 'klaar'],
+    ['', 'klaar'],
     ['U', 'uitlopend'],
     ['N', 'handmatig'],
   ])('rubriek 10 op %s: %s', (w, status) => expect(rij([rec(A, gelezen(w))], [ass(A, 'T0001')])[0].status).toBe(status));
@@ -105,16 +106,22 @@ describe('logboek verwerken', () => {
   const doe = (r: UitlopendRecord, l: Partial<UitlopendLog>) => pasUitlopendToe(r, log(l), { internNummer: 'T0001' });
   it('onzeker vanaf het opslaan tot het teruglezen', () => {
     const start = rec(A, gelezen('J'));
-    expect(magOpUitlopend(start, 'T0001')).toBe(true);
-    expect(magOpUitlopend(start, 'T0002')).toBe(false);
+    expect(magOpUitlopend(start, { internNummer: 'T0001' })).toBe(true);
+    expect(magOpUitlopend(start, { internNummer: 'T0002' })).toBe(false);
     const onzeker = doe(start, { soort: 'opslaan' });
-    expect(magOpUitlopend(onzeker, 'T0001')).toBe(false);
+    expect(magOpUitlopend(onzeker, { internNummer: 'T0001' })).toBe(false);
     expect(rij([onzeker], [ass(A, 'T0001')])[0]).toMatchObject({ status: 'handmatig', leesbaar: true });
     const gezet = doe(onzeker, { uitslag: 'gezet', oud: 'J' });
     expect(gezet).toMatchObject({ gelezen: { waarde: 'U' }, gezet: { op: 9 } });
     expect(gezet.onzeker).toBeUndefined();
     expect(doe(onzeker, { uitslag: 'gelezen', oud: 'U' })).toMatchObject({ gezet: { op: 9 } });
-    expect(magOpUitlopend(doe(onzeker, { uitslag: 'gelezen', oud: 'J' }), 'T0001')).toBe(true);
+    expect(magOpUitlopend(doe(onzeker, { uitslag: 'gelezen', oud: 'J' }), { internNummer: 'T0001' })).toBe(true);
+  });
+  it('zonder assortimentsgegevens: alleen als dat ook zo in de opdracht staat', () => {
+    const leeg = doe(rec(A), { uitslag: 'gelezen', oud: '' });
+    expect(magOpUitlopend(leeg, { internNummer: 'T0001', nieuw: true })).toBe(true);
+    expect(magOpUitlopend(leeg, { internNummer: 'T0001' })).toBe(false);
+    expect(magOpUitlopend(rec(A, gelezen('J')), { internNummer: 'T0001', nieuw: true })).toBe(false);
   });
   it('niet gelukt blijft staan tot het opnieuw is gelezen', () => {
     const r = doe(rec(A), { uitslag: 'handmatig', tekst: 'Naam anders.' });

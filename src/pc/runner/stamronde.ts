@@ -9,7 +9,7 @@ import { classic, Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
 import { herken, type Artikel } from './schermen';
-import { leegStam, leesStam, type StamScherm } from './stamscherm';
+import { leegStam, leesNieuw, leesStam, type NieuwScherm, type StamScherm } from './stamscherm';
 
 export interface StamArtikel {
   internNummer: string;
@@ -17,7 +17,7 @@ export interface StamArtikel {
 }
 
 /** Het artikel heeft in Pharmacom geen assortimentsgegevens; het artikelscherm staat weer open en er is niets aangemaakt. */
-class GeenGegevens extends Error {}
+export class GeenGegevens extends Error {}
 
 export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop' | 'pauze' | undefined) {
   const s = p.parameters;
@@ -54,8 +54,8 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
     await artikel(r, 'het artikelscherm');
     throw new GeenGegevens('Dit artikel heeft in Pharmacom nog geen assortimentsgegevens (F10).');
   }
-  /** De vraag lezen of wijzigen; staat die er niet zeker, dan gaat er geen toets meer uit. Uit een leeg formulier gaat hij weg met Esc. */
-  async function vraagStam(r: StamArtikel) {
+  /** De vraag lezen of wijzigen; staat die er niet zeker, dan gaat er geen toets meer uit. true: er staat een leeg formulier. */
+  async function vraagStam(r: StamArtikel): Promise<boolean> {
     await toets(s!.toetsen.stam);
     const funktie = new RegExp(s!.funktie);
     const { nr, nieuw } = await wachtOp('de vraag na F10', (x) => {
@@ -66,7 +66,7 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
       return m && leeg && funktie.test(x[22]) ? { nr: m[1], nieuw: false } : undefined;
     });
     eigen(nr, r);
-    if (nieuw) await geenGegevens(r, p.toetsen.terug);
+    return nieuw;
   }
   async function wachtStam(r: StamArtikel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 1 | 3) {
     const re = new RegExp(onder);
@@ -85,7 +85,7 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
   }
   /** Alleen lezen, en terug naar het artikelscherm. */
   async function lees(r: StamArtikel): Promise<StamScherm> {
-    await vraagStam(r);
+    if (await vraagStam(r)) return geenGegevens(r, p.toetsen.terug);
     await toets(s!.toetsen.lezen);
     const re = new RegExp(s!.lezen);
     const b = await wachtOp(
@@ -108,12 +108,30 @@ export function stamBediening(machine: Machine, p: Profiel, verzoek: () => 'stop
 
   /** Opent Stamgegevens om te wijzigen; er is dan nog niets ingevuld. */
   async function openWijzigen(r: StamArtikel): Promise<StamScherm> {
-    await vraagStam(r);
+    if (await vraagStam(r)) return geenGegevens(r, p.toetsen.terug);
+    return wijzig(r);
+  }
+  /** De vraag na F10 staat er. */
+  async function wijzig(r: StamArtikel): Promise<StamScherm> {
     await toets(s!.toetsen.wijzig);
     return wachtStam(r, 'Stamgegevens om te wijzigen', s!.wijzigen, (x) => !x.rubriek, 3);
   }
 
-  return { toets, artikel, open, dicht, wachtStam, lees, openWijzigen, logIn, naarZoeken, sluitAf };
+  async function wachtNieuw(r: StamArtikel, wat: string, klopt: (x: NieuwScherm) => boolean, keer: 1 | 3 = 1) {
+    const uit = await wachtOp(
+      wat,
+      (x) => {
+        const b = leesNieuw(x);
+        return b && klopt(b) ? b : undefined;
+      },
+      undefined,
+      keer,
+    );
+    eigen(uit.internNummer, r);
+    return uit;
+  }
+
+  return { toets, artikel, open, dicht, wachtStam, wachtNieuw, vraagStam, wijzig, lees, openWijzigen, logIn, naarZoeken, sluitAf };
 }
 
 /** Alle regels na elkaar. Bij iets onverwachts stopt de hele ronde. */

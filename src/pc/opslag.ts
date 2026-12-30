@@ -309,8 +309,7 @@ export async function bewaarUitlopendOpdracht(o: UitlopendOpdracht): Promise<voi
   const tx = (await db()).transaction(['opdrachten', 'uitlopend'], 'readwrite');
   if (o.modus === 'uitlopend_zetten') {
     const records = await Promise.all(o.regels.map((r) => tx.objectStore('uitlopend').get(r.id)));
-    if (records.some((r, n) => !magOpUitlopend(r, o.regels[n].internNummer)))
-      throw new Error('De lijst is net veranderd. Kijk hem nog een keer na.');
+    if (records.some((r, n) => !magOpUitlopend(r, o.regels[n]))) throw new Error('De lijst is net veranderd. Kijk hem nog een keer na.');
   }
   await tx.objectStore('opdrachten').add(o);
   await tx.done;
@@ -318,7 +317,7 @@ export async function bewaarUitlopendOpdracht(o: UitlopendOpdracht): Promise<voi
 }
 export async function uitlopendNogGoed(r: UitlopendRegel, modus: UitlopendOpdracht['modus']): Promise<boolean> {
   const er = await (await db()).get('uitlopend', r.id);
-  return modus === 'uitlopend_kijken' ? !!er : magOpUitlopend(er, r.internNummer);
+  return modus === 'uitlopend_kijken' ? !!er : magOpUitlopend(er, r);
 }
 /** Logboek en lijst in één keer: klaar als het op de schijf staat, en pas daarna mag er in Pharmacom worden opgeslagen. */
 export async function bewaarUitlopendLog(l: UitlopendLog, regel?: UitlopendRegel): Promise<void> {

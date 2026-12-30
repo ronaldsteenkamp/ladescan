@@ -97,20 +97,71 @@ it('alleen controleren leest en verandert niets, ook als het zetten nog op slot 
   expect(t.nep.opgeslagen).toEqual([]);
 });
 
-it.each<UitlopendModus>(['uitlopend_kijken', 'uitlopend_zetten'])('%s: artikel zonder assortimentsgegevens overslaan', async (modus) => {
-  const t = opzet([{ ...art('T0001'), stam: null }, art('T0002')], modus);
-  expect(await t.ronde()).toEqual({ einde: 'klaar' });
-  expect(t.uitslagen()).toEqual(['handmatig', modus === 'uitlopend_kijken' ? 'gelezen' : 'gezet']);
-  expect(t.log[1].tekst).toContain('geen assortimentsgegevens');
-  expect(t.nep.toetsen.slice(0, 4)).toEqual(['T0001', '{F10}', '{ESC}', '{ESC}']);
-});
-
-it('is het lege formulier al eens weggehaald, dan meldt lezen "Niet in assortiment"', async () => {
-  const t = opzet([{ ...art('T0001'), stam: null }, art('T0002')], 'uitlopend_kijken');
-  t.nep.weggehaald = true;
-  expect(await t.ronde()).toEqual({ einde: 'klaar' });
-  expect(t.uitslagen()).toEqual(['handmatig', 'gelezen']);
-  expect(t.nep.toetsen.slice(0, 5)).toEqual(['T0001', '{F10}', '{ENTER}', '{ENTER}', '{ESC}']);
+describe('artikel zonder assortimentsgegevens', () => {
+  const leeg = (nr: string): NepArtikel => ({ ...art(nr), stam: null });
+  const nieuw = (nr: string) => regel(art(nr), { nieuw: true });
+  it('controleren leest "geen gegevens" en maakt niets aan', async () => {
+    const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_kijken');
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.log.filter((l) => l.soort === 'regel').map((l) => l.oud)).toEqual(['', 'J']);
+    expect(t.nep.toetsen.slice(0, 4)).toEqual(['T0001', '{F10}', '{ESC}', '{ESC}']);
+    expect(t.nep.opgeslagen).toEqual([]);
+  });
+  it('is het lege formulier al eens weggehaald, dan meldt lezen "Niet in assortiment"', async () => {
+    const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_kijken');
+    t.nep.weggehaald = true;
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.log.filter((l) => l.soort === 'regel').map((l) => l.oud)).toEqual(['', 'J']);
+    expect(t.nep.toetsen.slice(0, 5)).toEqual(['T0001', '{F10}', '{ENTER}', '{ENTER}', '{ESC}']);
+  });
+  it('niet verwacht: overslaan en niets aanmaken', async () => {
+    const t = opzet([leeg('T0001'), art('T0002')]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(['handmatig', 'gezet']);
+    expect(t.log[1].tekst).toContain('geen assortimentsgegevens');
+    expect(t.nep.opgeslagen).toEqual(['T0002 1 H 2 U']);
+  });
+  it('wel verwacht: U, met Enter door het formulier, J, en teruglezen', async () => {
+    const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_zetten', [nieuw('T0001'), regel(art('T0002'))]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.nep.toetsen.join(' ')).toContain(`T0001 {F10} U ${'{ENTER} '.repeat(32)}J {ESC} T0001 {F10} {ENTER} {ENTER} {ESC} T0002`);
+    expect(t.nep.opgeslagen).toEqual(['T0001 nieuw U', 'T0002 1 H 2 U']);
+    expect(t.log.map((l) => l.uitslag ?? l.soort)).toEqual(['start', 'opslaan', 'gezet', 'opslaan', 'gezet', 'einde']);
+  });
+  it('zijn er intussen toch gegevens, dan de gewone weg', async () => {
+    const t = opzet([art('T0001')], 'uitlopend_zetten', [nieuw('T0001')]);
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.nep.opgeslagen).toEqual(['T0001 1 H 2 U']);
+  });
+  /** verandert na de zoveelste Enter wat er op het scherm staat */
+  const metScherm = (t: ReturnType<typeof opzet>, f: (r: string[], enters: number) => void) => {
+    const echt = t.nep.scherm.bind(t.nep);
+    t.nep.scherm = async () => {
+      const r = await echt();
+      if (t.nep.soort === 'stam' && t.nep.stam?.modus === 'N') f(r, t.nep.stam.enters ?? -1);
+      return r;
+    };
+  };
+  it('stelt Pharmacom iets anders voor, dan niet opslaan maar wel door', async () => {
+    const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_zetten', [nieuw('T0001'), regel(art('T0002'))]);
+    metScherm(t, (r, n) => void (n >= 9 && (r[13] = r[13].replace(': 000', ': XYZ'))));
+    expect(await t.ronde()).toEqual({ einde: 'klaar' });
+    expect(t.uitslagen()).toEqual(['handmatig', 'gezet']);
+    expect(t.nep.opgeslagen).toEqual(['T0002 1 H 2 U']);
+  });
+  it.each<[string, (r: string[], n: number) => void]>([
+    ['het volgende veld komt niet', (r, n) => void (n >= 5 && (r[10] = r[10].slice(0, 38) + '_' + r[10].slice(39)))],
+    ['de vraag om akkoord komt te vroeg', (r, n) => void (n === 20 && (r[22] = r[22].padEnd(51) + 'Akkoord (J/N) _'))],
+    ['er komt een melding', (r, n) => void (n === 12 && (r[23] = 'LET OP'))],
+    ['de letter klopt niet meer', (r, n) => void (n === 32 && (r[7] = r[7].slice(0, 24) + 'J' + r[7].slice(25)))],
+  ])('%s: stoppen zonder J', async (_, f) => {
+    const t = opzet([leeg('T0001'), art('T0002')], 'uitlopend_zetten', [nieuw('T0001'), regel(art('T0002'))]);
+    metScherm(t, f);
+    expect((await t.ronde()).einde).toBe('gestopt');
+    expect(t.nep.toetsen).not.toContain('J');
+    expect(t.nep.toetsen).not.toContain('T0002');
+    expect(t.log.some((l) => l.soort === 'opslaan')).toBe(false);
+  });
 });
 
 describe('storingen', () => {

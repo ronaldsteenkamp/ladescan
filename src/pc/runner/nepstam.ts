@@ -30,6 +30,8 @@ export interface NepStamStand {
   modus: 'R' | 'W' | 'N';
   /** lezen terwijl er geen gegevens zijn */
   leeg?: boolean;
+  /** in het lege formulier: hoe vaak er na U op Enter is gedrukt */
+  enters?: number;
   veld: NepVeld;
   getypt: string;
   rubriek: string;
@@ -71,6 +73,70 @@ export function stamToets(s: NepStamStand, t: string): void {
 /** Typen gaat teken voor teken over de oude waarde heen; de rest blijft staan. */
 const veldTekst = (s: NepStamStand, oud: number) => s.getypt + String(oud).slice(s.getypt.length);
 
+/**
+ * Het lege formulier: na U (de cursor staat dan bij Samenvoeg) laat elke Enter dit zien. Na de laatste komt de vraag om akkoord.
+ * Een veld met streepjes heeft de cursor en is daarna weer leeg.
+ */
+const NUL = '   0  (      0.00)';
+const NIEUW: [number, number, string][][] = [
+  [[8, 24, 'N']],
+  [[8, 38, 'J']],
+  [[9, 24, '____']],
+  [
+    [9, 24, NUL],
+    [10, 24, 'H'],
+  ],
+  [[10, 38, 'N']],
+  [[11, 24, '_____']],
+  [
+    [11, 24, NUL],
+    [12, 24, 'J'],
+  ],
+  [[12, 42, 'J']],
+  [[13, 24, '000']],
+  [[13, 28, '__']],
+  [[14, 24, '000']],
+  [
+    [14, 28, '__'],
+    [14, 45, 'Lokatie'],
+  ],
+  ...[15, 16, 17, 18, 19, 20].map((y): [number, number, string][] => [[y, 24, '__________']]),
+  [[7, 68, 'N']],
+  [[8, 68, 'N']],
+  [[9, 68, 'N']],
+  [[10, 68, '  1']],
+  [[10, 68, '  1/  1']],
+  [[11, 68, '_']],
+  [[12, 68, '.00']],
+  [
+    [12, 68, '   '],
+    [12, 77, '_'],
+  ],
+  [[13, 68, '.00']],
+  [
+    [13, 68, '   '],
+    [16, 68, 'TESTA'],
+  ],
+  [[16, 68, 'TESTA 50']],
+  [
+    [16, 68, '        '],
+    [18, 68, 'N'],
+  ],
+  [[20, 68, '____']],
+];
+/** `enters`: hoe vaak er Enter is gedrukt; -1 = de cursor staat nog bij rubriek 10 */
+export function nieuwRegels(r: string[], indikatie: string, enters: number): void {
+  const zet = (y: number, x: number, t: string) => (r[y] = r[y].padEnd(x).slice(0, x) + t + r[y].slice(x + t.length));
+  zet(7, 24, indikatie);
+  if (enters === 0) zet(7, 38, '_____');
+  for (const [n, stap] of NIEUW.slice(0, Math.max(enters, 0)).entries())
+    for (const [y, x, t] of stap) zet(y, x, n < enters - 1 ? t.replaceAll('_', ' ') : t);
+  if (enters > NIEUW.length) {
+    zet(20, 68, '    ');
+    zet(22, 51, 'Akkoord (J/N) _');
+  }
+}
+
 export function stamRegels(r: string[], s: NepStamStand, verpakking: number): void {
   const { w } = s;
   const zet = (y: number, x: number, t: string) => (r[y] = r[y].padEnd(x).slice(0, x) + t + r[y].slice(x + t.length));
@@ -104,8 +170,15 @@ export function stamRegels(r: string[], s: NepStamStand, verpakking: number): vo
     zet(10, 24, ' ');
     zet(10, 38, ' ');
     zet(21, 52, ' '.repeat(26));
+    for (const y of [7, 8, 9, 10, 11]) zet(y, 68, ' '.repeat(10));
+    for (const y of [8, 12, 13, 14, 15, 17, 20]) zet(y, 24, ' '.repeat(20));
+    zet(7, 24, ' ');
+    zet(7, 38, '      ');
+    zet(8, 27, 'Aanbreken:');
+    zet(12, 27, 'Eerst opmaken:');
     r[22] = `Keuze : ${s.modus} N,W,R,V,P,[F7]:Info`;
     r[23] = s.leeg ? "Niet in assortiment. Toets 'RETURN'" : '';
+    if (s.modus === 'N') nieuwRegels(r, w.indikatie, s.enters ?? -1);
   } else if (s.modus === 'R') {
     r[22] = 'Keuze : R N,W,R,V,P,[F7]:Info';
     r[23] = `${' '.repeat(59)}Toets 'RETURN'`;

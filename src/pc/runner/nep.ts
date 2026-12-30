@@ -134,8 +134,15 @@ export class NepPharmacom implements Machine {
   private stamgegevens(t: string) {
     const s = this.stam!;
     if (t === '{ESC}' || (s.modus === 'R' && t === '{ENTER}')) this.soort = 'artikel';
-    else if (s.modus === 'N') throw new Error(`Toets ${t} zou gegevens aanmaken`);
-    else if (s.modus === 'W' && t === '{F8}') {
+    else if (s.modus === 'N') {
+      if (t === 'U' && s.enters === undefined) [s.w.indikatie, s.enters] = [t, 0];
+      else if (t === '{ENTER}' && s.enters !== undefined && s.enters < 32) s.enters++;
+      else if (t === 'J' && s.enters === 32) {
+        this.open!.stam = nepStam({ indikatie: 'U', minimum: 0, wijze: 'H', hoeveelheid: 0, lokaties: '000' });
+        this.opgeslagen.push(`${this.open!.nr} nieuw U`);
+        this.soort = 'artikel';
+      } else throw new Error(`Toets ${t} hoort niet in het nieuwe formulier`);
+    } else if (s.modus === 'W' && t === '{F8}') {
       const a = this.open!;
       a.stam = s.w;
       this.opgeslagen.push(`${a.nr} ${s.w.minimum} ${s.w.wijze} ${s.w.hoeveelheid}${s.w.indikatie === 'J' ? '' : ` ${s.w.indikatie}`}`);

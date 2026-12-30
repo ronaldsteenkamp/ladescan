@@ -21,13 +21,21 @@ global CB := Groot ? 20 : 11, CH := Groot ? 36 : 20, MapUit := A_Args[1], Storin
 global Artikelen := Map(
     "T0001", { naam: "TESTAMOL TABLET 500MG", verp: 4, los: 0, min: 1, wijze: "H", hoev: 2, gefix: "N" },
     "T0002", { naam: "FICTIVA CAPSULE 2,5/2,5MCG/DO VERZONNEN PATR 60DO+", verp: 3, los: 5, min: 2, wijze: "A", hoev: 4, gefix: "N" },
-    "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0, min: 1234, wijze: "A", hoev: 4321, gefix: "J" })
+    "T0003", { naam: "VEELOL DRANK 8/0 B8 O0 1Il", verp: 6, los: 0, min: 1234, wijze: "A", hoev: 4321, gefix: "J" },
+    "T0004", { naam: "LEEGOL TABLET 10MG", verp: 0, los: 0, leeg: true })
 global Soort := Storing = "start" ? "inlog" : Storing = "hoofd" ? "hoofd" : "zoeken", Invoer := "", Nr := "", Veld := 1, Omhoog := false, W := Leeg(), Velden := 0
 
 ; Stamgegevens: R of W, het veld met de cursor, wat er al is getypt, het rubrieknummer en de nieuwe waarden
 ; hoever het weigeren van een bestelling is, en het aantal
 global Bestel := { stap: 0, aantal: "1" }
 global Stam := { modus: "R", veld: "", getypt: "", rubriek: "", min: 0, wijze: "", hoev: 0, gefix: "", indik: "J" }
+; T0004 heeft geen assortimentsgegevens: F10 opent dan een leeg formulier. Na U laat elke Enter dit zien: schermregel, kolom, tekst,
+; ... (zelfde als NIEUW in src/pc/runner/nepstam.ts); daarna komt de vraag om akkoord
+global NUL := "   0  (      0.00)"
+global Nieuw := [[8, 24, "N"], [8, 38, "J"], [9, 24, "____"], [9, 24, NUL, 10, 24, "H"], [10, 38, "N"], [11, 24, "_____"], [11, 24, NUL, 12, 24, "J"],
+    [12, 42, "J"], [13, 24, "000"], [13, 28, "__"], [14, 24, "000"], [14, 28, "__", 14, 45, "Lokatie"], [15, 24, "______"], [16, 24, "__"], [17, 24, "______"],
+    [18, 24, "______"], [19, 24, "______"], [20, 24, "__"], [7, 68, "N"], [8, 68, "N"], [9, 68, "N"], [10, 68, "  1"], [10, 68, "  1/  1"], [11, 68, "_"],
+    [12, 68, ".00"], [12, 68, "   ", 12, 77, "_"], [13, 68, ".00"], [13, 68, "   ", 16, 68, "TESTA"], [16, 68, "TESTA 50"], [16, 68, "        ", 18, 68, "N"], [20, 68, "____"]]
 
 ; voor de stand traag: alleen de bovenste helft staat er
 global Half := false
@@ -108,8 +116,32 @@ Regels() {
     return r
 }
 
+NieuwRegels(r) {
+    n := Stam.enters
+    zet(y, x, t) => r[y + 1] := SubStr(Format("{:-80}", r[y + 1]), 1, x) t SubStr(Format("{:-80}", r[y + 1]), x + StrLen(t) + 1)
+    r[7] := Format("{:33}ASSORTIMENT", "")
+    for y, l in ["10 Assortiments-indik.:    Samenvoeg:", "11 Uitvulverpakking   :    Aanbreken:", "12 Minimum voorraad   :", "13 Bestel-wijze       :    Gefixeerd:",
+        "14 Bestel-hoeveelheid :", "15 Bewaking voorraad  :    Eerst opmaken:", "16 Groothandels       :", "17 Lokatie-kodes      :"]
+        r[y + 7] := l
+    for y, l in ["24 Evenredig bestellen:", "25 Kritische vervaldat:", "26 Gedeeltelijk aflev.:", "27 Aantal labels/per  :", "28 Prijs op sticker   :"]
+        zet(y + 6, 44, l)
+    zet(18, 57, "34 Dispens:"), zet(7, 24, Stam.indik)
+    if n = 0
+        zet(7, 38, "_____")
+    loop Max(Min(n, Nieuw.Length), 0) {
+        s := Nieuw[i := A_Index]
+        loop s.Length // 3
+            zet(s[A_Index * 3 - 2], s[A_Index * 3 - 1], i < n ? StrReplace(s[A_Index * 3], "_", " ") : s[A_Index * 3])
+    }
+    r[23] := "Keuze : N N,W,R,V,P,[F7]:Info"
+    if n > Nieuw.Length
+        zet(22, 51, "Akkoord (J/N) _")
+}
+
 StamRegels(r) {
     s := Stam
+    if s.modus = "N"
+        return NieuwRegels(r)
     rij(nr, label, waarde, rechts := "") => Format("{:-44}{}", Format("{} {:-19}: {}", nr, label, waarde), rechts)
     getal(nr, n) => Format("{:-5} ({:10})", s.veld = nr ? SubStr(StamTekst(n) "____", 1, 4) : Format("{:4}", n), Format("{:.2f}", n * 30))
     r[7] := Format("{:33}ASSORTIMENT", "")
@@ -136,6 +168,18 @@ StamToets(t) {
         Soort := "artikel"
     else if s.modus = "R"
         return
+    else if s.modus = "N" {
+        if t == "U" && s.enters = -1
+            s.indik := t, s.enters := 0
+        else if t = "ENTER" && s.enters >= 0 && s.enters <= Nieuw.Length
+            s.enters++
+        else if t == "J" && s.enters > Nieuw.Length {
+            Artikelen[Nr] := { naam: a.naam, verp: 0, los: 0, min: 0, wijze: "H", hoev: 0, gefix: "N", indik: "U" }
+            FileAppend Nr " nieuw " s.indik "`n", MapUit "\stam.txt"
+            Soort := "artikel"
+        } else
+            FileAppend Nr " toets " t " in het nieuwe formulier`n", MapUit "\stam.txt"
+    }
     else if t = "F8" {
         if Storing != "vast"
             a.min := s.min, a.wijze := s.wijze, a.hoev := s.hoev, a.gefix := s.gefix, a.indik := s.indik
@@ -283,6 +327,8 @@ Verwerk(t) {
             Soort := "zoeken"
         else if t = "M"
             Soort := "muteren", Veld := 1, Omhoog := false, W := Leeg()
+        else if t = "F10" && Artikelen[Nr].HasProp("leeg")
+            Soort := "stam", Stam := { modus: "N", enters: -1, indik: "J", veld: "" }
         else if t = "F10" && Storing != "doof"
             Soort := "funktie"
         else if t = "W"
