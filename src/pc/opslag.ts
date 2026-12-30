@@ -12,7 +12,7 @@ import { rapportTijd, type Afwijzing, type ControleRegel, type Goedkeuring, type
 import { bezetteArtikelen, regelStand, type LogRegel } from './runner/logboek';
 import type { ParameterLog, ParameterOpdracht, ParameterRegel } from './runner/parameters';
 import type { UitlopendLog, UitlopendOpdracht, UitlopendRegel } from './runner/uitlopend';
-import { magOpUitlopend, pasUitlopendToe, type UitlopendArtikel, type UitlopendRecord } from './uitlopend';
+import { isUitlopendGoedTeKeuren, magOpUitlopend, pasUitlopendToe, type UitlopendArtikel, type UitlopendRecord } from './uitlopend';
 import { bewaak, pasLogToe, wensVinger, zelfIngesteld, type WensRecord } from './wens';
 
 export interface TellingRecord {
@@ -302,6 +302,27 @@ export async function voegUitlopendToe(artikelen: UitlopendArtikel[], nu = Date.
 export async function haalUitlopendWeg(ids: string[]): Promise<void> {
   const tx = (await db()).transaction('uitlopend', 'readwrite');
   for (const id of ids) void tx.store.delete(id);
+  await tx.done;
+  dataChanged();
+}
+/** De letter die er nu staat, mag U worden. Is er intussen iets veranderd, dan blijft het artikel zoals het is. */
+export async function keurUitlopendGoed(artikelen: { id: string; intnr: string; waarde: string }[], nu = Date.now()): Promise<void> {
+  const tx = (await db()).transaction('uitlopend', 'readwrite');
+  for (const { id, intnr, waarde } of artikelen) {
+    const r = await tx.store.get(id);
+    if (r && isUitlopendGoedTeKeuren(r, intnr) && r.gelezen!.waarde === waarde)
+      void tx.store.put({ ...r, akkoord: { op: nu, intnr, waarde } });
+  }
+  await tx.done;
+  dataChanged();
+}
+export async function trekUitlopendIn(id: string): Promise<void> {
+  const tx = (await db()).transaction('uitlopend', 'readwrite');
+  const r = await tx.store.get(id);
+  if (r) {
+    const { akkoord: _, ...zonder } = r;
+    void tx.store.put(zonder);
+  }
   await tx.done;
   dataChanged();
 }

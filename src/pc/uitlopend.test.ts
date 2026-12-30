@@ -94,6 +94,28 @@ describe('status', () => {
   });
 });
 
+describe('een andere letter goedkeuren', () => {
+  const T = { ...gelezen('T'), akkoord: { op: 6, intnr: 'T0001', waarde: 'T' } };
+  const van = (r: Partial<UitlopendRecord>, opiaten: string[] = []) => rij([rec(A, r)], [ass(A, 'T0001')], opiaten)[0];
+  it('dan kan het op uitlopend, zolang die letter er staat', () => {
+    expect(van(gelezen('T'))).toMatchObject({ status: 'handmatig', goedTeKeuren: true, goedgekeurd: false });
+    expect(van(T)).toMatchObject({ status: 'klaar', goedTeKeuren: false, goedgekeurd: true, reden: undefined });
+    expect(van({ ...T, ...gelezen('N') })).toMatchObject({ status: 'handmatig', goedTeKeuren: true, goedgekeurd: false });
+    const regel = { internNummer: 'T0001', van: 'T' };
+    expect(magOpUitlopend(rec(A, T), regel)).toBe(true);
+    expect(magOpUitlopend(rec(A, T), { internNummer: 'T0001' })).toBe(false);
+    expect(magOpUitlopend(rec(A, gelezen('T')), regel)).toBe(false);
+    expect(magOpUitlopend(rec(A, { ...T, onzeker: { op: 7 } }), regel)).toBe(false);
+  });
+  it('niet bij een opiaat, iets onzekers, iets mislukts of een lege letter', () => {
+    expect(van(T, ['T0001'])).toMatchObject({ status: 'handmatig', goedTeKeuren: false, goedgekeurd: false });
+    expect(van({ ...T, onzeker: { op: 7 } }).status).toBe('handmatig');
+    expect(van({ ...gelezen('T'), onzeker: { op: 7 } }).goedTeKeuren).toBe(false);
+    expect(van({ ...gelezen('T'), mislukt: { op: 7, tekst: 'x' } }).goedTeKeuren).toBe(false);
+    expect(van(gelezen(' '))).toMatchObject({ status: 'handmatig', goedTeKeuren: false });
+  });
+});
+
 describe('logboek verwerken', () => {
   const log = (l: Partial<UitlopendLog>): UitlopendLog => ({
     op: 9,

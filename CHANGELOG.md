@@ -5,6 +5,12 @@ Alle noemenswaardige wijzigingen in Ladescan. Versienummers volgen [semver](http
 
 De Worker (`/worker`) heeft eigen tags: `worker-vX.Y.Z`.
 
+## [1.6.0] – 2026-12-30
+
+### Toegevoegd
+
+- **Pc: goedkeuren bij *Uitlopend*, *Handmatig bekijken*.** Staat rubriek 10 op een andere letter dan J, zoals T, dan kun je dat per artikel of in één keer goedkeuren. Ladescan kan die artikelen daarna ook op U zetten. Opiaten en twijfelgevallen blijven handwerk.
+
 ## [1.5.3] – 2026-12-30
 
 ### Hersteld
