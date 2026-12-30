@@ -539,7 +539,7 @@ function WensFormulier(p: {
 
 // ---- toevoegen -----------------------------------------------------------------------------------
 
-function Zoek(p: { gegevens: WensGegevens; onKies: (intnr: string) => void }) {
+export function Zoek(p: { gegevens: Pick<WensGegevens, 'inventaris'>; onKies: (intnr: string) => void }) {
   const [vraag, setVraag] = useState('');
   const treffers = zoekInOverzicht(p.gegevens.inventaris, vraag);
   return (

@@ -17,8 +17,12 @@ export interface StamScherm {
   hoeveelheid?: number;
   /** wat er letterlijk staat in het veld waar de cursor in staat (rubriek 12 of 14) */
   invoer?: string;
+  /** rubriek 10, zoals hij er staat: J of U (uitlopend); hij staat ook in `rest` */
+  indikatie: string;
   /** al het andere op het scherm, ook Gefixeerd; zonder "L-mut." */
   rest: string;
+  /** `rest` zonder rubriek 10 */
+  restZonder10: string;
 }
 
 /** [schermregel, begin, tekst] die er altijd staan */
@@ -57,19 +61,24 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
 
   const plek = r[22].slice(49, 80);
   const rubriek = plek.startsWith('Rubriek') ? kaal(plek.slice(7)) : '';
-  if (rubriek && !/^1[234]$/.test(rubriek)) return undefined;
+  if (rubriek && !/^1[0234]$/.test(rubriek)) return undefined;
   const lees = (y: number, eigen: string) => (rubriek === eigen ? undefined : aantal(r[y], verpakking));
   const [minimum, hoeveelheid] = [lees(9, '12'), lees(11, '14')];
   if ((minimum === undefined && rubriek !== '12') || (hoeveelheid === undefined && rubriek !== '14')) return undefined;
 
   const wis = (s: string, van: number, tot: number) => s.slice(0, van) + ' '.repeat(tot - van) + s.slice(tot);
-  const rest = r.slice(2, 21).map((s, i) => {
-    const y = i + 2;
-    if (y === 6) return ''; // een getekende lijn, geen tekst
-    if (y === 9) return wis(s, 24, 42);
-    if (y === 10) return wis(s, 24, 25);
-    return y === 11 ? wis(s, 3, 42) : s;
-  });
+  const maakRest = (zonder10: boolean) =>
+    r
+      .slice(2, 21)
+      .map((s, i) => {
+        const y = i + 2;
+        if (y === 7 && zonder10) return wis(s, 24, 25);
+        if (y === 6) return ''; // een getekende lijn, geen tekst
+        if (y === 9) return wis(s, 24, 42);
+        if (y === 10) return wis(s, 24, 25);
+        return y === 11 ? wis(s, 3, 42) : s;
+      })
+      .join('\n');
   return {
     internNummer: nr[1],
     rubriek,
@@ -78,7 +87,9 @@ export function leesStam(r: string[], verpakking: number): StamScherm | undefine
     hoeveelheid,
     ...(rubriek === '12' && { invoer: kaal(r[9].slice(24, 28)) }),
     ...(rubriek === '14' && { invoer: kaal(r[11].slice(24, 29)) }),
-    rest: rest.join('\n'),
+    indikatie: r[7][24],
+    rest: maakRest(false),
+    restZonder10: maakRest(true),
   };
 }
 export const waardenVan = (s: StamScherm): Instelling => ({ minimum: s.minimum!, wijze: s.wijze, hoeveelheid: s.hoeveelheid! });

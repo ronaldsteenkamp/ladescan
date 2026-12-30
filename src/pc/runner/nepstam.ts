@@ -4,6 +4,9 @@ export interface NepStam {
   wijze: 'A' | 'H';
   hoeveelheid: number;
   gefixeerd: 'J' | 'N';
+  /** rubriek 10; U is uitlopend */
+  indikatie: string;
+  samenvoeg: string;
   /** vrije tekst; mag nooit in het logboek komen */
   tekst: string;
   lokaties: string;
@@ -13,12 +16,14 @@ export const nepStam = (r: Partial<NepStam> = {}): NepStam => ({
   wijze: 'H',
   hoeveelheid: 2,
   gefixeerd: 'N',
+  indikatie: 'J',
+  samenvoeg: 'N',
   tekst: 'GEHEIME TEKST',
   lokaties: 'LK',
   ...r,
 });
-/** waar de cursor staat: bij Rubriek ('') of in een veld; 13b is Gefixeerd */
-export type NepVeld = '' | '12' | '13' | '13b' | '14';
+/** waar de cursor staat: bij Rubriek ('') of in een veld; 10b is Samenvoeg, 13b is Gefixeerd */
+export type NepVeld = '' | '10' | '10b' | '12' | '13' | '13b' | '14';
 export interface NepStamStand {
   modus: 'R' | 'W';
   veld: NepVeld;
@@ -35,8 +40,14 @@ export function stamToets(s: NepStamStand, t: string): void {
     if (!/^\d$/.test(t)) return;
     s.rubriek += t;
     if (s.rubriek.length < 2) return;
-    if (['12', '13', '14'].includes(s.rubriek)) [s.veld, s.getypt] = [s.rubriek as NepVeld, ''];
+    if (['10', '12', '13', '14'].includes(s.rubriek)) [s.veld, s.getypt] = [s.rubriek as NepVeld, ''];
     else throw new Error(`Rubriek ${s.rubriek} mag nooit open`);
+  } else if (s.veld === '10') {
+    if (t === '{ENTER}') s.veld = '10b';
+    else if (/^[JNU]$/.test(t)) [w.indikatie, s.veld] = [t, '10b'];
+  } else if (s.veld === '10b') {
+    if (t === 'J' || t === 'N') w.samenvoeg = t;
+    terug();
   } else if (s.veld === '13') {
     if (t === '{ENTER}') s.veld = '13b';
     else if (t === 'A' || t === 'H') [w.wijze, s.veld] = [t, '13b'];
@@ -64,7 +75,7 @@ export function stamRegels(r: string[], s: NepStamStand, verpakking: number): vo
   const getal = (nr: string, n: number) =>
     `${s.veld === nr ? veldTekst(s, n).padEnd(5) : `${String(n).padStart(4)} `} (${(n * verpakking).toFixed(2).padStart(10)})`;
   zet(6, 33, 'ASSORTIMENT');
-  rij(7, 10, 'Assortiments-indik.', 'J  Samenvoeg: N');
+  rij(7, 10, 'Assortiments-indik.', `${w.indikatie}  Samenvoeg: ${w.samenvoeg}`);
   rij(8, 11, 'Uitvulverpakking', 'N  Aanbreken: J');
   rij(9, 12, 'Minimum voorraad', getal('12', w.minimum));
   rij(10, 13, 'Bestel-wijze', `${w.wijze}  Gefixeerd: ${w.gefixeerd}`);

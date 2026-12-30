@@ -8,7 +8,8 @@ import { regelStand } from './logboek';
 import { Pharmacom, PharmacomNieuw } from './machine';
 import { haalOverzicht } from './overzicht';
 import { voerParametersUit, type ParameterLog, type ParameterModus, type ParameterOpdracht } from './parameters';
-import { STANDAARD_PROFIEL } from './profiel';
+import { STANDAARD_PROFIEL, type Profiel } from './profiel';
+import { voerUitlopendUit, type UitlopendLog } from './uitlopend';
 import { voerUit } from './runner';
 import { leesVak, ONLEESBAAR } from './schermlezer';
 
@@ -114,7 +115,7 @@ export async function runnerProef(): Promise<object> {
   }
 }
 
-/** Gewenste voorraad: instellen en daarna alleen controleren. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
+/** Gewenste voorraad: instellen en daarna alleen controleren; dan de drie artikelen op uitlopend. Kijkt ook na of het Windows-deel W zonder F10 weigert. */
 export async function parameterProef(): Promise<object> {
   const nu = Date.now();
   const profiel = STANDAARD_PROFIEL;
@@ -160,6 +161,31 @@ export async function parameterProef(): Promise<object> {
       regels: log.filter((l) => l.soort === 'regel' || l.soort === 'opslaan').map((l) => l.uitslag ?? 'opslaan'),
     };
   };
+  const zetUitlopend = async () => {
+    const log: UitlopendLog[] = [];
+    const { parameters } = profiel;
+    const open: Profiel = { ...profiel, parameters: { ...parameters!, uitlopend: { ...parameters!.uitlopend!, bekend: true } } };
+    const begin = performance.now();
+    const uit = await voerUitlopendUit({
+      opdracht: {
+        soort: 'uitlopend',
+        nummer: `PROEF-${nu}`,
+        gemaakt: nu,
+        modus: 'uitlopend_zetten',
+        regels: opdracht('instellen').regels.map((r) => ({ ...r, id: r.wens, verpakking: 30 })),
+      },
+      profiel: open,
+      machine,
+      schrijf: async (l) => void log.push(l),
+      geldig: async () => true,
+      verzoek: () => undefined,
+    });
+    return {
+      ...uit,
+      duur: Math.round(performance.now() - begin),
+      regels: log.filter((l) => l.soort === 'regel').map((l) => l.uitslag),
+    };
+  };
   try {
     const geweigerd: string[] = [];
     for (const t of ['W', '{W}']) {
@@ -168,11 +194,13 @@ export async function parameterProef(): Promise<object> {
     }
     const instellen = await ronde('instellen');
     const controleren = instellen.einde === 'klaar' ? await ronde('controleren') : undefined;
+    const uitlopend = controleren?.einde === 'klaar' ? await zetUitlopend() : undefined;
     return {
       slot: geweigerd.length === 2,
       instellen,
       controleren,
-      ...(controleren?.einde === 'klaar'
+      uitlopend,
+      ...(uitlopend?.einde === 'klaar'
         ? {}
         : { scherm: scherm.map((x) => x.trimEnd()).filter(Boolean), onleesbaar: laatste && onleesbaar(scherm, laatste) }),
     };

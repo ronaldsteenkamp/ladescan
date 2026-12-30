@@ -313,6 +313,24 @@ _Je kunt zoveel artikelen tegelijk laten instellen als je wilt. Begin de eerste 
 - Stopt hij halverwege en staat Stamgegevens nog open in Pharmacom, sluit dat dan met **Esc** en niet met F8. Met Esc wordt er niets opgeslagen.
 - Verder geldt hetzelfde als hieronder: laat Pharmacom op de achtergrond, en **Pause** is de noodstop.
 
+### Uitlopende artikelen op de pc
+
+Klik bovenaan op **Uitlopend**. Lees eerst een nieuw overzicht in; ook het assortiment moet er zijn, want daarmee zoekt Ladescan het interne nummer bij een ZI-nummer.
+
+1. Klik op **Lijst openen** en kies een Excel-bestand (.xlsx) met op het eerste blad een kolom *ZI-nummer*. Andere kolommen mogen erin staan. Eén los artikel voeg je toe met **Artikel toevoegen**.
+2. Klik op **Alleen controleren**. Ladescan leest per artikel rubriek 10 (*Assortiments-indik.*) en verandert niets.
+3. Klik op **Op uitlopend zetten**. Dat kan alleen met artikelen die zijn gecontroleerd en op J staan. Ladescan zet rubriek 10 op U, slaat op en leest het terug. Verandert er nog iets anders op het scherm, dan stopt hij zonder op te slaan.
+
+| Status | Betekenis |
+| --- | --- |
+| Kan op uitlopend | Gecontroleerd; rubriek 10 staat op J. |
+| Nog te controleren | Rubriek 10 is nog niet gelezen. |
+| Handmatig bekijken | Niet zeker, een opiaat, of er staat iets anders dan J of U; de reden staat erbij. |
+| Uitlopend | Rubriek 10 staat op U. |
+| Niet in assortiment | Het ZI-nummer staat niet met een intern nummer in jullie assortiment. Ladescan doet er niets mee. |
+
+Een nieuwe lijst komt bij de vorige. Weghalen kan door regels aan te vinken en op **Uit de lijst halen** te klikken; in Pharmacom verandert daardoor niets.
+
 ### De autorunner
 
 De autorunner werkt de regels van een opdracht af in **Pharmacom Classic**. De **proefronde** zoekt elk artikel op, drukt op M en gaat met Esc weer terug; er wordt niets ingevuld of gewijzigd. **Start** boekt echt, en kan pas na een geslaagde proefronde. Een opdracht mag zoveel regels hebben als je wilt. Regels die in de proefronde niet klopten, slaat hij over.

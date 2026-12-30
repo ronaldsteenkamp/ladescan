@@ -61,11 +61,15 @@ src/pc/               scherm van Ladescan voor pc
     wens.ts             zuiver: status van een wens, koppeling aan het Pharmacom-artikel en bewaking met een nieuw overzicht
     Wensen.tsx          onderdeel Gewenste voorraad
     WensRonde.tsx       knoppen om te laten instellen of controleren, en de uitslag
+    uitlopend.ts        zuiver: lijst met uitlopende artikelen lezen, koppelen en de status bepalen
+    UitlopendScherm.tsx onderdeel Uitlopend
     controle.ts         zuiver: tabbladen, goedkeuring en vingerafdruk, opiaten, opdracht maken
-    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, wensen, opruimen, wissen
+    opslag.ts           database ladescan-pc: tellingen met goedkeuringen, opdrachten, opiatenlijst, logboek, wensen, uitlopende artikelen, opruimen, wissen
     runner/             de autorunner
       runner.ts         zuiver: één opdracht uitvoeren, stopt bij elk onverwacht scherm
       parameters.ts     zuiver: de aparte ronde voor Gewenste voorraad (rubriek 12, 13 en 14)
+      uitlopend.ts      zuiver: de aparte ronde voor uitlopende artikelen (rubriek 10)
+      stamronde.ts      zuiver: wat die twee rondes in Stamgegevens delen
       stamscherm.ts     zuiver: het scherm Stamgegevens (ASSORTIMENT) lezen
       logboek.ts        zuiver: wat er met een regel mag volgt uit het logboek; 'opslaan' zonder 'verwerkt' = onzeker
       schermen.ts       zuiver: 24 regels tekst naar een bekend scherm

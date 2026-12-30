@@ -148,6 +148,12 @@
       "minimum": "12",
       "wijze": "13",
       "hoeveelheid": "14"
+    },
+    "uitlopend": {
+      "bekend": false,
+      "rubriek": "10",
+      "van": "J",
+      "naar": "U"
     }
   },
   "boeken": {

@@ -2,16 +2,16 @@
  * De ronde voor Gewenste voorraad: per artikel rubriek 12, 13 en 14 lezen en, alleen als dat nodig is, wijzigen. Staat los
  * van de voorraadronde (runner.ts) en komt nooit in dezelfde opdracht.
  *
- * Eerst altijd lezen in de leesstand (R). Pas als er iets moet veranderen gaat hij naar wijzigen (W), en die toets gaat
- * alleen uit als de vraag na F10 zeker op het scherm staat: op het artikelscherm zelf betekent W iets anders.
+ * De stappen in Pharmacom staan in stamronde.ts; die deelt hij met de ronde voor uitlopende artikelen (uitlopend.ts).
  */
 import type { HuidigeInstelling } from '../../lib/wensartikel';
 import { instellingTekst, zelfdeInstelling, type Instelling } from '../wens';
-import { classic, Stop, type Machine } from './bediening';
+import { Stop, type Machine } from './bediening';
 import type { Einde } from './logboek';
 import type { Profiel } from './profiel';
-import { herken, zelfdeArtikel, type Artikel } from './schermen';
-import { leesStam, waardenVan, type StamScherm } from './stamscherm';
+import { zelfdeArtikel } from './schermen';
+import { stamBediening, stamronde } from './stamronde';
+import { waardenVan, type StamScherm } from './stamscherm';
 
 export type ParameterModus = 'instellen' | 'controleren';
 export interface ParameterRegel {
@@ -101,76 +101,8 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
   const log = (l: Omit<ParameterLog, 'op' | 'opdracht' | 'ronde' | 'modus'>, r?: ParameterRegel) =>
     i.schrijf({ op: nu(), opdracht: opdracht.nummer, ronde, modus, ...l }, r);
 
-  const { toets, wachtOp, logIn, naarZoeken: naarZoekscherm, sluitAf } = classic(machine, p, i.verzoek);
-  const zoekscherm = () => wachtOp('het zoekscherm', (r) => herken(r).soort === 'zoeken' || undefined, undefined, 1);
-  const eigen = (nr: string, r: ParameterRegel) => {
-    if (nr !== r.internNummer) throw new Stop(`Er staat een ander artikel open: ${nr} in plaats van ${r.internNummer}.`);
-  };
-  async function artikel(r: ParameterRegel, wat: string, keer: 1 | 2 = 1): Promise<Artikel> {
-    const a = await wachtOp(
-      wat,
-      (x) => {
-        const h = herken(x);
-        return h.soort === 'artikel' ? h : undefined;
-      },
-      undefined,
-      keer,
-    );
-    eigen(a.internNummer, r);
-    return a;
-  }
-  async function open(r: ParameterRegel): Promise<Artikel> {
-    await zoekscherm();
-    await toets(r.internNummer);
-    // naam en verpakking worden hierna vergeleken
-    return artikel(r, `artikel ${r.internNummer}`, 2);
-  }
-  async function dicht() {
-    await toets(p.toetsen.terug);
-    await zoekscherm();
-  }
-  /** De vraag lezen of wijzigen; staat die er niet zeker, dan gaat er geen toets meer uit. */
-  async function vraagStam(r: ParameterRegel) {
-    await toets(s!.toetsen.stam);
-    const funktie = new RegExp(s!.funktie);
-    const nr = await wachtOp('de vraag na F10', (x) => {
-      const m = /^Intern nr\. {2}([0-9A-Z]{5}) /.exec(x[2]);
-      const leeg = x.slice(3, 19).every((y) => !y.trim()) && !x[23].trim();
-      return m && leeg && funktie.test(x[22]) ? m[1] : undefined;
-    });
-    eigen(nr, r);
-  }
-  async function wachtStam(r: ParameterRegel, wat: string, onder: string, klopt: (x: StamScherm) => boolean, keer: 1 | 3) {
-    const re = new RegExp(onder);
-    const uit = await wachtOp(
-      wat,
-      (x) => {
-        if (!re.test(`${x[22]}\n${x[23]}`)) return undefined;
-        const b = leesStam(x, r.verpakking!);
-        return b && klopt(b) ? b : undefined;
-      },
-      undefined,
-      keer,
-    );
-    eigen(uit.internNummer, r);
-    return uit;
-  }
-  /** Alleen lezen, en terug naar het artikelscherm. */
-  async function lees(r: ParameterRegel): Promise<StamScherm> {
-    await vraagStam(r);
-    await toets(s!.toetsen.lezen);
-    const b = await wachtStam(r, 'Stamgegevens', s!.lezen, (x) => !x.rubriek, 3);
-    await toets(s!.toetsen.sluit);
-    await artikel(r, 'het artikelscherm na Stamgegevens');
-    return b;
-  }
-
-  /** Opent Stamgegevens om te wijzigen; er is dan nog niets ingevuld. */
-  async function openWijzigen(r: ParameterRegel): Promise<StamScherm> {
-    await vraagStam(r);
-    await toets(s!.toetsen.wijzig);
-    return wachtStam(r, 'Stamgegevens om te wijzigen', s!.wijzigen, (x) => !x.rubriek, 3);
-  }
+  const stam = stamBediening(machine, p, i.verzoek);
+  const { toets, artikel, open, dicht, wachtStam, lees, openWijzigen } = stam;
 
   /** Past alleen aan wat afwijkt. Er is dan nog niets opgeslagen. */
   async function vulIn(r: ParameterRegel, was: StamScherm, doel: Instelling) {
@@ -278,29 +210,15 @@ export async function voerParametersUit(i: ParameterRonde): Promise<{ einde: Ein
     await dicht();
   }
 
-  await log({ soort: 'start' });
-  let uitslag: { einde: Einde; tekst?: string } = { einde: 'klaar' };
-  try {
-    const gestart = await machine.begin();
-    if (gestart) {
-      await logIn();
-      await naarZoekscherm();
-    }
-    for (const [n, r] of opdracht.regels.entries()) {
-      const v = i.verzoek();
-      if (v) throw new Stop(v === 'pauze' ? 'Gepauzeerd.' : 'Gestopt met de knop Stop.', v === 'pauze');
-      i.bezig?.(n + 1, opdracht.regels.length);
-      await doeRegel(r);
-    }
-    if (gestart)
-      await sluitAf().catch((e: unknown) => {
-        uitslag.tekst = `Pharmacom is niet vanzelf afgesloten (${(e as Error).message}) Sluit het zelf af.`;
-      });
-  } catch (e) {
-    const pauze = e instanceof Stop && e.pauze && !opgeslagen;
-    uitslag = { einde: pauze ? 'gepauzeerd' : 'gestopt', tekst: (e as Error).message };
-  }
-  await machine.einde().catch(() => {});
-  await log({ soort: 'einde', ...uitslag });
-  return uitslag;
+  return stamronde({
+    machine,
+    stam,
+    regels: opdracht.regels,
+    verzoek: i.verzoek,
+    bezig: i.bezig,
+    onzeker: () => opgeslagen,
+    start: () => log({ soort: 'start' }),
+    klaar: (u) => log({ soort: 'einde', ...u }),
+    doeRegel,
+  });
 }
